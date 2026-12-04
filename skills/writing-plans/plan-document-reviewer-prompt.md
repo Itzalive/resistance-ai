@@ -33,6 +33,7 @@ Task tool (general-purpose):
     **Phase 4 audit evidence:** [PHASE_4_AUDIT_EVIDENCE]
     **`.review_log.jsonl` chain:** [REVIEW_LOG_CHAIN]
     **Reviewer independence proof:** [REVIEWER_INDEPENDENCE_PROOF]
+    **Risk register from the plan-stage assessment:** [RISK_REGISTER, or "missing"]
 
     Search the repository yourself where the evidence is thin. A caller the plan
     missed is the most common defect at this stage.
@@ -46,6 +47,9 @@ Task tool (general-purpose):
       percentage and Complexity and Environmental Risk levels?
     - If confidence is below 95%, does it list explicit unknown variables?
     - Do Medium or High risk ratings name the single driving variable?
+    - Is there a `## Risk register` from the plan-stage assessment, and does the
+      **Risk** line match its highest class? Reject if it is missing, or if a High
+      risk in it has no owner decision recorded.
 
     **2. Tabula Rasa evidence**
     - Does the plan body or the supplied `Tabula Rasa / spec-ingestion proof` field

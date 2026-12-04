@@ -17,6 +17,9 @@ under realistic disruption.
 - After review if your workflow includes one
 - Before `finishing-a-development-branch`
 - When the change touched executable logic
+- Not when triage recorded the work as Low risk (`resistance-engine:triaging-work`):
+  a Low change is code only, covered by its tests and undone by a revert, so code
+  review is its last gate. Run it if the class was raised later.
 
 ## Steady-State Preflight
 

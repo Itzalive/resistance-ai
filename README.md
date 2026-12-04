@@ -95,6 +95,15 @@ specifying-epics -> defining-architecture -> planning-features -> specifying-fea
 Short paths: one clear work item goes straight to `specifying-work-items`; an epic that
 ships as one feature skips `planning-features`.
 
+Risk sets how much process work gets. `triaging-work` (model-only) runs first: it takes
+the risk class, then the size, and records which stage the work enters at and which gates
+apply (spec, owner approval, spec audit, survivability). `assessing-risk`, a model-only
+skill triage and the stages load, classifies each change and assumption as Low (decided and logged), Medium
+(applied and listed as "applied unless you object") or High (stops for the owner), and
+loads only the risk lenses the change calls for. A repo names its own High areas in an
+optional root `RISK.md`; code review reclassifies from the diff and sends work back when
+it is above its triaged class.
+
 The architecture model is LikeC4 (`.c4` files). The delta tool that compares it with the
 code, `skills/shared/scripts/architecture-delta.mjs`, needs Node. Every architecture step
 is skipped in a repository that has no model.
@@ -110,7 +119,7 @@ is skipped in a repository that has no model.
 - the self-contained `writing-plans` default also carries Tabula Rasa ingestion,
   topological TDD, rule-based sizing, the caller and test sweep, tier tags and
   checkpoints, pre-plan verification, runbook rules, and alignment check requirements
-- repo-root `SPEC_DESIGN.md`, `PLAN_WRITING.md`, `SPEC_REVIEW_MANIFEST.md`, and
-  `SPEC_RUBRIC.md` are optional overlays only
+- repo-root `SPEC_DESIGN.md`, `PLAN_WRITING.md`, `SPEC_REVIEW_MANIFEST.md`,
+  `SPEC_RUBRIC.md`, and `RISK.md` are optional overlays only
 - overlays may tighten or extend the shipped defaults, but may not weaken them
 - malformed or contradictory overlays are blocking conditions

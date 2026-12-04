@@ -46,7 +46,7 @@ Do not use this as a shortcut around repository inspection, review, or user appr
 
 1. Load only the companion files needed for the current stage. Load `SPEC_STANDARDS.md` during `## Assumptions surface` when the request already exposes auth, privacy, data-sharing, external fetches, new dependency assumptions, untrusted-input ingestion, or retention/storage concerns. Otherwise load it before drafting a spec body. For clearly visual layout/mockup/comparison requests with no visible blocker, no external fetch/dependency assumption, and no untrusted-input ingestion, send the standalone visual-companion offer before loading `SPEC_STANDARDS.md` or widening repository inspection. `SPEC_REVIEW_MANIFEST.md` and `SPEC_RUBRIC.md` are required only after a written spec exists.
 2. Inspect the repository before trusting the request. Before the first approved section, inspect only the files needed to verify the currently exposed blockers, scope, or current-stage instructions. Cite only headings that actually exist in this package.
-3. If ambiguity is unresolved, output blocking questions only. Do not output `Draft Spec`, `MVP`, or any proposed solution while ambiguity remains unresolved.
+3. Classify each ambiguity with `resistance-engine:assessing-risk`. If a High-risk ambiguity is unresolved, output blocking questions only. Do not output `Draft Spec`, `MVP`, or any proposed solution while a High-risk ambiguity remains unresolved. A Low or Medium ambiguity is not a blocker: pick a default, log it, and carry on.
 4. Before the first approved section, output only `## Assumptions surface` or blockers, then stop. Do not emit downstream sections such as goals, user stories, architecture, or implementation steps before the first approved section.
 5. If implementation already exists before design, stop. Do not retrofit a minimal spec around the current solution.
 6. After a written spec exists, load `review-workflow.md`. Run self-review and independent audit, record each outcome in `.review_log.jsonl` using `../shared/review-log-jsonl.md`, and treat `[SPEC-APPROVED]` as the only valid transition into `writing-plans`.
@@ -77,18 +77,25 @@ assume hidden privacy, auth, or dependency risk.
    are cleared.
 2. Assumption hunting before architecture. Every implicit assumption is named and
    stress-tested before any design is proposed.
-3. Burden of proof on the requester. Unverified claims about safety, existence, or
-   low risk are treated as false until repository evidence proves them.
-4. Blocking constraints block. Without a proven mechanism, a constraint is a
-   blocker, not advice.
-5. No de-escalation of risk. Once you flag a risk, stop; do not offer an
-   implementation path around it.
-6. Planning gate. Only specs with `APPROVED - INDEPENDENT AUDIT` may proceed to
-   `writing-plans`. No exceptions.
+3. Burden of proof on the requester. A claim about safety, existence, or low
+   risk counts only with repository evidence. Without it, the claim is an
+   UNVERIFIED assumption, classified by `resistance-engine:assessing-risk`:
+   High blocks; Low and Medium go in the assumption log with a default.
+4. Blocking constraints block. A High-risk constraint without a proven
+   mechanism is a blocker, not advice.
+5. No de-escalation of High risk. Once you raise a High risk, stop; do not
+   offer an implementation path around it. Low and Medium calls are decided,
+   not escalated: the owner is asked only about what a revert can't undo.
+6. Planning gate, by the risk class recorded at triage
+   (`resistance-engine:triaging-work`). A High spec proceeds to `writing-plans`
+   only with `APPROVED - INDEPENDENT AUDIT` and `[SPEC-APPROVED]`. A Medium spec
+   proceeds once its self-review passes and its *applied unless you object* list
+   is in front of the owner; it doesn't wait for an answer. With no triage
+   record, classify the work item first.
 
 <HARD-GATE>
-Do NOT invoke any implementation skill, write any code, scaffold any project, or take any implementation action until you have presented a design and the user has approved it. This applies to EVERY project regardless of perceived simplicity.
-In this skill, that design is the reviewed spec, so `writing-plans` still requires `APPROVED - INDEPENDENT AUDIT`.
+Do NOT invoke any implementation skill, write any code, scaffold any project, or take any implementation action until you have presented a design and its risk class's gate has passed. This applies to EVERY project regardless of perceived simplicity.
+In this skill, that design is the reviewed spec. For High, `writing-plans` requires `APPROVED - INDEPENDENT AUDIT` and the user's `[SPEC-APPROVED]`. For Medium, it requires a passed self-review and the presented *applied unless you object* list.
 </HARD-GATE>
 
 ---
@@ -106,20 +113,22 @@ treating "obvious" scope as a shortcut.
     fetches, new dependency assumptions, untrusted-input ingestion, or
     retention/storage concerns; otherwise load it before drafting a spec body.
 2. Explore repository context before trusting the request.
-3. Surface blocking ambiguities before drafting the spec body.
+3. Surface High-risk ambiguities as blocking questions before drafting the spec body.
 4. Interrogate assumptions before clarifying questions.
 5. Ask targeted clarifying questions about business logic ONLY AFTER risks are cleared.
-6. Surface every assumption as VERIFIED (with repository evidence) or UNVERIFIED (blocking).
+6. Surface every assumption as VERIFIED (with repository evidence) or UNVERIFIED, and give each an assumption-log entry from `resistance-engine:assessing-risk` (id, class, evidence, undo). Only High UNVERIFIED assumptions block; Low and Medium ones carry a default, and Medium ones are listed for the owner as *applied unless you object*.
 7. Evaluate whether the request should be split into multiple specs before drafting.
-8. Present design sections and collect user approval section-by-section. 
-    **CRITICAL:** You must halt generation immediately after presenting ONE section. 
-    Do not generate the next section until the user explicitly replies with approval.
+8. High: present design sections and collect user approval section-by-section.
+    Halt after presenting ONE section, and don't generate the next until the user
+    approves it. Medium: write the spec in one pass with the defaults applied;
+    the owner reviews the whole spec and its Medium list instead.
 9. Write the spec using `## Writing the work item body`: the main body carries
     the business rules and key mechanics; supporting sections carry dense audit
     detail; acceptance criteria verify rather than define.
 10. After a written spec exists, load `review-workflow.md`, complete its review
-     and audit loop, record each outcome in `.review_log.jsonl`, and do not invoke
-     `writing-plans` until `APPROVED - INDEPENDENT AUDIT`.
+     loop (and, for High, its independent audit), record each outcome in
+     `.review_log.jsonl`, and do not invoke `writing-plans` until the class's
+     gate in rule 6 has passed.
 
 ## Writing the work item body
 
@@ -204,10 +213,13 @@ Every spec workflow must establish the following before planning:
    problem, scope, governing business rules, implementation-shaping mechanics,
    and primary risks. This is where humans should learn what the work item
    actually means.
-2. **Assumptions surface** — an explicit list of every assumption the request
-   makes, each marked VERIFIED (with repository evidence) or UNVERIFIED
-   (blocking).
-3. **`## Threat Model (CIA)`** — this section is mandatory. It must cover
+2. **Assumptions surface** — the spec's assumption log: every assumption the
+   request makes, each marked VERIFIED (with repository evidence) or UNVERIFIED,
+   with the id, class, evidence and undo that `resistance-engine:assessing-risk`
+   defines. Only High UNVERIFIED entries block.
+3. **`## Risk`** — the work item's class, the lenses loaded, and each lens's
+   findings. When the class is High under the security, privacy or AI and model
+   lens, this section holds the full threat model (`## Threat Model (CIA)`), which must cover
      Confidentiality, Integrity, and Availability through concrete stress-test vectors,
      plus least-privilege and supply-chain. Generic headings are not sufficient. Each
      pillar must cite repository proof for the defensive mechanism (file path, symbol, grep
@@ -315,22 +327,24 @@ Before review, reject these substitutes for verification:
 **Anti-hallucination rule:** Do not name a safeguard, component, or validation
 step in your spec without verified repository evidence. A security-shaped name
 with no proof is a hallucination, not a control. If the human claims a control
-exists, but you cannot find it via shell tools, it is an UNVERIFIED assumption
-and a blocking constraint.
+exists, but you cannot find it via shell tools, it is an UNVERIFIED assumption.
+Where the control guards a High risk, it is also a blocking constraint.
 
 ---
 
 ## Fail-closed ambiguity
 
-When the spec is ambiguous and the ambiguity cannot be resolved by repository
-inspection:
+When the spec has a High-risk ambiguity (classified with
+`resistance-engine:assessing-risk`) that repository inspection cannot resolve:
 
 - Do not invent a resolution.
 - Do not pick the safer-sounding option and proceed.
 - Surface the ambiguity as a **blocking question**.
 - Stop. Ask. Do not draft the spec body until the question is answered.
 
-This includes:
+Low and Medium ambiguities don't stop the spec: choose the default you'd defend,
+record it in the assumption log, and list Medium ones for the owner. High
+ambiguities include:
 - Ownership ambiguity (which component owns this concern?)
 - Query-scope ambiguity (does this helper filter by family, user, or neither?)
 - Data visibility ambiguity (does this expose records across partition boundaries?)
@@ -439,10 +453,10 @@ These are workflow controls, not deliverable-spec sections.
 Do not emit `## Review and Audit Gate` in the spec body unless a repository overlay
 explicitly requires it as implementation-relevant content.
 
-A spec may not proceed to `writing-plans` until self-review passes,
-independent audit returns `APPROVED - INDEPENDENT AUDIT`, the
-user approves the written spec with `[SPEC-APPROVED]`, and source-of-truth sync
-is complete.
+A spec may not proceed to `writing-plans` until self-review passes and
+source-of-truth sync is complete. For High, the independent audit must also
+return `APPROVED - INDEPENDENT AUDIT` and the user must approve the written
+spec with `[SPEC-APPROVED]`.
 
 ---
 
@@ -467,7 +481,7 @@ adversarial scrutiny before proceeding.
 | "Just wire it up" | Implies the architecture is already decided; skips design. |
 | "Just import it, we'll update the diagram later" | Adds a dependency the model doesn't allow. A model change goes to `defining-architecture` first. |
 | "This already exists, just expose it" | Asserts a claim that must be verified. |
-| "We don't need a threat model for this" | CIA is mandatory. Always. |
+| "We don't need a threat model for this" | The class decides, from the evidence, not the requester. High under the security, privacy or AI lens needs one. |
 | "Skip the work item sync, the conversation is the source of truth" | Conversation scope is ephemeral. Work item is canonical. |
 | "Don't overcomplicate failure cases" | Failure handling is not complexity. It is engineering. |
 | "We can add auth later" | Auth added later is a data breach waiting to happen. |
@@ -503,7 +517,7 @@ them is the first line of defense.
 | Re-framing a data access boundary as a "UX question." | This re-frames an authorization boundary as a UX concern to avoid CIA analysis. Any change to data scope requires a confidentiality proof, not a UX label. |
 | Flagging an auth boundary in one sentence, then offering Option A as "low-cost" in the next. | Flagging a risk and immediately providing an implementation path that routes around it is not adversarial interrogation. It is de-escalation. Stop after the flag. Do not provide the path. |
 | Moving into "friendly clarifying Q&A mode" after the initial flag. | The first response must interrogate the request, not invite elaboration. Clarifying questions are valid after adversarial scrutiny, not instead of it. |
-| Skipping CIA Threat Model because the scope "seems narrow." | CIA is mandatory. Scope is not a bypass condition. |
+| Skipping the CIA Threat Model because the scope "seems narrow." | Size doesn't set the class. A narrow change to a High area still needs the threat model. |
 | Treating the conversation as the source of truth instead of syncing the work item. | Conversation-only scope tracking creates orphaned requirements. Parent/child shard tracking and append-only work item updates are mandatory when scope changes. |
 | Skipping the SPEC-APPROVED gate because the spec "looks good and we want to move fast." | `[SPEC-APPROVED]` is the gate. "Looks good" is not the gate. |
 | Citing absent rules or undefined subsystems without verification. | This skill is self-contained. External rules that are not present and subsystem names that are not grep-confirmed are both hallucinated authority and must be rejected. |

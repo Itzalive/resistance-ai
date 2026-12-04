@@ -50,6 +50,13 @@ Give the reviewer the whole output as `{ARCH_CHECK_OUTPUT}`.
 - **A stale entry** is not an issue. Note it for `finishing-a-development-branch`, which
   removes it.
 
+**1c. Note the triaged risk class:**
+
+Take the class the work was triaged or specified with (the spec's `## Risk`, the plan's
+**Risk** line, or the PR description), or "not classified". The reviewer reclassifies from
+the diff with `resistance-engine:assessing-risk`; a diff above its triaged class goes back to
+the owner before merge, whatever its size or label.
+
 **2. Dispatch code-reviewer subagent:**
 
 Use Task tool with resistance-engine:code-reviewer type, fill template at `code-reviewer.md`
@@ -61,8 +68,11 @@ Use Task tool with resistance-engine:code-reviewer type, fill template at `code-
 - `{HEAD_SHA}` - Ending commit
 - `{DESCRIPTION}` - Brief summary
 - `{ARCH_CHECK_OUTPUT}` - The architecture check's output from step 1b, "no architecture model", or "not run for this review"
+- `{TRIAGED_RISK}` - The class from step 1c, with the lenses already loaded, or "not classified"
 
 **3. Act on feedback:**
+- A risk escalation (the diff is above its triaged class) stops the merge until the owner
+  has seen it; the higher class's steps (spec, threat model, survivability) run first
 - Fix Critical issues immediately
 - Fix Important issues before proceeding
 - Note Minor issues for later

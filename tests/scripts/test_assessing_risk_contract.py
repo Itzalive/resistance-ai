@@ -1,0 +1,164 @@
+"""Contract tests for the assessing-risk skill and the stages that load it (#51)."""
+
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+SKILL_DIR = Path("skills/assessing-risk")
+SKILL = SKILL_DIR / "SKILL.md"
+CHECKER = Path("skills/writing-skills/scripts/check-skill.py")
+
+LENSES = [
+    "security",
+    "privacy",
+    "ai-and-model",
+    "data-integrity",
+    "external-contracts",
+    "availability-and-cost",
+    "supply-chain",
+    "deployment-and-operations",
+    "correctness",
+    "test-integrity",
+    "agent-actions",
+]
+
+
+def _text(path: str | Path) -> str:
+    return Path(path).read_text(encoding="utf-8")
+
+
+def test_checker_passes_strict() -> None:
+    result = subprocess.run(
+        [sys.executable, str(CHECKER), "--strict", str(SKILL_DIR)],
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_skill_is_model_only_and_stays_loadable() -> None:
+    front = _text(SKILL).split("---")[1]
+    assert "user-invocable: false" in front
+    assert "disable-model-invocation" not in front
+
+
+def test_every_lens_is_linked_once_from_the_lens_table() -> None:
+    text = _text(SKILL)
+    for lens in LENSES:
+        assert (SKILL_DIR / "lenses" / f"{lens}.md").exists(), lens
+        assert text.count(f"(lenses/{lens}.md)") == 1, lens
+    on_disk = {p.stem for p in (SKILL_DIR / "lenses").glob("*.md")}
+    assert on_disk == set(LENSES)
+
+
+def test_each_lens_says_when_it_is_high() -> None:
+    for lens in LENSES:
+        assert "## High when" in _text(SKILL_DIR / "lenses" / f"{lens}.md"), lens
+
+
+def test_classes_and_their_actions() -> None:
+    text = _text(SKILL)
+    assert "| **Low** |" in text and "Decide. Log it" in text
+    assert "| **Medium** |" in text and "*applied unless you object*" in text
+    assert "| **High** |" in text and "Stop and ask the owner" in text
+    assert "no merge, deploy, migration run, message sent or data deleted" in text
+
+
+def test_assumption_log_and_register_fields() -> None:
+    text = _text(SKILL)
+    for field in ("`id`", "Assumption", "Class", "Evidence", "Undo", "Risk", "Lens", "Impact × likelihood", "Mitigation"):
+        assert re.search(rf"^\| {re.escape(field)} \|", text, re.M), field
+
+
+def test_scoring_floors_and_highest_wins() -> None:
+    text = _text(SKILL)
+    assert "**Score = impact × likelihood.** 1–2 is **Low**, 3–4 is **Medium**, 6–9 is **High**, with two adjustments:" in text
+    assert "**Floors.**" in text
+    assert "An impact-2 risk is at most **Medium**" in text
+    assert "An impact-3 risk is **High** whatever its likelihood." in text
+    assert "When you are unsure between two impacts or two likelihoods, use the higher one." in text
+    assert "is recorded as **Closed** with that test, and doesn't set the class" in text
+    assert "anything that could lose or corrupt data, whether the data is stored already or should have been" in text
+    assert "**The class of the whole change is the highest class of any risk in it.**" in text
+    assert "### Commonly missed by AI" in text
+    assert "(why.md)" in text
+
+
+def test_wording_changes_are_not_contract_breaks() -> None:
+    lens = _text(SKILL_DIR / "lenses" / "external-contracts.md")
+    assert "That a client outside the repo might exist is not by itself a reason to score it High" in lens
+    assert "a breaking change to an external contract" in _text(SKILL)
+
+
+def test_plan_stage_assessment_is_wired() -> None:
+    assert (SKILL_DIR / "assessor-prompt.md").exists()
+    assert "(assessor-prompt.md)" in _text(SKILL)
+    plans = _text("skills/writing-plans/SKILL.md")
+    assert "Assess the written plan's risk before any review" in plans
+    assert "## Risk register" in _text("skills/writing-plans/plan-document-reviewer-prompt.md")
+    assert "This runs on every change, with or without a plan." in _text("skills/requesting-code-review/code-reviewer.md")
+
+
+def test_specifying_work_items_blocks_only_on_high() -> None:
+    text = _text("skills/specifying-work-items/SKILL.md")
+    assert "resistance-engine:assessing-risk" in text
+    assert "Only High UNVERIFIED assumptions block" in text
+    assert "UNVERIFIED (blocking)" not in text
+    assert "CIA is mandatory. Always." not in text
+    standards = _text("skills/specifying-work-items/SPEC_STANDARDS.md")
+    assert "Every list/retrieval operation must paginate" not in standards
+    assert "resistance-engine:assessing-risk" in standards
+
+
+def test_writing_plans_records_risk() -> None:
+    text = _text("skills/writing-plans/SKILL.md")
+    assert "**Risk:** [Low | Medium | High]" in text
+    assert "resistance-engine:assessing-risk" in text
+
+
+def test_code_review_reclassifies_from_the_diff() -> None:
+    request = _text("skills/requesting-code-review/SKILL.md")
+    reviewer = _text("skills/requesting-code-review/code-reviewer.md")
+    assert "`{TRIAGED_RISK}`" in request
+    assert "{TRIAGED_RISK}" in reviewer
+    assert "resistance-engine:assessing-risk" in reviewer
+    assert "Risk escalation: triaged <class>, diff is <class>" in reviewer
+
+
+TRIAGE = Path("skills/triaging-work/SKILL.md")
+
+
+def test_triaging_work_checker_passes_and_is_model_only() -> None:
+    result = subprocess.run(
+        [sys.executable, str(CHECKER), "--strict", str(TRIAGE.parent)],
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    front = _text(TRIAGE).split("---")[1]
+    assert "user-invocable: false" in front
+    assert "disable-model-invocation" not in front
+
+
+def test_triage_loads_assessing_risk_and_records_the_tier() -> None:
+    text = _text(TRIAGE)
+    assert "resistance-engine:assessing-risk" in text
+    assert "`Triage: Small. Risk: Medium. Lenses: external-contracts. Starts at: writing-plans.`" in text
+    assert "the class wins" in text
+
+
+def test_gates_table_rows() -> None:
+    text = _text(TRIAGE)
+    for row in ("| Spec |", "| Owner |", "| Spec review |", "| Plan |", "| Tests first |", "| Code review |", "| Survivability |"):
+        assert row in text, row
+    assert "Code review runs on every change, whatever its tier" in text
+
+
+def test_stages_honour_the_recorded_class() -> None:
+    spec = _text("skills/specifying-work-items/SKILL.md")
+    assert "by the risk class recorded at triage" in spec
+    assert "A Medium spec skips this section." in _text("skills/specifying-work-items/review-workflow.md")
+    assert "Not when triage recorded the work as Low risk" in _text("skills/survivability/SKILL.md")
+    for f in ("skills/subagent-driven-development/SKILL.md", "skills/executing-plans/SKILL.md"):
+        assert "unless triage recorded the work as Low risk" in _text(f), f

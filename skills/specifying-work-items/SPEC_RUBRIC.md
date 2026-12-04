@@ -25,9 +25,12 @@ Every spec must pass every item below before planning.
 - [ ] Does it surface assumptions and the blast radius of failure?
 - [ ] Does it surface blocking constraints where proof is missing, in the most
       relevant section instead of defaulting to a standalone heading?
-- [ ] Does it fail closed on ambiguity instead of inventing missing architecture?
+- [ ] Does it fail closed on High-risk ambiguity instead of inventing missing architecture,
+      and decide Low and Medium ambiguity with a logged default instead of blocking?
+- [ ] Does every assumption carry a class, evidence and undo, with Medium ones listed for
+      the owner?
 
-## 3. CIA stress-test mandate
+## 3. CIA stress-test mandate (High under the security, privacy or AI and model lens)
 
 - [ ] Confidentiality covers unauthorized access and data leakage.
 - [ ] Integrity covers state corruption and input exploitation.

@@ -45,9 +45,10 @@ def test_specifying_work_items_quick_reference_forbids_draft_specs_under_ambigui
     quick_reference = _section_text(skill_text, "Quick Reference")
 
     assert (
-        "Do not output `Draft Spec`, `MVP`, or any proposed solution while ambiguity remains unresolved."
+        "Do not output `Draft Spec`, `MVP`, or any proposed solution while a High-risk ambiguity remains unresolved."
         in quick_reference
     )
+    assert "A Low or Medium ambiguity is not a blocker" in quick_reference
 
 
 def test_specifying_work_items_quick_reference_limits_first_pass_inspection_scope() -> None:
@@ -80,7 +81,7 @@ def test_specifying_work_items_hard_gate_includes_vendor_no_implementation_line(
     skill_text = Path("skills/specifying-work-items/SKILL.md").read_text(encoding="utf-8")
 
     assert (
-        "Do NOT invoke any implementation skill, write any code, scaffold any project, or take any implementation action until you have presented a design and the user has approved it."
+        "Do NOT invoke any implementation skill, write any code, scaffold any project, or take any implementation action until you have presented a design and its risk class's gate has passed."
         in skill_text
     )
 

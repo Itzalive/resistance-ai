@@ -53,7 +53,9 @@ Do not use this skill when:
 5. Run the caller and test sweep and fill in its table.
 6. Write tasks in dependency order, each with its tier, the callers that move with it, its "Reviewer looks at" items and, where it adds no tests, what pins it.
 7. Use RED → GREEN → REFACTOR for every task; for docs-only or config-only work, use exact verification checks instead of invented tests.
-8. Place checkpoints, add the trust-boundary table when it applies, then run self-review and the alignment check before offering execution handoff.
+8. Place checkpoints and add the trust-boundary table when it applies.
+9. Assess the written plan's risk before any review: load `resistance-engine:assessing-risk` and dispatch its fresh-context assessor (`assessor-prompt.md` in that skill) on the plan. Put its register under `## Risk register`, set **Risk**, and apply its Medium and Low mitigations. If the class is higher than triage recorded, stop for the owner on the High risks before review.
+10. Run self-review and the alignment check before offering execution handoff.
 
 ---
 
@@ -256,6 +258,8 @@ Each task ends in a commit with the full affected suite passing. For that:
 
 **Trust boundary:** [changed — see Trust-boundary table | unchanged]
 
+**Risk:** [Low | Medium | High] — lenses: [names, or "none"]; assumptions: [log ids, and where the log lives]
+
 ### Risk & Confidence Assessment
 
 **Confidence:** [N]% — [one-line rationale]
@@ -266,7 +270,7 @@ partition-key changes must land atomically"]
 **Environmental Risk:** [Low | Medium | High] — [driving variable, e.g. "AWS
 STS token exchange untested in this tenant"]
 
-**Main failure modes:** [briefly name the execution-breaking failures]
+**Main failure modes:** [briefly name the execution-breaking failures, each as a risk-register id]
 
 **Unknown variables** (only when confidence < 95%):
 - [explicit list of what is unverified or ambiguous]
@@ -281,8 +285,18 @@ Rules:
 - If both risk ratings are Low, justify why the work is mechanically
   straightforward (for example, a single-file local edit with no branching or
   external calls), not merely "simple".
-- A plan with unresolved unknowns is a guess. Ask targeted questions or state the
-  assumption explicitly before proceeding.
+- Complexity and environmental risk are likelihood drivers in
+  `resistance-engine:assessing-risk`: a Medium or High rating raises the
+  likelihood of the register entries it affects, and confidence below 90%
+  does the same. Each main failure mode is a register entry.
+- A plan with unresolved unknowns is a guess. Classify each unknown with
+  `resistance-engine:assessing-risk`: ask the owner about a High one before
+  proceeding; decide a Low or Medium one, add it to the assumption log, and cite
+  its id in the task that relies on it.
+- Take **Risk** from the spec when there is one. With no spec, classify the
+  change with `resistance-engine:assessing-risk` and record the class and lenses
+  here. A plan whose class turns out higher than its triage goes back to the
+  owner before execution.
 
 After the header come, in order: the **Caller and test sweep** table, the
 **Planned dependencies** list (where the repository has an architecture model), the
@@ -429,7 +443,9 @@ model prompt, a query, a shell or subprocess command, a template or HTML output,
 deserialiser, a file path, a regex or `eval`, and any parser whose output drives a
 decision. Untrusted means anything an end user, an external system or a model
 produced. Routine parsing of trusted input (the repo's own config, fixtures) does not
-trigger the table.
+trigger the table. A finding from the security or AI and model lens of
+`resistance-engine:assessing-risk` that untrusted input reaches such a place makes
+the table required, whatever the plan's size.
 
 List every producer into each of those places and every reader of what comes out,
 what text each one receives, and the task and test that prove the trust rule holds
@@ -485,7 +501,10 @@ digraph writing-plans {
     "Size by rule" -> "Caller and test sweep" [label="passes"];
     "Caller and test sweep" -> "Write tasks and checkpoints";
     "Write tasks and checkpoints" -> "Pre-plan verification";
-    "Pre-plan verification" -> "Self-Review";
+    "Pre-plan verification" -> "Plan risk assessment";
+    "Plan risk assessment" -> "Self-Review" [label="no new High"];
+    "Plan risk assessment" -> "Owner decides" [label="new High"];
+    "Owner decides" -> "Self-Review";
     "Self-Review" -> "Alignment check" [label="approved"];
     "Alignment check" -> "Execution Handoff" [label="approved"];
     "Alignment check" -> "Fix plan" [label="rejected"];
@@ -759,7 +778,7 @@ is a **red flag** that you are rationalising toward a shortcut.
 | "I'll add error handling later" | Fail-closed planning violated | Every external-dependency step must have a failure branch now |
 | "I remember the method signature from earlier in the session" | Pre-plan verification skipped | Shell-verify the signature before committing it to the plan |
 | "The spec covers it implicitly" | Invisible runbook step | Every manual step must be made explicit in the runbook |
-| "I'll just guess the unknown variable and note it" | Unknown variable unresolved | Name it in the Risk Assessment and ask targeted questions before planning |
+| "I'll just guess the unknown variable and note it" | Unknown variable unclassified | Classify it with `assessing-risk`: ask about a High one before planning; log a Low or Medium one with its id |
 | "This temporary test is still useful, so I'll keep it" | REFACTOR stage bypassed | Delete or replace implementation-shape tests before completion unless they protect a deliberate contract |
 
 **Red flags in your own output:**
