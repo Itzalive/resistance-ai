@@ -7,7 +7,7 @@ description: Writes and edits agent skills (SKILL.md, its frontmatter and its re
 
 A skill is a set of instructions another Claude instance loads when its task calls for it. Writing one is test-driven development applied to instructions: run the task without the skill, see what goes wrong, write the smallest text that fixes it, and run it again. This is the cycle in `resistance-engine:test-driven-development`, applied to skill text.
 
-The reason for testing first: a skill written from imagination teaches what you expect to go wrong, not what does. Rules nobody needed still cost tokens on every load, and they make the rules that matter harder to find.
+The reason for testing first: a skill written from imagination teaches what you expect to go wrong, not what does. Rules nobody needed still cost tokens on every load, and they make the rules that matter harder to find. If someone questions the baseline run, load [why/test-first.md](why/test-first.md).
 
 Skills live in:
 - a plugin: `skills/<name>/SKILL.md`, loaded as `<plugin>:<name>` (here, `resistance-engine:<name>`);
@@ -77,6 +77,8 @@ Lowercase letters, numbers and hyphens; at most 64 characters; not `anthropic` o
 - `when_to_use` adds trigger phrases or example requests. It is appended to `description` in the listing.
 - The listing is in context on every turn, and `description` plus `when_to_use` is cut at 1,536 characters. Keep both short. Other tools cap `description` at 1,024 characters.
 
+For the sources, and why the older "only when, never what" rule changed, load [why/descriptions.md](why/descriptions.md).
+
 ### Invocation and execution fields
 
 | Field | What it does | Set it when |
@@ -104,6 +106,8 @@ Claude is already capable. Add only what it doesn't know: this project's process
 
 **Don't write rationalisation tables, red-flag lists, "no exceptions" lists or "the letter is the spirit" lines.** They were written to stop weaker models arguing their way out of a rule. They load on every use, they list excuses the model may not have had, and they make a rule read as absolute where it shouldn't be. If a run shows an agent arguing past a rule, fix it as the next section says.
 
+Before wording a rule more firmly than this, or to explain why these devices were removed, load [why/wording.md](why/wording.md).
+
 **Match the freedom to the risk.** Where many approaches work, describe the goal. Where one wrong step breaks something (a migration, a release), give the exact command or a script, and say "Run", not "See".
 
 **Keep the terms consistent.** One word for each concept, forward slashes in paths, nothing that goes stale on a date.
@@ -121,6 +125,8 @@ Ask the agent that failed: "You had the skill and did X. What in it would have l
 3. **The rule was worded for one moment but governs the whole task.** "Run the tests after every edit", not "Run the tests".
 4. **The rule must hold every time and needs no judgment**, such as a log entry, a file's shape, or a check before a PR opens. Move it to a script the skill runs, or to a hook. A hook runs whether or not Claude follows the skill.
 5. **It saw, understood and still skipped the rule under a pressure you can name.** Only now, word that one rule more firmly, and re-run every scenario to check it isn't over-applied.
+
+When deciding between text, a script and a hook, load [why/enforcement.md](why/enforcement.md).
 
 ## Size and progressive disclosure
 
@@ -141,6 +147,8 @@ Saving tokens:
 - Cut what is obvious from the command or the code.
 
 Check the size with `wc -l SKILL.md`; the contract tests check it too.
+
+When a placement decision depends on what is in context and when (the listing, compaction, subagents), load [why/loading.md](why/loading.md). When someone argues a longer, more complete skill is safer, load [why/size.md](why/size.md).
 
 ## Composing skills
 
@@ -178,6 +186,6 @@ Release
 
 ## Further reading
 
-- [background.md](background.md): the evidence behind these rules (how skills load and survive compaction, context and instruction-density research, Anthropic's guidance). Load it when a case isn't covered here, when a rule seems wrong for the skill in front of you, or when you need to explain a rule.
+- `why/`: the evidence behind these rules, one file per topic, each linked above from the section it explains. Load the one for a rule when a case isn't covered here, when the rule seems wrong for the skill in front of you, or when you need to explain it.
 - [testing-skills-with-subagents.md](testing-skills-with-subagents.md): load before running RED or GREEN scenarios, or when building a `claude plugin eval` suite.
 - [examples/CLAUDE_MD_TESTING.md](examples/CLAUDE_MD_TESTING.md): load when you are comparing several versions of the same instructions, for a worked campaign.
