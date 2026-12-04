@@ -123,7 +123,7 @@ Before wording a rule more firmly than this, or to explain why these devices wer
 
 **One example beats several.** Make it real, complete and in the most relevant language. Don't write the same example in five languages or a fill-in-the-blanks template.
 
-**Use a flowchart only for a decision that isn't obvious** or a loop where an agent might stop early; use a numbered list for steps and a table for reference. Diagrams follow [graphviz-conventions.dot](graphviz-conventions.dot); to show one to a person, run `render-graphs.js <skill-dir>` (add `--combine` for one SVG).
+**Use a flowchart only for a decision that isn't obvious** or a loop where an agent might stop early; use a numbered list for steps and a table for reference. Diagrams follow [graphviz-conventions.dot](graphviz-conventions.dot); to show one to a person, run `node "${CLAUDE_SKILL_DIR}/scripts/render-graphs.mjs" <skill-dir>` (`--combine` for one SVG).
 
 ## When an agent doesn't follow a rule
 
