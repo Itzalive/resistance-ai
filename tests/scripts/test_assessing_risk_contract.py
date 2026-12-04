@@ -75,6 +75,7 @@ def test_scoring_floors_and_highest_wins() -> None:
     text = _text(SKILL)
     assert "**Score = impact × likelihood.** 1–2 is **Low**, 3–4 is **Medium**, 6–9 is **High**." in text
     assert "**Floors.**" in text
+    assert "An impact-2 risk is at most **Medium**" in text
     assert "**The class of the whole change is the highest class of any risk in it.**" in text
     assert "### Commonly missed by AI" in text
     assert "(why.md)" in text

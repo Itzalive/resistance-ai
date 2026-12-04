@@ -28,9 +28,9 @@ List each thing that could go wrong as its own risk, then score it.
 | 2 | Possible | The default. Use it whenever you can't cite such evidence |
 | 3 | Likely | The code, the plan or the diff already does it, or it happens on a common input |
 
-Models are overconfident in their own estimates, so "Unlikely" needs evidence you can point to, not a feeling. Complexity raises likelihood: many moving parts, code you haven't run, an environment you can't test in, or your own confidence below about 90%.
+Likelihood is the chance the harm happens, not the chance the change ships: an intended change to what users see, whose default might be wrong, is Possible. Models are overconfident in their own estimates, so "Unlikely" needs evidence you can point to, not a feeling. Complexity raises likelihood: many moving parts, code you haven't run, an environment you can't test in, or your own confidence below about 90%.
 
-**Score = impact × likelihood.** 1–2 is **Low**, 3–4 is **Medium**, 6–9 is **High**.
+**Score = impact × likelihood.** 1–2 is **Low**, 3–4 is **Medium**, 6–9 is **High**. An impact-2 risk is at most **Medium**, whatever its likelihood: users notice it, and a revert undoes it.
 
 **Floors.** These are High whatever the score, because a revert doesn't undo them or the repo has said so:
 - the change touches an area the repo's `RISK.md` names;
