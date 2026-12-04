@@ -30,7 +30,11 @@ List each thing that could go wrong as its own risk, then score it.
 
 Likelihood is the chance the harm happens, not the chance the change ships: an intended change to what users see, whose default might be wrong, is Possible. Models are overconfident in their own estimates, so "Unlikely" needs evidence you can point to, not a feeling. Complexity raises likelihood: many moving parts, code you haven't run, an environment you can't test in, or your own confidence below about 90%.
 
-**Score = impact × likelihood.** 1–2 is **Low**, 3–4 is **Medium**, 6–9 is **High**. An impact-2 risk is at most **Medium**, whatever its likelihood: users notice it, and a revert undoes it.
+**Score = impact × likelihood.** 1–2 is **Low**, 3–4 is **Medium**, 6–9 is **High**, with two adjustments:
+- An impact-3 risk is **High** whatever its likelihood. Likelihood estimates run optimistic, and wrongly calling harm Medium lets it happen unasked, while wrongly calling it High costs one question.
+- An impact-2 risk is at most **Medium**: users notice it, and a revert undoes it.
+
+When you are unsure between two impacts or two likelihoods, use the higher one.
 
 **Floors.** These are High whatever the score, because a revert doesn't undo them or the repo has said so:
 - the change touches an area the repo's `RISK.md` names;
