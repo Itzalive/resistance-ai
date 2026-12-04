@@ -23,6 +23,8 @@ Contents
 | Pattern (a way of thinking) | reducing complexity | Cases where it applies and cases where it doesn't | The agent recognises both |
 | Reference (facts to look up) | an API, a command | Tasks that need the facts | The agent finds the right entry and uses it correctly |
 
+Test triggering as well as behaviour. A trigger scenario gives a task that should load the skill without naming it, and one that shouldn't; a pass is the skill loaded in the first and not the second. In `claude plugin eval`, a `tool_used: Skill` grader checks this. Tune the description against these scenarios, not by feel.
+
 Discipline skills need a check in both directions. A rule written too firmly passes the scenario it was written for and then fires where it shouldn't, so include at least one scenario where the rule does not apply (a docs-only change for a test-first rule).
 
 ## RED: the baseline run

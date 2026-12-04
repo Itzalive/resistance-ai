@@ -11,7 +11,7 @@ A skill is instructions another Claude instance loads when its task calls for it
 The reason for testing first: a skill written from imagination teaches what you expect to go wrong, not what does. Rules nobody needed still cost tokens on every load, and they make the rules that matter harder to find. If someone questions the baseline run, load [why/test-first.md](why/test-first.md).
 
 Skills live in:
-- a plugin: `skills/<name>/SKILL.md`, loaded as `<plugin>:<name>` (here, `resistance-engine:<name>`);
+- a plugin: `skills/<name>/SKILL.md`, loaded as `<plugin>:<name>`;
 - a project: `.claude/skills/<name>/SKILL.md`;
 - personal: `~/.claude/skills/` (Claude Code), `~/.pi/agent/skills/` or `~/.agents/skills/` (pi), `~/.agents/skills/` (Codex).
 
@@ -88,14 +88,14 @@ For the sources, and why the older "only when, never what" rule changed, load [w
 | `disable-model-invocation: true` | Only the person can run it, with `/name`. Its description leaves the listing, Claude can't load it, and it isn't preloaded into subagents. | The skill has effects the person must choose to start, such as a release or a deploy. Leave it unset on any skill another skill loads, or the load fails. |
 | `context: fork` | Runs the skill in a forked subagent. The skill's text is the subagent's task; it doesn't see the conversation. Set `background: false` to wait for the result in the same turn. | The work is self-contained and its working would crowd the main context, such as an independent audit. |
 | `agent` | The subagent type for `context: fork`. | A subagent definition fits the work (its tools, its model). |
-| `paths` | Globs. Claude loads the skill automatically only while working with matching files. | The skill applies to one area of the repo, such as a risk lens for `migrations/**`. |
+| `paths` | Globs, as a YAML list or a comma-separated string. Claude loads the skill automatically only while working with matching files. | The skill applies to one area of the repo, such as a risk lens for `migrations/**`. |
 | `allowed-tools` | Tools Claude may use without asking, for the turn that loads the skill. | The skill runs its own scripts: `Bash("${CLAUDE_SKILL_DIR}/scripts/check.py" *)`. Grant only those. |
 | `hooks` | Hooks that run while the skill is active, keyed by event (`PreToolUse` and so on). | A check must run every time while the skill is in use. Checks that must always run go in the plugin's `hooks/hooks.json`. |
 | `model` | The model for the turn when the skill runs with `/name`, or for its forked subagent. | The skill needs a stronger or a cheaper model than the session's. |
-| `effort` | The effort level for the rest of the turn (`low` to `max`). | The skill is deep reasoning (raise it) or mechanical (lower it). |
+| `effort` | The effort level for the rest of the turn (`low` to `max`). | The skill is deep reasoning (raise it) or mechanical (lower it). A skill another skill loads leaves both unset, as they'd change its caller's turn; set them where a subagent is dispatched. |
 | `argument-hint`, `arguments` | Autocomplete hint and named `$arguments` for `/name args`. | The person passes arguments. |
 
-Claude Code ignores a field it doesn't recognise without an error, so a misspelled field fails silently: check spelling against the reference. Other tools are stricter: a claude.ai upload or the Skills API accepts only `name`, `description`, `license`, `compatibility`, `metadata` and `allowed-tools`, and fails on anything else. pi and Codex read `name` and `description`.
+Claude Code silently ignores a field it doesn't recognise; `scripts/check-skill.py` catches misspellings. A claude.ai upload or the Skills API accepts only `name`, `description`, `license`, `compatibility`, `metadata` and `allowed-tools`, and fails on others. pi and Codex read `name` and `description`.
 
 ## Writing the body
 
