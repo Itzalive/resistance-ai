@@ -138,7 +138,7 @@ At each point after triage, compare the new class with the recorded one. If it i
 
 **Subagents.** Assess inline by default: a subagent starts cold and re-reads the code. Use a subagent where independence or depth pays for that:
 - the plan-stage assessor is always a fresh-context subagent, because the author of a plan is the worst-placed to see what it skips;
-- for High work with three or more lenses loaded, run each lens as its own subagent in parallel, each given the work, the core answers and one lens file, then merge their risks into one register.
+- for High work with three or more lenses loaded, run each lens as its own subagent in parallel, each given the work, the core answers and one lens file, then merge their risks into one register. Only the main session can do this: a subagent can't start subagents, so an assessor that is itself a subagent runs its lenses one after another.
 
 ## The repo overlay: `RISK.md`
 
