@@ -92,3 +92,41 @@ def test_code_review_reclassifies_from_the_diff() -> None:
     assert "{TRIAGED_RISK}" in reviewer
     assert "resistance-engine:assessing-risk" in reviewer
     assert "Risk escalation: triaged <class>, diff is <class>" in reviewer
+
+
+TRIAGE = Path("skills/triaging-work/SKILL.md")
+
+
+def test_triaging_work_checker_passes_and_is_model_only() -> None:
+    result = subprocess.run(
+        [sys.executable, str(CHECKER), "--strict", str(TRIAGE.parent)],
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    front = _text(TRIAGE).split("---")[1]
+    assert "user-invocable: false" in front
+    assert "disable-model-invocation" not in front
+
+
+def test_triage_loads_assessing_risk_and_records_the_tier() -> None:
+    text = _text(TRIAGE)
+    assert "resistance-engine:assessing-risk" in text
+    assert "`Triage: Small. Risk: Medium. Lenses: external-contracts. Starts at: writing-plans.`" in text
+    assert "the class wins" in text
+
+
+def test_gates_table_rows() -> None:
+    text = _text(TRIAGE)
+    for row in ("| Spec |", "| Owner |", "| Spec review |", "| Plan |", "| Tests first |", "| Code review |", "| Survivability |"):
+        assert row in text, row
+    assert "Code review runs on every change, whatever its tier" in text
+
+
+def test_stages_honour_the_recorded_class() -> None:
+    spec = _text("skills/specifying-work-items/SKILL.md")
+    assert "by the risk class recorded at triage" in spec
+    assert "A Medium spec skips this section." in _text("skills/specifying-work-items/review-workflow.md")
+    assert "Not when triage recorded the work as Low risk" in _text("skills/survivability/SKILL.md")
+    for f in ("skills/subagent-driven-development/SKILL.md", "skills/executing-plans/SKILL.md"):
+        assert "unless triage recorded the work as Low risk" in _text(f), f

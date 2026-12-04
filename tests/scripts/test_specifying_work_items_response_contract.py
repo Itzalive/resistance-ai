@@ -81,7 +81,7 @@ def test_specifying_work_items_hard_gate_includes_vendor_no_implementation_line(
     skill_text = Path("skills/specifying-work-items/SKILL.md").read_text(encoding="utf-8")
 
     assert (
-        "Do NOT invoke any implementation skill, write any code, scaffold any project, or take any implementation action until you have presented a design and the user has approved it."
+        "Do NOT invoke any implementation skill, write any code, scaffold any project, or take any implementation action until you have presented a design and its risk class's gate has passed."
         in skill_text
     )
 

@@ -33,7 +33,7 @@ For each task:
 
 After all tasks complete and verified:
 - Announce: "I'm using the survivability skill to run the Phase 4 gate."
-- **REQUIRED SUB-SKILL:** Use resistance-engine:survivability
+- **REQUIRED SUB-SKILL:** Use resistance-engine:survivability, unless triage recorded the work as Low risk
 - Follow that skill to run the steady-state, mutation, chaos, and review-log checks
 - Announce: "I'm using the finishing-a-development-branch skill to complete this work."
 - **REQUIRED SUB-SKILL:** Use resistance-engine:finishing-a-development-branch

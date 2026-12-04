@@ -73,7 +73,7 @@ Group Medium entries under a heading such as **Applied unless you object**, so t
 
 ## Where this runs
 
-- **Triage.** Classify the whole change. The class decides how much process the change gets and how much the owner is asked; size only decides how the work is split.
+- **Triage.** `resistance-engine:triaging-work` classifies the whole change with this skill and turns the class into the gates the work gets; size only decides where it enters and how it is split.
 - **Specifying.** Classify each assumption. Low and Medium unknowns become log entries with a default; only High unknowns are blocking questions.
 - **Planning.** When a lens finds untrusted input reaching anything that interprets it, the plan needs its trust-boundary table.
 - **Code review.** Reclassify from the actual diff, not the label it was triaged with. If the diff is above its triaged class (a "refactor" that changes what an email contains, a Low change that touches a `RISK.md` path), say so as a Critical finding: the work goes back for the owner, and the higher tier's steps run before merge.

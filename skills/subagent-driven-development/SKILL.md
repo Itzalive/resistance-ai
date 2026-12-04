@@ -151,7 +151,7 @@ After the last task and its checkpoint:
 
 1. Run the full suites — every test command the repository has, not only the plan's focused ones. Fix failures before review.
 2. **REQUIRED SUB-SKILL:** Use resistance-engine:requesting-code-review for the whole branch diff. It sees across tasks, which checkpoint reviews don't, and finds real bugs on almost every plan.
-3. **REQUIRED SUB-SKILL:** Use resistance-engine:survivability. Pass it every checkpoint report: it skips mutating decision points the checkpoints already killed, mutates the rest, and always runs its chaos lane.
+3. **REQUIRED SUB-SKILL:** Use resistance-engine:survivability, unless triage recorded the work as Low risk. Pass it every checkpoint report: it skips mutating decision points the checkpoints already killed, mutates the rest, and always runs its chaos lane.
 4. **REQUIRED SUB-SKILL:** Use resistance-engine:finishing-a-development-branch, which writes the run record.
 
 ## Coordinator rules

@@ -86,12 +86,16 @@ assume hidden privacy, auth, or dependency risk.
 5. No de-escalation of High risk. Once you raise a High risk, stop; do not
    offer an implementation path around it. Low and Medium calls are decided,
    not escalated: the owner is asked only about what a revert can't undo.
-6. Planning gate. Only specs with `APPROVED - INDEPENDENT AUDIT` may proceed to
-   `writing-plans`. No exceptions.
+6. Planning gate, by the risk class recorded at triage
+   (`resistance-engine:triaging-work`). A High spec proceeds to `writing-plans`
+   only with `APPROVED - INDEPENDENT AUDIT` and `[SPEC-APPROVED]`. A Medium spec
+   proceeds once its self-review passes and its *applied unless you object* list
+   is in front of the owner; it doesn't wait for an answer. With no triage
+   record, classify the work item first.
 
 <HARD-GATE>
-Do NOT invoke any implementation skill, write any code, scaffold any project, or take any implementation action until you have presented a design and the user has approved it. This applies to EVERY project regardless of perceived simplicity.
-In this skill, that design is the reviewed spec, so `writing-plans` still requires `APPROVED - INDEPENDENT AUDIT`.
+Do NOT invoke any implementation skill, write any code, scaffold any project, or take any implementation action until you have presented a design and its risk class's gate has passed. This applies to EVERY project regardless of perceived simplicity.
+In this skill, that design is the reviewed spec. For High, `writing-plans` requires `APPROVED - INDEPENDENT AUDIT` and the user's `[SPEC-APPROVED]`. For Medium, it requires a passed self-review and the presented *applied unless you object* list.
 </HARD-GATE>
 
 ---
@@ -114,15 +118,17 @@ treating "obvious" scope as a shortcut.
 5. Ask targeted clarifying questions about business logic ONLY AFTER risks are cleared.
 6. Surface every assumption as VERIFIED (with repository evidence) or UNVERIFIED, and give each an assumption-log entry from `resistance-engine:assessing-risk` (id, class, evidence, undo). Only High UNVERIFIED assumptions block; Low and Medium ones carry a default, and Medium ones are listed for the owner as *applied unless you object*.
 7. Evaluate whether the request should be split into multiple specs before drafting.
-8. Present design sections and collect user approval section-by-section. 
-    **CRITICAL:** You must halt generation immediately after presenting ONE section. 
-    Do not generate the next section until the user explicitly replies with approval.
+8. High: present design sections and collect user approval section-by-section.
+    Halt after presenting ONE section, and don't generate the next until the user
+    approves it. Medium: write the spec in one pass with the defaults applied;
+    the owner reviews the whole spec and its Medium list instead.
 9. Write the spec using `## Writing the work item body`: the main body carries
     the business rules and key mechanics; supporting sections carry dense audit
     detail; acceptance criteria verify rather than define.
 10. After a written spec exists, load `review-workflow.md`, complete its review
-     and audit loop, record each outcome in `.review_log.jsonl`, and do not invoke
-     `writing-plans` until `APPROVED - INDEPENDENT AUDIT`.
+     loop (and, for High, its independent audit), record each outcome in
+     `.review_log.jsonl`, and do not invoke `writing-plans` until the class's
+     gate in rule 6 has passed.
 
 ## Writing the work item body
 
@@ -447,10 +453,10 @@ These are workflow controls, not deliverable-spec sections.
 Do not emit `## Review and Audit Gate` in the spec body unless a repository overlay
 explicitly requires it as implementation-relevant content.
 
-A spec may not proceed to `writing-plans` until self-review passes,
-independent audit returns `APPROVED - INDEPENDENT AUDIT`, the
-user approves the written spec with `[SPEC-APPROVED]`, and source-of-truth sync
-is complete.
+A spec may not proceed to `writing-plans` until self-review passes and
+source-of-truth sync is complete. For High, the independent audit must also
+return `APPROVED - INDEPENDENT AUDIT` and the user must approve the written
+spec with `[SPEC-APPROVED]`.
 
 ---
 

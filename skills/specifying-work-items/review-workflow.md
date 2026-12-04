@@ -36,8 +36,9 @@ The review is not optional and may not be abbreviated.
 
 ## Independent audit
 
-After the spec passes self-review, an independent reviewer must audit it
-before planning begins. What the audit needs is independence: fresh context and
+For a High-risk work item (the class recorded at triage), after the spec
+passes self-review, an independent reviewer must audit it before planning
+begins. A Medium spec skips this section. What the audit needs is independence: fresh context and
 no stake in the draft. A different model family helps but is not required.
 Load `SPEC_REVIEW_MANIFEST.md` to create the audit context and ensure the
 auditor applies the same standards.

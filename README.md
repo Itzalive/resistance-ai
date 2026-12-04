@@ -95,8 +95,10 @@ specifying-epics -> defining-architecture -> planning-features -> specifying-fea
 Short paths: one clear work item goes straight to `specifying-work-items`; an epic that
 ships as one feature skips `planning-features`.
 
-Risk sets how much each stage asks the owner. `assessing-risk`, a model-only skill the
-stages load, classifies each change and assumption as Low (decided and logged), Medium
+Risk sets how much process work gets. `triaging-work` (model-only) runs first: it takes
+the risk class, then the size, and records which stage the work enters at and which gates
+apply (spec, owner approval, spec audit, survivability). `assessing-risk`, a model-only
+skill triage and the stages load, classifies each change and assumption as Low (decided and logged), Medium
 (applied and listed as "applied unless you object") or High (stops for the owner), and
 loads only the risk lenses the change calls for. A repo names its own High areas in an
 optional root `RISK.md`; code review reclassifies from the diff and sends work back when
