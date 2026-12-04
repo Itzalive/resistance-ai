@@ -11,10 +11,10 @@ Load when the change alters something code or people outside this repo depend on
 
 ## High when
 
-- the change breaks a contract a client outside the repo depends on;
+- the change breaks the shape of a contract a client outside the repo could depend on: a field removed or renamed, a type, a status code or the response structure changed;
 - a message, email or webhook goes to people or systems outside the repo with new content, new recipients or new timing.
 
-A change only to user-visible wording or ordering inside the product, with no client matching on it, is usually Medium.
+A change only to wording or ordering, with the status codes and response shape unchanged and no evidence in the repo of a client matching on the text or the order, is Medium. That a client outside the repo might exist is not by itself a reason to score it High: list "does anything outside the repo match on this?" for the owner under *applied unless you object*, and it becomes High only if they say yes.
 
 ## Ask for
 

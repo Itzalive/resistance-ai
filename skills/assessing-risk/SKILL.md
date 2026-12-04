@@ -41,7 +41,7 @@ Score each risk as the work leaves it. A risk the work itself closes, with a con
 **Floors.** These are High whatever the score, because a revert doesn't undo them or the repo has said so:
 - the change touches an area the repo's `RISK.md` names;
 - anything that could lose or corrupt data, whether the data is stored already or should have been: deletion, overwrite or truncation, a migration or a change to a stored shape, a reset, a retention change, a write that isn't atomic, and a write path that fails to record what it should (a dropped or partial write, a field or event not saved, a save error swallowed). Lost data can't be recovered by a revert, and data never recorded can't be recovered at all;
-- a one-way door: an external contract (public API, webhook, message format), anything sent out of the system (email, a third party, a model provider), secrets, auth or permissions;
+- a one-way door: a breaking change to an external contract (a public API's fields, types, status codes or response shape, a webhook, a message format), anything sent out of the system (email, a third party, a model provider), secrets, auth or permissions;
 - weakening, skipping or deleting a test of a security, privacy or data rule.
 
 **The class of the whole change is the highest class of any risk in it.** A one-line diff can be High; a large refactor can be Low.

@@ -85,6 +85,12 @@ def test_scoring_floors_and_highest_wins() -> None:
     assert "(why.md)" in text
 
 
+def test_wording_changes_are_not_contract_breaks() -> None:
+    lens = _text(SKILL_DIR / "lenses" / "external-contracts.md")
+    assert "That a client outside the repo might exist is not by itself a reason to score it High" in lens
+    assert "a breaking change to an external contract" in _text(SKILL)
+
+
 def test_plan_stage_assessment_is_wired() -> None:
     assert (SKILL_DIR / "assessor-prompt.md").exists()
     assert "(assessor-prompt.md)" in _text(SKILL)
