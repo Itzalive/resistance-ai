@@ -132,33 +132,63 @@ When deciding between text, a script and a hook, load [why/enforcement.md](why/e
 
 Three levels load at different times:
 - **The listing** (name and description) is in context on every turn, for every skill.
-- **SKILL.md** loads when the skill is used and stays in context after that. Keep it under 500 lines.
+- **SKILL.md** loads when the skill is used and stays in context after that. It isn't re-read, so a rule for the whole task is written as a standing instruction.
 - **Reference files and scripts** load only when SKILL.md sends Claude to them. Scripts run without being read.
+
+Two limits:
+- **Under 500 lines** is the documented ceiling for SKILL.md.
+- **About 5,000 tokens (roughly 20 KB, `wc -c`) is what survives compaction.** After a long session is compacted, Claude Code keeps only the first 5,000 tokens of each skill. Aim for SKILL.md to fit, and put the steps and the rules that matter most first, so they are what's kept.
 
 Rules for references:
 - **One level deep.** SKILL.md links each reference. A reference doesn't send Claude on to another one; Claude may read a nested file only in part.
-- **Each reference has a condition in SKILL.md**: "Load `lenses/data.md` when the change alters a stored shape." A reference with no condition is either always needed (put it in SKILL.md) or never needed (delete it).
+- **Each reference has a condition in SKILL.md**: "Load `lenses/data.md` when the change alters a stored shape." A reference with no condition is either always needed (put it in SKILL.md) or never needed (delete it). A step counts as a condition: a template used on every run, but only when the plan file is written, can load at that step.
+- **Tie conditions to something that outlasts compaction**: a step in SKILL.md's list, or a field the skill writes to a file ("when the plan header says `Trust boundary: changed`"). An earlier turn that set the condition may be gone.
 - **A reference over 100 lines starts with a contents list**, so a partial read still shows what's in it.
-- Keep reference files beside SKILL.md, or in `references/`.
+- Keep reference files beside SKILL.md, or in `references/`. Don't point into another skill's directory: load that skill, or make the shared part a skill of its own (see [Composing skills](#composing-skills)).
 
 Saving tokens:
 - Point to `--help` rather than listing a tool's flags.
 - Name another skill rather than repeating its steps.
 - Cut what is obvious from the command or the code.
 
-Check the size with `wc -l SKILL.md`; the contract tests check it too.
+Check with `wc -l SKILL.md` and `wc -c SKILL.md`; the contract tests check the line limit.
 
 When a placement decision depends on what is in context and when (the listing, compaction, subagents), load [why/loading.md](why/loading.md). When someone argues a longer, more complete skill is safer, load [why/size.md](why/size.md).
+
+## Splitting a skill
+
+Split a skill when SKILL.md passes either limit above, or when parts of it apply only some of the time. For each section, pick the first place that fits:
+
+| Where it goes | When |
+|---|---|
+| Stays in SKILL.md | Nearly every run needs it: the steps, and the rules that govern them. |
+| A reference file | It applies only under a condition SKILL.md can state, or it's long lookup material. Variants that never apply together (one per interpreter, one per risk lens) each get a file. |
+| A separate skill | It has its own trigger (a person or another skill loads it alone), two or more skills need it, or it needs its own frontmatter: `paths`, `context: fork`, `model`, `allowed-tools`, `hooks`. Reference files can't carry frontmatter. |
+| A script | A regex, schema or program can decide it: a field check, a placeholder scan, a cross-reference check. |
+| A hook | It must hold every time, whether or not the skill is followed, at a tool or session event. |
+| Dropped | It repeats another file, restates what Claude already does, or fixed a single past incident (that belongs in the commit or the issue). |
+
+How to split without changing behaviour:
+1. **Run the baseline first**, with the current skill, on scenarios that exercise each condition you're about to create, including one where none fires.
+2. **Move, don't reword.** Moved text keeps its wording, so the move can be checked against the baseline on its own. Rewording (softening emphasis, removing tables) is a separate change with its own run.
+3. **Account for every section**: where it went, or why it was dropped. Move the contract tests that pin the text with it.
+4. **File issues for what you find**: contradictions between files, stale rules. Don't fix them inside the split.
+5. **Re-run the scenarios** against the split skill, and compare with the baseline. `claude plugin eval` on the working tree against the released plugin does this in one suite.
+
+A stage skill doesn't need a lighter version for each tier of work. Its conditional references are the lighter path: the phase skill says which tier applies, and the stage skill loads only what that tier needs.
+
+For the sources behind these choices, and the costs of splitting too far, load [why/splitting.md](why/splitting.md).
 
 ## Composing skills
 
 A large process is a small skill that loads others, not one large skill.
 
 - **Phase skills load stage skills.** A phase skill (`build`) says which stage skill to load and under what condition: "Small tier: load `resistance-engine:writing-plans`; trivial tier: skip it." Stage skills set `user-invocable: false` and leave `disable-model-invocation` unset, so they're out of the `/` menu but the phase skill can load them.
-- **Shared parts become small model-only skills.** When two skills need the same procedure (a review log entry, a caller sweep), write it once as a `user-invocable: false` skill and have both load it. Copies drift apart. The shared skill's description names what uses it.
+- **Shared parts become small model-only skills.** When two skills need the same procedure (a review log entry, a caller sweep), write it once as a `user-invocable: false` skill and have both load it. Copies drift apart, and a file reached through `../` from another skill depends on the plugin's layout and sits outside both skills' one-level rule. The shared skill's description names what uses it.
 - **Reference a skill by its full name, and say whether it's needed:** "Load `resistance-engine:test-driven-development` before writing code" or "For background, see …". Don't @-link a file: that loads it at once, whether it's needed or not.
 - **Don't restate what a loaded skill says.** Two copies disagree after the first edit.
-- **Use `context: fork`** for a part that should run apart from the conversation, and **`paths`** for a skill that only matters for some files.
+- **Use `context: fork` for one-shot work** that should run apart from the conversation, such as an independent audit that returns a verdict. When later rounds have to go back to the same reviewer with its context, have the skill dispatch a subagent instead, so the rounds share it.
+- **Use `paths`** for a skill that only matters for some files.
 
 ## Checklist
 
@@ -173,7 +203,7 @@ GREEN
 - [ ] `description` says what and when, key use case first, no step list
 - [ ] Invocation fields set for the skill's role (stage, shared part, person-only)
 - [ ] Each rule plain and with its reason; mechanical rules in scripts or hooks
-- [ ] SKILL.md under 500 lines; each reference linked one level deep with its condition
+- [ ] SKILL.md under 500 lines and about 5,000 tokens, most important first; each reference linked one level deep with its condition
 - [ ] Same scenarios run with the skill, and they pass
 
 REFACTOR
