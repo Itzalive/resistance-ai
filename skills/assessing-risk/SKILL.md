@@ -36,6 +36,8 @@ Likelihood is the chance the harm happens, not the chance the change ships: an i
 
 When you are unsure between two impacts or two likelihoods, use the higher one.
 
+Score each risk as the work leaves it. A risk the work itself closes, with a control you can point to in the code and a test that fails without it, is recorded as **Closed** with that test, and doesn't set the class. A risk closed only by a later task, a plan step or a promise is still open.
+
 **Floors.** These are High whatever the score, because a revert doesn't undo them or the repo has said so:
 - the change touches an area the repo's `RISK.md` names;
 - anything that could lose or corrupt data, whether the data is stored already or should have been: deletion, overwrite or truncation, a migration or a change to a stored shape, a reset, a retention change, a write that isn't atomic, and a write path that fails to record what it should (a dropped or partial write, a field or event not saved, a save error swallowed). Lost data can't be recovered by a revert, and data never recorded can't be recovered at all;
@@ -108,7 +110,7 @@ Write every risk you find, whatever its score, so the owner sees what was consid
 | Risk | What could go wrong, in one line, with where: "Task 4 changes the cross-user delete test from 404 to 403 (`tests/test_api.py:22`)" |
 | Lens | The lens or core question that found it |
 | Impact × likelihood | `3 × 3 = 9`, with the evidence for the likelihood |
-| Class | Low, Medium or High, and the floor if one applied |
+| Class | Low, Medium or High, and the floor if one applied; or Closed, with the control and the test that proves it |
 | Mitigation | The control, the default or the test that answers it, or "owner decides" for High |
 
 Order the register by score, highest first. The class of the whole change goes above it with the lenses loaded: `Risk: High (R1, R3). Lenses: security, test-integrity.`

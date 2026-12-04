@@ -78,6 +78,7 @@ def test_scoring_floors_and_highest_wins() -> None:
     assert "An impact-2 risk is at most **Medium**" in text
     assert "An impact-3 risk is **High** whatever its likelihood." in text
     assert "When you are unsure between two impacts or two likelihoods, use the higher one." in text
+    assert "is recorded as **Closed** with that test, and doesn't set the class" in text
     assert "anything that could lose or corrupt data, whether the data is stored already or should have been" in text
     assert "**The class of the whole change is the highest class of any risk in it.**" in text
     assert "### Commonly missed by AI" in text
