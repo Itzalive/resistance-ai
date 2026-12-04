@@ -17,7 +17,10 @@ LENSES = [
     "external-contracts",
     "availability-and-cost",
     "supply-chain",
-    "operations",
+    "deployment-and-operations",
+    "correctness",
+    "test-integrity",
+    "agent-actions",
 ]
 
 
@@ -62,10 +65,28 @@ def test_classes_and_their_actions() -> None:
     assert "no merge, deploy, migration run, message sent or data deleted" in text
 
 
-def test_assumption_log_fields() -> None:
+def test_assumption_log_and_register_fields() -> None:
     text = _text(SKILL)
-    for field in ("`id`", "Assumption", "Class", "Evidence", "Undo"):
+    for field in ("`id`", "Assumption", "Class", "Evidence", "Undo", "Risk", "Lens", "Impact × likelihood", "Mitigation"):
         assert re.search(rf"^\| {re.escape(field)} \|", text, re.M), field
+
+
+def test_scoring_floors_and_highest_wins() -> None:
+    text = _text(SKILL)
+    assert "**Score = impact × likelihood.** 1–2 is **Low**, 3–4 is **Medium**, 6–9 is **High**." in text
+    assert "**Floors.**" in text
+    assert "**The class of the whole change is the highest class of any risk in it.**" in text
+    assert "### Commonly missed by AI" in text
+    assert "(why.md)" in text
+
+
+def test_plan_stage_assessment_is_wired() -> None:
+    assert (SKILL_DIR / "assessor-prompt.md").exists()
+    assert "(assessor-prompt.md)" in _text(SKILL)
+    plans = _text("skills/writing-plans/SKILL.md")
+    assert "Assess the written plan's risk before any review" in plans
+    assert "## Risk register" in _text("skills/writing-plans/plan-document-reviewer-prompt.md")
+    assert "This runs on every change, with or without a plan." in _text("skills/requesting-code-review/code-reviewer.md")
 
 
 def test_specifying_work_items_blocks_only_on_high() -> None:

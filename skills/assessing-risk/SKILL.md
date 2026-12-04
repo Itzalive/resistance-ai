@@ -1,86 +1,148 @@
 ---
 name: assessing-risk
-description: Classifies a change, assumption or decision as Low, Medium or High risk from its blast radius and what a revert would not undo, loads only the risk lenses (security, privacy, AI and model, data, external contracts, availability and cost, supply chain, operations) the change calls for, and records each call in an assumption log. Use when triaging work, when a spec or plan meets an unknown it could decide or ask about, when reviewing a diff, or before merging, deploying, migrating, deleting or sending anything.
+description: Lists the risks in a change, plan or decision, scores each by impact and evidence-backed likelihood with floors for one-way doors, and takes the highest as the Low, Medium or High class that sets how much the owner is asked. Loads only the lenses the work calls for (security, privacy, AI and model, data integrity, external contracts, availability and cost, supply chain, deployment and operations, correctness, test integrity, agent actions). Use when triaging work, when a spec meets an unknown, after a plan is written and before it is reviewed, when reviewing any diff, and before running a command that deletes, migrates, deploys or sends.
 user-invocable: false
 ---
 
 # Assessing Risk
 
-Gate work by what it costs to be wrong, not by how much is unknown. A wrong name costs a rename; a leaked record or a sent email can't be taken back. This skill sorts each call into one of three classes and says what to do with each, so the owner is asked about the calls that need them and no others.
+Gate work by what it costs to be wrong, not by how much is unknown. A wrong name costs a rename; a leaked record or a sent email can't be taken back. This skill lists the risks, scores each one, and turns the highest score into a class that says what to do, so the owner is asked about the calls that need them and no others.
 
-## Classes
+## Score each risk
 
-Score each change, assumption or decision on two things: the impact if it is wrong, and what a `git revert` would not undo.
+List each thing that could go wrong as its own risk, then score it.
 
-| Class | Typical cases | What you do |
+**Impact if it happens:**
+
+| Score | Impact |
+|---|---|
+| 1 | Internal: code structure, naming, a default only developers see |
+| 2 | Users notice: behaviour, wording, ordering, a slower page, a recoverable error |
+| 3 | Harm: data lost or exposed, money, security, people outside the system, an outage |
+
+**Likelihood, from evidence:**
+
+| Score | Likelihood | Needs |
 |---|---|---|
-| **Low** | Code structure, naming, internal defaults, refactors. Code only, covered by tests, fully undone by a revert. | Decide. Log it with its evidence. Carry on. |
-| **Medium** | Behaviour or wording a user sees, a default a user would notice, ordering, error text. Undone by a revert, but someone may notice first. | Pick the default you'd defend, apply it, log it, and list it for the owner as *applied unless you object* at the next checkpoint (the spec, the PR, the hand-off). Don't wait for an answer. |
-| **High** | Anything the repo's `RISK.md` names. One-way doors: a stored data shape or migration, deletion, an external contract (public API, webhook, message format), anything sent out of the system (email, a third party, a model provider), secrets, auth, permissions. | Stop and ask the owner, with what you found. Until they answer, nothing irreversible happens: no merge, deploy, migration run, message sent or data deleted. Work that stays on an unmerged branch may continue. |
+| 1 | Unlikely | A test, a type, or code you can cite that shows it can't happen |
+| 2 | Possible | The default. Use it whenever you can't cite such evidence |
+| 3 | Likely | The code, the plan or the diff already does it, or it happens on a common input |
 
-When you are unsure between two classes, use the higher one if the lower would let something irreversible happen unasked; otherwise use Medium. Medium keeps the owner informed without blocking them.
+Models are overconfident in their own estimates, so "Unlikely" needs evidence you can point to, not a feeling. Complexity raises likelihood: many moving parts, code you haven't run, an environment you can't test in, or your own confidence below about 90%.
 
-The class of a change is the highest class of anything in it. A one-line diff can be High; a large refactor can be Low.
+**Score = impact × likelihood.** 1–2 is **Low**, 3–4 is **Medium**, 6–9 is **High**.
+
+**Floors.** These are High whatever the score, because a revert doesn't undo them or the repo has said so:
+- the change touches an area the repo's `RISK.md` names;
+- a one-way door: a stored data shape or migration, deletion, an external contract (public API, webhook, message format), anything sent out of the system (email, a third party, a model provider), secrets, auth or permissions;
+- weakening, skipping or deleting a test of a security, privacy or data rule.
+
+**The class of the whole change is the highest class of any risk in it.** A one-line diff can be High; a large refactor can be Low.
+
+## What each class means
+
+| Class | What you do |
+|---|---|
+| **Low** | Decide. Log it with its evidence. Carry on. |
+| **Medium** | Pick the default you'd defend, apply it, log it, and list it for the owner as *applied unless you object* at the next checkpoint (the spec, the PR, the hand-off). Don't wait for an answer. |
+| **High** | Stop and ask the owner, with the risks you found. Until they answer, nothing irreversible happens: no merge, deploy, migration run, message sent or data deleted. Work that stays on an unmerged branch may continue. |
 
 ## Core: run on every assessment
 
-Answer these four from the code, not from the request's description of itself:
+Answer these from the code, not from the request's or the plan's description of itself:
 
 1. **Blast radius.** Who and what is affected if this is wrong: one function, every user, other tenants, people outside the system?
-2. **Reversibility.** What does a revert not undo? Stored data, sent messages, deleted records, published versions, clients already built against a contract, cached or logged copies.
-3. **Evidence and tests.** What shows the current behaviour (file, symbol, test), and which tests would catch this going wrong? A claim with no evidence is an assumption to log, not a fact.
-4. **Overlay match.** If the repo has a `RISK.md` (at the root unless `AGENTS.md` or `CLAUDE.md` names another path), match every path the change touches against its High areas. A match makes the change High, whatever its size or label, and names the lenses to load.
+2. **Reversibility.** What does a revert not undo? Stored data, sent messages, deleted records, published versions, clients built against a contract, logged or cached copies.
+3. **Evidence and tests.** What shows the current behaviour (file, symbol, test), and which tests would catch this going wrong?
+4. **Overlay match.** If the repo has a `RISK.md` (at the root unless `AGENTS.md` or `CLAUDE.md` names another path), match every path the work touches against its areas.
+5. **Commonly missed.** Check the list below; these are the risks a model reviewing its own work tends to pass over.
 
-Then pick lenses (next section), apply the class's action, and log the calls.
+### Commonly missed by AI
+
+Studies of model-written code and agent incidents keep finding the same gaps. Check each one that the work could contain:
+
+- **The wrong requirement.** Misreading the task is the largest class of bugs in generated code. Restate what the change must do and check it against the code and the request, not against the plan's summary.
+- **Edge cases.** Empty, null, zero, negative, very large, duplicate, concurrent, and time-zone inputs.
+- **The insecure option.** Given two ways to write something, models pick the insecure one about 45% of the time. Look for missing authorisation checks, hard-coded secrets, unvalidated input reaching a query, shell or path, and weak randomness.
+- **Packages that don't exist.** 5–22% of suggested package names are hallucinated. Check each new one in its registry.
+- **Tests that pass without proving anything.** A test edited, skipped or marked expected-to-fail to get a green run, a hard-coded special case for a test's input, or a mock of the thing under test.
+- **The agent's own actions.** A command run against a shared or production resource: deletion, a reset, a migration, a force-push. Check where a URL or credential actually points before running anything that writes.
+- **Overconfidence.** A likelihood or a "this is safe" with no evidence behind it.
+
+For the studies behind each item, load [why.md](why.md).
 
 ## Lenses
 
 Each lens is a reference file with the questions for one kind of risk and what makes it High. Load a lens when any of its signals is present, and only then: a lens that doesn't apply costs tokens and invents findings. Signals come from the overlay's mapping, the paths touched, the kind of change, and the words in the request.
 
-| Lens | Load when the change touches | File |
-|---|---|---|
-| Security | auth, sessions, tokens, permissions, secrets, crypto, input that reaches SQL, a shell, a template, a path or `eval` | [lenses/security.md](lenses/security.md) |
-| Privacy and data handling | personal data, user content, logging of request data, retention, anything shared with a third party | [lenses/privacy.md](lenses/privacy.md) |
-| AI and model | a prompt, model output used as input to anything, tool permissions for an agent, model cost or quota | [lenses/ai-and-model.md](lenses/ai-and-model.md) |
-| Data integrity and migration | stored shapes, schemas, migrations, backfills, deletion, idempotency, retries that write | [lenses/data-integrity.md](lenses/data-integrity.md) |
-| External contracts | a public API, client-visible fields or errors, webhooks, events, file or message formats, emails or other messages sent out | [lenses/external-contracts.md](lenses/external-contracts.md) |
-| Availability and cost | loops over unbounded input, network calls, timeouts and retries, rate limits, paid APIs, background jobs | [lenses/availability-and-cost.md](lenses/availability-and-cost.md) |
-| Supply chain | new or upgraded dependencies, lockfiles, build scripts, CI configuration, downloaded tools | [lenses/supply-chain.md](lenses/supply-chain.md) |
-| Operations | deploy, infrastructure, configuration, environment variables, feature flags, scheduled jobs, rollback | [lenses/operations.md](lenses/operations.md) |
+| Lens | Load when the work touches | Matters most at | File |
+|---|---|---|---|
+| Security | auth, sessions, tokens, permissions, secrets, crypto, input that reaches SQL, a shell, a template, a path or `eval` | spec, plan, diff | [lenses/security.md](lenses/security.md) |
+| Privacy and data handling | personal data, user content, logging of request data, retention, anything shared with a third party | spec, diff | [lenses/privacy.md](lenses/privacy.md) |
+| AI and model | a prompt, model output used as input to anything, agent tools or permissions, model cost or quota | spec, plan, diff | [lenses/ai-and-model.md](lenses/ai-and-model.md) |
+| Data integrity and migration | stored shapes, schemas, migrations, backfills, deletion, idempotency, writes that must be atomic | plan, diff | [lenses/data-integrity.md](lenses/data-integrity.md) |
+| External contracts | a public API, client-visible fields or errors, webhooks, events, file or message formats, emails or other messages sent out | spec, diff | [lenses/external-contracts.md](lenses/external-contracts.md) |
+| Availability and cost | loops over unbounded input, network calls, timeouts and retries, rate limits, paid APIs, background jobs | plan, diff | [lenses/availability-and-cost.md](lenses/availability-and-cost.md) |
+| Supply chain | new or upgraded dependencies, lockfiles, build scripts, CI configuration, downloaded tools | plan, diff | [lenses/supply-chain.md](lenses/supply-chain.md) |
+| Deployment and operations | deploy, infrastructure, configuration, environment variables, feature flags, scheduled jobs, deferred actions, rollback | plan | [lenses/deployment-and-operations.md](lenses/deployment-and-operations.md) |
+| Correctness | behaviour with decisions in it: business rules, boundaries, dates and times, ordering, concurrency | spec, plan | [lenses/correctness.md](lenses/correctness.md) |
+| Test integrity | any change to a test file, test configuration, fixtures or mocks, and any plan task that edits a test | plan, diff | [lenses/test-integrity.md](lenses/test-integrity.md) |
+| Agent actions | a command the agent will run that writes outside the working tree: databases, cloud resources, git history, deploys, messages | before running it | [lenses/agent-actions.md](lenses/agent-actions.md) |
 
 A repo's `RISK.md` can add lenses of its own; load those the same way.
 
-Each loaded lens returns findings and a class. Depth follows the class: for Low and Medium, answer the lens's questions briefly in the log entry. For High, write the full analysis the lens asks for (for the security lens, a threat model), and for a High diff under the security lens, also run Claude Code's `security-review` skill where it is available rather than reimplementing it.
+Depth follows the class. For Low and Medium, one line per lens question that applies is enough. For High, write the full analysis the lens asks for (for the security lens, a threat model), and for a High diff under the security lens also run Claude Code's `security-review` skill where available.
 
-## The assumption log
+## The risk register
 
-Record every Low and Medium call you make, and every High one you raise, so the owner can scan them and the retrospective can count which were overturned. Each entry has:
+Write every risk you find, whatever its score, so the owner sees what was considered and the plan or the tests can cite it:
 
 | Field | Content |
 |---|---|
-| `id` | `A1`, `A2`, … unique in the work item, so plans and issues cite the id rather than restating it |
+| `id` | `R1`, `R2`, … unique in the work item |
+| Risk | What could go wrong, in one line, with where: "Task 4 changes the cross-user delete test from 404 to 403 (`tests/test_api.py:22`)" |
+| Lens | The lens or core question that found it |
+| Impact × likelihood | `3 × 3 = 9`, with the evidence for the likelihood |
+| Class | Low, Medium or High, and the floor if one applied |
+| Mitigation | The control, the default or the test that answers it, or "owner decides" for High |
+
+Order the register by score, highest first. The class of the whole change goes above it with the lenses loaded: `Risk: High (R1, R3). Lenses: security, test-integrity.`
+
+## The assumption log
+
+Record every decision you make in place of the owner, so they can scan them and the retrospective can count which were overturned:
+
+| Field | Content |
+|---|---|
+| `id` | `A1`, `A2`, … |
 | Assumption | The call, in one line: "Search matches title only, case-insensitive" |
 | Class | Low, Medium or High |
 | Evidence | The file, symbol, test or command output it rests on, or "none" |
 | Undo | How to reverse it: "revert", "change the default in `api.py:12`", or for High what can't be undone |
 
-Where it lives:
-- in a spec, its assumptions section (`## Assumptions surface` in `specifying-work-items`);
-- with no spec, the PR description or the hand-off note;
-- the run's own record (the review log entry, the PR, or the hand-off) names the class of the whole change and the lenses that were loaded, for example `Risk: Medium. Lenses: external-contracts.`
+Group Medium entries under **Applied unless you object**, so the owner can find them without reading the Low ones.
 
-Group Medium entries under a heading such as **Applied unless you object**, so the owner can find them without reading the Low ones.
+Both live together: in a spec, under `## Risk` and the assumptions section (`## Assumptions surface` in `specifying-work-items`); with no spec, in the PR description or the hand-off note.
 
 ## Where this runs
 
-- **Triage.** `resistance-engine:triaging-work` classifies the whole change with this skill and turns the class into the gates the work gets; size only decides where it enters and how it is split.
-- **Specifying.** Classify each assumption. Low and Medium unknowns become log entries with a default; only High unknowns are blocking questions.
-- **Planning.** When a lens finds untrusted input reaching anything that interprets it, the plan needs its trust-boundary table.
-- **Code review.** Reclassify from the actual diff, not the label it was triaged with. If the diff is above its triaged class (a "refactor" that changes what an email contains, a Low change that touches a `RISK.md` path), say so as a Critical finding: the work goes back for the owner, and the higher tier's steps run before merge.
+| Point | What is assessed | Lenses | Who runs it |
+|---|---|---|---|
+| Triage (`resistance-engine:triaging-work`) | The request | From its words and the paths it will touch | Inline |
+| Specifying | Each assumption and the design | Those triage loaded, plus any the design adds | Inline |
+| After the plan is written, before it is reviewed | The plan's tasks, commands and tests | Plan-stage lenses, plus those the spec loaded | A fresh-context assessor: dispatch it with [assessor-prompt.md](assessor-prompt.md) |
+| Code review, on every change with or without a plan | The actual diff | All whose signals the diff shows; test integrity whenever a test file changed | The code reviewer |
+| Before running a command that writes outside the working tree | The command and its target | Agent actions | Inline, before the command runs |
+
+At each point after triage, compare the new class with the recorded one. If it is higher, record the new class and apply its gates from that point: the work goes back to the owner, and the higher tier's steps run before it continues.
+
+**Subagents.** Assess inline by default: a subagent starts cold and re-reads the code. Use a subagent where independence or depth pays for that:
+- the plan-stage assessor is always a fresh-context subagent, because the author of a plan is the worst-placed to see what it skips;
+- for High work with three or more lenses loaded, run each lens as its own subagent in parallel, each given the work, the core answers and one lens file, then merge their risks into one register.
 
 ## The repo overlay: `RISK.md`
 
-A repo names its own High areas in `RISK.md`, so a one-line change there is never waved through on size. When you set one up or read one, it has this shape:
+A repo names its own High areas in `RISK.md`, so a one-line change there is never waved through on size:
 
 ```markdown
 # Risk overlay
@@ -95,8 +157,8 @@ A repo names its own High areas in `RISK.md`, so a one-line change there is neve
 - **billing**: any change to how amounts are calculated or charged. Ask: who is charged, how much, and how a wrong charge is refunded.
 ```
 
-An area with no Lenses column entry still makes the change High; pick lenses from the signals.
+An area with no Lenses entry still makes the change High; pick lenses from the signals.
 
 ## Calibration
 
-The retrospective counts logged assumptions that were later overturned, by class. Many overturned Low calls mean the bar for Low is too loose: record the kind of call in `RISK.md` as Medium. Medium calls that are never overturned over several retrospectives can be treated as Low.
+The retrospective counts register entries that happened and assumptions that were overturned, by class. Many overturned Low calls mean the bar for Low is too loose: name that kind of change in `RISK.md`. Medium calls never overturned over several retrospectives can be scored with likelihood 1.

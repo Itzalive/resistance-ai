@@ -9,6 +9,7 @@ Load when the change alters a stored shape (a table, column, document field, ind
 - **Migration.** Is it reversible? Does it lock or rewrite a large table? Can it run twice safely? What happens if it stops halfway?
 - **Deletion and overwrite.** What exactly is removed, chosen by what filter? Is there a backup or a soft-delete, and has the filter been run as a read-only count first?
 - **Idempotency.** If a request, job or message is delivered twice, is the result the same as once?
+- **Atomicity.** Do writes that must succeed or fail together run in one transaction? What state is left if the process stops between them?
 
 ## High when
 

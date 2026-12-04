@@ -39,10 +39,12 @@ A stale gap entry is not an issue.
 
 **Triaged class:** {TRIAGED_RISK}
 
-Load `resistance-engine:assessing-risk` and classify this diff yourself, from the code, not the
-label it came with. Match every changed path against the repo's `RISK.md` if it has one, and
-look for one-way doors: stored shapes and migrations, deletion, external contracts, anything
-sent out of the system. Load the lenses the diff calls for and check their questions.
+Load `resistance-engine:assessing-risk` and assess this diff yourself, from the code, not the
+label it came with. This runs on every change, with or without a plan. Match every changed path
+against the repo's `RISK.md` if it has one, look for one-way doors (stored shapes and migrations,
+deletion, external contracts, anything sent out of the system), and go through its "Commonly
+missed by AI" list. Load the lenses the diff calls for; load test integrity whenever a test file,
+fixture or test configuration changed. Write the risk register, scored, in your review.
 
 If your class is higher than the triaged class, report it as a Critical issue headed
 **Risk escalation: triaged <class>, diff is <class>**, naming the paths and the reason. A

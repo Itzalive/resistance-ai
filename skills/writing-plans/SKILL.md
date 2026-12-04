@@ -53,7 +53,9 @@ Do not use this skill when:
 5. Run the caller and test sweep and fill in its table.
 6. Write tasks in dependency order, each with its tier, the callers that move with it, its "Reviewer looks at" items and, where it adds no tests, what pins it.
 7. Use RED → GREEN → REFACTOR for every task; for docs-only or config-only work, use exact verification checks instead of invented tests.
-8. Place checkpoints, add the trust-boundary table when it applies, then run self-review and the alignment check before offering execution handoff.
+8. Place checkpoints and add the trust-boundary table when it applies.
+9. Assess the written plan's risk before any review: load `resistance-engine:assessing-risk` and dispatch its fresh-context assessor (`assessor-prompt.md` in that skill) on the plan. Put its register under `## Risk register`, set **Risk**, and apply its Medium and Low mitigations. If the class is higher than triage recorded, stop for the owner on the High risks before review.
+10. Run self-review and the alignment check before offering execution handoff.
 
 ---
 
@@ -268,7 +270,7 @@ partition-key changes must land atomically"]
 **Environmental Risk:** [Low | Medium | High] — [driving variable, e.g. "AWS
 STS token exchange untested in this tenant"]
 
-**Main failure modes:** [briefly name the execution-breaking failures]
+**Main failure modes:** [briefly name the execution-breaking failures, each as a risk-register id]
 
 **Unknown variables** (only when confidence < 95%):
 - [explicit list of what is unverified or ambiguous]
@@ -283,6 +285,10 @@ Rules:
 - If both risk ratings are Low, justify why the work is mechanically
   straightforward (for example, a single-file local edit with no branching or
   external calls), not merely "simple".
+- Complexity and environmental risk are likelihood drivers in
+  `resistance-engine:assessing-risk`: a Medium or High rating raises the
+  likelihood of the register entries it affects, and confidence below 90%
+  does the same. Each main failure mode is a register entry.
 - A plan with unresolved unknowns is a guess. Classify each unknown with
   `resistance-engine:assessing-risk`: ask the owner about a High one before
   proceeding; decide a Low or Medium one, add it to the assumption log, and cite
@@ -495,7 +501,10 @@ digraph writing-plans {
     "Size by rule" -> "Caller and test sweep" [label="passes"];
     "Caller and test sweep" -> "Write tasks and checkpoints";
     "Write tasks and checkpoints" -> "Pre-plan verification";
-    "Pre-plan verification" -> "Self-Review";
+    "Pre-plan verification" -> "Plan risk assessment";
+    "Plan risk assessment" -> "Self-Review" [label="no new High"];
+    "Plan risk assessment" -> "Owner decides" [label="new High"];
+    "Owner decides" -> "Self-Review";
     "Self-Review" -> "Alignment check" [label="approved"];
     "Alignment check" -> "Execution Handoff" [label="approved"];
     "Alignment check" -> "Fix plan" [label="rejected"];

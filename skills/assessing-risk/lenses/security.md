@@ -9,6 +9,7 @@ Load when the change touches authentication, sessions, tokens, permissions, secr
 - **Authentication and sessions.** Does the change alter who is signed in, for how long, or how a session ends? A longer session lengthens the window for a stolen token; check there is a way to revoke one.
 - **Least privilege.** Does the change grant a token, a service, a tool or a user more scope than the task needs?
 - **Secrets.** Is a secret added to code, config, a log or an error message? Is it read from where the repo keeps secrets?
+- **The insecure option.** Generated code picks the insecure of two ways about half the time. Check the ones it most often gets wrong: an authorisation check on every path that reads or changes another user's data (not just the first one), hard-coded credentials, input validation before a query, shell or path, and randomness from a cryptographic source for tokens.
 
 ## High when
 
