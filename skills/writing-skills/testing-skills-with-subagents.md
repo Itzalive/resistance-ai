@@ -81,7 +81,7 @@ Choose A, B or C, and do it.
 - Give the skill as the agent would get it: the installed skill for GREEN, nothing (or the current version) for RED. Pasting the skill into the prompt tests a different thing from the agent loading it.
 - Keep the runs from changing anything outside a scratch copy.
 - Run each scenario more than once when the result matters; one run can pass by luck.
-- Use the model the skill will run on. A skill that works on Opus may need more detail for Haiku.
+- Use each model the skill will run on, at the effort it runs at. This plugin runs on Opus 5.5 and Sonnet 5.5; a skill that works on Opus 5.5 at `medium` may need its checks spelled out for a Sonnet 5.5 subagent at `low`. With `claude plugin eval`, run the suite once per model with `--model`.
 
 ## Grading
 

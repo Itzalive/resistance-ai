@@ -6,7 +6,7 @@ allowed-tools: Bash(python3 "${CLAUDE_SKILL_DIR}/scripts/check-skill.py" *)
 
 # Writing Skills
 
-A skill is a set of instructions another Claude instance loads when its task calls for it. Writing one is test-driven development applied to instructions: run the task without the skill, see what goes wrong, write the smallest text that fixes it, and run it again. This is the cycle in `resistance-engine:test-driven-development`, applied to skill text.
+A skill is instructions another Claude instance loads when its task calls for it. Writing one is test-driven: run the task without the skill, see what goes wrong, write the smallest text that fixes it, and run it again (the cycle in `resistance-engine:test-driven-development`).
 
 The reason for testing first: a skill written from imagination teaches what you expect to go wrong, not what does. Rules nobody needed still cost tokens on every load, and they make the rules that matter harder to find. If someone questions the baseline run, load [why/test-first.md](why/test-first.md).
 
@@ -15,7 +15,7 @@ Skills live in:
 - a project: `.claude/skills/<name>/SKILL.md`;
 - personal: `~/.claude/skills/` (Claude Code), `~/.pi/agent/skills/` or `~/.agents/skills/` (pi), `~/.agents/skills/` (Codex).
 
-Anthropic's guidance, which this skill builds on and does not repeat: [skill authoring best practices](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices) and the [Claude Code skills reference](https://code.claude.com/docs/en/skills). Read the live pages when a question isn't answered here; they change faster than this file.
+This skill builds on Anthropic's [skill authoring best practices](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices) and the [Claude Code skills reference](https://code.claude.com/docs/en/skills). Read the live pages when a question isn't answered here.
 
 ## When a skill is the right tool
 
@@ -34,7 +34,7 @@ Put it somewhere else when it is:
 ### RED: run the task without the skill
 
 1. Write two or three scenarios that make the agent do the real task. For a skill that asks for discipline (tests first, a review before a PR), add the pressures that make skipping it tempting: time, sunk cost, an authority telling it to skip.
-2. Run each with a fresh agent that does not have the skill. For an edit, run it with the current version of the skill: that is the behaviour you are changing.
+2. Run each with a fresh agent that does not have the skill. For an edit, run it with the current version of the skill: that is the behaviour you are changing. Run on each model the skill will run on, at its effort level; this plugin runs on Opus 5.5 and Sonnet 5.5, and a skill that works on one can fail on the other.
 3. Record what the agent did and the reasons it gave, word for word.
 
 How to write scenarios, run them and grade them: [testing-skills-with-subagents.md](testing-skills-with-subagents.md). Load it before the first RED run.
@@ -51,7 +51,7 @@ Edits follow the same cycle. A change that doesn't alter what an agent does, suc
 
 ### Repeatable suites
 
-Subagent runs suit exploring a new skill. Once you know what to check, turn the scenarios into a suite that `claude plugin eval` runs: each case is `evals/<case>/prompt.md` with graders in `graders/*.md`, and the run adds a no-plugin baseline arm by default, so every run is RED and GREEN together. To compare an edit with the released version, run the suite against both (`claude plugin eval .` and `claude plugin eval resistance-engine@<marketplace>`). The details are in the testing reference.
+Once you know what to check, turn the scenarios into a `claude plugin eval` suite, so anyone can re-run RED and GREEN together and compare an edit with the released skill; the testing reference says how.
 
 ## Frontmatter
 
@@ -74,7 +74,7 @@ Lowercase letters, numbers and hyphens; at most 64 characters; not `anthropic` o
 `description` says what the skill does and when to use it, in the third person, key use case first. Claude reads it, among every other skill's, to decide whether to load this one, so use the words a task would contain: the problem, the symptoms, the file types or tools.
 
 - Say what it does in a phrase, not its steps. Claude can act on a description without loading the body; a description that lists the steps invites that, and the body's detail is lost.
-- Don't pad it with warnings ("including changes that seem too small"). The skill's text decides when a step can be skipped.
+- Routing text is the one place firmer wording can belong: skills tend to under-trigger, so if a trigger scenario shows the skill being skipped, name the situations it was skipped in. Rules about when a step can be skipped belong in the body, not the description.
 - `when_to_use` adds trigger phrases or example requests. It is appended to `description` in the listing.
 - The listing is in context on every turn, and `description` plus `when_to_use` is cut at 1,536 characters. Keep both short. Other tools cap `description` at 1,024 characters.
 
@@ -102,6 +102,14 @@ Claude Code ignores a field it doesn't recognise without an error, so a misspell
 Claude is already capable. Add only what it doesn't know: this project's process and decisions, and the failures the RED runs showed.
 
 **State each rule plainly, with its reason.** "Write the test first, so you see it fail for the right reason" works better than the same rule in capitals with "no exceptions". The reason lets the agent apply the rule to cases you didn't foresee, and to see when it doesn't apply. Recent models follow instructions closely; wording written to push weaker models (capitals, "critical", "you must") now makes them over-apply a rule. Anthropic's [prompting guidance](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices) gives both points.
+
+**Write at normal volume, without hedges.** Current models read "try to" and "if possible" as permission to do less, and generic caution ("be extra careful") as a reason to think longer without naming a risk. Say "Include a summary"; name the risk and the action ("deletion can't be undone; confirm the IDs first").
+
+**Number steps only where order matters.** For judgment work, state the outcome, the constraints and how to check; a hand-written script for judgment work degrades the output of current models.
+
+**Make checks specific.** "Run the tests and read the output" is a check; "double-check your work" is a ritual that current Opus models over-apply. Ask reviewers for every finding with its confidence and severity, not "only high-severity", which is followed literally. Control thinking depth with the `effort` field, not "think hard" wording.
+
+For what changes on Opus 5.5 and Sonnet 5.5, and when a verification or delegation rule earns its place, load [why/models.md](why/models.md). `/claude-api prompt-audit` audits a skill for dated patterns against the current models.
 
 **Say when a rule applies and when it doesn't.** "For any change to code, write a test first; a docs-only change needs none" is followed better than an absolute rule that the agent then has to argue with.
 
