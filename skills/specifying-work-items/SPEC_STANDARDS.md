@@ -10,14 +10,10 @@ execution_mode: "strict_critical_assessment"
 
 This document defines the philosophical and architectural standards that must be applied during the Brainstorming and Spec Design phase.
 
-## 1. The CIA+ Threat Model
-A perfectly functional feature is a failure if it introduces an unmitigated attack vector. You must evaluate every design against:
+## 1. Risk and the threat model
+Load `resistance-engine:assessing-risk` and classify the work item and each assumption. It loads only the lenses the change calls for (security, privacy, AI and model, data integrity, external contracts, availability and cost, supply chain, operations); each lens says what to check and what makes a finding High. Record the class, lenses and findings in `## Risk`.
 
-* **Confidentiality (Data Exposure):** Does this feature process or expose sensitive data (PII, API keys)? Never assume downstream systems will scrub secrets. The design must explicitly define sanitization boundaries.
-* **Integrity (State Corruption & Hostile Input):** If this feature reads external files, network requests, or uses an MCP server, treat that data as hostile. Define strict type validation to prevent prompt/context injection.
-* **Availability (Resource Exhaustion):** No unbounded operations are allowed. Every list/retrieval operation must paginate. Every external network call or database transaction must define a timeout and retry limit.
-* **Agentic Vulnerabilities (Least Privilege):** Does the spec grant the implementation excessive permission scopes? Request the absolute minimum directory access and token limits.
-* **Supply Chain (Hallucination):** Every new third-party library introduces supply chain injection risk. You must justify its necessity and physically verify its real-world existence.
+Write the full `## Threat Model (CIA)` when the class is High under the security, privacy or AI and model lens. For Low and Medium work, the lens findings in `## Risk` are enough; an unbounded list or a missing timeout is a finding with a default (a cap, a timeout) logged as an assumption, not a blocker.
 
 ## 2. Future Work (Downstream Cost)
 Architecture is about measuring future debt. When designing a spec, consider the follow-on work items it creates:

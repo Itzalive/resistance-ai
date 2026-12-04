@@ -256,6 +256,8 @@ Each task ends in a commit with the full affected suite passing. For that:
 
 **Trust boundary:** [changed — see Trust-boundary table | unchanged]
 
+**Risk:** [Low | Medium | High] — lenses: [names, or "none"]; assumptions: [log ids, and where the log lives]
+
 ### Risk & Confidence Assessment
 
 **Confidence:** [N]% — [one-line rationale]
@@ -281,8 +283,14 @@ Rules:
 - If both risk ratings are Low, justify why the work is mechanically
   straightforward (for example, a single-file local edit with no branching or
   external calls), not merely "simple".
-- A plan with unresolved unknowns is a guess. Ask targeted questions or state the
-  assumption explicitly before proceeding.
+- A plan with unresolved unknowns is a guess. Classify each unknown with
+  `resistance-engine:assessing-risk`: ask the owner about a High one before
+  proceeding; decide a Low or Medium one, add it to the assumption log, and cite
+  its id in the task that relies on it.
+- Take **Risk** from the spec when there is one. With no spec, classify the
+  change with `resistance-engine:assessing-risk` and record the class and lenses
+  here. A plan whose class turns out higher than its triage goes back to the
+  owner before execution.
 
 After the header come, in order: the **Caller and test sweep** table, the
 **Planned dependencies** list (where the repository has an architecture model), the
@@ -429,7 +437,9 @@ model prompt, a query, a shell or subprocess command, a template or HTML output,
 deserialiser, a file path, a regex or `eval`, and any parser whose output drives a
 decision. Untrusted means anything an end user, an external system or a model
 produced. Routine parsing of trusted input (the repo's own config, fixtures) does not
-trigger the table.
+trigger the table. A finding from the security or AI and model lens of
+`resistance-engine:assessing-risk` that untrusted input reaches such a place makes
+the table required, whatever the plan's size.
 
 List every producer into each of those places and every reader of what comes out,
 what text each one receives, and the task and test that prove the trust rule holds
@@ -759,7 +769,7 @@ is a **red flag** that you are rationalising toward a shortcut.
 | "I'll add error handling later" | Fail-closed planning violated | Every external-dependency step must have a failure branch now |
 | "I remember the method signature from earlier in the session" | Pre-plan verification skipped | Shell-verify the signature before committing it to the plan |
 | "The spec covers it implicitly" | Invisible runbook step | Every manual step must be made explicit in the runbook |
-| "I'll just guess the unknown variable and note it" | Unknown variable unresolved | Name it in the Risk Assessment and ask targeted questions before planning |
+| "I'll just guess the unknown variable and note it" | Unknown variable unclassified | Classify it with `assessing-risk`: ask about a High one before planning; log a Low or Medium one with its id |
 | "This temporary test is still useful, so I'll keep it" | REFACTOR stage bypassed | Delete or replace implementation-shape tests before completion unless they protect a deliberate contract |
 
 **Red flags in your own output:**

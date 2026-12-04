@@ -45,9 +45,10 @@ def test_specifying_work_items_quick_reference_forbids_draft_specs_under_ambigui
     quick_reference = _section_text(skill_text, "Quick Reference")
 
     assert (
-        "Do not output `Draft Spec`, `MVP`, or any proposed solution while ambiguity remains unresolved."
+        "Do not output `Draft Spec`, `MVP`, or any proposed solution while a High-risk ambiguity remains unresolved."
         in quick_reference
     )
+    assert "A Low or Medium ambiguity is not a blocker" in quick_reference
 
 
 def test_specifying_work_items_quick_reference_limits_first_pass_inspection_scope() -> None:

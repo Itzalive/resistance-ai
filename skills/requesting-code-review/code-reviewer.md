@@ -35,6 +35,19 @@ A breach listed under "New breaches" is a Critical issue. It is fixed in code or
 waits for the model to be amended; adding a known-gap entry in this branch is not a fix.
 A stale gap entry is not an issue.
 
+## Risk
+
+**Triaged class:** {TRIAGED_RISK}
+
+Load `resistance-engine:assessing-risk` and classify this diff yourself, from the code, not the
+label it came with. Match every changed path against the repo's `RISK.md` if it has one, and
+look for one-way doors: stored shapes and migrations, deletion, external contracts, anything
+sent out of the system. Load the lenses the diff calls for and check their questions.
+
+If your class is higher than the triaged class, report it as a Critical issue headed
+**Risk escalation: triaged <class>, diff is <class>**, naming the paths and the reason. A
+change can be correct and still need the owner because of what it can't undo.
+
 ## Review Checklist
 
 **Code Quality:**
@@ -48,7 +61,7 @@ A stale gap entry is not an issue.
 - Sound design decisions?
 - Scalability considerations?
 - Performance implications?
-- Security concerns?
+- Security, privacy and the other risk lenses: covered by the Risk section above
 
 **Testing:**
 - Tests actually test logic (not mocks)?
@@ -106,6 +119,8 @@ and the files you changed, so verified fixes can be reused.
 [Improvements for code quality, architecture, or process]
 
 ### Assessment
+
+**Risk:** [Low | Medium | High] — lenses: [names] — [matches triage | escalated from <class>]
 
 **Ready to merge?** [Yes/No/With fixes]
 

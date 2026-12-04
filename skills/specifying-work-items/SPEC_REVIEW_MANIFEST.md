@@ -28,17 +28,22 @@ should block planning.
 
 - Verify the spec author physically grounded the draft in shell-read repository context
   before writing the spec body.
-- Verify the spec includes `## Threat Model (CIA)`.
-- Verify the threat model covers confidentiality, integrity, and availability through
-  concrete stress-test vectors instead of generic headings.
+- Verify the spec includes `## Risk` with the class, the lenses loaded and their findings,
+  and that the class matches the evidence: a change to a `RISK.md` area or a one-way door
+  (stored shape, deletion, external contract, anything sent out) is High whatever its size.
+- When the class is High under the security, privacy or AI and model lens, verify the spec
+  includes `## Threat Model (CIA)` covering confidentiality, integrity, and availability
+  through concrete stress-test vectors instead of generic headings.
 - Verify every claimed defensive mechanism is backed by repository evidence (file path,
   symbol, grep output, or command result). If the proof is missing, reject instead of
   accepting a plausible security narrative.
 - Verify the main body is human-readable, concise, and non-repetitive, and that a
   reviewer can recover the business rules and key mechanics before reading later
   audit detail.
-- Verify the spec surfaces assumptions and any blocking constraints in the most
-  relevant implementation sections when proof is missing.
+- Verify the spec surfaces assumptions, each with an id, class, evidence and undo, and any
+  blocking constraints in the most relevant implementation sections when proof is missing.
+  Reject a Low or Medium assumption raised as a blocker, and a High one decided without
+  the owner.
 - Verify supporting sections deepen audit or verification detail without becoming
   the first place critical behavior appears.
 - Verify the workflow preserves shard evaluation results, source-of-truth sync,
