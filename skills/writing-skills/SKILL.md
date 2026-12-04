@@ -178,5 +178,6 @@ Release
 
 ## Further reading
 
+- [background.md](background.md): the evidence behind these rules (how skills load and survive compaction, context and instruction-density research, Anthropic's guidance). Load it when a case isn't covered here, when a rule seems wrong for the skill in front of you, or when you need to explain a rule.
 - [testing-skills-with-subagents.md](testing-skills-with-subagents.md): load before running RED or GREEN scenarios, or when building a `claude plugin eval` suite.
 - [examples/CLAUDE_MD_TESTING.md](examples/CLAUDE_MD_TESTING.md): load when you are comparing several versions of the same instructions, for a worked campaign.
