@@ -6,6 +6,7 @@ These tests pin structure and the presence of the frontmatter reference, never w
 from __future__ import annotations
 
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -191,3 +192,53 @@ def test_checker_warns_and_strict_fails(
     strict = run_checker("--strict", str(skill))
     assert strict.returncode == 1
     assert expected in strict.stdout
+
+
+RENDERER = SKILL_DIR / "scripts" / "render-graphs.mjs"
+DIAGRAM = "# Skill\n\n```dot\ndigraph flow {\n  \"Start\" -> \"Done\";\n}\n```\n"
+
+
+def run_renderer(script: Path, *args: str, cwd: Path, path_env: str) -> subprocess.CompletedProcess[str]:
+    node = shutil.which("node")
+    assert node, "node is needed to run render-graphs.mjs"
+    return subprocess.run(
+        [node, str(script), *args],
+        capture_output=True,
+        text=True,
+        check=False,
+        cwd=cwd,
+        env={"PATH": path_env},
+    )
+
+
+def test_render_graphs_uses_the_bundled_wasm_graphviz_without_system_dot(tmp_path: Path) -> None:
+    skill = make_skill(tmp_path, "diagram-skill", "name: diagram-skill\ndescription: d", DIAGRAM)
+    node_dir = str(Path(shutil.which("node") or "node").parent)
+    result = run_renderer(RENDERER, str(skill), "--out", str(tmp_path / "out"), cwd=tmp_path, path_env=node_dir)
+    assert result.returncode == 0, result.stderr
+    assert "@hpcc-js/wasm-graphviz" in result.stdout
+    assert (tmp_path / "out" / "flow.svg").read_text(encoding="utf-8").lstrip().startswith(("<svg", "<?xml"))
+    default = run_renderer(RENDERER, str(skill), "--combine", cwd=tmp_path, path_env=node_dir)
+    assert default.returncode == 0, default.stderr
+    assert (skill / "diagrams" / "diagram_skill_combined.svg").is_file()
+
+
+def test_render_graphs_explains_how_to_install_graphviz_when_none_is_found(tmp_path: Path) -> None:
+    lonely = tmp_path / "lonely" / "render-graphs.mjs"
+    lonely.parent.mkdir()
+    shutil.copy(RENDERER, lonely)
+    skill = make_skill(tmp_path, "diagram-skill", "name: diagram-skill\ndescription: d", DIAGRAM)
+    empty = tmp_path / "empty-path"
+    empty.mkdir()
+    node = shutil.which("node")
+    assert node
+    result = subprocess.run(
+        [node, str(lonely), str(skill)],
+        capture_output=True,
+        text=True,
+        check=False,
+        cwd=tmp_path,
+        env={"PATH": str(empty)},
+    )
+    assert result.returncode == 3
+    assert "npm ci --ignore-scripts" in result.stderr
