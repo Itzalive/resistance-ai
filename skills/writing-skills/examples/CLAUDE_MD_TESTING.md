@@ -2,6 +2,8 @@
 
 Testing different documentation variants to find what actually makes agents discover and use skills under pressure.
 
+Contents: Test Scenarios (four pressure scenarios), Documentation Variants to Test (baseline and variants A to D), Testing Protocol, Success Criteria, Expected Results, Next Steps.
+
 This campaign predates Claude Code's skill listing: agents now see each skill's description without browsing `~/.claude/skills/`. Read it for the method (one baseline, several variants of the same instructions, the same scenarios for each), not for how skills are found today. The "Expected Results" section records the guesses made before the runs, not their results.
 
 ## Test Scenarios

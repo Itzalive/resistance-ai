@@ -6,15 +6,16 @@ These tests pin structure and the presence of the frontmatter reference, never w
 from __future__ import annotations
 
 import re
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
 
 SKILL_DIR = Path(__file__).resolve().parents[2] / "skills" / "writing-skills"
 SKILL = SKILL_DIR / "SKILL.md"
-MAX_LINES = 500
+CHECKER = SKILL_DIR / "scripts" / "check-skill.py"
 NAME = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
-LINK = re.compile(r"\]\(([^)#\s]+)(?:#[^)]*)?\)")
 FENCE = re.compile(r"^```.*?^```", re.DOTALL | re.MULTILINE)
 INLINE_CODE = re.compile(r"`[^`\n]*`")
 
@@ -57,12 +58,8 @@ def prose(text: str) -> str:
     return INLINE_CODE.sub("", FENCE.sub("", text))
 
 
-def local_links(text: str) -> list[str]:
-    return [link for link in LINK.findall(text) if "://" not in link]
 
 
-def test_skill_md_is_under_the_documented_line_limit() -> None:
-    assert len(skill_text().splitlines()) < MAX_LINES
 
 
 def test_frontmatter_name_and_description() -> None:
@@ -86,28 +83,10 @@ def test_frontmatter_field_is_documented(field: str) -> None:
     assert f"`{field}" in skill_text()
 
 
-def test_links_from_skill_md_resolve() -> None:
-    for link in local_links(skill_text()):
-        assert (SKILL_DIR / link).is_file(), f"SKILL.md links to missing {link}"
 
 
-def test_every_reference_is_linked_from_skill_md() -> None:
-    linked = {(SKILL_DIR / link).resolve() for link in local_links(skill_text())}
-    for path in package_markdown():
-        if path != SKILL:
-            assert path.resolve() in linked, f"{path.name} is not linked from SKILL.md"
 
 
-def test_references_are_one_level_deep() -> None:
-    for path in package_markdown():
-        if path == SKILL:
-            continue
-        nested = [
-            link
-            for link in local_links(path.read_text(encoding="utf-8"))
-            if link.endswith(".md")
-        ]
-        assert nested == [], f"{path.name} sends the reader on to {nested}"
 
 
 def test_vendored_and_persuasion_files_are_gone() -> None:
@@ -122,3 +101,93 @@ def test_no_bulletproofing_devices(path: Path) -> None:
     assert not re.search(r"letter of the rules", text, re.IGNORECASE)
     assert not re.search(r"^\*\*No exceptions", text, re.MULTILINE)
     assert not re.search(r"\b(MUST|NEVER|ALWAYS|CRITICAL|MANDATORY)\b", text)
+
+
+def run_checker(*args: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        [sys.executable, str(CHECKER), *args], capture_output=True, text=True, check=False
+    )
+
+
+def test_writing_skills_passes_its_own_checker_strictly() -> None:
+    result = run_checker("--strict", str(SKILL_DIR))
+    assert result.returncode == 0, result.stdout
+
+
+def test_frontmatter_grants_only_its_own_script() -> None:
+    allowed = frontmatter(skill_text()).get("allowed-tools", "")
+    assert allowed == 'Bash(python3 "${CLAUDE_SKILL_DIR}/scripts/check-skill.py" *)'
+
+
+def make_skill(root: Path, name: str, front: str, body: str = "# Skill\n") -> Path:
+    skill = root / name
+    skill.mkdir()
+    (skill / "SKILL.md").write_text(f"---\n{front}\n---\n{body}", encoding="utf-8")
+    return skill
+
+
+def test_checker_passes_a_well_formed_skill(tmp_path: Path) -> None:
+    skill = make_skill(
+        tmp_path,
+        "checking-things",
+        "name: checking-things\ndescription: Checks things. Use when things need checking.",
+        "# Checking\n\nLoad [ref.md](ref.md) when a thing is odd.\n",
+    )
+    (skill / "ref.md").write_text("# Ref\n", encoding="utf-8")
+    result = run_checker("--strict", str(skill))
+    assert result.returncode == 0, result.stdout
+
+
+@pytest.mark.parametrize(
+    ("front", "body", "files", "expected"),
+    [
+        ("name: Bad-Name\ndescription: d", "", {}, "lowercase"),
+        ("name: bad-skill\ndescription: d\nuser-invokable: false", "", {}, "unknown frontmatter field"),
+        ("name: bad-skill", "", {}, "no description"),
+        ("name: bad-skill\ndescription: " + "x" * 1025, "", {}, "limit 1024"),
+        (
+            "name: bad-skill\ndescription: d\ndisable-model-invocation: true\nuser-invocable: false",
+            "",
+            {},
+            "no way to run",
+        ),
+        ("name: bad-skill\ndescription: d", "x\n" * 500, {}, "limit 500"),
+        ("name: bad-skill\ndescription: d", "[a](missing.md)\n", {}, "missing missing.md"),
+        (
+            "name: bad-skill\ndescription: d",
+            "[a](a.md)\n",
+            {"a.md": "[b](b.md)\n", "b.md": "b\n"},
+            "one level deep",
+        ),
+    ],
+)
+def test_checker_reports_errors(
+    tmp_path: Path, front: str, body: str, files: dict[str, str], expected: str
+) -> None:
+    skill = make_skill(tmp_path, "bad-skill", front, body)
+    for name, content in files.items():
+        (skill / name).write_text(content, encoding="utf-8")
+    result = run_checker(str(skill))
+    assert result.returncode == 1
+    assert expected in result.stdout
+
+
+@pytest.mark.parametrize(
+    ("body", "files", "expected"),
+    [
+        ("Run the tests. You MUST.\n", {}, "emphatic words"),
+        ("", {"orphan.md": "x\n"}, "not linked from SKILL.md"),
+        ("[l](long.md)\n", {"long.md": "x\n" * 101}, "no contents list"),
+        ("x" * 20_001, {}, "compaction keeps"),
+    ],
+)
+def test_checker_warns_and_strict_fails(
+    tmp_path: Path, body: str, files: dict[str, str], expected: str
+) -> None:
+    skill = make_skill(tmp_path, "warn-skill", "name: warn-skill\ndescription: d", body)
+    for name, content in files.items():
+        (skill / name).write_text(content, encoding="utf-8")
+    assert run_checker(str(skill)).returncode == 0
+    strict = run_checker("--strict", str(skill))
+    assert strict.returncode == 1
+    assert expected in strict.stdout

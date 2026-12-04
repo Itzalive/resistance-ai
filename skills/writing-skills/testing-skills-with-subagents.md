@@ -91,12 +91,7 @@ Grade what the agent did, not whether it quoted the skill. For each scenario, wr
 
 GREEN: write the smallest change to the skill that addresses the recorded failures, then run the same scenarios with it.
 
-When a GREEN run fails, find the cause before adding text. Fix, in this order:
-1. **The rule wasn't seen.** Move it into the step it governs.
-2. **The rule was unclear or had no reason.** State the condition and the reason.
-3. **The rule was worded for one moment but governs the whole task.** "After every edit", not once.
-4. **The rule needs no judgment.** Move it to a script the skill runs, or to a hook; a hook runs whether or not the agent follows the skill.
-5. **The agent saw, understood and still skipped it under a named pressure.** Word that rule more firmly, then re-run every scenario, including the one where the rule doesn't apply, to check it isn't over-applied.
+When a GREEN run fails, find the cause before adding text, then fix it in the order SKILL.md gives under "When an agent doesn't follow a rule": placement, then condition and reason, then scope, then a script or hook, and firmer wording last. After each fix, re-run every scenario, including the one where the rule doesn't apply.
 
 Fix the cause the evidence shows. Adding a list of the agent's excuses to the skill treats the symptom: the next agent may have different ones, and every agent pays to read the list.
 
@@ -112,9 +107,9 @@ and what led you away from it?
 ```
 
 The answer usually shows the cause:
-- "I didn't see that section": placement (fix 1).
-- "It said X, which I took to mean Y": wording or a missing reason (fix 2 or 3).
-- "It was clear, but the deadline mattered more": a real conflict. Decide whether the skill should allow the exception. If not, and the rule needs no judgment, move it to a script or hook (fix 4); otherwise firmer wording for that rule (fix 5).
+- "I didn't see that section": placement.
+- "It said X, which I took to mean Y": wording, scope or a missing reason.
+- "It was clear, but the deadline mattered more": a real conflict. Decide whether the skill should allow the exception. If not, and the rule needs no judgment, move it to a script or hook; otherwise word that one rule more firmly.
 
 ## Repeatable suites with `claude plugin eval`
 
