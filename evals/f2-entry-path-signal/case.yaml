@@ -1,0 +1,4 @@
+schema_version: "1.0"
+name: f2-entry-path-signal
+context:
+  scaffold_script: scaffold.sh

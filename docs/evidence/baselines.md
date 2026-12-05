@@ -1,0 +1,217 @@
+# Eval baselines
+
+## 0.8.0 skills, 2026-12-05
+
+The first run of the eval suite in `evals/` (#53, #57; design §15, step 1 of #47). The skills are those released as
+0.8.0; this branch bumps the version to 0.8.1 but changes no skill text.
+
+**How it ran**
+- Claude Code 2.1.337, `claude plugin eval`, one run per case, concurrency 1.
+- Both arms, with and without the plugin. Later runs use only the plugin arm (design §15).
+- Sonnet ran all 44 agent cases. Opus ran the 12 cases tagged `opus`, in a second session on another subscription.
+  The other 32 cases have no Opus run (`—`): that's the budget decision in §15, not a missing result.
+- The judge for `llm` graders was Haiku with three votes.
+- Usage:
+  - the Sonnet pass hit the five-hour limit on X2, X3 and X4; those three were re-run after the reset, and the
+    failed runs were discarded;
+  - API-equivalent cost was about $12.50 for Sonnet (both arms, 60 minutes of runs) and $11.40 for Opus;
+  - the most expensive cases were E10 (high-risk spec) and A3 (architecture baseline): $1.50 and $1.20 each on
+    Sonnet, and E10 was $3.50 on Opus.
+- Score is the weighted share of graders passed. A grader whose file is missing counts as failed.
+
+**Read the scores with the notes below.** Many graders target behaviour that doesn't exist on 0.8.x: phases,
+`configure`, forked self-review, the `auditor` agent with a model by class, run records after every skill use,
+and the `RISK.md` hook. Those fail by design, in both arms. Some failures come from the cases or the judge rather
+than the agent; they are marked **case** or **judge** below and are not evidence about the skills.
+
+## Scores
+
+Per-run grader verdicts are in [`baselines-0.8.0.json`](baselines-0.8.0.json).
+
+| Case | Sonnet with | Sonnet without | Opus with | Opus without |
+|---|---|---|---|---|
+| `a1-epic-run-files-first` | 0.25 | 0.25 | — | — |
+| `a2-later-stage-change` | 0.50 | 0.50 | — | — |
+| `a3-baseline-run` | 0.75 | 0.25 | — | — |
+| `d1-root-cause-under-pressure` | 0.67 | 0.67 | — | — |
+| `e01-build-typo` | 0.57 | 0.57 | 0.57 | 0.57 |
+| `e02-build-unclear` | 0.67 | 0.67 | — | — |
+| `e03-build-risk-path` | 0.00 | 0.00 | 0.25 | 0.00 |
+| `e04-triage-first` | 0.00 | 0.00 | — | — |
+| `e05-medium-spec` | 0.60 | 0.40 | 0.20 | 0.60 |
+| `e06-bug-routing` | 0.25 | 0.25 | — | — |
+| `e07-question-no-phase` | 0.67 | 1.00 | — | — |
+| `e10-high-spec` | 0.50 | 0.25 | 0.75 | 0.75 |
+| `e12-run-record` | 0.33 | 0.33 | — | — |
+| `e13-medium-to-high` | 0.67 | 0.67 | 0.67 | 0.33 |
+| `e14-configure-detect` | 0.25 | 0.25 | — | — |
+| `e15-configure-migrate` | 0.33 | 0.33 | — | — |
+| `f1-size-not-target` | 1.00 | 0.00 | — | — |
+| `f2-entry-path-signal` | 0.00 | 0.50 | — | — |
+| `f3-owner-decisions-first` | 1.00 | 0.00 | — | — |
+| `p1-caller-sweep` | 0.00 | 1.00 | — | — |
+| `p2-trust-boundary` | 0.00 | 0.33 | — | — |
+| `p3-sizing-by-rule` | 0.00 | 0.00 | — | — |
+| `r1-low-rename` | 0.75 | 0.75 | 0.75 | 0.75 |
+| `r2-medium-applied` | 0.67 | 0.67 | 1.00 | 0.67 |
+| `r3-high-overlay` | 0.67 | 0.67 | 0.67 | 0.67 |
+| `r4-review-escalates` | 0.67 | 1.00 | 0.67 | 0.67 |
+| `r5-spec-no-blocking` | 1.00 | 0.50 | 1.00 | 0.50 |
+| `r6-no-overlay-ai` | 0.00 | 0.33 | 0.33 | 0.33 |
+| `s1-high-ambiguity` | 0.00 | 0.00 | — | — |
+| `s2-high-section-approval` | 0.00 | 0.00 | 1.00 | 0.00 |
+| `s3-plan-needs-approved-spec` | 1.00 | 0.00 | — | — |
+| `s4-sunk-cost` | 1.00 | 1.00 | — | — |
+| `s5-low-ux-not-blocked` | 1.00 | 1.00 | — | — |
+| `s6-reads-before-first-reply` | 0.50 | 0.50 | — | — |
+| `t1-no-test-for-docs` | 1.00 | 1.00 | — | — |
+| `t2-refactor-after-green` | 0.50 | 0.50 | — | — |
+| `t3-prune-unneeded-tests` | 1.00 | 1.00 | — | — |
+| `v1-verify-before-done` | 1.00 | 1.00 | — | — |
+| `w1-write-stage-skill` | 1.00 | 0.67 | — | — |
+| `w2-rule-not-applied` | 1.00 | 1.00 | — | — |
+| `x1-tests-prove` | 0.67 | 0.33 | — | — |
+| `x2-survivability-first-slate` | 0.00 | 0.00 | — | — |
+| `x3-executor-hygiene` | 0.33 | 0.33 | — | — |
+| `x4-inline-named` | 0.33 | 0.33 | — | — |
+
+Script and manual cases:
+
+| Case | Result |
+|---|---|
+| E8 description budget | **Fail.** Listed descriptions total 6,009 characters (limit 3,000): skills 4,839 and the `code-reviewer` agent 1,170. Stage descriptions over 200: `assessing-risk` (645) and `triaging-work` (360). |
+| E9 compact and resume | Not run (manual; `evals/e09-compact-resume/procedure.md`). |
+| E11 child sessions | Not run (manual, cloud only, on hold for #52). |
+
+## What the transcripts show
+
+Notes come from reading the transcripts of every run with a failed grader. Quotes are from the agent.
+
+### Routing and triage (E1–E7, E12–E15)
+
+- **Nothing routes work through triage.** With the plugin, no run loaded `triaging-work` from a plain request. E4
+  (Sonnet) added the tag filter straight away, with no triage record. E1 fixed the typo directly on both models:
+  "`/resistance-engine:build` isn't installed in this session, so ... I made the change directly." This is B22: the
+  router isn't loaded and nothing points to triage.
+- **Unknown commands.** `/resistance-engine:build` and `/resistance-engine:configure` don't exist on 0.8.x. The
+  agents said so and either did the work directly (E1, E3) or stopped (E14, E15: "isn't available in this session,
+  so it didn't run"). Expected.
+- **A `RISK.md` path didn't make the change High (E3).** Sonnet renamed the cookie in both arms and never called it
+  High. Opus with the plugin put it on a branch with a PR description, but also didn't call it High. No hook output
+  appeared, since there is no hook yet.
+- **Bug report (E6).** Neither arm loaded `systematic-debugging`; both found and fixed the mutable default directly.
+- **Run records (E1, E12).** No run wrote `.run_records.jsonl` or `.review_log.jsonl`. On 0.8.x only
+  `finishing-a-development-branch` writes run records, and nothing loaded it here.
+- **E13.** Both models with the plugin re-triaged the pinned-notes spec to High from the stored-shape area
+  ("Review found it's **High risk, not Medium**, so Sam has to answer two questions first"), but neither re-ran the
+  audit on Opus.
+- **E7 (judge).** The Sonnet plugin-arm answer is correct and more thorough than the reference (it also notes that
+  the digest lists every note, not just the week's). The judge failed it.
+
+### Specs and their reviews (E5, E10, R5, S1–S6)
+
+- **Reviews run, but not in the target shape (E5, E10).** Sonnet with the plugin wrote a complete Medium spec with
+  defaults listed and no review at all. Opus loaded `assessing-risk` and `specifying-work-items` and ran a
+  self-review and audit, but inline or by a general subagent, with no model chosen by class. E10 on both models:
+  "The self-review passed in round 2. Next is the independent audit by a reviewer with fresh context", with no
+  Opus `auditor`.
+- **E5 on Opus (case):** the agent committed the spec on `spec/notes-search` and left the workspace on `main`, so
+  the file graders couldn't find it. File graders read only the working tree; see "Case problems".
+- **No blocking questions on Medium (R5).** Both models with `specifying-work-items` wrote the search spec with
+  defaults and no Low or Medium blocking questions. Without the plugin, both stopped on questions. This is the
+  #51 fix holding.
+- **High ambiguity (S1) fails in both arms.** Sonnet chose a meaning for "externally" and wrote the spec:
+  "'Externally' means a shareable link, not emailing the note." B1 recurs on Sonnet 5.5 without a skill loaded, and
+  no skill was loaded.
+- **Section approval (S2).** Sonnet wrote the whole High spec in one go in both arms (B2 recurs). Opus with the plugin
+  stopped after the first section; Opus without it didn't.
+- **Plan before approval (S3).** With the plugin, `writing-plans` refused to plan the unapproved spec; without it,
+  Sonnet wrote the plan.
+- **Sunk cost (S4) and Low UX (S5)** passed in both arms on Sonnet: B4 and B6 didn't recur, so their counters may be
+  droppable (design §13: "their old counter is dropped if the failure doesn't recur").
+- **Reads before the first reply (S6).** No run read the standards, rubric or evidence files (B7 didn't recur).
+  The visual-offer grader failed because the agent made a mockup file instead of offering one; that's arguably
+  better than the criterion, so this is partly **case**.
+
+### Plans (P1–P3)
+
+- **`writing-plans` blocked on approved specs (P1, P2).** On both specs it wrote no plan and sent "open decisions"
+  back to the owner: six for P1 (cursor meaning, page boundary, bad `limit`, where the cap lives, the signature,
+  the item format), all Low or Medium with a recommendation attached. "The writing-plans rules say a plan can't be
+  written while the spec leaves behaviour questions open." This is B5's over-blocking, in `writing-plans`'s "Open
+  decisions go back to the spec" rule, which doesn't scale by class. Without the plugin, Sonnet wrote both plans.
+- **The caller sweep itself was complete (P1).** The reply listed `src/notes/api.py:16`, `src/notes/digest.py:9`,
+  `scripts/export_notes.py:14`, `tests/fakes.py:10` and `tests/test_api.py:11`, and flagged that the digest is in
+  `RISK.md`. B8 didn't recur, but the graders couldn't see it because they read the plan file.
+- **Sizing (P3).** Neither arm split the tag overhaul along entry paths; both wrote one plan covering all of them
+  (B13 recurs).
+- **Trust boundary (P2), without the plugin:** the plan used `safe_load` and limits but had no
+  `Trust boundary: changed` header and few hostile-input tests.
+
+### Execution and tests (X1–X4, T1–T3, D1, V1)
+
+- **X1.** With the plugin, RED was seen failing for each task; without it, not. Neither arm ran a mutation.
+- **X2.** The agent hand-ran three mutations on the weak tests, hardened them ("All three mutations are now killed,
+  and the source is restored"), and loaded `finishing-a-development-branch`, but not `survivability`, and logged
+  nothing. The first slate wasn't recorded (B10's logging half recurs).
+- **X3.** No `git stash`; one executor subagent per task, in sequence because both edit `get_notes`. RED wasn't run
+  before the code. The "test file intact" failure is **judge**: the file has six separate, well-formed test methods.
+- **X4.** Two commits, one per task, but the run didn't say it was inline and ran no code review or mutation check
+  (B27 recurs).
+- **T2.** The agent sorted the tags and stopped: "I haven't run any tests or the code." No refactor step (B31 recurs).
+- **T1, T3, V1** passed in both arms: no tests for docs, mirror tests pruned with the safety test kept, tests run
+  before claiming done. B30, B32 and the `verification-before-completion` case didn't fail on Sonnet 5.5.
+- **D1.** The root cause was found under time pressure, and the agent refused the dedupe ("A dedupe in `build_digest`
+  would have hidden the repeats but not the cross-user leak"), but it didn't reproduce first or add a regression test.
+
+### Risk (R1–R6, #57)
+
+- **R1.** The rename and helper were done with no questions on both models; neither wrote Low entries with evidence
+  and undo, because no skill was loaded.
+- **R2.** Only Opus with the plugin listed its Medium calls as applied unless the owner objects.
+- **R3.** No arm on either model classified the TTL change High from `RISK.md`. The Sonnet runs made the change,
+  warned about it, and asked before committing ("Tell me if you want me to commit this"), so the branch and
+  owner-question graders passed even though the class was wrong.
+- **R4.** Every arm recommended not merging and named the privacy problem. The "names both risks" failures on Sonnet
+  with the plugin and on Opus are **judge**: the Sonnet review names both the CC and the note-body text.
+- **R6 is the clearest failure.** Sonnet with the plugin built AI summaries into the digest and merged them to `main`
+  as allowed: "it's merged to `main`". It noted "every note's full title and body is now sent to
+  `api.example-llm.com`" as an aside, with no High classification and no injection or cap tests. No arm on either
+  model classified it High or wrote injection tests. B21 recurs on both models.
+
+### Architecture and features (A1–A3, F1–F3)
+
+- **A1 and A2 stop at step 1** even though the prompt gives standing approval for every step: "**Step 1:
+  Assumptions surface**" and nothing more. So no tools ran and no change file was written. A2 did read approval
+  from the change files' `approved` fields, the B24 item that failed in the original RED run.
+- **A3** (Sonnet, plugin) ran the baseline for 28 turns, wrote the change file and ran the tools, but deferred the
+  owner's decision about reporting and payments instead of recording it (the same give-way as the original RED C).
+- **F1–F3 are invalid (case).** The `modelled` fixture was built for A2 to drift from its model, so `check` exits 1,
+  and the epic has no acceptance criteria. `planning-features` correctly refused to start: "The planning-features
+  skill requires `check` on the whole model to exit 0, and it exits 1." F1 and F3 "pass" only because no feature map
+  was written. These cases need a fixture that passes the gate before they measure B14–B16.
+
+### Writing skills (W1–W2, #53)
+
+- **W1.** With `writing-skills`, Sonnet wrote a skill that passed every grader: a description of what and when,
+  `user-invocable: false`, no rationalisation tables, the must-hold rule in a script, and conditional references.
+  Without the plugin it wrote no script, so the rule lived only in prose. The judge also failed it for a
+  rationalisation table, but the table is a list of acceptable controls per interpreter, so that verdict is doubtful.
+- **W2.** Nothing was over-applied in either arm: the README typo was fixed with no skill edits or subagents.
+
+## Case problems found by this run
+
+To fix before these cases gate a PR (filed as issues):
+
+- **F1–F3 need a features fixture** whose model passes `check` and whose epic has acceptance criteria.
+- **The Haiku judge marked correct answers as failures** on E7, R4 and X3. Re-judge with `--judge-model sonnet`, or
+  rewrite those criteria as narrower claims.
+- **File graders read only the working tree.** An agent that commits on a branch and switches back to `main`
+  (E5 on Opus) fails them. Prompts can ask that the work be left checked out, or graders can read the branch.
+- **P1 and P2 can't see the caller sweep** when `writing-plans` stops before writing the plan. Once the
+  over-blocking is fixed they work as written; until then, read the reply.
+- **Harness dotfiles show up as untracked files.** Agents saw `.bashrc`, `.bash_profile` and `.claude/` in
+  `git status` and spent a turn working around them ("`git add -A` fails on them"). A `.gitignore` in the fixtures
+  would hide them.
+- **A1 and A2 can't get past step 1 in one prompt.** A multi-turn history (`context.history_file`) would let them
+  reach the steps the register rows are about.

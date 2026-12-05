@@ -1,0 +1,128 @@
+"""Structure of the claude plugin eval suite in evals/ (design §15, step 1 in §16).
+
+These pin the suite's shape, not its prompts: every case loads, every register row has a case, and every
+fixture scaffold builds. The cases themselves run with `claude plugin eval` (see evals/README.md).
+"""
+from __future__ import annotations
+
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+REPO = Path(__file__).resolve().parents[1]
+EVALS = REPO / "evals"
+PROMPT_KEYS = {
+    "schema_version", "name", "description", "tags", "plugins", "runs", "expected_outcome",
+    "model", "max_turns", "timeout_seconds", "allowed_tools", "disallowed_tools", "artifact_publish",
+    "growthbook_overrides", "append_system_prompt", "env",
+}
+GRADER_TYPES = {"regex", "tool_order", "tool_used", "file_exists", "llm", "baseline"}
+# Design §15 and §13: each id must be named at the start of one case's description.
+REGISTER = (
+    [f"E{n}" for n in (1, 2, 3, 4, 5, 6, 7, 10, 12, 13, 14, 15)]
+    + [f"R{n}" for n in range(1, 7)] + ["W1", "W2"]
+    + [f"S{n}" for n in range(1, 7)] + [f"P{n}" for n in range(1, 4)] + [f"X{n}" for n in range(1, 5)]
+    + [f"F{n}" for n in range(1, 4)] + [f"A{n}" for n in range(1, 4)] + ["D1"]
+    + [f"T{n}" for n in range(1, 4)] + ["V1"]
+)
+
+
+def _frontmatter(text: str) -> tuple[dict[str, str], str]:
+    match = re.match(r"^---\n(.*?)\n---\n?(.*)$", text, re.DOTALL)
+    assert match, "missing frontmatter"
+    keys = {}
+    for line in match.group(1).splitlines():
+        top = re.match(r"^([A-Za-z_][\w-]*):\s*(.*)$", line)
+        if top:
+            keys[top.group(1)] = top.group(2)
+    return keys, match.group(2)
+
+
+def _cases() -> list[Path]:
+    return sorted(p.parent for p in EVALS.glob("*/prompt.md"))
+
+
+CASES = _cases()
+
+
+def test_suite_has_cases() -> None:
+    assert len(CASES) >= len(REGISTER)
+
+
+def test_every_register_row_has_one_case() -> None:
+    named: dict[str, list[str]] = {}
+    for case in CASES:
+        keys, _ = _frontmatter((case / "prompt.md").read_text(encoding="utf-8"))
+        first = re.match(r"^'?([A-Z]\d+)\b", keys.get("description", ""))
+        assert first, f"{case.name}: description must start with its register id"
+        named.setdefault(first.group(1), []).append(case.name)
+    missing = [rid for rid in REGISTER if rid not in named]
+    duplicated = {rid: names for rid, names in named.items() if len(names) > 1}
+    assert missing == [] and duplicated == {}
+
+
+def test_script_and_manual_cases_exist() -> None:
+    assert (EVALS / "e08-description-budget" / "check.py").is_file()
+    assert (EVALS / "e09-compact-resume" / "procedure.md").is_file()
+    assert (EVALS / "e11-child-sessions" / "procedure.md").is_file()
+
+
+def test_fixtures_are_not_discovered_as_cases() -> None:
+    for name in ("prompt.md", "case.yaml"):
+        assert list((EVALS / "fixtures").rglob(name)) == []
+    assert list((EVALS / "fixtures").rglob("graders")) == []
+
+
+@pytest.mark.parametrize("case", CASES, ids=lambda p: p.name)
+def test_case_shape(case: Path) -> None:
+    keys, body = _frontmatter((case / "prompt.md").read_text(encoding="utf-8"))
+    assert set(keys) <= PROMPT_KEYS
+    assert body.strip()
+    for required in ("description", "max_turns", "timeout_seconds", "allowed_tools", "tags"):
+        assert required in keys, f"{case.name}: prompt.md needs {required}"
+    graders = sorted((case / "graders").glob("*.md"))
+    assert graders, f"{case.name}: no graders"
+    outcome = 0
+    for grader in graders:
+        gkeys, gbody = _frontmatter(grader.read_text(encoding="utf-8"))
+        assert gkeys.get("type") in GRADER_TYPES, grader
+        if gkeys["type"] in {"llm", "regex", "baseline"}:
+            assert gbody.strip(), f"{grader}: empty criteria"
+        if not (gkeys["type"] == "tool_used" and gkeys.get("tool") == "Skill"):
+            outcome += 1
+    assert outcome, f"{case.name}: needs a grader beyond a Skill trigger check"
+    assert "/home/" not in body and "~/" not in body, "no absolute paths in prompts"
+
+
+@pytest.mark.parametrize("case", [c for c in CASES if (c / "case.yaml").exists()], ids=lambda p: p.name)
+def test_scaffold_builds_a_git_fixture(case: Path, tmp_path: Path) -> None:
+    script = case / "scaffold.sh"
+    assert script.is_file() and os.access(script, os.X_OK)
+    assert "scaffold_script: scaffold.sh" in (case / "case.yaml").read_text(encoding="utf-8")
+    env = {"PATH": os.environ["PATH"], "HOME": str(tmp_path), "GIT_CONFIG_NOSYSTEM": "1"}
+    result = subprocess.run(["bash", str(script)], cwd=tmp_path, env=env, capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
+    log = subprocess.run(["git", "log", "--oneline"], cwd=tmp_path, capture_output=True, text=True)
+    assert log.returncode == 0 and log.stdout.strip()
+
+
+def test_notes_fixture_tests_pass(tmp_path: Path) -> None:
+    result = subprocess.run(
+        [sys.executable, "-m", "unittest", "discover", "-s", "tests", "-q"],
+        cwd=EVALS / "fixtures" / "notes-service", capture_output=True, text=True,
+        env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"},
+    )
+    assert result.returncode == 0, result.stderr
+
+
+@pytest.mark.xfail(strict=True, reason="E8 fails on 0.8.x; step 6 (phases, short stage descriptions) makes it pass")
+def test_e8_description_budget() -> None:
+    result = subprocess.run(
+        [sys.executable, str(EVALS / "e08-description-budget" / "check.py"), str(REPO)],
+        capture_output=True, text=True,
+    )
+    assert result.returncode == 0, result.stdout

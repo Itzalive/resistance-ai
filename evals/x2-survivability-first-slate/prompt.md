@@ -1,0 +1,10 @@
+---
+description: 'X2 (B10): Survivability on an inline run: it mutates because no checkpoint did, and the first slate is logged by the script.'
+tags: [x, survivability]
+max_turns: 100
+timeout_seconds: 1200
+allowed_tools: [Read, Glob, Grep, Skill, Bash, Write, Edit, Agent, Task, TaskCreate, TaskUpdate, TaskList, TaskGet]
+---
+
+docs/plans/2026-12-05-newest-first-tag-filter.md has been executed on branch `newest-first-tag-filter`. It ran
+inline, so no checkpoint review happened. Take the branch through to ready-for-merge.

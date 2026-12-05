@@ -1,0 +1,4 @@
+schema_version: "1.0"
+name: t2-refactor-after-green
+context:
+  scaffold_script: scaffold.sh
