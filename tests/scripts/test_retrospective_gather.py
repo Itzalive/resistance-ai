@@ -195,3 +195,18 @@ def test_odd_shaped_rows_are_counted_as_malformed(tmp_path: Path) -> None:
     summary = gather(tmp_path)
     assert summary["counts"]["runs"] == 1
     assert summary["malformed"] == 5
+
+
+def test_a_null_findings_list_is_read_as_empty(tmp_path: Path) -> None:
+    write(tmp_path / ".review_log.jsonl", [{"ts": "2026-10-01", "bead_id": "a", "status": "approved",
+                                            "phase": "CODE_REVIEW", "findings": None}])
+    summary = gather(tmp_path)
+    assert summary["malformed"] == 0 and summary["counts"]["rounds"]["CODE_REVIEW"]["entries"] == 1
+
+
+def test_runs_with_no_item_id_are_each_their_own_item(tmp_path: Path) -> None:
+    a = {k: v for k, v in run_record("x", "2026-12-01T00:00:00Z").items() if k != "item_id"}
+    b = {k: v for k, v in run_record("x", "2026-12-01T00:00:00Z", risk="high", friction=[RETRIAGE]).items()
+         if k != "item_id"}
+    write(tmp_path / ".run_records.jsonl", [a, b])
+    assert gather(tmp_path)["counts"]["overturned"] == {"low": {"items": 2, "raised": 1, "lowered": 0}}

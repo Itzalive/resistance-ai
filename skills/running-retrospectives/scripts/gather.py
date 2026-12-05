@@ -121,7 +121,7 @@ def well_formed_run(run: dict) -> bool:
 
 
 def well_formed_review(review: dict) -> bool:
-    findings = review.get("findings", [])
+    findings = review.get("findings") or []
     return (all(is_text(review.get(field), optional=True)
                 for field in ("item_id", "phase", "verdict", "reviewer_model", "risk_class", "skill"))
             and isinstance(findings, list))
@@ -159,7 +159,8 @@ def overturned(runs: list[dict]) -> dict[str, dict[str, int]]:
         start, final = risk_calls(run)
         if start is None or final is None:
             continue
-        item = str(run.get("item_id"))
+        # A run with no item id is its own item, not one shared "None" item.
+        item = run["item_id"] if isinstance(run.get("item_id"), str) else f"#run-{len(calls)}"
         if item not in calls:
             calls[item] = [start, final]
         else:

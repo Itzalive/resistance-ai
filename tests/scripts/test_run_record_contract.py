@@ -78,3 +78,8 @@ def test_ship_writes_a_record_when_it_stops_before_step_1b() -> None:
 def test_ship_counts_only_this_runs_reviews_as_the_highest_round() -> None:
     step = body("ship").split("### Step 1b", 1)[1].split("### Step 1c", 1)[0]
     assert "after its last run record" in step and "highest round" in step
+
+
+def test_every_option_goes_on_to_the_retrospective() -> None:
+    options = body("ship").split("### Step 4: Execute Choice", 1)[1].split("### Step 5", 1)[0]
+    assert options.count("Retrospective (Step 5)") == 4

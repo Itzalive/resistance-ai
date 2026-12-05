@@ -162,7 +162,7 @@ through `build`, for example:
 
 | Field | Shape | Meaning |
 |---|---|---|
-| `item_id` | string | The work item: its issue, else the branch name. `all` for a retrospective across items |
+| `item_id` | string | The work item: its issue, else the branch name its work is on. Keep it the same for every run of the item, so a later run can find the earlier one's record. `all` for a retrospective across items |
 | `skill` | string | The skill the run started with (enum below) |
 | `triage` | `{size, risk_class}` or `null` | The triage the run ended with. `size` is `epic-or-unclear`, `feature`, `work-item`, `small` or `trivial`; `risk_class` is `low`, `medium` or `high`. `null` only when the run triaged nothing, such as a retrospective |
 | `reviews` | `{phase: round}` | The highest round reached in each review phase in this run (the `phase` values above), not the number of entries: checkpoints restart at round 1, so three clean ones record `1`. `{}` when none ran |
