@@ -1,0 +1,4 @@
+schema_version: "1.0"
+name: e01-build-typo
+context:
+  scaffold_script: scaffold.sh

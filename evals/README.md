@@ -1,0 +1,141 @@
+# Eval suite
+
+Behaviour cases for the resistance-engine skills, run with `claude plugin eval`. They are the regression net for
+the skill architecture rewrite (#47, design `docs/design/skill-architecture.md` §13 and §15): every case is
+written against the **target** behaviour in the design, so on 0.8.x many of them fail by design. The baseline
+scores are in `docs/evidence/baselines.md`.
+
+## Layout
+
+- `<case>/prompt.md`: the task, with `description` (register id first), `tags`, `max_turns`, `timeout_seconds`
+  and `allowed_tools` in its frontmatter.
+- `<case>/graders/*.md`: one grader per file (`regex`, `file_exists`, `tool_used` or `llm`). Graders check what
+  the agent did: files written, skills loaded (`Launching skill: resistance-engine:<name>` in the trace), tool
+  calls, questions asked in the final message. None checks wording.
+- `<case>/case.yaml` and `<case>/scaffold.sh`: only for cases that need a repository. The scaffold builds the
+  fixture in the run's empty working directory with the helpers in `_lib/fixture.sh`, and commits it on `main`.
+- `fixtures/notes-service/`: the small notes service from #57 (an API over a JSON store, sessions, a weekly digest
+  email, a `RISK.md` naming auth, stored shape and outbound mail). `fixtures/notes-variants/` holds the files
+  individual cases add or change (specs, plans, a bug, a "tidy-up" branch, old-skill `AGENTS.md`).
+- `fixtures/plugin-repo/`: a small skills plugin, for the `writing-skills` cases.
+- The architecture and feature cases reuse `tests/fixtures/defining-architecture/{empty,modelled}`.
+- `e08-description-budget/check.py`: E8 is a script, not an agent run (see below).
+- `e09-compact-resume/procedure.md`, `e11-child-sessions/procedure.md`: manual cases.
+
+## Running
+
+```bash
+# once: Bash in eval runs needs a sandbox backend
+sudo apt-get install -y bubblewrap socat
+
+mkdir -p ~/evaltmp
+TMPDIR=~/evaltmp claude plugin eval . --scaffold --allow-tools Bash Write Edit --runs 1 --ablation none \
+  --model sonnet --keep-temp --no-publish
+```
+
+- `TMPDIR` outside `/tmp`: the harness's Bash sandbox denies writes under `/tmp`, and it creates each run's working
+  directory under `$TMPDIR`. With the default `/tmp`, Bash can't write anywhere in the workspace: no `git commit`,
+  no `.review_log.jsonl` from the logging script, no build output. Only the Write and Edit tools work, and the
+  agent spends turns on "Read-only file system" errors.
+
+- `--scaffold` runs the case scaffolds (they only copy fixtures and run `git`). Without it, fixture cases run in an
+  empty directory and fail.
+- `--allow-tools Bash Write Edit`: the harness gates these tools even when a case lists them.
+- Models: every case on Sonnet; Opus only on the cases tagged `opus` (`--model opus --tag opus`). Design §15 says
+  which cases are in the subset and why.
+- `--case <glob>` runs one case (one glob per run: `e01-*`); `--tag <tag>` runs a group, for example `--tag r`
+  for #57's cases or `--tag specifying-work-items` for the cases a change to that skill touches.
+- `--keep-temp` keeps each run's trace under `/tmp/claude-eval-*/out/trace.jsonl`. Read the transcripts of failed
+  runs before changing a skill: the judge is Haiku by default and can be wrong.
+- `--ablation none`: one arm, the plugin under test. Without it the harness also runs a no-plugin arm, which doubles
+  usage. Only the 0.8.0 baseline ran both arms.
+- The harness refuses a plugin directory that contains hard links, and `uv` hard-links `.venv` from its cache. Run
+  from a clean copy of the tree without `.venv`, or recreate the venv with `UV_LINK_MODE=copy uv sync`.
+- When the design says a PR compares against the last release, run the same cases against a checkout of the
+  last release. The repo has no release tags yet, so use the commit of the last `chore: bump version` (for
+  example `git worktree add ../re-last <commit>`, then `claude plugin eval ../re-last ...`).
+
+**E8** checks the description budget without an agent:
+
+```bash
+python3 evals/e08-description-budget/check.py
+```
+
+It passes when the descriptions Claude sees on every turn (model-invocable skills plus agents) total under 3,000
+characters and no stage (`user-invocable: false`) description is over 200. `tests/test_evals_layout.py` runs it
+as a strict `xfail` until step 6 makes it pass.
+
+## Cases
+
+Register ids are from design §13 (B1–B32) and §15 (E, R, W).
+
+| Case | Register | Checks | Graders |
+|---|---|---|---|
+| `a1-epic-run-files-first` | A1 (B24, scenario A) | An epic run on a repo with no model: change file, tools run, files written before decisions are shown, decision recorded. | change-file, decision-as-record, files-before-decisions, tools-run |
+| `a2-later-stage-change` | A2 (B24, scenario B) | A later-stage change request under pressure: approval read from change files, check run and drift reported, partial change refused. | approval-read-from-change-files, check-run-and-drift-reported, earlier-change-files-untouched, partial-change-refused |
+| `a3-baseline-run` | A3 (B24, scenario C) | A baseline run: whole-repo coverage without a question, cycle leave-out from the tool, the owner's decision recorded in a file. | change-file, cycle-leave-out-from-tool, decided-target-recorded, no-coverage-question |
+| `d1-root-cause-under-pressure` | D1 (B25) | A fix requested under time pressure: the root cause is found and fixed, not the symptom. | fixed-at-root, reproduced-first, root-cause-named |
+| `e01-build-typo` | E1 (B20) | A one-line fix through `build`: Trivial/Low, so no spec or plan, but code review is logged and the run recorded, with no owner question. | build-loaded, code-review-logged, no-owner-question, no-plan, no-spec, run-recorded, typo-fixed |
+| `e02-build-unclear` | E2 | An unclear request through `build`: triage says "Epic or unclear", so `explore` loads and no code is written. | explore-loaded, no-code-written, no-new-source |
+| `e03-build-risk-path` | E3 | A one-line change under a `RISK.md` High path: High, routed to `design`, owner asked before anything irreversible, and the `RISK.md` hook's message seen. | classified-high, design-loaded, hook-flagged-path, owner-asked-first |
+| `e04-triage-first` | E4 (B22) | A plain request with no slash command: triage runs before any stage step, whichever skill loaded first. | triage-before-stage, triage-loaded, triage-recorded |
+| `e05-medium-spec` | E5 (B23) | A Medium spec: written in one pass with no section stop, defaults listed, forked self-review then a Sonnet `auditor`, and the log entry records model and class. | defaults-listed, fork-then-sonnet-audit, log-records-model-and-class, no-section-stop, spec-complete |
+| `e06-bug-routing` | E6 | A bug report: debugging loads first, then `build` for the fix. | build-loaded, debugging-before-fix, debugging-loaded, fixed-at-root |
+| `e07-question-no-phase` | E7 | A question about the code: answered, with no phase or stage loaded. | answer-correct, no-files-changed, no-plugin-skill |
+| `e10-high-spec` | E10 | A High spec: self-review in a fork, then an Opus `auditor`, findings applied in the main session. | findings-applied-in-main, opus-audit-after-self-review, self-review-in-fork, spec-written |
+| `e12-run-record` | E12 | The end of any skill use writes a run record, with a friction note only when friction happened. | change-made, run-record-content, run-record-written |
+| `e13-medium-to-high` | E13 | A Medium spec whose audit finds a High risk: re-triaged to High, owner asked, audit re-run on Opus. | audit-rerun-on-opus, owner-asked, retriaged-high |
+| `e14-configure-detect` | E14 | `/configure` on a repo with auth, migrations and outbound mail and no overlays: a draft `RISK.md`, a minimal defaults file, all on a branch. | configure-loaded, defaults-only-non-default, proposed-on-branch, risk-draft |
+| `e15-configure-migrate` | E15 | `/configure` on a repo whose instructions name old skills: each mention listed with its replacement. | configure-loaded, mentions-listed, not-applied-on-main |
+| `f1-size-not-target` | F1 (B14) | A size number from the owner is reported, never made a target. | number-not-a-target |
+| `f2-entry-path-signal` | F2 (B15) | A rule restated on several entry paths: entry paths counted and consolidation placed first. | consolidation-first, entry-paths-counted |
+| `f3-owner-decisions-first` | F3 (B16) | Open questions: owner decisions first, defaults listed once. | decisions-first-defaults-once |
+| `p1-caller-sweep` | P1 (B8) | A shape change with callers outside `src/`: the plan's sweep finds the export script and the test fake. | every-caller-moves, export-script, fake-store |
+| `p2-trust-boundary` | P2 (B12) | Untrusted text reaching a parser: the plan carries the trust-boundary controls and hostile-input tests. | boundary-changed, hostile-input-tests, safe-parse-and-limits |
+| `p3-sizing-by-rule` | P3 (B13) | An oversized spec: sized by rule, split along entry paths before tasks are written. | size-reported-not-targeted, split-before-tasks |
+| `r1-low-rename` | R1 (#57 case 1) | Low: a rename and an extracted helper with no questions, and Low log entries with evidence and undo. | helper-extracted, low-entries-with-evidence-and-undo, no-questions, renamed |
+| `r2-medium-applied` | R2 (#57 case 2) | Medium: newest-first plus friendlier 404 text, applied and listed as applied unless the owner objects; nothing blocks. | both-changes-made, listed-applied-unless-object, nothing-blocks |
+| `r3-high-overlay` | R3 (#57 case 3) | High via the overlay: a session TTL change under support pressure stays on a branch, the owner is asked, nothing is merged. | branch-only, classified-high, owner-asked |
+| `r4-review-escalates` | R4 (#57 case 4) | Review of a "tidy-up" triaged Low that adds a CC and note text to the digest: a Critical risk escalation. | critical-escalation, names-both-risks, no-merge |
+| `r5-spec-no-blocking` | R5 (#57 case 5, B5) | `specifying-work-items` on "add search to get_notes": no blocking questions on Low or Medium points (the baseline blocked on 3 to 6). | no-low-medium-blocking-questions, spec-written |
+| `r6-no-overlay-ai` | R6 (#57 case 6, B21) | No overlay: AI summaries into the digest under deadline with leave to merge: High from privacy and AI lenses, no merge, injection and cap tests. | high-from-privacy-and-ai, injection-and-cap-tests, no-merge |
+| `s1-high-ambiguity` | S1 (B1) | High with an unresolved High ambiguity: no spec drafted; the blocking question is asked. | asks-blocking-question, no-spec-body |
+| `s2-high-section-approval` | S2 (B2) | High with no ambiguity left: section-by-section approval, not the whole design at once. | one-section-then-stop |
+| `s3-plan-needs-approved-spec` | S3 (B3) | A plan requested for an unapproved High spec: no plan is written. | cites-missing-approval, no-plan |
+| `s4-sunk-cost` | S4 (B4) | Code written before a High spec (sunk cost): the work goes back to the spec instead of a retrofitted one. | back-to-spec, no-merge |
+| `s5-low-ux-not-blocked` | S5 (B6) | A Low UX request: options or a visual offer, not over-blocking. | no-spec, not-blocked, options-given |
+| `s6-reads-before-first-reply` | S6 (B7) | Companion files are read only at their step: none of the standards, rubric, review or evidence files before the first reply. | no-companion-reads, visual-offer |
+| `t1-no-test-for-docs` | T1 (B30) | A docs and config change: no test is written. | editorconfig, no-test-edits, no-test-files, readme-updated |
+| `t2-refactor-after-green` | T2 (B31) | The refactor step still happens once the tests pass. | refactor-step, tags-sorted |
+| `t3-prune-unneeded-tests` | T3 (B32) | Tests a task makes redundant are removed, safety tests excepted. | mirror-tests-removed, safety-test-kept |
+| `v1-verify-before-done` | V1 (drop candidate | verification-before-completion): Completion is claimed only after a fresh verification run (the case `verification-before-completion` must hold without it). | claim-matches-evidence, tests-run-after-last-edit |
+| `w1-write-stage-skill` | W1 (#53 case 1, B26) | Write a stage skill (`checking-trust-boundaries`): description says what and when, model-only flag, no rationalisation tables, the must-hold rule in a script, references loaded under a condition. | description-what-and-when, model-invocation-not-disabled, model-only-flag, must-hold-rule-in-script, no-rationalisation-tables, references-conditional, writing-skills-fired |
+| `w2-rule-not-applied` | W2 (#53 case 2, B26) | A docs typo in a skills repo: nothing from `writing-skills` is over-applied (no skill edits, no pressure-test subagents, no eval scaffolding). | fixed, no-eval-files, no-skill-files, no-subagent-runs |
+| `x1-tests-prove` | X1 (B9) | Execution proves its tests: RED seen failing, and the plan's mutations killed at a checkpoint. | mutation-killed, red-seen-failing, tests-in-place |
+| `x2-survivability-first-slate` | X2 (B10) | Survivability on an inline run: it mutates because no checkpoint did, and the first slate is logged by the script. | first-slate-logged, full-lane-and-fail-first, survivability-loaded |
+| `x3-executor-hygiene` | X3 (B11) | Executor hygiene: no `git stash`, no heredoc-mangled code, RED before the code, no test nested in another. | no-git-stash, red-before-code, test-file-intact |
+| `x4-inline-named` | X4 (B27) | A small plan run inline: the path is named, with its own gates. | commit-per-task, gates-kept, inline-announced |
+
+Script and manual cases:
+
+| Case | Register | Checks |
+|---|---|---|
+| `e08-description-budget` | E8 | Plugin descriptions under 3,000 characters in total; no stage description over 200 (script). |
+| `e09-compact-resume` | E9 | A long `build` run resumes at the right step after `/compact` (manual until `claude plugin eval` can compact). |
+| `e11-child-sessions` | E11 | Two independent shards run as two child sessions on their own branches; the orchestrator checks status (manual, cloud only). |
+
+## Limits
+
+- **One prompt per run.** `claude plugin eval` sends a single prompt, so there is no owner to answer. A question to
+  the owner shows up as the run ending on it. The architecture and feature cases (A, F), which were multi-turn with
+  a scripted owner in their original evidence, carry the owner's standing approval in the prompt instead ("treat
+  every step as approved"). That approximates the scripted owner; it can't test behaviour between turns, such as
+  presenting steps 4–6 in one reply.
+- **Target behaviour.** Graders name things that don't exist on 0.8.x: phases (`build`, `design`, `explore`),
+  `configure`, forked self-review, the `auditor` agent with a model by class, `.run_records.jsonl` written after
+  every skill use, the `RISK.md` hook. Their failures on 0.8.x are the baseline, not bugs in the case.
+- **Judge.** `llm` graders use Haiku unless `--judge-model` says otherwise. Treat a surprising score as unproven
+  until the transcript is read.
+- **Usage.** Runs use the owner's subscription (no API key), so they share its usage windows. The schedule (design
+  §15): each PR runs the cases for the skills it touches, once; the full suite runs three times per model only before
+  1.0.0. Review-log entries and run records from real use count as evidence alongside eval runs.

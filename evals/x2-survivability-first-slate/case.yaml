@@ -1,0 +1,4 @@
+schema_version: "1.0"
+name: x2-survivability-first-slate
+context:
+  scaffold_script: scaffold.sh

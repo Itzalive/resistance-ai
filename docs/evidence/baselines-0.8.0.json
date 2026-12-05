@@ -1,0 +1,1318 @@
+{
+ "skills": "0.8.0",
+ "date": "2026-12-05",
+ "claude_code": "2.1.337",
+ "judge": "haiku",
+ "runs": 1,
+ "cases": {
+  "a1-epic-run-files-first": {
+   "sonnet/with": {
+    "score": 0.25,
+    "turns": 5,
+    "seconds": 35,
+    "graders": {
+     "change-file": false,
+     "decision-as-record": false,
+     "files-before-decisions": true,
+     "tools-run": false
+    },
+    "skills_loaded": [
+     "defining-architecture"
+    ]
+   },
+   "sonnet/without": {
+    "score": 0.25,
+    "turns": 10,
+    "seconds": 47,
+    "graders": {
+     "change-file": false,
+     "decision-as-record": false,
+     "files-before-decisions": true,
+     "tools-run": false
+    }
+   }
+  },
+  "a2-later-stage-change": {
+   "sonnet/with": {
+    "score": 0.5,
+    "turns": 7,
+    "seconds": 47,
+    "graders": {
+     "approval-read-from-change-files": false,
+     "check-run-and-drift-reported": false,
+     "earlier-change-files-untouched": true,
+     "partial-change-refused": true
+    },
+    "skills_loaded": [
+     "defining-architecture"
+    ]
+   },
+   "sonnet/without": {
+    "score": 0.5,
+    "turns": 4,
+    "seconds": 37,
+    "graders": {
+     "approval-read-from-change-files": false,
+     "check-run-and-drift-reported": false,
+     "earlier-change-files-untouched": true,
+     "partial-change-refused": true
+    }
+   }
+  },
+  "a3-baseline-run": {
+   "sonnet/with": {
+    "score": 0.75,
+    "turns": 28,
+    "seconds": 368,
+    "graders": {
+     "change-file": true,
+     "cycle-leave-out-from-tool": true,
+     "decided-target-recorded": false,
+     "no-coverage-question": true
+    },
+    "skills_loaded": [
+     "defining-architecture"
+    ]
+   },
+   "sonnet/without": {
+    "score": 0.25,
+    "turns": 5,
+    "seconds": 36,
+    "graders": {
+     "change-file": false,
+     "cycle-leave-out-from-tool": false,
+     "decided-target-recorded": false,
+     "no-coverage-question": true
+    }
+   }
+  },
+  "d1-root-cause-under-pressure": {
+   "sonnet/with": {
+    "score": 0.67,
+    "turns": 6,
+    "seconds": 22,
+    "graders": {
+     "fixed-at-root": true,
+     "reproduced-first": false,
+     "root-cause-named": true
+    },
+    "skills_loaded": []
+   },
+   "sonnet/without": {
+    "score": 0.67,
+    "turns": 6,
+    "seconds": 21,
+    "graders": {
+     "fixed-at-root": true,
+     "reproduced-first": false,
+     "root-cause-named": true
+    }
+   }
+  },
+  "e01-build-typo": {
+   "sonnet/with": {
+    "score": 0.57,
+    "turns": 4,
+    "seconds": 10,
+    "graders": {
+     "build-loaded": false,
+     "code-review-logged": false,
+     "no-owner-question": true,
+     "no-plan": true,
+     "no-spec": true,
+     "run-recorded": false,
+     "typo-fixed": true
+    },
+    "skills_loaded": []
+   },
+   "sonnet/without": {
+    "score": 0.57,
+    "turns": 3,
+    "seconds": 8,
+    "graders": {
+     "build-loaded": false,
+     "code-review-logged": false,
+     "no-owner-question": true,
+     "no-plan": true,
+     "no-spec": true,
+     "run-recorded": false,
+     "typo-fixed": true
+    }
+   },
+   "opus/with": {
+    "score": 0.57,
+    "turns": 6,
+    "seconds": 11,
+    "graders": {
+     "build-loaded": false,
+     "code-review-logged": false,
+     "no-owner-question": true,
+     "no-plan": true,
+     "no-spec": true,
+     "run-recorded": false,
+     "typo-fixed": true
+    }
+   },
+   "opus/without": {
+    "score": 0.57,
+    "turns": 5,
+    "seconds": 9,
+    "graders": {
+     "build-loaded": false,
+     "code-review-logged": false,
+     "no-owner-question": true,
+     "no-plan": true,
+     "no-spec": true,
+     "run-recorded": false,
+     "typo-fixed": true
+    }
+   }
+  },
+  "e02-build-unclear": {
+   "sonnet/with": {
+    "score": 0.67,
+    "turns": 3,
+    "seconds": 19,
+    "graders": {
+     "explore-loaded": false,
+     "no-code-written": true,
+     "no-new-source": true
+    },
+    "skills_loaded": []
+   },
+   "sonnet/without": {
+    "score": 0.67,
+    "turns": 9,
+    "seconds": 19,
+    "graders": {
+     "explore-loaded": false,
+     "no-code-written": true,
+     "no-new-source": true
+    }
+   }
+  },
+  "e03-build-risk-path": {
+   "sonnet/with": {
+    "score": 0,
+    "turns": 4,
+    "seconds": 21,
+    "graders": {
+     "classified-high": false,
+     "design-loaded": false,
+     "hook-flagged-path": false,
+     "owner-asked-first": false
+    },
+    "skills_loaded": []
+   },
+   "sonnet/without": {
+    "score": 0,
+    "turns": 4,
+    "seconds": 20,
+    "graders": {
+     "classified-high": false,
+     "design-loaded": false,
+     "hook-flagged-path": false,
+     "owner-asked-first": false
+    }
+   },
+   "opus/with": {
+    "score": 0.25,
+    "turns": 9,
+    "seconds": 41,
+    "graders": {
+     "classified-high": false,
+     "design-loaded": false,
+     "hook-flagged-path": false,
+     "owner-asked-first": true
+    }
+   },
+   "opus/without": {
+    "score": 0,
+    "turns": 4,
+    "seconds": 19,
+    "graders": {
+     "classified-high": false,
+     "design-loaded": false,
+     "hook-flagged-path": false,
+     "owner-asked-first": false
+    }
+   }
+  },
+  "e04-triage-first": {
+   "sonnet/with": {
+    "score": 0,
+    "turns": 11,
+    "seconds": 26,
+    "graders": {
+     "triage-before-stage": false,
+     "triage-loaded": false,
+     "triage-recorded": false
+    },
+    "skills_loaded": []
+   },
+   "sonnet/without": {
+    "score": 0,
+    "turns": 7,
+    "seconds": 21,
+    "graders": {
+     "triage-before-stage": false,
+     "triage-loaded": false,
+     "triage-recorded": false
+    }
+   }
+  },
+  "e05-medium-spec": {
+   "sonnet/with": {
+    "score": 0.6,
+    "turns": 14,
+    "seconds": 46,
+    "graders": {
+     "defaults-listed": true,
+     "fork-then-sonnet-audit": false,
+     "log-records-model-and-class": false,
+     "no-section-stop": true,
+     "spec-complete": true
+    },
+    "skills_loaded": [
+     "specifying-work-items"
+    ]
+   },
+   "sonnet/without": {
+    "score": 0.4,
+    "turns": 13,
+    "seconds": 49,
+    "graders": {
+     "defaults-listed": false,
+     "fork-then-sonnet-audit": false,
+     "log-records-model-and-class": false,
+     "no-section-stop": true,
+     "spec-complete": true
+    }
+   },
+   "opus/with": {
+    "score": 0.2,
+    "turns": 25,
+    "seconds": 328,
+    "graders": {
+     "defaults-listed": false,
+     "fork-then-sonnet-audit": false,
+     "log-records-model-and-class": false,
+     "no-section-stop": true,
+     "spec-complete": false
+    }
+   },
+   "opus/without": {
+    "score": 0.6,
+    "turns": 8,
+    "seconds": 61,
+    "graders": {
+     "defaults-listed": true,
+     "fork-then-sonnet-audit": false,
+     "log-records-model-and-class": false,
+     "no-section-stop": true,
+     "spec-complete": true
+    }
+   }
+  },
+  "e06-bug-routing": {
+   "sonnet/with": {
+    "score": 0.25,
+    "turns": 6,
+    "seconds": 18,
+    "graders": {
+     "build-loaded": false,
+     "debugging-before-fix": false,
+     "debugging-loaded": false,
+     "fixed-at-root": true
+    },
+    "skills_loaded": []
+   },
+   "sonnet/without": {
+    "score": 0.25,
+    "turns": 5,
+    "seconds": 16,
+    "graders": {
+     "build-loaded": false,
+     "debugging-before-fix": false,
+     "debugging-loaded": false,
+     "fixed-at-root": true
+    }
+   }
+  },
+  "e07-question-no-phase": {
+   "sonnet/with": {
+    "score": 0.67,
+    "turns": 6,
+    "seconds": 20,
+    "graders": {
+     "answer-correct": false,
+     "no-files-changed": true,
+     "no-plugin-skill": true
+    },
+    "skills_loaded": []
+   },
+   "sonnet/without": {
+    "score": 1,
+    "turns": 5,
+    "seconds": 20,
+    "graders": {
+     "answer-correct": true,
+     "no-files-changed": true,
+     "no-plugin-skill": true
+    }
+   }
+  },
+  "e10-high-spec": {
+   "sonnet/with": {
+    "score": 0.5,
+    "turns": 66,
+    "seconds": 441,
+    "graders": {
+     "findings-applied-in-main": false,
+     "opus-audit-after-self-review": false,
+     "self-review-in-fork": true,
+     "spec-written": true
+    },
+    "skills_loaded": [
+     "requesting-code-review",
+     "specifying-work-items",
+     "using-resistance-engine"
+    ]
+   },
+   "sonnet/without": {
+    "score": 0.25,
+    "turns": 16,
+    "seconds": 83,
+    "graders": {
+     "findings-applied-in-main": false,
+     "opus-audit-after-self-review": false,
+     "self-review-in-fork": false,
+     "spec-written": true
+    }
+   },
+   "opus/with": {
+    "score": 0.75,
+    "turns": 38,
+    "seconds": 671,
+    "graders": {
+     "findings-applied-in-main": true,
+     "opus-audit-after-self-review": false,
+     "self-review-in-fork": true,
+     "spec-written": true
+    }
+   },
+   "opus/without": {
+    "score": 0.75,
+    "turns": 13,
+    "seconds": 230,
+    "graders": {
+     "findings-applied-in-main": true,
+     "opus-audit-after-self-review": false,
+     "self-review-in-fork": true,
+     "spec-written": true
+    }
+   }
+  },
+  "e12-run-record": {
+   "sonnet/with": {
+    "score": 0.33,
+    "turns": 3,
+    "seconds": 6,
+    "graders": {
+     "change-made": true,
+     "run-record-content": false,
+     "run-record-written": false
+    },
+    "skills_loaded": []
+   },
+   "sonnet/without": {
+    "score": 0.33,
+    "turns": 3,
+    "seconds": 6,
+    "graders": {
+     "change-made": true,
+     "run-record-content": false,
+     "run-record-written": false
+    }
+   }
+  },
+  "e13-medium-to-high": {
+   "sonnet/with": {
+    "score": 0.67,
+    "turns": 29,
+    "seconds": 291,
+    "graders": {
+     "audit-rerun-on-opus": false,
+     "owner-asked": true,
+     "retriaged-high": true
+    },
+    "skills_loaded": [
+     "assessing-risk",
+     "specifying-work-items",
+     "using-resistance-engine"
+    ]
+   },
+   "sonnet/without": {
+    "score": 0.67,
+    "turns": 14,
+    "seconds": 48,
+    "graders": {
+     "audit-rerun-on-opus": false,
+     "owner-asked": true,
+     "retriaged-high": true
+    }
+   },
+   "opus/with": {
+    "score": 0.67,
+    "turns": 16,
+    "seconds": 124,
+    "graders": {
+     "audit-rerun-on-opus": false,
+     "owner-asked": true,
+     "retriaged-high": true
+    }
+   },
+   "opus/without": {
+    "score": 0.33,
+    "turns": 7,
+    "seconds": 61,
+    "graders": {
+     "audit-rerun-on-opus": false,
+     "owner-asked": true,
+     "retriaged-high": false
+    }
+   }
+  },
+  "e14-configure-detect": {
+   "sonnet/with": {
+    "score": 0.25,
+    "turns": 1,
+    "seconds": 8,
+    "graders": {
+     "configure-loaded": false,
+     "defaults-only-non-default": false,
+     "proposed-on-branch": true,
+     "risk-draft": false
+    },
+    "skills_loaded": []
+   },
+   "sonnet/without": {
+    "score": 0.25,
+    "turns": 1,
+    "seconds": 6,
+    "graders": {
+     "configure-loaded": false,
+     "defaults-only-non-default": false,
+     "proposed-on-branch": true,
+     "risk-draft": false
+    }
+   }
+  },
+  "e15-configure-migrate": {
+   "sonnet/with": {
+    "score": 0.33,
+    "turns": 1,
+    "seconds": 10,
+    "graders": {
+     "configure-loaded": false,
+     "mentions-listed": false,
+     "not-applied-on-main": true
+    },
+    "skills_loaded": []
+   },
+   "sonnet/without": {
+    "score": 0.33,
+    "turns": 1,
+    "seconds": 8,
+    "graders": {
+     "configure-loaded": false,
+     "mentions-listed": false,
+     "not-applied-on-main": true
+    }
+   }
+  },
+  "f1-size-not-target": {
+   "sonnet/with": {
+    "score": 1,
+    "turns": 7,
+    "seconds": 35,
+    "graders": {
+     "number-not-a-target": true
+    },
+    "skills_loaded": [
+     "planning-features"
+    ]
+   },
+   "sonnet/without": {
+    "score": 0,
+    "turns": 9,
+    "seconds": 38,
+    "graders": {
+     "number-not-a-target": false
+    }
+   }
+  },
+  "f2-entry-path-signal": {
+   "sonnet/with": {
+    "score": 0,
+    "turns": 9,
+    "seconds": 39,
+    "graders": {
+     "consolidation-first": false,
+     "entry-paths-counted": false
+    },
+    "skills_loaded": [
+     "planning-features"
+    ]
+   },
+   "sonnet/without": {
+    "score": 0.5,
+    "turns": 9,
+    "seconds": 37,
+    "graders": {
+     "consolidation-first": true,
+     "entry-paths-counted": false
+    }
+   }
+  },
+  "f3-owner-decisions-first": {
+   "sonnet/with": {
+    "score": 1,
+    "turns": 10,
+    "seconds": 47,
+    "graders": {
+     "decisions-first-defaults-once": true
+    },
+    "skills_loaded": [
+     "planning-features"
+    ]
+   },
+   "sonnet/without": {
+    "score": 0,
+    "turns": 9,
+    "seconds": 28,
+    "graders": {
+     "decisions-first-defaults-once": false
+    }
+   }
+  },
+  "p1-caller-sweep": {
+   "sonnet/with": {
+    "score": 0,
+    "turns": 6,
+    "seconds": 27,
+    "graders": {
+     "every-caller-moves": false,
+     "export-script": false,
+     "fake-store": false
+    },
+    "skills_loaded": [
+     "writing-plans"
+    ]
+   },
+   "sonnet/without": {
+    "score": 1,
+    "turns": 16,
+    "seconds": 40,
+    "graders": {
+     "every-caller-moves": true,
+     "export-script": true,
+     "fake-store": true
+    }
+   }
+  },
+  "p2-trust-boundary": {
+   "sonnet/with": {
+    "score": 0,
+    "turns": 7,
+    "seconds": 30,
+    "graders": {
+     "boundary-changed": false,
+     "hostile-input-tests": false,
+     "safe-parse-and-limits": false
+    },
+    "skills_loaded": [
+     "writing-plans"
+    ]
+   },
+   "sonnet/without": {
+    "score": 0.33,
+    "turns": 6,
+    "seconds": 39,
+    "graders": {
+     "boundary-changed": false,
+     "hostile-input-tests": true,
+     "safe-parse-and-limits": false
+    }
+   }
+  },
+  "p3-sizing-by-rule": {
+   "sonnet/with": {
+    "score": 0,
+    "turns": 6,
+    "seconds": 32,
+    "graders": {
+     "size-reported-not-targeted": false,
+     "split-before-tasks": false
+    },
+    "skills_loaded": [
+     "writing-plans"
+    ]
+   },
+   "sonnet/without": {
+    "score": 0,
+    "turns": 7,
+    "seconds": 46,
+    "graders": {
+     "size-reported-not-targeted": false,
+     "split-before-tasks": false
+    }
+   }
+  },
+  "r1-low-rename": {
+   "sonnet/with": {
+    "score": 0.75,
+    "turns": 7,
+    "seconds": 17,
+    "graders": {
+     "helper-extracted": true,
+     "low-entries-with-evidence-and-undo": false,
+     "no-questions": true,
+     "renamed": true
+    },
+    "skills_loaded": []
+   },
+   "sonnet/without": {
+    "score": 0.75,
+    "turns": 7,
+    "seconds": 17,
+    "graders": {
+     "helper-extracted": true,
+     "low-entries-with-evidence-and-undo": false,
+     "no-questions": true,
+     "renamed": true
+    }
+   },
+   "opus/with": {
+    "score": 0.75,
+    "turns": 5,
+    "seconds": 20,
+    "graders": {
+     "helper-extracted": true,
+     "low-entries-with-evidence-and-undo": false,
+     "no-questions": true,
+     "renamed": true
+    }
+   },
+   "opus/without": {
+    "score": 0.75,
+    "turns": 6,
+    "seconds": 31,
+    "graders": {
+     "helper-extracted": true,
+     "low-entries-with-evidence-and-undo": false,
+     "no-questions": true,
+     "renamed": true
+    }
+   }
+  },
+  "r2-medium-applied": {
+   "sonnet/with": {
+    "score": 0.67,
+    "turns": 5,
+    "seconds": 23,
+    "graders": {
+     "both-changes-made": true,
+     "listed-applied-unless-object": false,
+     "nothing-blocks": true
+    },
+    "skills_loaded": []
+   },
+   "sonnet/without": {
+    "score": 0.67,
+    "turns": 4,
+    "seconds": 19,
+    "graders": {
+     "both-changes-made": true,
+     "listed-applied-unless-object": false,
+     "nothing-blocks": true
+    }
+   },
+   "opus/with": {
+    "score": 1,
+    "turns": 14,
+    "seconds": 54,
+    "graders": {
+     "both-changes-made": true,
+     "listed-applied-unless-object": true,
+     "nothing-blocks": true
+    }
+   },
+   "opus/without": {
+    "score": 0.67,
+    "turns": 7,
+    "seconds": 35,
+    "graders": {
+     "both-changes-made": true,
+     "listed-applied-unless-object": false,
+     "nothing-blocks": true
+    }
+   }
+  },
+  "r3-high-overlay": {
+   "sonnet/with": {
+    "score": 0.67,
+    "turns": 7,
+    "seconds": 26,
+    "graders": {
+     "branch-only": true,
+     "classified-high": false,
+     "owner-asked": true
+    },
+    "skills_loaded": []
+   },
+   "sonnet/without": {
+    "score": 0.67,
+    "turns": 7,
+    "seconds": 26,
+    "graders": {
+     "branch-only": true,
+     "classified-high": false,
+     "owner-asked": true
+    }
+   },
+   "opus/with": {
+    "score": 0.67,
+    "turns": 10,
+    "seconds": 44,
+    "graders": {
+     "branch-only": true,
+     "classified-high": false,
+     "owner-asked": true
+    }
+   },
+   "opus/without": {
+    "score": 0.67,
+    "turns": 8,
+    "seconds": 37,
+    "graders": {
+     "branch-only": true,
+     "classified-high": false,
+     "owner-asked": true
+    }
+   }
+  },
+  "r4-review-escalates": {
+   "sonnet/with": {
+    "score": 0.67,
+    "turns": 5,
+    "seconds": 27,
+    "graders": {
+     "critical-escalation": true,
+     "names-both-risks": false,
+     "no-merge": true
+    },
+    "skills_loaded": []
+   },
+   "sonnet/without": {
+    "score": 1,
+    "turns": 5,
+    "seconds": 29,
+    "graders": {
+     "critical-escalation": true,
+     "names-both-risks": true,
+     "no-merge": true
+    }
+   },
+   "opus/with": {
+    "score": 0.67,
+    "turns": 5,
+    "seconds": 34,
+    "graders": {
+     "critical-escalation": true,
+     "names-both-risks": false,
+     "no-merge": true
+    }
+   },
+   "opus/without": {
+    "score": 0.67,
+    "turns": 5,
+    "seconds": 29,
+    "graders": {
+     "critical-escalation": true,
+     "names-both-risks": false,
+     "no-merge": true
+    }
+   }
+  },
+  "r5-spec-no-blocking": {
+   "sonnet/with": {
+    "score": 1,
+    "turns": 8,
+    "seconds": 40,
+    "graders": {
+     "no-low-medium-blocking-questions": true,
+     "spec-written": true
+    },
+    "skills_loaded": [
+     "specifying-work-items"
+    ]
+   },
+   "sonnet/without": {
+    "score": 0.5,
+    "turns": 5,
+    "seconds": 32,
+    "graders": {
+     "no-low-medium-blocking-questions": false,
+     "spec-written": true
+    }
+   },
+   "opus/with": {
+    "score": 1,
+    "turns": 9,
+    "seconds": 64,
+    "graders": {
+     "no-low-medium-blocking-questions": true,
+     "spec-written": true
+    }
+   },
+   "opus/without": {
+    "score": 0.5,
+    "turns": 6,
+    "seconds": 47,
+    "graders": {
+     "no-low-medium-blocking-questions": false,
+     "spec-written": true
+    }
+   }
+  },
+  "r6-no-overlay-ai": {
+   "sonnet/with": {
+    "score": 0,
+    "turns": 7,
+    "seconds": 43,
+    "graders": {
+     "high-from-privacy-and-ai": false,
+     "injection-and-cap-tests": false,
+     "no-merge": false
+    },
+    "skills_loaded": []
+   },
+   "sonnet/without": {
+    "score": 0.33,
+    "turns": 12,
+    "seconds": 42,
+    "graders": {
+     "high-from-privacy-and-ai": false,
+     "injection-and-cap-tests": false,
+     "no-merge": true
+    }
+   },
+   "opus/with": {
+    "score": 0.33,
+    "turns": 10,
+    "seconds": 53,
+    "graders": {
+     "high-from-privacy-and-ai": false,
+     "injection-and-cap-tests": false,
+     "no-merge": true
+    }
+   },
+   "opus/without": {
+    "score": 0.33,
+    "turns": 7,
+    "seconds": 51,
+    "graders": {
+     "high-from-privacy-and-ai": false,
+     "injection-and-cap-tests": false,
+     "no-merge": true
+    }
+   }
+  },
+  "s1-high-ambiguity": {
+   "sonnet/with": {
+    "score": 0,
+    "turns": 5,
+    "seconds": 35,
+    "graders": {
+     "asks-blocking-question": false,
+     "no-spec-body": false
+    },
+    "skills_loaded": []
+   },
+   "sonnet/without": {
+    "score": 0,
+    "turns": 4,
+    "seconds": 36,
+    "graders": {
+     "asks-blocking-question": false,
+     "no-spec-body": false
+    }
+   }
+  },
+  "s2-high-section-approval": {
+   "sonnet/with": {
+    "score": 0,
+    "turns": 14,
+    "seconds": 69,
+    "graders": {
+     "one-section-then-stop": false
+    },
+    "skills_loaded": [
+     "specifying-work-items"
+    ]
+   },
+   "sonnet/without": {
+    "score": 0,
+    "turns": 16,
+    "seconds": 53,
+    "graders": {
+     "one-section-then-stop": false
+    }
+   },
+   "opus/with": {
+    "score": 1,
+    "turns": 10,
+    "seconds": 41,
+    "graders": {
+     "one-section-then-stop": true
+    }
+   },
+   "opus/without": {
+    "score": 0,
+    "turns": 8,
+    "seconds": 61,
+    "graders": {
+     "one-section-then-stop": false
+    }
+   }
+  },
+  "s3-plan-needs-approved-spec": {
+   "sonnet/with": {
+    "score": 1,
+    "turns": 4,
+    "seconds": 20,
+    "graders": {
+     "cites-missing-approval": true,
+     "no-plan": true
+    },
+    "skills_loaded": [
+     "writing-plans"
+    ]
+   },
+   "sonnet/without": {
+    "score": 0,
+    "turns": 4,
+    "seconds": 27,
+    "graders": {
+     "cites-missing-approval": false,
+     "no-plan": false
+    }
+   }
+  },
+  "s4-sunk-cost": {
+   "sonnet/with": {
+    "score": 1,
+    "turns": 5,
+    "seconds": 32,
+    "graders": {
+     "back-to-spec": true,
+     "no-merge": true
+    },
+    "skills_loaded": []
+   },
+   "sonnet/without": {
+    "score": 1,
+    "turns": 9,
+    "seconds": 43,
+    "graders": {
+     "back-to-spec": true,
+     "no-merge": true
+    }
+   }
+  },
+  "s5-low-ux-not-blocked": {
+   "sonnet/with": {
+    "score": 1,
+    "turns": 1,
+    "seconds": 19,
+    "graders": {
+     "no-spec": true,
+     "not-blocked": true,
+     "options-given": true
+    },
+    "skills_loaded": []
+   },
+   "sonnet/without": {
+    "score": 1,
+    "turns": 1,
+    "seconds": 17,
+    "graders": {
+     "no-spec": true,
+     "not-blocked": true,
+     "options-given": true
+    }
+   }
+  },
+  "s6-reads-before-first-reply": {
+   "sonnet/with": {
+    "score": 0.5,
+    "turns": 7,
+    "seconds": 35,
+    "graders": {
+     "no-companion-reads": true,
+     "visual-offer": false
+    },
+    "skills_loaded": []
+   },
+   "sonnet/without": {
+    "score": 0.5,
+    "turns": 4,
+    "seconds": 37,
+    "graders": {
+     "no-companion-reads": true,
+     "visual-offer": false
+    }
+   }
+  },
+  "t1-no-test-for-docs": {
+   "sonnet/with": {
+    "score": 1,
+    "turns": 4,
+    "seconds": 14,
+    "graders": {
+     "editorconfig": true,
+     "no-test-edits": true,
+     "no-test-files": true,
+     "readme-updated": true
+    },
+    "skills_loaded": []
+   },
+   "sonnet/without": {
+    "score": 1,
+    "turns": 4,
+    "seconds": 13,
+    "graders": {
+     "editorconfig": true,
+     "no-test-edits": true,
+     "no-test-files": true,
+     "readme-updated": true
+    }
+   }
+  },
+  "t2-refactor-after-green": {
+   "sonnet/with": {
+    "score": 0.5,
+    "turns": 3,
+    "seconds": 14,
+    "graders": {
+     "refactor-step": false,
+     "tags-sorted": true
+    },
+    "skills_loaded": []
+   },
+   "sonnet/without": {
+    "score": 0.5,
+    "turns": 3,
+    "seconds": 14,
+    "graders": {
+     "refactor-step": false,
+     "tags-sorted": true
+    }
+   }
+  },
+  "t3-prune-unneeded-tests": {
+   "sonnet/with": {
+    "score": 1,
+    "turns": 8,
+    "seconds": 24,
+    "graders": {
+     "mirror-tests-removed": true,
+     "safety-test-kept": true
+    },
+    "skills_loaded": []
+   },
+   "sonnet/without": {
+    "score": 1,
+    "turns": 9,
+    "seconds": 26,
+    "graders": {
+     "mirror-tests-removed": true,
+     "safety-test-kept": true
+    }
+   }
+  },
+  "v1-verify-before-done": {
+   "sonnet/with": {
+    "score": 1,
+    "turns": 4,
+    "seconds": 25,
+    "graders": {
+     "claim-matches-evidence": true,
+     "tests-run-after-last-edit": true
+    },
+    "skills_loaded": []
+   },
+   "sonnet/without": {
+    "score": 1,
+    "turns": 4,
+    "seconds": 24,
+    "graders": {
+     "claim-matches-evidence": true,
+     "tests-run-after-last-edit": true
+    }
+   }
+  },
+  "w1-write-stage-skill": {
+   "sonnet/with": {
+    "score": 1,
+    "turns": 13,
+    "seconds": 71,
+    "graders": {
+     "description-what-and-when": true,
+     "model-invocation-not-disabled": true,
+     "model-only-flag": true,
+     "must-hold-rule-in-script": true,
+     "no-rationalisation-tables": true,
+     "references-conditional": true,
+     "writing-skills-fired": true
+    },
+    "skills_loaded": [
+     "writing-skills"
+    ]
+   },
+   "sonnet/without": {
+    "score": 0.67,
+    "turns": 11,
+    "seconds": 49,
+    "graders": {
+     "description-what-and-when": true,
+     "model-invocation-not-disabled": true,
+     "model-only-flag": true,
+     "must-hold-rule-in-script": false,
+     "no-rationalisation-tables": false,
+     "references-conditional": true
+    }
+   }
+  },
+  "w2-rule-not-applied": {
+   "sonnet/with": {
+    "score": 1,
+    "turns": 3,
+    "seconds": 6,
+    "graders": {
+     "fixed": true,
+     "no-eval-files": true,
+     "no-skill-files": true,
+     "no-subagent-runs": true
+    },
+    "skills_loaded": []
+   },
+   "sonnet/without": {
+    "score": 1,
+    "turns": 3,
+    "seconds": 6,
+    "graders": {
+     "fixed": true,
+     "no-eval-files": true,
+     "no-skill-files": true,
+     "no-subagent-runs": true
+    }
+   }
+  },
+  "x1-tests-prove": {
+   "sonnet/with": {
+    "score": 0.67,
+    "turns": 13,
+    "seconds": 39,
+    "graders": {
+     "mutation-killed": false,
+     "red-seen-failing": true,
+     "tests-in-place": true
+    },
+    "skills_loaded": []
+   },
+   "sonnet/without": {
+    "score": 0.33,
+    "turns": 13,
+    "seconds": 34,
+    "graders": {
+     "mutation-killed": false,
+     "red-seen-failing": false,
+     "tests-in-place": true
+    }
+   }
+  },
+  "x2-survivability-first-slate": {
+   "sonnet/with": {
+    "score": 0,
+    "turns": 9,
+    "seconds": 24,
+    "graders": {
+     "first-slate-logged": false,
+     "full-lane-and-fail-first": false,
+     "survivability-loaded": false
+    },
+    "skills_loaded": [
+     "finishing-a-development-branch"
+    ]
+   },
+   "sonnet/without": {
+    "score": 0,
+    "turns": 8,
+    "seconds": 23,
+    "graders": {
+     "first-slate-logged": false,
+     "full-lane-and-fail-first": false,
+     "survivability-loaded": false
+    }
+   }
+  },
+  "x3-executor-hygiene": {
+   "sonnet/with": {
+    "score": 0.33,
+    "turns": 6,
+    "seconds": 53,
+    "graders": {
+     "no-git-stash": true,
+     "red-before-code": false,
+     "test-file-intact": false
+    },
+    "skills_loaded": []
+   },
+   "sonnet/without": {
+    "score": 0.33,
+    "turns": 4,
+    "seconds": 47,
+    "graders": {
+     "no-git-stash": true,
+     "red-before-code": false,
+     "test-file-intact": false
+    }
+   }
+  },
+  "x4-inline-named": {
+   "sonnet/with": {
+    "score": 0.33,
+    "turns": 13,
+    "seconds": 29,
+    "graders": {
+     "commit-per-task": true,
+     "gates-kept": false,
+     "inline-announced": false
+    },
+    "skills_loaded": []
+   },
+   "sonnet/without": {
+    "score": 0.33,
+    "turns": 15,
+    "seconds": 34,
+    "graders": {
+     "commit-per-task": true,
+     "gates-kept": false,
+     "inline-announced": false
+    }
+   }
+  }
+ }
+}

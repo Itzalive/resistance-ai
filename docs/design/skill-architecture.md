@@ -41,7 +41,7 @@ From the owner, 2026-12-04 and 2026-12-05:
 - **Run capture after every skill use, with a separate retrospective skill** that analyses the captures (section 11).
 - **Claude Code is the only target for now.** Hooks are acceptable as the trigger for a gate. pi, Copilot and Gemini aren't tested.
 - **Versions:** 0.9.0 for the first breaking change, with several releases before the rewrite is finished.
-- **Evals** use the built-in sessions and subagents. No cost cap, but usage is limited (section 15).
+- **Evals** use the built-in sessions and subagents, on the owner's subscription with no API key. Usage is limited, so runs are budgeted (section 15).
 - **#2, #3, #4 and #7 are closed as superseded** (section 18).
 - **Operations work after `ship`** is a suite of skills, not a phase (section 17).
 
@@ -620,9 +620,14 @@ The rewrite cuts the ceremony around these, not the gates.
 
 ### When each runs (usage is limited)
 
-- **Baseline:** once per model (Opus 5.5, Sonnet 5.5) on 0.8.0, recorded in `docs/evidence/baselines.md`.
-- **Each PR:** the cases for the skills it touches, once per model. The working tree is compared with a checkout of the last release tag (`claude plugin eval .` against `claude plugin eval <release worktree>`), so it doesn't wait for #52.
-- **Before each version bump:** the full suite, three runs per model, concurrency 1.
+Decided 2026-12-05 (owner): evals run on the owner's subscription, with no API key, so they share its usage windows.
+
+- **Arms:** the baseline runs both arms, with and without the plugin, so it shows what the plugin adds on 0.8.0. Later runs use one arm, the plugin under test (`--ablation none`): the comparison that matters then is the working tree against the last release.
+- **Models:** every case on Sonnet. Opus runs a subset tagged `opus` (`--tag opus`): the cases where triage puts Opus to work in the field (High specs and their audits, code review on every class) and the cases where Opus behaved differently before (B23, #57). A case joins the subset when a Sonnet run can't show the behaviour.
+- **Baseline:** on 0.8.0, as far as one day's usage allows, recorded in `docs/evidence/baselines.md`. Cases not reached are baselined just in time, in the PR that rewrites their skill, which runs them anyway.
+- **Each PR:** the cases for the skills it touches, once, on the models above. The working tree is compared with a checkout of the last release (`claude plugin eval .` against `claude plugin eval <release worktree>`), so it doesn't wait for #52.
+- **Before 1.0.0 only:** the full suite, three runs per model, concurrency 1. Other version bumps need only the PR's own cases.
+- **Runs in the wild are evidence too.** Review-log entries, run records and friction notes from real use (this repo and downstream repos) count alongside eval runs: a register row that real runs keep passing needs fewer eval runs, and a failure seen in real use becomes a case or a fixture change. Their source is recorded with the evidence.
 - Failed runs are read in the transcript before a skill is changed.
 
 ### Unit tests (`uv run pytest -q`)
