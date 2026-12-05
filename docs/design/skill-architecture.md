@@ -181,7 +181,7 @@ It is something a person decides to run, so it has `disable-model-invocation: tr
    - existing overlays;
    - `CLAUDE.md` and `AGENTS.md`.
 2. **Migrate.** List every mention of a renamed, merged or dropped skill in `CLAUDE.md`, `AGENTS.md` and the overlays, and propose the replacement (section 14). This is how downstream repos move to 0.9.0.
-3. **Defaults file.** Propose `.claude/resistance-engine.md` (Q10), a short file for the values skills read today from their own text:
+3. **Defaults file.** Propose `.claude/resistance-engine.yaml` (Q10), a short file for the values skills read today from their own text:
    - test command;
    - issue tracker;
    - spec and plan paths;
@@ -696,4 +696,4 @@ A phase puts a change's stages in order and carries its gates. Operations work s
 | Q7 | Contract tests pin structure, and evals own behaviour? | Yes |
 | Q8 | Friction threshold for a note: more than two review rounds? | Start at two; the retrospective tunes it |
 | Q9 | Tier code review and checkpoint reviews by class too (Sonnet for Low/Medium)? | Not yet. Decide from the spec-audit findings by model, after a release. |
-| Q10 | Defaults file name and shape: `.claude/resistance-engine.md` (short Markdown, read by the skills), or a JSON file a script validates? | Markdown with a fixed table, checked by a script, so people can read it and a test can check it |
+| Q10 | ~~Defaults file format?~~ Decided 2026-12-05: YAML, `.claude/resistance-engine.yaml`. It is restricted to a flat subset: top-level keys with scalar values, simple lists, and one level of nesting for per-class values such as `reviewer_model: {medium: sonnet, high: opus}`. A stdlib-only script in `configure` parses and validates it against a schema of known keys, so the plugin keeps needing no Python packages. Values are read as strings and typed per key, which avoids YAML's implicit types (`no` → false). Anything outside the subset is a clear error. | — |
