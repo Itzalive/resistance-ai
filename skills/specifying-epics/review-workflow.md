@@ -29,7 +29,8 @@ python <skills-dir>/recording-runs/scripts/review-log.py append --item-id <id> -
 - Run a post-fix consistency check across every affected section.
 - Commit the updated spec before the next round.
   `git commit -m "epic(<epic_id>): r<N> fixes..."`
-- Re-run the full self-review from the beginning.
+- If every finding was `minor`, apply them and go on to the audit: the round counts as passed once they're fixed. Log it as `APPROVED` with the minor findings.
+- Otherwise re-run the self-review in a new fork. Round 1 checks the whole spec; round 2 and later check the previous round's findings and the sections the fixes touched, not the whole spec again. The independent audit reads it all.
 - **Circuit breaker:** after five consecutive failed self-reviews, stop. Output the exact
   rubric failure and ask the owner for product guidance and whether to continue.
 - A rejected epic spec does not go on to the handoff (`defining-architecture`).
