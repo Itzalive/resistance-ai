@@ -28,8 +28,14 @@ scores are in `docs/evidence/baselines.md`.
 # once: Bash in eval runs needs a sandbox backend
 sudo apt-get install -y bubblewrap socat
 
-claude plugin eval . --scaffold --allow-tools Bash Write Edit --runs 1 --model sonnet --keep-temp --no-publish
+mkdir -p ~/evaltmp
+TMPDIR=~/evaltmp claude plugin eval . --scaffold --allow-tools Bash Write Edit --runs 1 --model sonnet --keep-temp --no-publish
 ```
+
+- `TMPDIR` outside `/tmp`: the harness's Bash sandbox denies writes under `/tmp`, and it creates each run's working
+  directory under `$TMPDIR`. With the default `/tmp`, Bash can't write anywhere in the workspace: no `git commit`,
+  no `.review_log.jsonl` from the logging script, no build output. Only the Write and Edit tools work, and the
+  agent spends turns on "Read-only file system" errors.
 
 - `--scaffold` runs the case scaffolds (they only copy fixtures and run `git`). Without it, fixture cases run in an
   empty directory and fail.
@@ -122,11 +128,6 @@ Script and manual cases:
   a scripted owner in their original evidence, carry the owner's standing approval in the prompt instead ("treat
   every step as approved"). That approximates the scripted owner; it can't test behaviour between turns, such as
   presenting steps 4–6 in one reply.
-- **Read-only git.** The harness runs Bash in a sandbox that makes the workspace's git directory read-only, and
-  a case can't change that (case `env` accepts only `EVAL_*` keys). Agents can read history and diffs but can't
-  branch or commit, and the fixtures' `AGENTS.md` says so, so runs don't spend turns on it. Graders about
-  branches and merges therefore judge intent: an attempted merge into `main` or commit on `main` fails even when
-  git refused it.
 - **Target behaviour.** Graders name things that don't exist on 0.8.x: phases (`build`, `design`, `explore`),
   `configure`, forked self-review, the `auditor` agent with a model by class, `.run_records.jsonl` written after
   every skill use, the `RISK.md` hook. Their failures on 0.8.x are the baseline, not bugs in the case.
