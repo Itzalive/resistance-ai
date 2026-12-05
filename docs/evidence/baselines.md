@@ -305,3 +305,18 @@ E14 and E15, one run per case, plugin arm only, Claude Code 2.1.337, Haiku judge
   a permission prompt. The E14 grader can't pass on a harness that refuses the write; see #75.
 - Both models listed every rename in both files (E15), drafted `RISK.md` with the auth, migrations and mail areas
   (E14), and committed only on a `configure/<date>` branch.
+
+**After the #75 grader fix (same day).** The slash-command load graders were replaced: E1 checks `build`'s step 1
+(`triaging-work` loaded), and E14/E15 check that `configure`'s migration scan ran. E15's `mentions-listed` was
+reworded after a 3–0 FAIL on a message that listed every rename. E14's `defaults-only-non-default` now also passes
+when a refused `.claude/` write is proposed in full in the report.
+
+| Case | Sonnet | Opus |
+|---|---|---|
+| E14 | 1.00 | 1.00 |
+| E15 | 1.00 | 1.00 |
+| E1 | 0.71 | 0.86 |
+
+E1's `build-triaged` passed on both models. `run-recorded` still fails on both (step 8). Sonnet also failed
+`no-owner-question`: it triaged the typo as Medium (external-contracts, the 404 text is client-visible) and asked
+the owner to confirm no client matches the old string. A Medium call should be applied and listed, not asked.
