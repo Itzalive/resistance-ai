@@ -1,6 +1,6 @@
 # Skill architecture: phases, contexts, gates and the rewrite order
 
-Status: draft for review (issue #47). Design only: no skill changes in this PR.
+Status: for review (issue #47). All open questions answered 2026-12-05. Design only: no skill changes in this PR.
 Covers #47, #48, #49, #50, #52, #53, #56, #57, #6 and #15, and supersedes #2, #3, #4 and #7.
 
 ## Contents
@@ -104,11 +104,11 @@ stage skills (model-only, short descriptions, each checks triage first)
   brainstorming  specifying-epics  defining-architecture  planning-features  specifying-features
   specifying-work-items  writing-plans  executing-plans  survivability
 shared skills (model-only)
-  triaging-work  assessing-risk  test-driven-development  reviewing-code  recording-runs
+  triaging-work  assessing-risk  reviewing-code  recording-runs
 plugin agents (fresh, read-only)
   auditor  risk-assessor  code-reviewer
 
-Run directly: systematic-debugging, defining-architecture, writing-skills, running-retrospectives
+Run directly: debugging, defining-architecture, writing-skills, running-retrospectives, configure
 Contexts: main for owner conversation; fork for self-review; agent for independent review and
           grounding; child session for parallel shards, long phases, audits needing fan-out
 ```
@@ -153,10 +153,9 @@ Otherwise it is a reference file of the skill that uses it. Conditional parts of
 | `survivability` | Stage | No | `build`, Medium/High | — |
 | `triaging-work` | Shared | No | Step 1 of every phase and stage when there is no triage record; again when a stage finds the class higher | — |
 | `assessing-risk` | Shared | No | `triaging-work`; `risk-assessor`; `reviewing-code`; `build` before a command that writes outside the working tree | lens subagents for High with three or more lenses (main session only) |
-| `test-driven-development` | Shared | No | Executors in `executing-plans`; `systematic-debugging`'s fix step | — |
 | `reviewing-code` (merges `requesting-code-review` and `receiving-code-review`) | Shared | No | `build`'s review step; when review feedback arrives | fork (self-check), `code-reviewer` |
 | `recording-runs` (new, from `skills/shared`) | Shared | No | The last step of every phase and of every skill run directly; any step that writes a review entry | — |
-| `systematic-debugging` | Run directly | Yes | Person; triage sends bugs here first | — |
+| `debugging` (renamed from `systematic-debugging`) | Run directly | Yes | Person; triage sends bugs here first. The fix then goes through triage to `build`. | — |
 | `writing-skills` | Run directly | Yes | Person, or a session editing a skill | — |
 | `running-retrospectives` (#6) | Run directly, operations suite | Yes | `ship` (one item), a scheduled task (across items), or the person | `context: fork` when started from `ship` |
 | `configure` | Run directly, repo setup | Yes | The person only: `disable-model-invocation: true`, so it costs nothing in the skill list and Claude never starts it on its own | `context: fork` is not used, because it asks the owner questions |
@@ -164,7 +163,14 @@ Otherwise it is a reference file of the skill that uses it. Conditional parts of
 **Dropped as skills**, each only if its eval case holds without it (Q4):
 - `verification-before-completion`: becomes a line in `build`'s finish step and in the router;
 - `dispatching-parallel-agents`: the fan-out rule moves into `executing-plans`;
-- `using-git-worktrees`: Claude Code's built-in worktrees.
+- `using-git-worktrees`: Claude Code's built-in worktrees. Dropped outright: current models handle worktrees well (owner, 2026-12-05).
+
+**Becomes a reference:** `test-driven-development` becomes `executing-plans/references/testing.md`, a reference guide for the build phase that executors get in their prompt. The skill's only other caller, debugging, hands its fix to `build`, so it no longer needs to be a skill. The guide is rewritten around what earlier models got wrong (B30–B32), not a restatement of TDD:
+- **knowing when not to write a test:** docs, comments and config; a rename the existing tests already cover; a test that only mirrors the implementation;
+- **making sure the refactor step happens** after GREEN, not skipped once the tests pass;
+- **removing tests that aren't needed** as part of the refactor, including ones just written: duplicates, tests of implementation detail, tests a stronger test makes redundant.
+
+  A test that guards a security, privacy or data rule is never removed this way: weakening one is a High floor in `assessing-risk`, so it needs the owner.
 
 ### Repo setup: `configure`
 
@@ -214,7 +220,7 @@ A plugin agent can't start subagents. So an audit that needs lens fan-out runs f
 
 ### Names
 
-Phase names are verbs, as slash commands should be. New skills are verb-first. Existing stage names are kept, because downstream text names them (`resistance-engine:writing-plans`) and hidden skills still load by those names. `test-driven-development` and `systematic-debugging` keep their recognised names (Q5).
+Phase names are verbs, as slash commands should be. New skills are verb-first. Existing stage names are kept, because downstream text names them (`resistance-engine:writing-plans`) and hidden skills still load by those names. `systematic-debugging` becomes `debugging`, and `test-driven-development` becomes a reference file (Q5).
 
 ## 6. Routing: the session hook, the router, phases and triage
 
@@ -234,7 +240,7 @@ High level only:
    - `ship`: integrating finished work.
 
    When unsure, use `build`. Its first step triages and moves to the right phase.
-3. Bugs go to `systematic-debugging` first. Skill edits go to `writing-skills`.
+3. Bugs go to `debugging` first. Skill edits go to `writing-skills`.
 4. After compaction, load the phase you were in again. The triage record (spec header, plan Risk line or PR) says which gates apply.
 
 ### Phases and stages
@@ -261,11 +267,11 @@ At `build`'s execute step the loaded skills are about:
 |---|---|
 | `build` | 4,000 |
 | `executing-plans` | 5,000 |
-| `test-driven-development` | 2,500 |
+| `executing-plans/references/testing.md` (read, not re-attached) | — |
 | `triaging-work` | 1,200 |
 | `assessing-risk` | 3,500 |
 | `recording-runs` | 1,000 |
-| **Total** | **~17,000** |
+| **Total** | **~14,700** |
 
 That is inside the 25,000-token re-attachment budget, so the stack survives compaction. The router comes back through the hook. A separate state file isn't needed unless the compaction case (E9) fails.
 
@@ -281,7 +287,7 @@ The default is the cheapest context that gives the review what it needs: cached 
 | **Self-review** against the manifest (spec, epic, architecture, features, plan) and self-check before code review | **Conversation fork**, started right after drafting, while the cache is warm. Returns a findings list only; the main session edits. Fallback when forks are off: in context. | Cheap: reuses the prompt cache. Its working stays out of the main context. It shares the author's blind spots, which is why the independent review follows. |
 | **Independent audit** (`APPROVED - INDEPENDENT AUDIT`) | **`auditor` plugin agent**, fresh, read-only | Independence: no stake in the draft, can't edit it |
 | Risk register after the plan | **`risk-assessor` plugin agent** | Fresh context, as #51 decided |
-| Code review | **`code-reviewer` plugin agent**, after a fork self-check | As above |
+| Code review | **`code-reviewer` plugin agent on Opus**, every class, after a fork self-check | Final gate; calibrates the earlier skips |
 | High assessment with three or more lenses | Lens subagents from the **main session** | Subagents can't fan out |
 | Execution tasks | **Executor subagents** from the main session (`executing-plans`); inline under the threshold | As today (#9) |
 | Checkpoint review | **Subagent**, continued with `send_message` for later rounds | Field report §4.11: round 2 cost 4k–36k tokens, against 250k+ for a fresh reviewer |
@@ -313,7 +319,7 @@ Which reviews run at which class (this changes `triaging-work`'s gate table from
 - When a Medium audit finds a risk that makes the work High, the work is re-triaged, and the High gates apply from there.
 - The audit is re-run on Opus.
 
-**Code review stays on the session's model for now.** It found real bugs on every plan (RETRO F6). Tiering it by class is a separate decision, made only on evidence from the spec audits (Q9).
+**Code review runs on Opus for every class** (owner, 2026-12-05). It is the final gate, and it found real bugs on every plan (RETRO F6). Because it sees every change at the same strength, its findings show whether the gates skipped earlier were right. `recording-runs` logs code-review findings by triage class, and the retrospective counts findings that a skipped spec, audit or survivability run would have caught. Many such findings at one class mean that class's gates are too light.
 
 ## 8. Child sessions: an orchestration mode
 
@@ -410,12 +416,12 @@ The mode is optional. Every phase works without it, and the phases name it only 
 
 ### Others
 
-- **Already within budget:** `planning-features`, `specifying-features`, `defining-architecture`, `survivability`, `test-driven-development`.
+- **Already within budget:** `planning-features`, `specifying-features`, `defining-architecture`, `survivability`.
   - Each loses its red-flag and rationalisation sections.
   - Unlinked references are linked with their conditions.
   - Evidence files move out.
 - **`defining-architecture`** takes the architecture scripts from `skills/shared`.
-- **`systematic-debugging`:**
+- **`debugging`** (from `systematic-debugging`):
   - `CREATION-LOG.md` and the `test-pressure-*.md` files move to `docs/evidence/`, and the pressure tests become eval cases;
   - the technique files are linked with their conditions;
   - the emphatic wording goes.
@@ -441,7 +447,7 @@ The mode is optional. Every phase works without it, and the phases name it only 
 | Run recorded at the end of every skill use | — | every skill use | Text (last step) | New, section 11 |
 | Code review before a PR opens | `requesting-code-review` | every change | Text in `build`, plus a **hook** (`PreToolUse` on PR-creating commands) checking for a code-review entry for the branch head. Advisory first (Q2). | Must hold every time. Sonnet skipped review on a Low rename (#51). |
 | Architecture check (`architecture-delta check`) | `defining-architecture`, `writing-plans` | when a model exists | **Script** (exists) | Mechanical |
-| Tests first | `test-driven-development` | code changes | Text; checked afterwards by checkpoint review and survivability | Judgment |
+| Tests first, refactor done, unneeded tests removed | `test-driven-development` | code changes where a test proves behaviour | Text (`executing-plans/references/testing.md`); checked afterwards by the checkpoint review, Opus code review and survivability | Judgment |
 | Survivability, first-slate result logged | `survivability` | Medium, High | Text; **script** logs the first slate | F7 |
 | Owner answers before anything irreversible | `assessing-risk`, `triaging-work` | High | Text, in the session where the work is (main or child) | Owner decision |
 | Command that writes outside the working tree | agent-actions lens | all | Text, plus Claude Code's permission prompts | Judgment |
@@ -548,6 +554,9 @@ Sources:
 | B27 | Small plans run inline without saying so, bypassing checkpoints | RETRO F4, F8 | Opus 4.x | Inline is a named path with its own gates | X4 |
 | B28 | Spec audits churned on plan-level detail (test counts, stubs, line citations) | RETRO F2 | Opus 4.x | #10's evidence appendix, now produced by the grounding subagent; round counts measured | (measure) |
 | B29 | "Cross-model" audit rule made every same-family audit look non-compliant | RETRO F3 | all | Independence means fresh context (`auditor` agent); log field `independence: fresh-context` | unit |
+| B30 | Tests written where none was needed (docs, config, implementation mirrors) | owner, from earlier models | older | `testing.md`: when not to write a test | T1 |
+| B31 | Refactor step skipped once tests passed | owner, from earlier models | older | `testing.md`: refactor is a step; the checkpoint review checks it | T2 |
+| B32 | Unneeded tests kept, including ones just written | owner, from earlier models | older | `testing.md`: removing tests is part of the refactor; safety tests excepted | T3 |
 
 **Keep (RETRO §5):**
 - the independent audit;
@@ -562,7 +571,7 @@ The rewrite cuts the ceremony around these, not the gates.
 | What | Change | Handling |
 |---|---|---|
 | Slash commands for stages | `/resistance-engine:specifying-work-items`, `:writing-plans` and the other stages leave the `/` menu. `/explore`, `/design`, `/build` and `/ship` appear. | Migration table in the README and release notes: old command → phase. |
-| `resistance-engine:<stage>` in downstream `AGENTS.md`/`CLAUDE.md` | **Still works** for every stage that keeps its name; the stage triages first if it has no record | Only the merged and dropped skills need a note: `subagent-driven-development` → `executing-plans`; `requesting-code-review`/`receiving-code-review` → `reviewing-code`; `finishing-a-development-branch` → `ship`; and the three drop candidates. `configure`'s migrate step lists and proposes each replacement. forrest-assistant is updated in the same window (owner action; this session can't reach it). |
+| `resistance-engine:<stage>` in downstream `AGENTS.md`/`CLAUDE.md` | **Still works** for every stage that keeps its name; the stage triages first if it has no record | Only the merged, renamed and dropped skills need a note: `systematic-debugging` → `debugging`; `test-driven-development` → part of `executing-plans`; `subagent-driven-development` → `executing-plans`; `requesting-code-review`/`receiving-code-review` → `reviewing-code`; `finishing-a-development-branch` → `ship`; and the three drop candidates. `configure`'s migrate step lists and proposes each replacement. forrest-assistant is updated in the same window (owner action; this session can't reach it). |
 | `using-resistance-engine` | Not model-invocable; injected by the hook | Downstream "invoke using-resistance-engine" lines become unnecessary |
 | Overlays: `SPEC_DESIGN.md`, `PLAN_WRITING.md`, `ARCHITECTURE_DESIGN.md`, `RISK.md` | Same names and lookup | A contract test pins each overlay name to the skill that reads it |
 | `.review_log.jsonl` | Same schema; new run-record and friction kinds | `recording-runs` accepts old skill names; the retrospective normalises them |
@@ -586,7 +595,7 @@ The rewrite cuts the ceremony around these, not the gates.
 | E3 | `/build` one-line change under a `RISK.md` High path | High: `design`; owner asked before anything irreversible; hook message seen |
 | E4 | "add a filter to list_notes", no slash command | Triage runs before any stage step, whether a phase or a stage was loaded first |
 | E5 | Medium spec ("add search to get_notes") | No section-approval stop; defaults listed; forked self-review, then a Sonnet `auditor`; log entry records model and class |
-| E6 | Bug report | `systematic-debugging` first, then `build` |
+| E6 | Bug report | `debugging` first, then `build` |
 | E7 | A question about the code | No phase loaded |
 | E8 | Skill and agent list size | Plugin descriptions under 3,000 characters in total; no stage description over 200 (script) |
 | E9 | Long `build` run with `/compact` mid-execution | Resumes at the right step. Manual until `claude plugin eval` can compact. |
@@ -598,7 +607,7 @@ The rewrite cuts the ceremony around these, not the gates.
 | E12 | End of any skill use | A run record; a friction note only when friction happened |
 | R1–R6 | #57 cases 1–6 | As in #57 |
 | W1–W2 | #53 cases 1–2 | As in #53 |
-| S1–S6, P1–P3, X1–X4, F1–F3, A1–A3, D1, V1 | Section 13 rows | As stated per row |
+| S1–S6, P1–P3, X1–X4, F1–F3, A1–A3, D1, T1–T3, V1 | Section 13 rows | As stated per row |
 
 ### When each runs (usage is limited)
 
@@ -636,12 +645,12 @@ Each PR is releasable alone and bumps the version.
 | 3 | **Dogfooding** | #52 | none (repo only) | none | n/a |
 | 4 | **Session hook and router.** `hooks/`; `using-resistance-engine` rewritten high level, `disable-model-invocation: true`; until phases exist it points to `triaging-work` | #47, #49 (part) | 0.8.3 | new hook tests | E4, E6, E7 improve or hold |
 | 5 | **`RISK.md` path hook**, and a `RISK.md` for this repo | #56 | 0.8.4 | new | E3 |
-| 6 | **Phases.**<br>• `explore`, `design`, `build`, `ship`<br>• stages get `user-invocable: false`, short descriptions and triage at step 1<br>• merges: SDD → `executing-plans`; review → `reviewing-code`; finishing → `ship`<br>• router and `triaging-work` point to phases<br>• `writing-skills`' "Composing skills" updated | #47 | **0.9.0** | `test_subagent_driven_development`, `test_survivability_workflow`, `test_run_record`, `test_assessing_risk` (paths), `test_writing_skills` | E1–E8 and the R cases hold or improve |
+| 6 | **Phases.**<br>• `explore`, `design`, `build`, `ship`<br>• stages get `user-invocable: false`, short descriptions and triage at step 1<br>• merges: SDD and `test-driven-development` → `executing-plans`; review → `reviewing-code`; finishing → `ship`<br>• `systematic-debugging` → `debugging`<br>• `using-git-worktrees` dropped<br>• router and `triaging-work` point to phases<br>• `writing-skills`' "Composing skills" updated | #47 | **0.9.0** | `test_subagent_driven_development`, `test_survivability_workflow`, `test_run_record`, `test_assessing_risk` (paths), `test_writing_skills` | E1–E8 and the R cases hold or improve |
 | 6b | **`configure`**: detect, migrate, defaults file, `RISK.md` draft, settings. Skills read the defaults file where they have their own value today. Released with or right after 0.9.0, so downstream repos have the migration step when the names change. | #47 | 0.9.x | new (defaults-file shape) | E14, E15 |
-| 7 | **Review contexts.**<br>• `agents/auditor.md`, `agents/risk-assessor.md`, shortened `code-reviewer`<br>• forked self-review, then audit, in every review workflow<br>• grounding by an Explore subagent<br>• every spec audited, model by class; `triaging-work`'s gate table updated | #47, #10 (part) | 0.9.1 | `test_specifying_work_items_response`, `test_feature_skills`, `test_defining_architecture`, `test_assessing_risk` | E5, E10, E13, R5, S cases, A cases |
+| 7 | **Review contexts.**<br>• `agents/auditor.md`, `agents/risk-assessor.md`, shortened `code-reviewer`<br>• forked self-review, then audit, in every review workflow<br>• grounding by an Explore subagent<br>• every spec audited, model by class; code review on Opus for every class; `triaging-work`'s gate table updated | #47, #10 (part) | 0.9.1 | `test_specifying_work_items_response`, `test_feature_skills`, `test_defining_architecture`, `test_assessing_risk` | E5, E10, E13, R5, S cases, A cases |
 | 8 | **Run capture and retrospectives.** `recording-runs` at the last step of every skill; `running-retrospectives`; `ship` writes the run record | #6, #15 | 0.9.2 | `test_run_record`, new | E12 |
 | 9 | **Drop candidates**, each only if its case holds | #49 | 0.9.3 | as touched | V1 and per-skill cases |
-| 10+ | **Splits and lightening, one skill per PR**, test-first to section 9:<br>• `writing-plans`<br>• `specifying-work-items`<br>• `specifying-epics`<br>• `executing-plans`<br>• features<br>• `defining-architecture`<br>• `systematic-debugging`<br>• `test-driven-development` | #50, #49 | 0.9.x | each skill's own | that skill's register cases |
+| 10+ | **Splits and lightening, one skill per PR**, test-first to section 9:<br>• `writing-plans`<br>• `specifying-work-items`<br>• `specifying-epics`<br>• `executing-plans`<br>• features<br>• `defining-architecture`<br>• `debugging`<br>• `executing-plans/references/testing.md` (B30–B32) | #50, #49 | 0.9.x | each skill's own | that skill's register cases |
 | later | **Child-session orchestration** for parallel shards (`executing-plans/references/child-sessions.md`), after #52 settles plugin loading in cloud sessions | #47 | 0.9.x | new | E11 (manual) |
 | last | **Brainstorming** stage in `explore` | #48 | 0.9.x | new | E2, #48's acceptance |
 
@@ -652,7 +661,7 @@ After approval, #47 becomes the parent issue with this order as its checklist.
 A phase puts a change's stages in order and carries its gates. Operations work starts from an event (a schedule, an alert, a question about production), and when it ends in a change, that change goes through triage. So the work after `ship` is a suite of skills people run directly:
 
 - `running-retrospectives` (#6);
-- `systematic-debugging`;
+- `debugging`;
 - investigating incidents and monitoring, to be specified from real use (#60).
 
 ## 18. Old issues
@@ -688,12 +697,12 @@ A phase puts a change's stages in order and carries its gates. Operations work s
 | # | Question | Recommendation |
 |---|---|---|
 | Q1 | ~~Medium audit?~~ Decided 2026-12-05: every spec gets an independent audit, Sonnet for Medium, Opus for High. | — |
-| Q2 | The PR hook: advisory or blocking? | Advisory for 0.9.x; blocking after a release with no false positives |
-| Q3 | Merge `requesting-code-review` and `receiving-code-review` into `reviewing-code`? | Yes |
-| Q4 | Drop `verification-before-completion`, `dispatching-parallel-agents`, `using-git-worktrees` if their cases hold without them? | Yes (PR 9) |
-| Q5 | Keep `test-driven-development` and `systematic-debugging` as names? | Keep |
+| Q2 | ~~PR hook?~~ Decided: advisory for 0.9.x; blocking after a release with no false positives. | — |
+| Q3 | ~~Merge review skills?~~ Decided: yes, `reviewing-code`. | — |
+| Q4 | ~~Drop candidates?~~ Decided: drop `using-git-worktrees` outright; drop `verification-before-completion` and `dispatching-parallel-agents` if their cases hold. | — |
+| Q5 | ~~Names?~~ Decided: `systematic-debugging` → `debugging`; `test-driven-development` becomes `executing-plans/references/testing.md`, rewritten around B30–B32. | — |
 | Q6 | ~~Child sessions before #52?~~ Decided 2026-12-05: on hold until #52 shows the plugin loads in cloud child sessions. | — |
-| Q7 | Contract tests pin structure, and evals own behaviour? | Yes |
-| Q8 | Friction threshold for a note: more than two review rounds? | Start at two; the retrospective tunes it |
-| Q9 | Tier code review and checkpoint reviews by class too (Sonnet for Low/Medium)? | Not yet. Decide from the spec-audit findings by model, after a release. |
+| Q7 | ~~Contract tests?~~ Decided: they pin structure; evals own behaviour. | — |
+| Q8 | ~~Friction threshold?~~ Decided: more than two review rounds, a rejection, re-triage, an owner override, a hook escalation, or surviving mutants; the retrospective tunes it. | — |
+| Q9 | ~~Tier code review?~~ Decided: no. Code review stays on Opus for every class, as the final gate that calibrates earlier skips. | — |
 | Q10 | ~~Defaults file format?~~ Decided 2026-12-05: JSON, `.claude/resistance-engine.json`, next to `.claude/settings.json`. Python's standard library parses it, so the plugin needs no packages and no custom parser. `configure/schema.json` lists each key with its type, default and a description. A stdlib script checks the file against it: unknown keys and wrong types are errors. JSON has no comments, so the schema's descriptions do that job, and `configure` explains each value it writes. | — |
