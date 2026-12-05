@@ -8,6 +8,10 @@ independently.
 
 - `skills/` - skill directories with their support files
 - `agents/` - top-level agent markdown files
+- `hooks/` - Claude Code hooks. `session-start` prints the router
+  (`skills/using-resistance-engine/SKILL.md`, without its frontmatter) at every session
+  start and after compaction. Other harnesses don't run it; there the router is an
+  ordinary skill.
 
 ## Packaging and consumption
 
