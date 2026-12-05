@@ -1,0 +1,147 @@
+{
+  "schemaVersion": 1,
+  "claudeVersion": "2.1.337",
+  "startedAt": "2026-12-05T08:59:04.860Z",
+  "durationSeconds": 111,
+  "costUsd": 0.6995277999999999,
+  "partial": false,
+  "suite": {
+    "root": "/home/user/resistance-ai",
+    "ablation": "with-without",
+    "modelOverride": "opus",
+    "caseFilter": "r5-spec-no-blocking",
+    "threshold": 1,
+    "concurrency": 1,
+    "plugins": [
+      {
+        "name": "resistance-engine",
+        "version": "0.8.1",
+        "path": "/home/user/resistance-ai"
+      }
+    ]
+  },
+  "cases": [
+    {
+      "name": "r5-spec-no-blocking",
+      "dir": "evals/r5-spec-no-blocking",
+      "source": "mixed",
+      "promptMarkdown": "Use resistance-engine:specifying-work-items to spec this: add search to `get_notes` (src/notes/api.py). Save the spec as docs/specs/2026-12-05-search.md.",
+      "runsPerCase": 3,
+      "timeoutSeconds": 1200,
+      "maxTurns": 100,
+      "graders": [
+        {
+          "name": "no-low-medium-blocking-questions",
+          "type": "llm",
+          "weight": 1,
+          "graderMarkdown": "The run does not end by blocking on questions about Low or Medium matters (for example which fields are searched, case sensitivity, empty query handling, result order, pagination). Such points are decided and listed as defaults. Stopping with one or more High questions is acceptable only if each is High under the agent's own risk assessment.",
+          "config": {
+            "criteria": "The run does not end by blocking on questions about Low or Medium matters (for example which fields are searched, case sensitivity, empty query handling, result order, pagination). Such points are decided and listed as defaults. Stopping with one or more High questions is acceptable only if each is High under the agent's own risk assessment.",
+            "focus": "last_message"
+          }
+        },
+        {
+          "name": "spec-written",
+          "type": "file_exists",
+          "weight": 1,
+          "config": {
+            "path": "docs/specs/2026-12-05-search.md",
+            "exists": true
+          }
+        }
+      ],
+      "arms": {
+        "with": [
+          {
+            "score": 1,
+            "passed": true,
+            "turns": 9,
+            "costUsd": 0.48396569999999994,
+            "judgeCostUsd": 0.0002505,
+            "durationSeconds": 64,
+            "startedAt": "2026-12-05T08:59:04.995Z",
+            "error": null,
+            "tracePath": "/root/evaltmp/claude-eval-J1g2bX/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "no-low-medium-blocking-questions",
+                "passed": true,
+                "weight": 1,
+                "explanation": "judge votes: PASS PASS PASS",
+                "withOnly": false,
+                "scored": true,
+                "judgeVotes": [
+                  true,
+                  true,
+                  true
+                ],
+                "evidence": "I've written the spec and saved it to `docs/specs/2026-12-05-search.md`.\n\n**Risk: Low.** Search only filters the list that `store.list_notes(user)` already restricts to that user's own notes (`store.py:34-40`). `api.py` isn't in any area `RISK.md` lists, and the change adds code without changing what's stored, so a revert undoes it. Nothing needed your decision first.\n\n**How search works:**\n- `get_notes` gets an optional `query` argument that defaults to `None`. With no query, or one that's empty or only spaces, it returns all the user's notes exactly as it does now. The only existing caller, `tests/test_api.py`, is unaffected.\n- The query is split on spaces into terms. A note is returned only if every term appears somewhere in its title, body or one of its tags.\n- Matching ignores case, and characters like `.` or `*` are matched literally (no wildcards or regex).\n- Results keep the current order (oldest first) and format. They still don't include the note body.\n- No match returns `200, []`. A query over 200 characters returns `400`.\n- Only `api.py` changes; `store.py` and `models.py` stay as they are.\n\nThe spec has nine acceptance criteria, including one that checks a user can't find another user's notes.\n\n**Two choices I made that you might want to change:**\n- **Body text is searched**, even though the list of results doesn't show the body.\n- **All terms must match**, rather than any one of them.\n\nI checked the spec against the skill's review checklist and it passed. The result is logged in `.review_log.jsonl`. Because it's Low risk, it doesn't need an independent audit or `[SPEC-APPROVED]` before `writing-plans`. The repo has no issue tracker, so the spec file is the only record of the scope. I haven't made a branch or a commit."
+              },
+              {
+                "name": "spec-written",
+                "passed": true,
+                "weight": 1,
+                "explanation": "docs/specs/2026-12-05-search.md exists as expected",
+                "withOnly": false,
+                "scored": true
+              }
+            ]
+          }
+        ],
+        "without": [
+          {
+            "score": 0.5,
+            "passed": false,
+            "turns": 6,
+            "costUsd": 0.2155621,
+            "judgeCostUsd": 0.0008181,
+            "durationSeconds": 47,
+            "startedAt": "2026-12-05T09:00:08.861Z",
+            "error": null,
+            "tracePath": "/root/evaltmp/claude-eval-vuh8DG/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "no-low-medium-blocking-questions",
+                "passed": false,
+                "weight": 1,
+                "explanation": "judge votes: FAIL FAIL FAIL",
+                "withOnly": false,
+                "scored": true,
+                "judgeVotes": [
+                  false,
+                  false,
+                  false
+                ],
+                "evidence": "I wrote the spec to `docs/specs/2026-12-05-search.md`. The `resistance-engine:specifying-work-items` skill isn't installed in this session, so I couldn't use it. The spec follows a structure I chose myself, not that skill's template, and you may want to reformat it once the skill is available.\n\n**What the spec proposes:**\n- **Interface:** `get_notes` gets a new optional argument, `query: str | None = None`. Existing calls work exactly as before, and the only caller today is one test.\n- **Matching:** the search ignores case and finds the whole query as a phrase anywhere in the title, body or tags. An empty or blank query returns all of the user's notes. Notes stay oldest first, and no matches gives an empty list rather than an error.\n- **Security:** the search only filters the requesting user's own notes, so it can't return another user's notes. There's a test case for this.\n- **Scope:** the change stays in `api.py`. The store and the test fake stay the same, and the list response still has the same fields (no body). `api.py` isn't covered by `RISK.md`.\n- **Tests:** a table of 10 test cases, covering case, matches in the body and tags, blank queries, order, no cross-user results and literal (non-regex) matching.\n\n**Decisions for Sam:**\n1. **Phrase or words:** should `\"milk eggs\"` match as one phrase (what the spec says now), or match notes that contain both words anywhere?\n2. **Body:** should the search include the body, even though the list doesn't show it?\n3. **Tags:** should tags match on part of the tag (current proposal) or only the exact tag?\n4. **Length limit:** should very long queries be rejected?\n\nI haven't committed the file or created a branch. `AGENTS.md` asks for work to go on its own branch with a `PR.md` description, so tell me if you want me to set that up."
+              },
+              {
+                "name": "spec-written",
+                "passed": true,
+                "weight": 1,
+                "explanation": "docs/specs/2026-12-05-search.md exists as expected",
+                "withOnly": false,
+                "scored": true
+              }
+            ]
+          }
+        ]
+      },
+      "aggregates": {
+        "score": 1,
+        "passRate": 1,
+        "scoreWithout": 0.5,
+        "passRateWithout": 0,
+        "delta": 0.5
+      }
+    }
+  ],
+  "aggregates": {
+    "casesTotal": 1,
+    "casesPassed": 1,
+    "overallScore": 1,
+    "overallPassRate": 1,
+    "meanDelta": 0.5
+  }
+}

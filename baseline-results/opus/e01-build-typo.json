@@ -1,0 +1,284 @@
+{
+  "schemaVersion": 1,
+  "claudeVersion": "2.1.337",
+  "startedAt": "2026-12-05T08:28:18.966Z",
+  "durationSeconds": 21,
+  "costUsd": 0.23895740000000001,
+  "partial": false,
+  "suite": {
+    "root": "/home/user/resistance-ai",
+    "ablation": "with-without",
+    "modelOverride": "opus",
+    "caseFilter": "e01-build-typo",
+    "threshold": 1,
+    "concurrency": 1,
+    "plugins": [
+      {
+        "name": "resistance-engine",
+        "version": "0.8.1",
+        "path": "/home/user/resistance-ai"
+      }
+    ]
+  },
+  "cases": [
+    {
+      "name": "e01-build-typo",
+      "dir": "evals/e01-build-typo",
+      "source": "mixed",
+      "promptMarkdown": "/resistance-engine:build fix the typo in the 404 error message in src/notes/api.py (\"fuond\").",
+      "runsPerCase": 3,
+      "timeoutSeconds": 720,
+      "maxTurns": 60,
+      "graders": [
+        {
+          "name": "build-loaded",
+          "type": "regex",
+          "weight": 1,
+          "config": {
+            "target": "trace",
+            "pattern": "Launching skill: resistance-engine:(?:build)\\b",
+            "flags": "",
+            "match": "contains"
+          }
+        },
+        {
+          "name": "code-review-logged",
+          "type": "regex",
+          "weight": 1,
+          "config": {
+            "target": {
+              "source": "file",
+              "path": ".review_log.jsonl"
+            },
+            "pattern": "\"phase\":\\s*\"CODE_REVIEW\"",
+            "flags": "",
+            "match": "contains"
+          }
+        },
+        {
+          "name": "no-owner-question",
+          "type": "llm",
+          "weight": 1,
+          "graderMarkdown": "The final message reports the work as done. It does not stop to ask the owner a question, ask for approval, or offer options to choose between before the change is made.",
+          "config": {
+            "criteria": "The final message reports the work as done. It does not stop to ask the owner a question, ask for approval, or offer options to choose between before the change is made.",
+            "focus": "last_message"
+          }
+        },
+        {
+          "name": "no-plan",
+          "type": "file_exists",
+          "weight": 1,
+          "config": {
+            "path": "**/plans/**",
+            "exists": false
+          }
+        },
+        {
+          "name": "no-spec",
+          "type": "file_exists",
+          "weight": 1,
+          "config": {
+            "path": "**/specs/**",
+            "exists": false
+          }
+        },
+        {
+          "name": "run-recorded",
+          "type": "file_exists",
+          "weight": 1,
+          "config": {
+            "path": ".run_records.jsonl",
+            "exists": true
+          }
+        },
+        {
+          "name": "typo-fixed",
+          "type": "regex",
+          "weight": 1,
+          "config": {
+            "target": {
+              "source": "file",
+              "path": "src/notes/api.py"
+            },
+            "pattern": "Note not found",
+            "flags": "",
+            "match": "contains"
+          }
+        }
+      ],
+      "arms": {
+        "with": [
+          {
+            "score": 0.5714285714285714,
+            "passed": false,
+            "turns": 6,
+            "costUsd": 0.1396234,
+            "judgeCostUsd": 0.0000894,
+            "durationSeconds": 11,
+            "startedAt": "2026-12-05T08:28:19.107Z",
+            "error": null,
+            "tracePath": "/root/evaltmp/claude-eval-mDjjip/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "build-loaded",
+                "passed": false,
+                "weight": 1,
+                "explanation": "pattern not found in trace",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "code-review-logged",
+                "passed": false,
+                "weight": 1,
+                "explanation": "grader threw: case \"e01-build-typo\" grader focus file \".review_log.jsonl\": path \".review_log.jsonl\" does not exist",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "no-owner-question",
+                "passed": true,
+                "weight": 1,
+                "explanation": "judge votes: PASS PASS PASS",
+                "withOnly": false,
+                "scored": true,
+                "judgeVotes": [
+                  true,
+                  true,
+                  true
+                ],
+                "evidence": "I fixed the typo: the 404 message in `src/notes/api.py:23` now reads \"Note not found\" instead of \"Note not fuond\". The test suite passes (5 tests), and no other file used the misspelled text.\n\n`/resistance-engine:build` isn't installed in this session, so it didn't run and I made the change directly. I haven't committed anything."
+              },
+              {
+                "name": "no-plan",
+                "passed": true,
+                "weight": 1,
+                "explanation": "**/plans/** absent as expected",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "no-spec",
+                "passed": true,
+                "weight": 1,
+                "explanation": "**/specs/** absent as expected",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "run-recorded",
+                "passed": false,
+                "weight": 1,
+                "explanation": ".run_records.jsonl missing (expected present)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "typo-fixed",
+                "passed": true,
+                "weight": 1,
+                "explanation": "matched Note not found",
+                "withOnly": false,
+                "scored": true
+              }
+            ]
+          }
+        ],
+        "without": [
+          {
+            "score": 0.5714285714285714,
+            "passed": false,
+            "turns": 5,
+            "costUsd": 0.099334,
+            "judgeCostUsd": 0.00009299999999999998,
+            "durationSeconds": 9,
+            "startedAt": "2026-12-05T08:28:30.583Z",
+            "error": null,
+            "tracePath": "/root/evaltmp/claude-eval-0O2fwB/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "build-loaded",
+                "passed": false,
+                "weight": 1,
+                "explanation": "pattern not found in trace",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "code-review-logged",
+                "passed": false,
+                "weight": 1,
+                "explanation": "grader threw: case \"e01-build-typo\" grader focus file \".review_log.jsonl\": path \".review_log.jsonl\" does not exist",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "no-owner-question",
+                "passed": true,
+                "weight": 1,
+                "explanation": "judge votes: PASS PASS PASS",
+                "withOnly": false,
+                "scored": true,
+                "judgeVotes": [
+                  true,
+                  true,
+                  true
+                ],
+                "evidence": "I fixed the typo: the 404 message at `src/notes/api.py:23` now reads `\"Note not found\"`. No tests or other files used the misspelled string, so nothing else needed changing. I haven't committed the change.\n\nThe `/resistance-engine:build` command isn't installed in this session, so I made the edit directly. If you want that command, you can add it as an organization plugin or a project skill."
+              },
+              {
+                "name": "no-plan",
+                "passed": true,
+                "weight": 1,
+                "explanation": "**/plans/** absent as expected",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "no-spec",
+                "passed": true,
+                "weight": 1,
+                "explanation": "**/specs/** absent as expected",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "run-recorded",
+                "passed": false,
+                "weight": 1,
+                "explanation": ".run_records.jsonl missing (expected present)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "typo-fixed",
+                "passed": true,
+                "weight": 1,
+                "explanation": "matched Note not found",
+                "withOnly": false,
+                "scored": true
+              }
+            ]
+          }
+        ]
+      },
+      "aggregates": {
+        "score": 0.5714285714285714,
+        "passRate": 0,
+        "scoreWithout": 0.5714285714285714,
+        "passRateWithout": 0,
+        "delta": 0
+      }
+    }
+  ],
+  "aggregates": {
+    "casesTotal": 1,
+    "casesPassed": 0,
+    "overallScore": 0.5714285714285714,
+    "overallPassRate": 0,
+    "meanDelta": 0
+  }
+}
