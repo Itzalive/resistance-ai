@@ -1,1 +1,13 @@
-{}
+{
+  "extraKnownMarketplaces": {
+    "resistance-dev": {
+      "source": {
+        "source": "github",
+        "repo": "Itzalive/resistance-ai"
+      }
+    }
+  },
+  "enabledPlugins": {
+    "resistance-engine@resistance-dev": true
+  }
+}
