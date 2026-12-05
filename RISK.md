@@ -1,6 +1,6 @@
 # Risk overlay
 
-Areas where any change is High, whatever its size. The `RISK.md` path hook (`hooks/hooks.json`, `skills/assessing-risk/scripts/risk-paths.py`) flags every edit under these paths. The table shape is in `skills/assessing-risk/SKILL.md`.
+Areas where any change is High, whatever its size. The `RISK.md` path hook (`hooks/hooks.json`, `skills/assessing-risk/scripts/risk-paths.py`) flags every edit under these paths, and every edit to this file, which is always High. The table shape is in `skills/assessing-risk/SKILL.md`.
 
 | Area | Paths | Lenses | Why |
 |---|---|---|---|

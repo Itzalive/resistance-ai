@@ -10,6 +10,8 @@ shape is documented in ../SKILL.md under "The repo overlay: RISK.md". Standard l
 
 Globs: `**` matches any number of directories (including none), `*` and `?` stay within one
 path segment, a pattern ending in `/` matches everything under it, anything else is exact.
+
+An edit to the root RISK.md itself is always flagged High, whatever its table says.
 """
 
 from __future__ import annotations
@@ -125,6 +127,11 @@ def main() -> int:
     try:
         rel = PurePosixPath(Path(os.path.normpath(edited)).relative_to(os.path.normpath(root)).as_posix())
     except ValueError:
+        return 0
+    if str(rel) == "RISK.md":
+        emit("RISK.md: `RISK.md` itself was edited, which is always High: it sets which changes are "
+             "High, so adding, narrowing or removing an area changes the class of later work. Show "
+             "the owner the diff and get their answer before it merges (lens: test-integrity).")
         return 0
     try:
         areas = parse(risk.read_text(encoding="utf-8"))

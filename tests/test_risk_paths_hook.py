@@ -173,3 +173,21 @@ def test_leading_double_star_matches_any_depth_including_none(tmp_path: Path) ->
     for rel in ("secrets.py", "a/b/secrets.py", "conf/x/y.toml"):
         assert "S" in context(run(tmp_path, edit(tmp_path, rel))), rel
     assert context(run(tmp_path, edit(tmp_path, "mysecrets.py"))) == ""
+
+
+@pytest.mark.parametrize("tool", ["Edit", "Write"])
+def test_editing_risk_md_itself_is_always_high(project: Path, tool: str) -> None:
+    text = context(run(project, edit(project, "RISK.md", tool)))
+    assert "`RISK.md`" in text and "High" in text
+    assert "owner" in text
+
+
+def test_editing_a_malformed_risk_md_is_still_high(tmp_path: Path) -> None:
+    (tmp_path / "RISK.md").write_text("# Risk overlay\n\nNo table yet.\n", encoding="utf-8")
+    text = context(run(tmp_path, edit(tmp_path, "RISK.md")))
+    assert "High" in text and "owner" in text
+    assert "not checked" not in text
+
+
+def test_only_the_root_risk_md_is_special(project: Path) -> None:
+    assert context(run(project, edit(project, "docs/RISK.md"))) == ""

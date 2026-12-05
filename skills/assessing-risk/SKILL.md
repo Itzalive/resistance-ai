@@ -39,7 +39,7 @@ When you are unsure between two impacts or two likelihoods, use the higher one.
 Score each risk as the work leaves it. A risk the work itself closes, with a control you can point to in the code and a test that fails without it, is recorded as **Closed** with that test, and doesn't set the class. A risk closed only by a later task, a plan step or a promise is still open.
 
 **Floors.** These are High whatever the score, because a revert doesn't undo them or the repo has said so:
-- the change touches an area the repo's `RISK.md` names;
+- the change touches an area the repo's `RISK.md` names, or changes `RISK.md` itself, since that sets which work is High;
 - anything that could lose or corrupt data, whether the data is stored already or should have been: deletion, overwrite or truncation, a migration or a change to a stored shape, a reset, a retention change, a write that isn't atomic, and a write path that fails to record what it should (a dropped or partial write, a field or event not saved, a save error swallowed). Lost data can't be recovered by a revert, and data never recorded can't be recovered at all;
 - a one-way door: a breaking change to an external contract (a public API's fields, types, status codes or response shape, a webhook, a message format), anything sent out of the system (email, a third party, a model provider), secrets, auth or permissions;
 - weakening, skipping or deleting a test of a security, privacy or data rule.
@@ -166,7 +166,7 @@ A repo names its own High areas in `RISK.md`, so a one-line change there is neve
 
 An area with no Lenses entry still makes the change High; pick lenses from the signals.
 
-The plugin's `PostToolUse` hook (`scripts/risk-paths.py`) reads this table from the repo root and flags every edit under an area's paths, whatever tier triage chose. It sees only files already edited, so still match the paths the work will touch at triage.
+The plugin's `PostToolUse` hook (`scripts/risk-paths.py`) reads this table from the repo root and flags every edit under an area's paths, and every edit to `RISK.md` itself, whatever tier triage chose. It sees only files already edited, so still match the paths the work will touch at triage.
 
 ## Calibration
 
