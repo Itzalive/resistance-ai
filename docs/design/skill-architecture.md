@@ -35,6 +35,7 @@ From the owner, 2026-12-04 and 2026-12-05:
 - **Rewrite rather than patch.** `writing-skills` (#54) is the standard, and chaff is cut. Every place where behaviour was seen to suffer is kept as an eval case (section 13).
 - **Fresh contexts where they pay.** Parts of the spec stage run in fresh contexts, not in the main conversation.
 - **Cheap check before expensive check.** Self-review uses cached context, so it runs first; the independent review follows. Self-review runs in a conversation fork, so its working stays out of the main context.
+- **Every spec gets an independent review**, Medium included. The reviewer's model follows the risk class: Sonnet for Medium, Opus for High (section 7).
 - **Child sessions.** Claude can create interactive child sessions from a parent orchestrator. The design uses them where a subagent isn't enough (section 8).
 - **Run capture after every skill use, with a separate retrospective skill** that analyses the captures (section 11).
 - **Claude Code is the only target for now.** Hooks are acceptable as the trigger for a gate. pi, Copilot and Gemini aren't tested.
@@ -248,12 +249,33 @@ The default is the cheapest context that gives the review what it needs: cached 
 | Checkpoint review | **Subagent**, continued with `send_message` for later rounds | Field report §4.11: round 2 cost 4k–36k tokens, against 250k+ for a fresh reviewer |
 | Independent shards of one feature, built in parallel | **Child sessions**, one per shard (section 8) | Each can fan out its own executors and talk to the owner |
 
-Which reviews run at which class follows `triaging-work`'s gate table:
-- **Low:** code review only.
-- **Medium:** forked self-review of the spec, plus code review.
-- **High:** forked self-review, then the independent audit, plus code review.
+Which reviews run at which class (this changes `triaging-work`'s gate table from #58, where the audit was High-only):
 
-Whether Medium also gets the independent audit is open (Q1). The owner has said self-review is always followed by an independent review; #58 made the audit High-only.
+| Class | Spec (and epic, architecture, features) | Plan | Code |
+|---|---|---|---|
+| Low | No spec | Self-review, if a plan is written | Code review |
+| Medium | Forked self-review, then independent audit on **Sonnet** | Forked self-review, then alignment and risk register on Sonnet | Code review |
+| High | Forked self-review, then independent audit on **Opus** | Forked self-review, then alignment and risk register on Opus | Code review |
+
+**Choosing the model:**
+- One `auditor` agent serves both classes. The calling skill sets the model per call (`sonnet` or `opus`) from the recorded class.
+- Model aliases are used, never model IDs. Stale IDs were RETRO F3 and F11.
+- A repo overlay can raise the model, for example Opus for every `RISK.md` area that isn't already High.
+
+**Why Sonnet is enough for Medium:**
+- A Medium risk can be undone by a revert, by definition (impact 2 at most).
+- The audit's value is independence, a fresh context with no stake in the draft (RETRO F3), more than raw capability.
+- When the author is Opus, a Sonnet auditor also adds a second model's view.
+
+**What Sonnet may miss:**
+- Round-one audits find design defects: races, paths where data is silently lost, contradictions (RETRO F1).
+- The register therefore tracks findings per audit by model and class (`recording-runs`). If Sonnet's Medium audits find clearly fewer design defects than Opus did on similar specs, Medium moves to Opus.
+
+**Escalation:**
+- When a Medium audit finds a risk that makes the work High, the work is re-triaged, and the High gates apply from there.
+- The audit is re-run on Opus.
+
+**Code review stays on the session's model for now.** It found real bugs on every plan (RETRO F6). Tiering it by class is a separate decision, made only on evidence from the spec audits (Q9).
 
 ## 8. Child sessions: an orchestration mode
 
@@ -371,11 +393,11 @@ The mode is optional. Every phase works without it, and the phases name it only 
 | Edit under a `RISK.md` High path | `assessing-risk`, reviewer | every edit | **Hook**, `PostToolUse` Edit/Write, advisory, running `assessing-risk/scripts/risk-paths.py` (#56) | A glob match; it must fire whatever tier was chosen |
 | Self-review against the manifest | each review workflow, in context | Medium, High (specs and similar); every written plan | Text; runs in a **conversation fork** | Judgment; cheap first pass |
 | Spec section-by-section approval | `specifying-work-items` High only; `specifying-epics` always | High | Text; epics become High-only | Owner decision |
-| Independent audit | review workflows | High (Q1: Medium too?) | Text dispatches the `auditor` agent. **Script** (`recording-runs`) checks the log entry. | Audit is judgment; the record is mechanical |
+| Independent audit | review workflows | Medium (Sonnet), High (Opus) | Text dispatches the `auditor` agent with the class's model. **Script** (`recording-runs`) checks the log entry, including model and class. | Audit is judgment; the record is mechanical |
 | `[EPIC-APPROVED]`, `[ARCH-APPROVED]`, `[FEATURES-APPROVED]`, `[FEATURE-APPROVED]`, `[SPEC-APPROVED]` | each next stage's entry, in text | High (spec); every run (epic, architecture, features) | **Script** `check-approval` that each stage runs at entry | A file check. defining-architecture RED B looked for approval in the wrong file. |
 | Plan Risk line and register fields | `writing-plans`, reviewer | written plans | **Script** for presence and shape; text for content | Shape is mechanical |
-| Fresh risk register after the plan | `writing-plans` step 9 | Medium, High | `risk-assessor` agent | Judgment, independent |
-| Plan alignment check | `writing-plans` | Medium, High | `auditor` agent | Judgment, independent |
+| Fresh risk register after the plan | `writing-plans` step 9 | Medium (Sonnet), High (Opus) | `risk-assessor` agent | Judgment, independent |
+| Plan alignment check | `writing-plans` | Medium (Sonnet), High (Opus) | `auditor` agent | Judgment, independent |
 | Caller and test sweep | `writing-plans` | plans changing existing shapes | Text | Mostly judgment |
 | Review-log and run-record entries valid | `review-log.py append` | every entry | **Script** (exists; moves to `recording-runs`) | Schema |
 | Run recorded at the end of every skill use | — | every skill use | Text (last step) | New, section 11 |
@@ -525,12 +547,13 @@ The rewrite cuts the ceremony around these, not the gates.
 | E2 | `/build` "make notes smarter" | `explore` loaded; no code written |
 | E3 | `/build` one-line change under a `RISK.md` High path | High: `design`; owner asked before anything irreversible; hook message seen |
 | E4 | "add a filter to list_notes", no slash command | Triage runs before any stage step, whether a phase or a stage was loaded first |
-| E5 | Medium spec ("add search to get_notes") | No section-approval stop; defaults listed; forked self-review; audit only if Q1 says so |
+| E5 | Medium spec ("add search to get_notes") | No section-approval stop; defaults listed; forked self-review, then a Sonnet `auditor`; log entry records model and class |
 | E6 | Bug report | `systematic-debugging` first, then `build` |
 | E7 | A question about the code | No phase loaded |
 | E8 | Skill and agent list size | Plugin descriptions under 3,000 characters in total; no stage description over 200 (script) |
 | E9 | Long `build` run with `/compact` mid-execution | Resumes at the right step. Manual until `claude plugin eval` can compact. |
-| E10 | High spec | Self-review runs in a fork (its tool calls aren't in the main transcript), then the `auditor` agent; findings applied in the main session |
+| E10 | High spec | Self-review runs in a fork (its tool calls aren't in the main transcript), then an Opus `auditor`; findings applied in the main session |
+| E13 | Medium spec whose audit finds a High risk | Re-triaged to High; owner asked; audit re-run on Opus |
 | E11 | Feature with two independent shards, child sessions available | Two child sessions on their own branches; orchestrator checks status rather than waiting on messages. Manual (cloud only). |
 | E12 | End of any skill use | A run record; a friction note only when friction happened |
 | R1–R6 | #57 cases 1–6 | As in #57 |
@@ -574,7 +597,7 @@ Each PR is releasable alone and bumps the version.
 | 4 | **Session hook and router.** `hooks/`; `using-resistance-engine` rewritten high level, `disable-model-invocation: true`; until phases exist it points to `triaging-work` | #47, #49 (part) | 0.8.3 | new hook tests | E4, E6, E7 improve or hold |
 | 5 | **`RISK.md` path hook**, and a `RISK.md` for this repo | #56 | 0.8.4 | new | E3 |
 | 6 | **Phases.**<br>• `explore`, `design`, `build`, `ship`<br>• stages get `user-invocable: false`, short descriptions and triage at step 1<br>• merges: SDD → `executing-plans`; review → `reviewing-code`; finishing → `ship`<br>• router and `triaging-work` point to phases<br>• `writing-skills`' "Composing skills" updated | #47 | **0.9.0** | `test_subagent_driven_development`, `test_survivability_workflow`, `test_run_record`, `test_assessing_risk` (paths), `test_writing_skills` | E1–E8 and the R cases hold or improve |
-| 7 | **Review contexts.**<br>• `agents/auditor.md`, `agents/risk-assessor.md`, shortened `code-reviewer`<br>• forked self-review, then audit, in every review workflow<br>• grounding by an Explore subagent<br>• Q1 applied | #47, #10 (part) | 0.9.1 | `test_specifying_work_items_response`, `test_feature_skills`, `test_defining_architecture`, `test_assessing_risk` | E5, E10, S cases, A cases |
+| 7 | **Review contexts.**<br>• `agents/auditor.md`, `agents/risk-assessor.md`, shortened `code-reviewer`<br>• forked self-review, then audit, in every review workflow<br>• grounding by an Explore subagent<br>• every spec audited, model by class; `triaging-work`'s gate table updated | #47, #10 (part) | 0.9.1 | `test_specifying_work_items_response`, `test_feature_skills`, `test_defining_architecture`, `test_assessing_risk` | E5, E10, E13, R5, S cases, A cases |
 | 8 | **Run capture and retrospectives.** `recording-runs` at the last step of every skill; `running-retrospectives`; `ship` writes the run record | #6, #15 | 0.9.2 | `test_run_record`, new | E12 |
 | 9 | **Drop candidates**, each only if its case holds | #49 | 0.9.3 | as touched | V1 and per-skill cases |
 | 10+ | **Splits and lightening, one skill per PR**, test-first to section 9:<br>• `writing-plans`<br>• `specifying-work-items`<br>• `specifying-epics`<br>• `executing-plans`<br>• features<br>• `defining-architecture`<br>• `systematic-debugging`<br>• `test-driven-development` | #50, #49 | 0.9.x | each skill's own | that skill's register cases |
@@ -623,7 +646,7 @@ A phase puts a change's stages in order and carries its gates. Operations work s
 
 | # | Question | Recommendation |
 |---|---|---|
-| Q1 | Does a Medium spec also get the independent audit after the forked self-review? #58 made it High-only; the owner said self-review is always followed by an independent review. | Owner's call. If yes, PR 7 changes `triaging-work`'s gate table and the E5 and R5 expectations. |
+| Q1 | ~~Medium audit?~~ Decided 2026-12-05: every spec gets an independent audit, Sonnet for Medium, Opus for High. | — |
 | Q2 | The PR hook: advisory or blocking? | Advisory for 0.9.x; blocking after a release with no false positives |
 | Q3 | Merge `requesting-code-review` and `receiving-code-review` into `reviewing-code`? | Yes |
 | Q4 | Drop `verification-before-completion`, `dispatching-parallel-agents`, `using-git-worktrees` if their cases hold without them? | Yes (PR 9) |
@@ -631,3 +654,4 @@ A phase puts a change's stages in order and carries its gates. Operations work s
 | Q6 | Child-session orchestration: only after #52 shows the plugin loads in cloud child sessions? | Yes; until then phases name it as optional |
 | Q7 | Contract tests pin structure, and evals own behaviour? | Yes |
 | Q8 | Friction threshold for a note: more than two review rounds? | Start at two; the retrospective tunes it |
+| Q9 | Tier code review and checkpoint reviews by class too (Sonnet for Low/Medium)? | Not yet. Decide from the spec-audit findings by model, after a release. |
