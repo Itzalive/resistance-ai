@@ -166,6 +166,8 @@ A repo names its own High areas in `RISK.md`, so a one-line change there is neve
 
 An area with no Lenses entry still makes the change High; pick lenses from the signals.
 
+The plugin's `PostToolUse` hook (`scripts/risk-paths.py`) reads this table from the repo root and flags every edit under an area's paths, whatever tier triage chose. It sees only files already edited, so still match the paths the work will touch at triage.
+
 ## Calibration
 
 The retrospective counts register entries that happened and assumptions that were overturned, by class. Many overturned Low calls mean the bar for Low is too loose: name that kind of change in `RISK.md`. Medium calls never overturned over several retrospectives can be scored with likelihood 1.
