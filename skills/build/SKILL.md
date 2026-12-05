@@ -9,9 +9,11 @@ Make a change with as much process as its risk calls for: a one-line fix gets a 
 
 Tell the owner the triage in one line and start. Don't ask whether to proceed unless the class is High.
 
+Put the steps below in your task list before you start, and tick each one off. The steps most often skipped are loading triage and running review; both have caught changes that looked safe.
+
 ## Steps
 
-1. **Triage.** If the work has no triage record (the spec header, the plan's **Risk** line, the work item or the PR description), load `resistance-engine:triaging-work`. Then go where it says:
+1. **Triage.** If the work has no triage record (the spec header, the plan's **Risk** line, the work item or the PR description), load `resistance-engine:triaging-work`, even when the class looks obvious: it checks `RISK.md` and the High floors, which are easy to miss by eye, and writes the record later steps read. Then go where it says:
    - **Epic or unclear:** load `resistance-engine:explore`, and stop here.
    - **Feature**, or a **work item** that is Medium or High: load `resistance-engine:design`, and stop here. Come back with the approved spec.
    - **High at any size**, a one-line change included: load `resistance-engine:design`. High needs a spec and the owner's answer before anything irreversible.
@@ -19,7 +21,7 @@ Tell the owner the triage in one line and start. Don't ask whether to proceed un
    - **Small**, a **Low work item**, or an approved spec from `design`: go to step 2.
    - **Trivial** and not High: go to step 4.
 
-2. **Plan.** Load `resistance-engine:writing-plans`. Its self-review runs for every plan; its risk assessor and alignment check run for Medium and High.
+2. **Plan.** Load `resistance-engine:writing-plans`, Small changes included: a Small plan is short, and it is where the callers and the tests are decided. Its self-review runs for every plan; its risk assessor and alignment check run for Medium and High.
 
 3. **Execute.** Load `resistance-engine:executing-plans`. Its plan end runs the full suites, code review (`reviewing-code`), survivability unless the class is Low, and `ship`. Steps 4 to 7 below are for a change with no plan.
 
@@ -30,9 +32,13 @@ Tell the owner the triage in one line and start. Don't ask whether to proceed un
 
 5. **Verify.** Run the repository's test command, and the check from step 4, after the last edit, and read the output. Say the change works only with that output in hand.
 
-6. **Review.** Load `resistance-engine:reviewing-code`, whatever the class. It dispatches the code-reviewer with the triage record, logs the review, and sends the change back if the diff is riskier than it was triaged.
+6. **Review.** Load `resistance-engine:reviewing-code`. No class skips it, Low and Trivial included: it is the one gate every change gets, and where a change triaged too low is caught. It dispatches the code-reviewer with the triage record, logs the review, and sends the change back if the diff is riskier than it was triaged.
 
 7. **Ship.** Load `resistance-engine:ship`. Put the triage line in its hand-off: the PR description, or your final message when there is no PR.
+
+## Before your final message
+
+Check: `triaging-work` was loaded or a triage record already existed; the code review ran and is logged (a `CODE_REVIEW` entry for this change); the triage line is in the hand-off. If one is missing, do that step now.
 
 ## Throughout
 

@@ -5,6 +5,8 @@ description: Finds the root cause of a bug, failing test or unexpected behaviour
 
 # Debugging
 
+This skill finds the cause. The fix goes through `resistance-engine:build`: once Phase 3 confirms the root cause, load `build` before editing any code under test. It triages the fix (a bug that leaks data between users is High however small the fix) and runs review. Phase 4 below is what to carry into it.
+
 ## Overview
 
 Random fixes waste time and create new bugs. Quick patches mask underlying issues.
@@ -169,7 +171,7 @@ You MUST complete each phase before proceeding to the next.
 
 ### Phase 4: Implementation
 
-Once the root cause is known, load `resistance-engine:build` for the fix. It triages the fix (a one-line fix to a pure function and a fix to session handling get different gates) and runs review. Carry the steps below into it.
+Load `resistance-engine:build` now, if you haven't, and make the fix through it.
 
 **Fix the root cause, not the symptom:**
 

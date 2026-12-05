@@ -25,9 +25,9 @@ This skill reads the plan format from `writing-plans`:
 - **Reviewer looks at** items per task: a decision point, a mutation and the test that should kill it.
 - **Checkpoints** table, which says when to run each checkpoint review and what it covers.
 - **Trust boundary** line in the header, and the **Trust-boundary table** when it changed.
-- **Tests** per task: the RED test code or "no test" with its reason, the REFACTOR step, and the tests the task removes.
-
 If any of these is missing, stop and send the plan back to `writing-plans`. Do not invent tiers or checkpoints during execution.
+
+Plans written with `writing-plans`' testing guide also give, per task, "no test" with its reason where there is no test, and the tests the task removes. Older plans may not; executors still refactor and remove tests that turn out redundant, as the implementer prompt says. That isn't a plan hole.
 
 ## Choose the path
 
