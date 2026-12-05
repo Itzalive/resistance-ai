@@ -15,7 +15,7 @@ Assume the executor is a skilled developer who knows almost nothing about our to
 The plan format is what `executing-plans` reads: per-task tier tags pick the executor, the caller table and per-task callers keep each commit green, and the "Reviewer looks at" items brief the checkpoint reviewer's mutations.
 
 This skill is the shipped default plan-writing rulebook. Repo-root `PLAN_WRITING.md`
-is an optional overlay only. Strictly apply repo-root overlays; if they contradict this file, the overlay wins.
+(or the path `.claude/resistance-engine.json` gives as `overlays.plan_writing`) is an optional overlay only. Strictly apply repo-root overlays; if they contradict this file, the overlay wins.
 
 **Announce at start:** "I'm using the writing-plans skill to create the implementation plan."
 
@@ -24,8 +24,8 @@ is an optional overlay only. Strictly apply repo-root overlays; if they contradi
 **Context:** This should be run in a dedicated worktree (created by specifying-work-items).
 
 **Save plans to:** `<plans-dir>/YYYY-MM-DD-<work-item-id>-<work-item-name>.md`
-- `<plans-dir>` defaults to `docs/plans`. A plan directory named in repo-root `PLAN_WRITING.md`, or a user preference, overrides it.
-- Specs live in `<specs-dir>`, which defaults to `docs/specs`. A spec directory named in a repo-root overlay, or a user preference, overrides it.
+- `<plans-dir>` is `plans_dir` in `.claude/resistance-engine.json`, else `docs/plans`. A user preference overrides it.
+- Specs live in `<specs-dir>`: `specs_dir` in `.claude/resistance-engine.json`, else `docs/specs`.
 
 ---
 

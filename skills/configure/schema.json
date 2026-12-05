@@ -1,0 +1,57 @@
+{
+  "file": ".claude/resistance-engine.json",
+  "about": "Repo defaults for resistance-engine. Write only values that differ from the defaults below. Check a file with scripts/check-defaults.py. Types: string, path (relative, inside the repository), integer (0 or more), enum (one of `values`), object (only the keys in `properties`).",
+  "keys": {
+    "test_command": {
+      "type": "string",
+      "default": null,
+      "description": "The command that runs the repository's whole test suite. Without it, skills take the command from AGENTS.md or CLAUDE.md, then from CI config. Read by build (verify), executing-plans (plan end) and ship."
+    },
+    "issue_tracker": {
+      "type": "enum",
+      "values": ["github", "gitlab", "jira", "linear", "beads", "none"],
+      "default": null,
+      "description": "Where work items and per-task records go. Without it, skills use the tracker AGENTS.md or CLAUDE.md names. `none` keeps them in the plan and the PR description. Read by executing-plans."
+    },
+    "specs_dir": {
+      "type": "path",
+      "default": "docs/specs",
+      "description": "Directory for work-item specs. Read by specifying-work-items, which writes them, and writing-plans, which reads them."
+    },
+    "plans_dir": {
+      "type": "path",
+      "default": "docs/plans",
+      "description": "Directory for implementation plans. Read by writing-plans."
+    },
+    "reviewer_models": {
+      "type": "object",
+      "default": {},
+      "properties": {
+        "low": {"type": "string", "default": null, "description": "Model for reviewers of Low work."},
+        "medium": {"type": "string", "default": null, "description": "Model for reviewers of Medium work."},
+        "high": {"type": "string", "default": null, "description": "Model for reviewers of High work."}
+      },
+      "description": "Reviewer model by risk class, such as `opus` or a full model id. No skill reads this yet: agent-level model routing arrives in #47 step 7. configure may raise a model; lowering one is the owner's own edit."
+    },
+    "inline_max_tasks": {
+      "type": "integer",
+      "default": 3,
+      "description": "The most tasks a plan may have and still run inline, without executor subagents. A plan that changes a trust boundary uses subagents whatever its size. Read by executing-plans."
+    },
+    "friction_threshold": {
+      "type": "integer",
+      "default": null,
+      "description": "Friction notes in the review log since the last retrospective before one is suggested. No skill reads this yet: the retrospective arrives in #47 step 8."
+    },
+    "overlays": {
+      "type": "object",
+      "default": {},
+      "properties": {
+        "risk": {"type": "path", "default": "RISK.md", "description": "The risk overlay: High areas with paths and lenses. Read by assessing-risk and the RISK.md hook (risk-paths.py)."},
+        "spec_design": {"type": "path", "default": "SPEC_DESIGN.md", "description": "The spec overlay. Read by specifying-work-items."},
+        "plan_writing": {"type": "path", "default": "PLAN_WRITING.md", "description": "The plan overlay. Read by writing-plans."}
+      },
+      "description": "Paths of the repo's overlay files, relative to the repository root, when they aren't at the root under their usual names. Moving the risk overlay changes which work is High, so an edit to this file is flagged like an edit to RISK.md."
+    }
+  }
+}

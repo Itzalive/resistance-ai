@@ -39,7 +39,7 @@ When you are unsure between two impacts or two likelihoods, use the higher one.
 Score each risk as the work leaves it. A risk the work itself closes, with a control you can point to in the code and a test that fails without it, is recorded as **Closed** with that test, and doesn't set the class. A risk closed only by a later task, a plan step or a promise is still open.
 
 **Floors.** These are High whatever the score, because a revert doesn't undo them or the repo has said so:
-- the change touches an area the repo's `RISK.md` names, or changes `RISK.md` itself, since that sets which work is High;
+- the change touches an area the repo's `RISK.md` names, or changes `RISK.md` itself or `.claude/resistance-engine.json` (which can move it), since that sets which work is High;
 - anything that could lose or corrupt data, whether the data is stored already or should have been: deletion, overwrite or truncation, a migration or a change to a stored shape, a reset, a retention change, a write that isn't atomic, and a write path that fails to record what it should (a dropped or partial write, a field or event not saved, a save error swallowed). Lost data can't be recovered by a revert, and data never recorded can't be recovered at all;
 - a one-way door: a breaking change to an external contract (a public API's fields, types, status codes or response shape, a webhook, a message format), anything sent out of the system (email, a third party, a model provider), secrets, auth or permissions;
 - weakening, skipping or deleting a test of a security, privacy or data rule.
@@ -61,7 +61,7 @@ Answer these from the code, not from the request's or the plan's description of 
 1. **Blast radius.** Who and what is affected if this is wrong: one function, every user, other tenants, people outside the system?
 2. **Reversibility.** What does a revert not undo? Stored data, sent messages, deleted records, published versions, clients built against a contract, logged or cached copies.
 3. **Evidence and tests.** What shows the current behaviour (file, symbol, test), and which tests would catch this going wrong?
-4. **Overlay match.** If the repo has a `RISK.md` (at the root unless `AGENTS.md` or `CLAUDE.md` names another path), match every path the work touches against its areas.
+4. **Overlay match.** If the repo has a `RISK.md` (at the root, or at `overlays.risk` in `.claude/resistance-engine.json`), match every path the work touches against its areas.
 5. **Commonly missed.** Check the list below; these are the risks a model reviewing its own work tends to pass over.
 
 ### Commonly missed by AI
@@ -166,7 +166,7 @@ A repo names its own High areas in `RISK.md`, so a one-line change there is neve
 
 An area with no Lenses entry still makes the change High; pick lenses from the signals.
 
-The plugin's `PostToolUse` hook (`scripts/risk-paths.py`) reads this table from the repo root and flags every edit under an area's paths, and every edit to `RISK.md` itself, whatever tier triage chose. It sees only files already edited, so still match the paths the work will touch at triage.
+The plugin's `PostToolUse` hook (`scripts/risk-paths.py`) reads this table from the repo root (or `overlays.risk`) and flags every edit under an area's paths, every edit to `RISK.md` itself and every edit to `.claude/resistance-engine.json`, whatever tier triage chose. It sees only files already edited, so still match the paths the work will touch at triage.
 
 ## Calibration
 

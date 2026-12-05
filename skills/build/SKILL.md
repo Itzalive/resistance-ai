@@ -30,7 +30,7 @@ Put the steps below in your task list before you start, and tick each one off. T
    - Where there is a test, write it first and see it fail for the reason you expect, then make it pass.
    - Refactor once it passes, and remove any test the change made redundant. Never remove a test that guards a security, privacy or data rule; that needs the owner.
 
-5. **Verify.** Run the repository's test command, and the check from step 4, after the last edit, and read the output. Say the change works only with that output in hand.
+5. **Verify.** Run the repository's test command (`test_command` in `.claude/resistance-engine.json`, else the one `AGENTS.md` or `CLAUDE.md` names), and the check from step 4, after the last edit, and read the output. Say the change works only with that output in hand.
 
 6. **Review.** Load `resistance-engine:reviewing-code`. No class skips it, Low and Trivial included: it is the one gate every change gets, and where a change triaged too low is caught. It dispatches the code-reviewer with the triage record, logs the review, and sends the change back if the diff is riskier than it was triaged.
 

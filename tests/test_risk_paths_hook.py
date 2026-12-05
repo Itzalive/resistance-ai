@@ -191,3 +191,73 @@ def test_editing_a_malformed_risk_md_is_still_high(tmp_path: Path) -> None:
 
 def test_only_the_root_risk_md_is_special(project: Path) -> None:
     assert context(run(project, edit(project, "docs/RISK.md"))) == ""
+
+
+# --- the overlay path from .claude/resistance-engine.json (#61) ------------------------------
+
+def configure(project: Path, data: object) -> None:
+    (project / ".claude").mkdir(exist_ok=True)
+    text = data if isinstance(data, str) else json.dumps(data)
+    (project / ".claude" / "resistance-engine.json").write_text(text, encoding="utf-8")
+
+
+def moved(tmp_path: Path, rel: str = "docs/risk/RISK.md") -> Path:
+    (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
+    (tmp_path / rel).write_text(FIXTURE_RISK.read_text(encoding="utf-8"), encoding="utf-8")
+    configure(tmp_path, {"overlays": {"risk": rel}})
+    return tmp_path
+
+
+def test_the_configured_risk_overlay_is_read(tmp_path: Path) -> None:
+    text = context(run(moved(tmp_path), edit(tmp_path, "src/notes/auth/session.py")))
+    assert "High" in text and "src/notes/auth/session.py" in text
+
+
+def test_the_root_risk_md_is_ignored_when_another_path_is_configured(tmp_path: Path) -> None:
+    moved(tmp_path)
+    (tmp_path / "RISK.md").write_text(
+        "| Area | Paths | Lenses | Why |\n|---|---|---|---|\n| Other | `src/other/**` | security | x |\n",
+        encoding="utf-8")
+    assert context(run(tmp_path, edit(tmp_path, "src/other/a.py"))) == ""
+    assert context(run(tmp_path, edit(tmp_path, "RISK.md"))) == ""
+    assert "High" in context(run(tmp_path, edit(tmp_path, "src/notes/auth/session.py")))
+
+
+def test_editing_the_configured_overlay_is_always_high(tmp_path: Path) -> None:
+    text = context(run(moved(tmp_path), edit(tmp_path, "docs/risk/RISK.md")))
+    assert "`docs/risk/RISK.md`" in text and "always High" in text and "owner" in text
+
+
+@pytest.mark.parametrize("with_risk", [True, False])
+def test_editing_the_defaults_file_is_always_high(tmp_path: Path, with_risk: bool) -> None:
+    if with_risk:
+        (tmp_path / "RISK.md").write_text(FIXTURE_RISK.read_text(encoding="utf-8"), encoding="utf-8")
+    configure(tmp_path, {"inline_max_tasks": 2})
+    text = context(run(tmp_path, edit(tmp_path, ".claude/resistance-engine.json", "Write")))
+    assert "`.claude/resistance-engine.json`" in text and "always High" in text and "owner" in text
+
+
+@pytest.mark.parametrize("data, reason", [
+    ("{not json", "not valid JSON"),
+    ({"overlays": {"risk": "../elsewhere/RISK.md"}}, "inside the repository"),
+    ({"overlays": {"risk": "/etc/RISK.md"}}, "inside the repository"),
+    ({"overlays": {"risk": 7}}, "must be a path"),
+    ({"overlays": "RISK.md"}, "must be an object"),
+])
+def test_a_bad_defaults_file_falls_back_to_the_root_and_says_so(project: Path, data: object, reason: str) -> None:
+    configure(project, data)
+    text = context(run(project, edit(project, "src/notes/auth/session.py")))
+    assert reason in text and "resistance-engine.json" in text
+    assert "is in a High area" in text
+
+
+def test_other_keys_in_the_defaults_file_leave_the_root_overlay_in_use(project: Path) -> None:
+    configure(project, {"plans_dir": "plans", "overlays": {"spec_design": "docs/SPEC.md"}})
+    text = context(run(project, edit(project, "src/notes/auth/session.py")))
+    assert "is in a High area" in text and "resistance-engine.json" not in text
+
+
+def test_a_configured_overlay_that_is_missing_is_reported(tmp_path: Path) -> None:
+    configure(tmp_path, {"overlays": {"risk": "docs/RISK.md"}})
+    text = context(run(tmp_path, edit(tmp_path, "src/notes/auth/session.py")))
+    assert "docs/RISK.md" in text and "not found" in text

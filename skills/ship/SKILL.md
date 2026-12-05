@@ -20,8 +20,9 @@ Finish a branch: verify, record, then integrate it the way the owner chooses.
 
 **Before presenting options, verify tests pass:**
 
+Run `test_command` from `.claude/resistance-engine.json`; without one, the command `AGENTS.md` or `CLAUDE.md` names, else the usual one for the stack:
+
 ```bash
-# Run project's test suite
 npm test / cargo test / pytest / go test ./...
 ```
 
