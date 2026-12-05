@@ -13,7 +13,7 @@ allowed-tools:
 
 Find what the process keeps getting wrong in this repository, from what runs recorded, and propose the smallest change that would fix it. Every skill run writes a run record and every review a log entry (`resistance-engine:recording-runs`); this skill reads them and counts across them.
 
-**Scope:** $ARGUMENTS. A work item id means that item only (`ship` starts it this way). Nothing means every item since the last retrospective across items.
+**Scope:** $ARGUMENTS. A work item id means that item only (`ship` starts it this way): `--item <id>`. Nothing means every item since the last retrospective across items. `all` means every record ever written: `--all`.
 
 It **proposes and never applies**: no edit to an overlay, a skill or a setting, no issue filed. The owner chooses what to act on, because these proposals change which gates later work gets.
 
@@ -39,7 +39,7 @@ It **proposes and never applies**: no edit to an overlay, a skill or a setting, 
    | ambiguity | The request or spec left a decision open, or the owner overrode a default | The overlay that sets that default (`SPEC_DESIGN.md`, `PLAN_WRITING.md`), or the question triage should ask |
    | procedural | A skill step was skipped, misread, or cost more than it found | The skill: a step, a condition or a script, never firmer wording on its own |
 
-4. **Check the risk calls** (`assessing-risk`'s calibration). From `overturned`: Low calls raised in more than one run mean the bar for Low is loose for that kind of change; propose a `RISK.md` area naming its paths. Medium calls never overturned over several retrospectives are worth reporting, so the owner can score that likelihood lower. A class moved down is the owner's call: report it, don't propose a floor change.
+4. **Check the risk calls** (`assessing-risk`'s calibration). From `overturned`: Low calls raised on more than one item (`overturned` counts items, not runs) mean the bar for Low is loose for that kind of change; propose a `RISK.md` area naming its paths. Medium calls never overturned over several retrospectives are worth reporting, so the owner can score that likelihood lower. A class moved down is the owner's call: report it, don't propose a floor change.
 
 5. **Propose.** A pattern is two or more runs; one note is reported, not made a rule, so a single bad run doesn't become process. For each proposal give the evidence (items and counts) and the change:
    - **Overlay patch** for this repository: the file and the lines to add, as a diff.
@@ -48,4 +48,4 @@ It **proposes and never applies**: no edit to an overlay, a skill or a setting, 
 
 6. **Report** in this order: scope and counts in a few lines, friction by class, the proposals, and anything you couldn't classify. With no friction and no finding beyond self-review, the report is one line saying so.
 
-7. **Mark a retrospective across items.** When the scope was every item (not `--item`, not `--all`), load `resistance-engine:recording-runs` and write a run record with `item_id` `all`, `skill` `running-retrospectives`, `triage` `null`, and `{}` or `[]` elsewhere. The next retrospective starts after it. A retrospective of one item writes none: it is part of the run that started it.
+7. **Mark a retrospective across items.** When the scope was every item since the last one (no argument), load `resistance-engine:recording-runs` and write a run record with `item_id` `all`, `skill` `running-retrospectives`, `triage` `null`, and `{}` or `[]` elsewhere. The next retrospective starts after it. A retrospective of one item writes none: it is part of the run that started it.

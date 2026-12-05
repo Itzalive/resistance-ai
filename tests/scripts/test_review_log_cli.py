@@ -428,7 +428,7 @@ def test_architecture_kinds_are_accepted_by_append(tmp_path: Path, kind: str) ->
 
 @pytest.mark.parametrize("kind", ARCH_KINDS)
 def test_architecture_kinds_are_accepted_by_run_record(tmp_path: Path, kind: str) -> None:  # AC-15
-    record = {**RUN_RECORD, "findings": {"spec-audit": {kind: 2}}}
+    record = {**RUN_RECORD, "reviews": {"INDEPENDENT_AUDIT": 1}, "findings": {"spec-audit": {kind: 2}}}
     result = run(tmp_path, "run-record", "--from", "-", stdin=json.dumps(record))
     assert result.returncode == 0, result.stderr
     [written] = read_log(tmp_path, ".run_records.jsonl")

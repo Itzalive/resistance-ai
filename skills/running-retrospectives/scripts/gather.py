@@ -72,7 +72,7 @@ def normalise_run(record: dict) -> tuple[dict, bool]:
     if "skill" not in run:  # a per-plan record from before 0.9.3
         run["skill"] = "executing-plans"
         legacy = True
-    if run["skill"] in OLD_SKILLS:
+    if isinstance(run["skill"], str) and run["skill"] in OLD_SKILLS:
         run["skill"] = OLD_SKILLS[run["skill"]]
         legacy = True
     for field, empty in (("triage", None), ("reviews", {}), ("friction", []), ("findings", {})):
@@ -93,44 +93,81 @@ def normalise_review(entry: dict) -> tuple[dict, bool]:
             review[key] = value
     verdict = review.get("verdict")
     if isinstance(verdict, str):
-        bare = re.sub(r"^\[|\]$", "", verdict.strip()).split(" - ", 1)[0].strip()
+        bare = re.sub(r"^\[|\]$", "", verdict.strip()).split(" - ", 1)[0].strip().upper()
         if bare != verdict:
             review["verdict"] = bare
             legacy = True
-    if review.get("phase") in OLD_PHASES:
+    if isinstance(review.get("phase"), str) and review["phase"] in OLD_PHASES:
         review["phase"] = OLD_PHASES[review["phase"]]
         legacy = True
-    if review.get("skill") in OLD_SKILLS:
+    if isinstance(review.get("skill"), str) and review["skill"] in OLD_SKILLS:
         review["skill"] = OLD_SKILLS[review["skill"]]
         legacy = True
     return review, legacy
+
+
+def is_text(value: object, optional: bool = False) -> bool:
+    return isinstance(value, str) or (optional and value is None)
+
+
+def well_formed_run(run: dict) -> bool:
+    """A row the counts can read; anything else is counted as malformed, not guessed at."""
+    findings, friction = run.get("findings"), run.get("friction")
+    return (is_text(run.get("skill")) and is_text(run.get("item_id"), optional=True)
+            and isinstance(run.get("triage"), (dict, type(None))) and isinstance(run.get("reviews"), dict)
+            and isinstance(findings, dict) and all(isinstance(kinds, dict) for kinds in findings.values())
+            and isinstance(friction, list)
+            and all(isinstance(note, dict) and is_text(note.get("kind")) for note in friction))
+
+
+def well_formed_review(review: dict) -> bool:
+    findings = review.get("findings", [])
+    return (all(is_text(review.get(field), optional=True)
+                for field in ("item_id", "phase", "verdict", "reviewer_model", "risk_class", "skill"))
+            and isinstance(findings, list))
 
 
 def is_marker(run: dict) -> bool:
     return run.get("skill") == RETROSPECTIVE and run.get("item_id") == "all"
 
 
-def in_scope(row: dict, item: str | None, since: str | None) -> bool:
+def review_in_scope(review: dict, item: str | None, since: str | None) -> bool:
     if item is not None:
-        return row.get("item_id") == item
+        return review.get("item_id") == item
     if since is None:
         return True
-    ts = row.get("ts")
-    return isinstance(ts, str) and ts > since
+    ts = review.get("ts")
+    # Inclusive: a review in the marker's own second is kept rather than lost.
+    return isinstance(ts, str) and ts >= since
+
+
+def risk_calls(run: dict) -> tuple[str | None, str | None]:
+    """The class a run started with (its first re-triage's from, else its triage) and ended with."""
+    triage = run.get("triage")
+    final = triage.get("risk_class") if isinstance(triage, dict) else None
+    retriages = [n for n in run.get("friction", []) if n.get("kind") == "re-triage"]
+    start = retriages[0].get("from") if retriages else final
+    return (start if start in CLASSES else None), (final if final in CLASSES else None)
 
 
 def overturned(runs: list[dict]) -> dict[str, dict[str, int]]:
-    """Runs by the class triage first gave, and how many ended higher or lower."""
-    counts: dict[str, dict[str, int]] = {}
+    """Items by the class triage first gave them, and how many ended higher or lower.
+
+    Counted per item, not per run: an item that ran design and then build is one call."""
+    calls: dict[str, list[str | None]] = {}
     for run in runs:
-        triage = run.get("triage")
-        final = triage.get("risk_class") if isinstance(triage, dict) else None
-        retriages = [n for n in run.get("friction", []) if isinstance(n, dict) and n.get("kind") == "re-triage"]
-        start = retriages[0].get("from") if retriages else final
-        if start not in CLASSES or final not in CLASSES:
+        start, final = risk_calls(run)
+        if start is None or final is None:
             continue
-        row = counts.setdefault(start, {"runs": 0, "raised": 0, "lowered": 0})
-        row["runs"] += 1
+        item = str(run.get("item_id"))
+        if item not in calls:
+            calls[item] = [start, final]
+        else:
+            calls[item][1] = final
+    counts: dict[str, dict[str, int]] = {}
+    for start, final in calls.values():
+        row = counts.setdefault(start, {"items": 0, "raised": 0, "lowered": 0})
+        row["items"] += 1
         if CLASSES.index(final) > CLASSES.index(start):
             row["raised"] += 1
         elif CLASSES.index(final) < CLASSES.index(start):
@@ -209,17 +246,26 @@ def main(argv: list[str] | None = None) -> int:
     raw_reviews, bad_reviews = read_lines(Path(args.log))
     runs = [normalise_run(record) for record in raw_runs]
     reviews = [normalise_review(entry) for entry in raw_reviews]
+    malformed = bad_runs + bad_reviews + sum(not well_formed_run(r) for r, _ in runs)
+    malformed += sum(not well_formed_review(r) for r, _ in reviews)
+    runs = [(r, legacy) for r, legacy in runs if well_formed_run(r)]
+    reviews = [(r, legacy) for r, legacy in reviews if well_formed_review(r)]
 
     since = None
-    if args.item is None and not args.all:
-        markers = [str(run["ts"]) for run, _ in runs if is_marker(run) and isinstance(run.get("ts"), str)]
-        since = max(markers) if markers else None
-    runs = [(run, legacy) for run, legacy in runs if in_scope(run, args.item, since)]
-    reviews = [(review, legacy) for review, legacy in reviews if in_scope(review, args.item, since)]
+    if args.item is not None:
+        runs = [(r, legacy) for r, legacy in runs if r.get("item_id") == args.item]
+    elif not args.all:
+        # Runs after the last marker's line: the order the file was written in, not the clock.
+        last = max((i for i, (r, _) in enumerate(runs) if is_marker(r)), default=None)
+        if last is not None:
+            ts = runs[last][0].get("ts")
+            since = ts if isinstance(ts, str) else None
+            runs = runs[last + 1:]
+    reviews = [(r, legacy) for r, legacy in reviews if review_in_scope(r, args.item, since)]
     legacy_runs = sum(legacy for _, legacy in runs)
     legacy_reviews = sum(legacy for _, legacy in reviews)
-    runs = [run for run, _ in runs]
-    reviews = [review for review, _ in reviews]
+    runs = [r for r, _ in runs]
+    reviews = [r for r, _ in reviews]
 
     summary = {
         "scope": f"item:{args.item}" if args.item is not None else "all",
@@ -227,7 +273,7 @@ def main(argv: list[str] | None = None) -> int:
         "counts": summarise(runs, reviews),
         "friction_notes": friction_notes(runs),
         "legacy": {"runs": legacy_runs, "reviews": legacy_reviews},
-        "malformed": bad_runs + bad_reviews,
+        "malformed": malformed,
     }
     if args.item is not None:  # one item's records are few enough to read whole
         summary["runs"] = runs

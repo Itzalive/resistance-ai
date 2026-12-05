@@ -22,7 +22,7 @@ def frontmatter(name: str) -> str:
     return (SKILLS / name / "SKILL.md").read_text(encoding="utf-8").split("\n---\n", 1)[0]
 
 
-# configure is left out until its own PR: it is a High path in RISK.md.
+# configure is left out until #81: it is a High path in RISK.md.
 @pytest.mark.parametrize("name", ["explore", "design", "build", "debugging", "writing-skills", "defining-architecture"])
 def test_each_run_that_can_end_here_writes_its_record(name: str) -> None:
     assert RECORD_STEP.search(body(name)), f"{name}: no step that writes the run record with recording-runs"
@@ -60,3 +60,21 @@ def test_the_retrospective_reads_through_its_script_and_applies_nothing() -> Non
     assert "never applies" in text.lower() or "never apply" in text.lower()
     for kind in ("environmental", "logical", "ambiguity", "procedural"):
         assert kind in text
+
+
+def test_ship_runs_the_retrospective_before_the_worktree_and_its_logs_are_removed() -> None:
+    text = body("ship")
+    retro = text.index("resistance-engine:running-retrospectives")
+    assert text.index("### Step 4: Execute Choice") < retro < text.index("git worktree remove")
+
+
+def test_ship_writes_a_record_when_it_stops_before_step_1b() -> None:
+    text = body("ship")
+    stop = text.index("If the run stops before Step 1b")
+    assert stop < text.index("### Step 1: Verify Tests")
+    assert RECORD_STEP.search(text[stop:text.index("### Step 1: Verify Tests")])
+
+
+def test_ship_counts_only_this_runs_reviews_as_the_highest_round() -> None:
+    step = body("ship").split("### Step 1b", 1)[1].split("### Step 1c", 1)[0]
+    assert "after its last run record" in step and "highest round" in step

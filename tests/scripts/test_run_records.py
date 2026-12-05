@@ -124,6 +124,37 @@ def test_more_than_two_rounds_needs_its_friction_note(tmp_path: Path) -> None:
 
 
 def test_surviving_mutants_need_their_friction_note(tmp_path: Path) -> None:
-    survived = {**TRIVIAL_RUN, "findings": {"survivability": {"weak-test": 2}}}
+    survived = {**TRIVIAL_RUN, "reviews": {"SURVIVABILITY": 1}, "findings": {"survivability": {"weak-test": 2}}}
     refused(tmp_path, survived, "surviving-mutants")
     assert record(tmp_path, {**survived, "friction": [friction("surviving-mutants")]}).returncode == 0
+
+
+def test_rounds_are_the_highest_round_so_clean_checkpoints_pass(tmp_path: Path) -> None:
+    # Each checkpoint's rounds restart at 1, so three clean checkpoints record 1, not 3.
+    assert record(tmp_path, {**TRIVIAL_RUN, "reviews": {"CHECKPOINT_REVIEW": 1, "CODE_REVIEW": 2}}).returncode == 0
+
+
+@pytest.mark.parametrize("rounds", [True, -1, 1.5])
+def test_rounds_are_whole_numbers(tmp_path: Path, rounds: object) -> None:
+    refused(tmp_path, {**TRIVIAL_RUN, "reviews": {"CODE_REVIEW": rounds}}, "reviews")
+
+
+@pytest.mark.parametrize("note", ["rejected twice", {"kind": "rejection", "note": "x", "who": "owner"}])
+def test_friction_notes_are_objects_with_known_keys(tmp_path: Path, note: object) -> None:
+    refused(tmp_path, {**TRIVIAL_RUN, "friction": [note]}, "friction")
+
+
+def test_triage_has_no_other_keys(tmp_path: Path) -> None:
+    refused(tmp_path, {**TRIVIAL_RUN, "triage": {"size": "small", "risk_class": "low", "lenses": "x"}}, "triage")
+
+
+def test_zero_survivors_need_no_note(tmp_path: Path) -> None:
+    entry = {**TRIVIAL_RUN, "reviews": {"SURVIVABILITY": 1}, "findings": {"survivability": {"weak-test": 0}}}
+    assert record(tmp_path, entry).returncode == 0
+
+
+def test_findings_need_a_review_of_their_layer(tmp_path: Path) -> None:
+    refused(tmp_path, {**TRIVIAL_RUN, "reviews": {}, "findings": {"code-review": {"real-bug": 1}}}, "CODE_REVIEW")
+    refused(tmp_path, {**TRIVIAL_RUN, "findings": {"self-review": {"wording": 1}}}, "self-review")
+    ok = {**TRIVIAL_RUN, "reviews": {"SPEC_REVIEW": 1}, "findings": {"self-review": {"wording": 1}}}
+    assert record(tmp_path, ok).returncode == 0

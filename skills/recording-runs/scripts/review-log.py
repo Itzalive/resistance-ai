@@ -71,6 +71,15 @@ KINDS = (
 )
 MUTATION_LANES = ("full", "uncovered-only", "skipped")
 LAYERS = ("self-review", "spec-audit", "plan-review", "checkpoint", "code-review", "survivability")
+# The review phases whose findings each layer counts: findings in a layer need a review of it.
+LAYER_PHASES = {
+    "self-review": SELF_PHASES,
+    "spec-audit": ("INDEPENDENT_AUDIT",),
+    "plan-review": ("PLAN_REVIEW",),
+    "checkpoint": ("CHECKPOINT_REVIEW",),
+    "code-review": ("CODE_REVIEW",),
+    "survivability": ("SURVIVABILITY",),
+}
 # Skills that can start a run, and so name it in a run record: the phases, the skills run
 # directly, and every skill that writes review entries (a stage loaded by its old name still runs).
 RUN_SKILLS = SKILLS + (
@@ -300,6 +309,10 @@ def validate_run_record(record: object) -> dict[str, object]:
     busy = sorted(phase for phase, rounds in reviews.items() if rounds > 2)
     require(not busy or "review-rounds" in friction,
             f"more than two rounds of {', '.join(busy)} needs a review-rounds friction note")
+    for layer, kinds in findings.items():
+        if sum(kinds.values()) > 0:
+            require(any(phase in reviews for phase in LAYER_PHASES[layer]),
+                    f"findings in {layer} need a review of it in reviews ({', '.join(LAYER_PHASES[layer])})")
     survivors = sum(findings.get("survivability", {}).values())
     require(survivors == 0 or "surviving-mutants" in friction,
             "survivability findings need a surviving-mutants friction note")

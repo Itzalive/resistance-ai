@@ -140,6 +140,9 @@ retrospective (`running-retrospectives`) reads these records and counts across t
 - **One line when nothing went wrong.** `friction` is `[]`. Add a friction note only for
   something that happened in this run (kinds below), in a sentence of prose: what
   happened and what it cost.
+- **Only this run's reviews.** Count the item's review entries written after its last
+  run record; an earlier run of the same item counted its own. The CLI refuses findings
+  in a layer that `reviews` has no review for.
 - **Plan fields only when a plan ran.** `executing-plans`' tallies go in the plan
   fields; a run with no plan leaves them all out.
 
@@ -162,7 +165,7 @@ through `build`, for example:
 | `item_id` | string | The work item: its issue, else the branch name. `all` for a retrospective across items |
 | `skill` | string | The skill the run started with (enum below) |
 | `triage` | `{size, risk_class}` or `null` | The triage the run ended with. `size` is `epic-or-unclear`, `feature`, `work-item`, `small` or `trivial`; `risk_class` is `low`, `medium` or `high`. `null` only when the run triaged nothing, such as a retrospective |
-| `reviews` | `{phase: rounds}` | Review rounds in this run by review phase (the `phase` values above); `{}` when none ran |
+| `reviews` | `{phase: round}` | The highest round reached in each review phase in this run (the `phase` values above), not the number of entries: checkpoints restart at round 1, so three clean ones record `1`. `{}` when none ran |
 | `findings` | `{layer: {kind: count}}` | Findings per layer and kind; layers are `self-review`, `spec-audit`, `plan-review`, `checkpoint`, `code-review`, `survivability`; kinds as above |
 | `tokens` | `{phase: count}` | Tokens per phase where known, e.g. `planning`, `execution`, `code-review`; `{}` when not known |
 | `friction` | list of `{kind, note}` | One note per thing that went wrong (kinds below); `[]` when nothing did. A `re-triage` note also has `from` and `to`, the classes before and after |
@@ -200,5 +203,13 @@ Entries written before 2026-10-27 do not follow this schema. When reading them:
   ` - ` (`[APPROVED - CROSS-MODEL AUDIT]` → `APPROVED`).
 - `CROSS_MODEL_AUDIT` → `INDEPENDENT_AUDIT`; `model` → `reviewer_model`.
 - `brainstorming` → `specifying-work-items`.
+
+Run records written before 0.9.3 were one per executed plan, with no `skill`, `triage`,
+`reviews` or `friction`. Read them as `skill` `executing-plans`, `triage` `null`, and
+the others empty. In both logs, read old skill names as their replacements:
+`subagent-driven-development` → `executing-plans`; `requesting-code-review` and
+`receiving-code-review` → `reviewing-code`; `finishing-a-development-branch` → `ship`;
+`systematic-debugging` → `debugging`. `running-retrospectives`' `gather.py` applies
+all of these.
 
 Never rewrite them.

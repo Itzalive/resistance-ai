@@ -91,8 +91,8 @@ def test_overturned_risk_calls_are_counted_by_the_class_triage_first_gave(tmp_pa
         run_record("d", "2026-12-01T00:00:00Z", risk=None),
     ])
     assert gather(tmp_path)["counts"]["overturned"] == {
-        "low": {"runs": 2, "raised": 1, "lowered": 0},
-        "medium": {"runs": 1, "raised": 0, "lowered": 1},
+        "low": {"items": 2, "raised": 1, "lowered": 0},
+        "medium": {"items": 1, "raised": 0, "lowered": 1},
     }
 
 
@@ -132,3 +132,66 @@ def test_legacy_counts_cover_only_the_scope(tmp_path: Path) -> None:
            "escalations": [], "attempts": {}, "tokens": {}, "findings": {}, "plan_changes": [], "slips": []}
     write(tmp_path / ".run_records.jsonl", [old, run_record("a", "2026-12-01T00:00:00Z")])
     assert gather(tmp_path, "--item", "a")["legacy"] == {"runs": 0, "reviews": 0}
+
+
+def test_overturned_counts_an_item_once_from_its_first_call_to_its_last(tmp_path: Path) -> None:
+    write(tmp_path / ".run_records.jsonl", [
+        run_record("a", "2026-12-01T00:00:00Z", risk="medium"),
+        run_record("a", "2026-12-02T00:00:00Z", risk="high",
+                   friction=[{"kind": "re-triage", "note": "x", "from": "medium", "to": "high"}]),
+    ])
+    assert gather(tmp_path)["counts"]["overturned"] == {"medium": {"items": 1, "raised": 1, "lowered": 0}}
+
+
+def test_the_first_re_triage_names_the_starting_class(tmp_path: Path) -> None:
+    notes = [{"kind": "re-triage", "note": "x", "from": "low", "to": "medium"},
+             {"kind": "re-triage", "note": "y", "from": "medium", "to": "high"}]
+    write(tmp_path / ".run_records.jsonl", [run_record("a", "2026-12-01T00:00:00Z", risk="high", friction=notes)])
+    assert gather(tmp_path)["counts"]["overturned"] == {"low": {"items": 1, "raised": 1, "lowered": 0}}
+
+
+def marker(ts: str) -> dict:
+    return {**run_record("all", ts, risk=None), "skill": "running-retrospectives", "reviews": {}}
+
+
+def test_the_latest_marker_wins_and_runs_are_split_by_line(tmp_path: Path) -> None:
+    write(tmp_path / ".run_records.jsonl", [marker("2026-12-01T00:00:00Z"), run_record("a", "2026-12-01T12:00:00Z"),
+                                            marker("2026-12-02T00:00:00Z"), run_record("b", "2026-12-02T00:00:00Z")])
+    summary = gather(tmp_path)
+    assert summary["since"] == "2026-12-02T00:00:00Z"
+    assert summary["counts"]["runs"] == 1  # b, in the marker's second but after its line
+
+
+def test_reviews_in_the_markers_second_are_kept(tmp_path: Path) -> None:
+    write(tmp_path / ".run_records.jsonl", [marker("2026-12-02T00:00:00Z")])
+    write(tmp_path / ".review_log.jsonl", [review("a", "2026-12-02T00:00:00Z")])
+    assert gather(tmp_path)["counts"]["rounds"]["CODE_REVIEW"]["entries"] == 1
+
+
+def test_an_item_ignores_the_marker(tmp_path: Path) -> None:
+    write(tmp_path / ".run_records.jsonl", [run_record("a", "2026-12-01T00:00:00Z"), marker("2026-12-02T00:00:00Z")])
+    assert [r["item_id"] for r in gather(tmp_path, "--item", "a")["runs"]] == ["a"]
+
+
+def test_fail_and_lower_case_rejections_count(tmp_path: Path) -> None:
+    write(tmp_path / ".review_log.jsonl", [review("a", "2026-12-01T00:00:00Z", "FAIL", phase="SURVIVABILITY"),
+                                           {**review("a", "2026-12-01T00:00:00Z"), "verdict": "[rejected - x]"}])
+    rounds = gather(tmp_path)["counts"]["rounds"]
+    assert rounds["SURVIVABILITY"]["rejected"] == 1 and rounds["CODE_REVIEW"]["rejected"] == 1
+
+
+def test_an_empty_item_is_refused(tmp_path: Path) -> None:
+    result = subprocess.run([sys.executable, str(GATHER), "--item", " "], cwd=tmp_path, capture_output=True, text=True)
+    assert result.returncode == 2
+
+
+def test_odd_shaped_rows_are_counted_as_malformed(tmp_path: Path) -> None:
+    write(tmp_path / ".run_records.jsonl", [{**run_record("a", "2026-12-01T00:00:00Z"), "skill": ["x"]},
+                                            {**run_record("b", "2026-12-01T00:00:00Z"), "findings": "x"},
+                                            {**run_record("c", "2026-12-01T00:00:00Z"), "friction": [{"kind": ["x"]}]},
+                                            run_record("d", "2026-12-01T00:00:00Z")])
+    write(tmp_path / ".review_log.jsonl", [{**review("a", "2026-12-01T00:00:00Z"), "phase": ["x"]},
+                                           {**review("a", "2026-12-01T00:00:00Z"), "risk_class": ["x"]}])
+    summary = gather(tmp_path)
+    assert summary["counts"]["runs"] == 1
+    assert summary["malformed"] == 5
