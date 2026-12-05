@@ -15,9 +15,13 @@ conversation fork (the Agent tool with `subagent_type: fork`) with this task:
 
 If forks are unavailable (the call is refused), run the same steps in context.
 
-Log each round with the append CLI described in the `resistance-engine:recording-runs` skill:
-`--skill specifying-epics --phase EPIC_REVIEW --independence self`, your own model as
-`--reviewer-model`, the round number, and one `--finding` per failed criterion.
+Log each round, passed or not, before acting on it:
+
+```bash
+python <skills-dir>/recording-runs/scripts/review-log.py append --item-id <id> --skill specifying-epics --phase EPIC_REVIEW --round <n> --verdict APPROVED|REJECTED --orchestrator <your model> --reviewer-model <your model> --independence self [--finding <severity>:<kind>:<text> ...]
+```
+
+`<skills-dir>` is the plugin's `skills/` folder. The schema is in `resistance-engine:recording-runs`.
 
 **On rejection:**
 
@@ -50,10 +54,11 @@ The auditor receives only:
 message it) with the spec diff and your response to each finding. Start a new one only
 after a rewrite of the epic spec, or when the class changes.
 
-**Logging:** every round with the append CLI: `--skill specifying-epics --phase
-INDEPENDENT_AUDIT`, the verdict, the round number, the auditor's model as
-`--reviewer-model`, `--independence fresh-context` (`cross-family` for another model
-family), `--risk-class`, and one `--finding` per blocking finding.
+**Logging:** every round, passed or not, before acting on it:
+
+```bash
+python <skills-dir>/recording-runs/scripts/review-log.py append --item-id <id> --skill specifying-epics --phase INDEPENDENT_AUDIT --round <n> --verdict APPROVED|REJECTED --orchestrator <your model> --reviewer-model <auditor model> --independence fresh-context --risk-class low|medium|high [--finding <severity>:<kind>:<text> ...]
+```
 
 **Pass condition:** the auditor returns `[EPIC-APPROVED]`.
 

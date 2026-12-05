@@ -13,7 +13,13 @@ Start it right after the spec is written, while the context is cached: a convers
 
 If forks are unavailable (the call is refused), run the same steps in context.
 
-Log each round with the append CLI described in the `resistance-engine:recording-runs` skill: `--phase SPEC_REVIEW --independence self`, your own model as `--reviewer-model`, the round number, and one `--finding` per failed criterion.
+Log each round, passed or not, before acting on it:
+
+```bash
+python <skills-dir>/recording-runs/scripts/review-log.py append --item-id <id> --skill specifying-work-items --phase SPEC_REVIEW --round <n> --verdict APPROVED|REJECTED --orchestrator <your model> --reviewer-model <your model> --independence self [--finding <severity>:<kind>:<text> ...]
+```
+
+`<skills-dir>` is the plugin's `skills/` folder (the parent of this file's folder). The schema and finding kinds are in `resistance-engine:recording-runs`.
 
 **On rejection:**
 
@@ -43,7 +49,13 @@ The auditor receives only:
 
 **Same auditor across rounds:** round 2 and later go back to the same auditor (resume or message it) with the spec diff and your response to each finding. Start a new one only after a rewrite of the spec, or when the class changes.
 
-**Logging:** every round with the append CLI: `--phase INDEPENDENT_AUDIT`, the verdict, the round number, the auditor's model as `--reviewer-model`, `--independence fresh-context` (`cross-family` when it is from another model family), `--risk-class` (the class the audit ran at), and one `--finding` per blocking finding.
+**Logging:** every round, passed or not, before acting on it:
+
+```bash
+python <skills-dir>/recording-runs/scripts/review-log.py append --item-id <id> --skill specifying-work-items --phase INDEPENDENT_AUDIT --round <n> --verdict APPROVED|REJECTED --orchestrator <your model> --reviewer-model <auditor model> --independence fresh-context --risk-class medium|high [--finding <severity>:<kind>:<text> ...]
+```
+
+`--risk-class` is the class the audit ran at; use `cross-family` when the auditor is from another model family.
 
 **Pass condition:** the auditor returns `[SPEC-APPROVED]`.
 
@@ -66,3 +78,7 @@ The auditor reports `Risk: higher` with its evidence. Then:
 2. Apply the High gates from here: put the High questions to the owner, and write the threat model the lenses call for.
 3. Once the spec answers them, run the self-review again, then a new audit on `opus` (`--risk-class high`).
 4. The spec waits for the owner's `[SPEC-APPROVED]`, like any High spec.
+
+## Before handing back
+
+`.review_log.jsonl` has a `SPEC_REVIEW` entry and an `INDEPENDENT_AUDIT` entry for every round that ran. Write any that are missing before the final message.
