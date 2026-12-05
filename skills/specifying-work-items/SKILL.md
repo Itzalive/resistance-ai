@@ -20,7 +20,11 @@ Default authority lives in this package:
 - load [`SPEC_STANDARDS.md`](SPEC_STANDARDS.md) during `## Assumptions surface` for explicit early-risk signals; otherwise load it before drafting a spec body
 - load [`review-workflow.md`](review-workflow.md) only after a written spec exists
 
-Repo-root `SPEC_DESIGN.md`, [`SPEC_REVIEW_MANIFEST.md`](SPEC_REVIEW_MANIFEST.md), and [`SPEC_RUBRIC.md`](SPEC_RUBRIC.md) are
+Save specs to `<specs-dir>/YYYY-MM-DD-<work-item-id>-<work-item-name>.md`, where `<specs-dir>` is `specs_dir` in
+`.claude/resistance-engine.json`, else `docs/specs`.
+
+Repo-root `SPEC_DESIGN.md` (or the path `.claude/resistance-engine.json` gives as `overlays.spec_design`),
+[`SPEC_REVIEW_MANIFEST.md`](SPEC_REVIEW_MANIFEST.md), and [`SPEC_RUBRIC.md`](SPEC_RUBRIC.md) are
 optional overlays only. They may tighten or extend these defaults. They may not
 weaken them. Apply repo-root overlays strictly when present; if they contradict
 this file, the overlay wins.

@@ -122,12 +122,42 @@ The architecture model is LikeC4 (`.c4` files). The delta tool that compares it 
 code, `skills/defining-architecture/scripts/architecture-delta.mjs`, needs Node. Every architecture step
 is skipped in a repository that has no model.
 
+## Setting a repo up: `/resistance-engine:configure`
+
+Run `/resistance-engine:configure` in a repository to set it up, and again after an upgrade.
+It's in the `/` menu only: Claude doesn't start it by itself. It detects the repo's commands,
+tracker, spec and plan paths and overlays, then proposes on a new branch, for the owner to
+review and merge:
+
+- replacements for mentions of renamed skills in `CLAUDE.md`, `AGENTS.md` and the overlays;
+- `.claude/resistance-engine.json`, holding only values that differ from the defaults;
+- a draft `RISK.md` from what the code shows (auth, migrations, outbound mail, secrets, payments, public API);
+- `.claude/settings.json` entries that install the plugin and allow the test command.
+
+It never commits on `main`, and never removes a `RISK.md` area or lowers a reviewer model.
+
+The defaults file's keys, their defaults and the skills that read them are in
+[`skills/configure/schema.json`](skills/configure/schema.json). Check a file with
+`python3 skills/configure/scripts/check-defaults.py .claude/resistance-engine.json`.
+
+| Key | Default |
+|---|---|
+| `test_command` | the command `AGENTS.md` or `CLAUDE.md` names |
+| `issue_tracker` | the tracker the instructions name (`github`, `gitlab`, `jira`, `linear`, `beads`, `none`) |
+| `specs_dir`, `plans_dir` | `docs/specs`, `docs/plans` |
+| `inline_max_tasks` | 3 |
+| `overlays.risk`, `overlays.spec_design`, `overlays.plan_writing`, `overlays.architecture_design` | `RISK.md`, `SPEC_DESIGN.md`, `PLAN_WRITING.md`, `ARCHITECTURE_DESIGN.md` at the root |
+| `reviewer_models` (`low`, `medium`, `high`), `friction_threshold` | none; no skill reads them yet |
+
+An edit to `.claude/resistance-engine.json` is flagged High by the `RISK.md` hook, like an
+edit to `RISK.md`: moving the risk overlay changes which work is High.
+
 ## Upgrading to 0.9.0
 
 0.9.0 hides the stage skills from the `/` menu and merges, renames or drops seven skills.
 Every stage that keeps its name still loads as `resistance-engine:<stage>` from your
 `AGENTS.md` or `CLAUDE.md`; it triages first if it has no triage record. Replace mentions of
-the skills below:
+the skills below; `/resistance-engine:configure` lists them and proposes the edits:
 
 | Before 0.9.0 | From 0.9.0 |
 |---|---|
@@ -141,7 +171,7 @@ the skills below:
 | "invoke `using-resistance-engine`" | Not needed: a session hook prints the router |
 
 The overlays (`SPEC_DESIGN.md`, `PLAN_WRITING.md`, `ARCHITECTURE_DESIGN.md`, `RISK.md`) keep
-their names. `.review_log.jsonl` keeps its schema; the CLI still accepts the old skill names.
+their names, and can now live elsewhere if `.claude/resistance-engine.json` says where. `.review_log.jsonl` keeps its schema; the CLI still accepts the old skill names.
 Hooks, phases and plugin agents are Claude Code features: the pi package still loads the
 `skills/` tree but isn't tested from 0.9.0.
 

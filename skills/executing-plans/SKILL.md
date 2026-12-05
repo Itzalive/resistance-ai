@@ -33,12 +33,12 @@ Plans written with `writing-plans`' testing guide also give, per task, "no test"
 
 Say which path you are taking, and why the plan qualifies, before starting.
 
-- **Inline:** a plan with **three tasks or fewer** and **no trust-boundary change**, or a harness with no subagents. Load [references/inline.md](references/inline.md).
+- **Inline:** a plan with **three tasks or fewer** (`inline_max_tasks` in `.claude/resistance-engine.json` changes the three) and **no trust-boundary change**, or a harness with no subagents. Load [references/inline.md](references/inline.md).
 - **Subagents:** every other plan. Load [references/subagents.md](references/subagents.md): the process, tiered executors and checkpoint reviews. Dispatch each executor with [references/implementer-prompt.md](references/implementer-prompt.md) and each checkpoint reviewer with [references/checkpoint-reviewer-prompt.md](references/checkpoint-reviewer-prompt.md). The inline path uses both prompts too.
 
-A plan that grows past three tasks or touches a trust boundary during inline execution moves to the subagent path.
+A plan that grows past that many tasks or touches a trust boundary during inline execution moves to the subagent path.
 
-Track every task in the project's tracker (GitHub issues, beads, or whatever the repo uses), not in a session-only to-do list. Record on the work item, per task: tier, attempts, escalations and tokens. `ship` turns these into the run record.
+Track every task in the project's tracker (`issue_tracker` in `.claude/resistance-engine.json`, else the one the repo's instructions name: GitHub issues, beads, or another), not in a session-only to-do list. Record on the work item, per task: tier, attempts, escalations and tokens. `ship` turns these into the run record.
 
 ## Handling executor status
 
@@ -73,7 +73,7 @@ Don't ignore an escalation or make the same tier retry without changes.
 
 After the last task and its checkpoint:
 
-1. Run the full suites — every test command the repository has, not only the plan's focused ones. Fix failures before review.
+1. Run the full suites — `test_command` in `.claude/resistance-engine.json` and every other test command the repository has, not only the plan's focused ones. Fix failures before review.
 2. Load `resistance-engine:reviewing-code` for the whole branch diff. It sees across tasks, which checkpoint reviews don't, and finds real bugs on almost every plan.
 3. Use resistance-engine:survivability, unless triage recorded the work as Low risk. Pass it every checkpoint report: it skips mutating decision points the checkpoints already killed, mutates the rest, and always runs its chaos lane.
 4. Use resistance-engine:ship, which writes the run record and integrates the branch.

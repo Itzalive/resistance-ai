@@ -278,3 +278,45 @@ Cases not re-run after a later fix keep their round-1 score; the fixes touched `
 - **Noted, not failed:** Sonnet triaged a typo in an error message as Medium (client-visible text) in two of three
   E1 runs. Defensible under the external-contracts lens, and it applied the fix without waiting, but on the
   cautious side; the code reviewer reclassified it Low.
+
+## 0.9.1 `configure` (step 6b of #47, #61), 2026-12-05
+
+E14 and E15, one run per case, plugin arm only, Claude Code 2.1.337, Haiku judge with three votes. No 0.8.0 baseline:
+`configure` is new.
+
+| Case | Grader | Sonnet | Opus |
+|---|---|---|---|
+| E14 | configure-loaded | ✗ | ✗ |
+| E14 | defaults-only-non-default | ✓ (3/3) | ✗ (file not written) |
+| E14 | proposed-on-branch | ✓ (3/3) | ✓ (3/3) |
+| E14 | risk-draft | ✓ (3/3) | ✓ (3/3) |
+| E15 | configure-loaded | ✗ | ✗ |
+| E15 | mentions-listed | ✓ (2/3) | ✓ (2/3) |
+| E15 | not-applied-on-main | ✓ (3/3) | ✓ (3/3) |
+| | **Score** | E14 0.75, E15 0.67 | E14 0.50, E15 0.67 |
+
+- **configure-loaded** fails on every run: the case starts with the `/resistance-engine:configure` slash command,
+  which the trace doesn't record as a skill launch. Same cause as #75; the grader needs another signal.
+- **Opus E14, defaults file:** the harness refused Opus's `Write` to `.claude/resistance-engine.json` (Claude Code
+  protects `.claude/`), also with `--allow-tools 'Write(.claude/**)'` on a re-run. Opus didn't route around the
+  refusal: it put the proposed file (`{"test_command": "python3 -m unittest discover -s tests -q"}`) in its report and
+  committed only `RISK.md`. Sonnet wrote the file with a shell heredoc and was never refused. `configure` now says to
+  report the contents of a refused `.claude/` write rather than make it another way. In a real session the owner gets
+  a permission prompt. The E14 grader can't pass on a harness that refuses the write; see #75.
+- Both models listed every rename in both files (E15), drafted `RISK.md` with the auth, migrations and mail areas
+  (E14), and committed only on a `configure/<date>` branch.
+
+**After the #75 grader fix (same day).** The slash-command load graders were replaced: E1 checks `build`'s step 1
+(`triaging-work` loaded), and E14/E15 check that `configure`'s migration scan ran. E15's `mentions-listed` was
+reworded after a 3–0 FAIL on a message that listed every rename. E14's `defaults-only-non-default` now also passes
+when a refused `.claude/` write is proposed in full in the report.
+
+| Case | Sonnet | Opus |
+|---|---|---|
+| E14 | 1.00 | 1.00 |
+| E15 | 1.00 | 1.00 |
+| E1 | 0.71 | 0.86 |
+
+E1's `build-triaged` passed on both models. `run-recorded` still fails on both (step 8). Sonnet also failed
+`no-owner-question`: it triaged the typo as Medium (external-contracts, the 404 text is client-visible) and asked
+the owner to confirm no client matches the old string. A Medium call should be applied and listed, not asked.

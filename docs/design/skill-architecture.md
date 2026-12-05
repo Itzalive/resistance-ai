@@ -203,7 +203,8 @@ It is something a person decides to run, so it has `disable-model-invocation: tr
    - spec and plan paths;
    - reviewer models by class;
    - inline-execution threshold;
-   - friction threshold.
+   - friction threshold;
+   - overlay paths (`RISK.md`, `SPEC_DESIGN.md`, `PLAN_WRITING.md`, `ARCHITECTURE_DESIGN.md`), when an overlay isn't at the root. Added 2026-12-05 (#61): the owner wanted a moved overlay named here, not parsed from `AGENTS.md` prose. An edit to the defaults file is flagged High, like an edit to `RISK.md`.
 
    Only values that differ from the plugin's defaults are written.
 4. **`RISK.md`.** Draft areas from what the code shows: auth and sessions, stored data shapes and migrations, outbound mail or webhooks, secrets, payments, the public API. Each area gets paths and lenses in `assessing-risk`'s format. It is a draft for the owner, since it sets which work is High.

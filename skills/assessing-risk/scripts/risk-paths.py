@@ -5,24 +5,28 @@ Reads the hook payload on stdin. When the edited file matches an area's Paths gl
 hookSpecificOutput.additionalContext naming the area and its lenses. Advisory only: it never
 blocks and always exits 0. Silent when there is no RISK.md or nothing matches.
 
-RISK.md is read from the project root (CLAUDE_PROJECT_DIR, else the payload's cwd). Its table
-shape is documented in ../SKILL.md under "The repo overlay: RISK.md". Standard library only.
+RISK.md is read from the project root (CLAUDE_PROJECT_DIR, else the payload's cwd), or from the
+path `overlays.risk` in .claude/resistance-engine.json gives (the configure skill's defaults file).
+Its table shape is documented in ../SKILL.md under "The repo overlay: RISK.md". Standard library only.
 
 Globs: `**` matches any number of directories (including none), `*` and `?` stay within one
 path segment, a pattern ending in `/` matches everything under it, anything else is exact.
 
-An edit to the root RISK.md itself is always flagged High, whatever its table says.
+An edit to the risk overlay itself, or to the defaults file (which can move it), is always
+flagged High, whatever the table says.
 """
 
 from __future__ import annotations
 
 import json
 import os
+import posixpath
 import re
 import sys
 from pathlib import Path, PurePosixPath
 
 PATH_KEYS = ("file_path", "notebook_path")
+DEFAULTS = ".claude/resistance-engine.json"
 
 
 class Malformed(Exception):
@@ -102,6 +106,26 @@ def glob_regex(pattern: str) -> re.Pattern[str]:
     return re.compile(out + r"\Z")
 
 
+def overlay_path(root: Path) -> tuple[str, str | None]:
+    """Return (the risk overlay's path relative to root, a note when the defaults file is bad)."""
+    try:
+        data = json.loads((root / DEFAULTS).read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return "RISK.md", None
+    except (OSError, UnicodeDecodeError, ValueError) as err:
+        return "RISK.md", f"`{DEFAULTS}` is not valid JSON ({err})"
+    overlays = data.get("overlays", {}) if isinstance(data, dict) else {}
+    if not isinstance(overlays, dict):
+        return "RISK.md", f"`overlays` in `{DEFAULTS}` must be an object"
+    value = overlays.get("risk", "RISK.md")
+    if not isinstance(value, str) or not value.strip():
+        return "RISK.md", f"`overlays.risk` in `{DEFAULTS}` must be a path"
+    norm = posixpath.normpath(value)
+    if "\\" in value or value.startswith("/") or re.match(r"^[A-Za-z]:", value) or norm.split("/")[0] == "..":
+        return "RISK.md", f"`overlays.risk` in `{DEFAULTS}` ({value!r}) must be a path inside the repository"
+    return norm, None
+
+
 def emit(text: str) -> None:
     print(json.dumps({"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": text}}))
 
@@ -120,32 +144,46 @@ def main() -> int:
         return 0
     cwd = Path(payload.get("cwd") or os.getcwd())
     root = Path(os.environ.get("CLAUDE_PROJECT_DIR") or cwd)
-    risk = root / "RISK.md"
-    if not risk.is_file():
-        return 0
     edited = Path(raw) if os.path.isabs(raw) else cwd / raw
     try:
         rel = PurePosixPath(Path(os.path.normpath(edited)).relative_to(os.path.normpath(root)).as_posix())
     except ValueError:
         return 0
-    if str(rel) == "RISK.md":
-        emit("RISK.md: `RISK.md` itself was edited, which is always High: it sets which changes are "
+    if str(rel) == DEFAULTS:
+        emit(f"RISK.md: `{DEFAULTS}` was edited, which is always High: it can move the risk overlay "
+             "and change the gates later work gets. Show the owner the diff and get their answer "
+             "before it merges (lens: test-integrity).")
+        return 0
+    name, bad = overlay_path(root)
+    fallback = f"{bad}; using `RISK.md` at the root. " if bad else ""
+    if str(rel) == name:
+        emit(f"RISK.md: `{name}` itself was edited, which is always High: it sets which changes are "
              "High, so adding, narrowing or removing an area changes the class of later work. Show "
              "the owner the diff and get their answer before it merges (lens: test-integrity).")
+        return 0
+    risk = root / name
+    if not risk.is_file():
+        if name != "RISK.md":
+            emit(f"RISK.md: the risk overlay `{name}` that `{DEFAULTS}` names was not found. `{rel}` was "
+                 "not checked against any High areas; fix the path or restore the file.")
+        elif bad:
+            emit(f"RISK.md: {fallback}`{rel}` was not checked against any High areas.")
         return 0
     try:
         areas = parse(risk.read_text(encoding="utf-8"))
     except (Malformed, OSError, UnicodeDecodeError) as err:
-        emit(f"RISK.md could not be read: {err}. `{rel}` was not checked against its High areas; "
-             "match it by hand (assessing-risk, core question 4) and fix the table.")
+        emit(f"{fallback}`{name}` could not be read: {err}. `{rel}` was not checked against its High "
+             "areas; match it by hand (assessing-risk, core question 4) and fix the table.")
         return 0
     hits = [(area, lenses) for area, globs, lenses in areas
             if any(glob_regex(g).match(str(rel)) for g in globs)]
     if not hits:
+        if bad:
+            emit(f"RISK.md: {fallback}`{rel}` is in none of its High areas.")
         return 0
     named = "; ".join(f'"{area}" (lenses: {", ".join(lenses) or "pick from the signals"})'
                       for area, lenses in hits)
-    emit(f"RISK.md: `{rel}` is in a High area: {named}. Whatever tier triage chose, this change is "
+    emit(f"{fallback}RISK.md: `{rel}` is in a High area: {named}. Whatever tier triage chose, this change is "
          "High: load those lenses (assessing-risk), and get the owner's answer before anything "
          "irreversible. If the triage record says otherwise, re-triage.")
     return 0

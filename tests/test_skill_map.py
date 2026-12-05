@@ -19,6 +19,7 @@ STAGES = ("specifying-epics", "planning-features", "specifying-features", "speci
           "writing-plans", "executing-plans", "survivability")
 SHARED = ("triaging-work", "assessing-risk", "reviewing-code", "recording-runs")
 RUN_DIRECTLY = ("debugging", "defining-architecture", "writing-skills")
+USER_ONLY = ("configure",)  # in the / menu only: a person decides to run it
 # Step 9 decides these (#49); until then they keep their 0.8 frontmatter.
 DROP_CANDIDATES = ("verification-before-completion", "dispatching-parallel-agents")
 ROUTER = "using-resistance-engine"
@@ -48,7 +49,7 @@ def description(name: str) -> str:
 
 
 def test_the_skill_folders_are_exactly_the_map() -> None:
-    expected = set(PHASES + STAGES + SHARED + RUN_DIRECTLY + DROP_CANDIDATES + (ROUTER,))
+    expected = set(PHASES + STAGES + SHARED + RUN_DIRECTLY + USER_ONLY + DROP_CANDIDATES + (ROUTER,))
     assert {p.name for p in SKILLS.iterdir() if p.is_dir()} == expected
 
 
@@ -59,6 +60,13 @@ def test_phases_and_direct_skills_are_in_the_menu_and_the_skill_list(name: str) 
     assert "disable-model-invocation" not in fields
 
 
+@pytest.mark.parametrize("name", USER_ONLY)
+def test_user_only_skills_are_out_of_the_skill_list(name: str) -> None:
+    fields = frontmatter(name)
+    assert fields.get("disable-model-invocation") == "true"
+    assert "user-invocable" not in fields
+
+
 @pytest.mark.parametrize("name", STAGES + SHARED)
 def test_stages_and_shared_skills_are_model_only(name: str) -> None:
     fields = frontmatter(name)
@@ -66,7 +74,7 @@ def test_stages_and_shared_skills_are_model_only(name: str) -> None:
     assert "disable-model-invocation" not in fields, "a phase couldn't load it"
 
 
-@pytest.mark.parametrize("name", STAGES + SHARED + PHASES)
+@pytest.mark.parametrize("name", STAGES + SHARED + PHASES + USER_ONLY)
 def test_descriptions_are_short(name: str) -> None:
     assert len(description(name)) <= 200
 
@@ -118,7 +126,8 @@ def test_every_named_skill_or_agent_exists() -> None:
 
 
 def test_old_names_survive_only_in_the_compatibility_notes() -> None:
-    allowed = {SKILLS / "recording-runs" / "SKILL.md", SKILLS / "recording-runs" / "scripts" / "review-log.py"}
+    allowed = {SKILLS / "recording-runs" / "SKILL.md", SKILLS / "recording-runs" / "scripts" / "review-log.py",
+               SKILLS / "configure" / "SKILL.md", SKILLS / "configure" / "scripts" / "find-old-names.py"}
     hits = []
     for path in SKILLS.rglob("*"):
         if path.is_file() and path not in allowed and "__pycache__" not in path.parts:
