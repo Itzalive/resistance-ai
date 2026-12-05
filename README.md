@@ -146,7 +146,7 @@ The defaults file's keys, their defaults and the skills that read them are in
 | `issue_tracker` | the tracker the instructions name (`github`, `gitlab`, `jira`, `linear`, `beads`, `none`) |
 | `specs_dir`, `plans_dir` | `docs/specs`, `docs/plans` |
 | `inline_max_tasks` | 3 |
-| `overlays.risk`, `overlays.spec_design`, `overlays.plan_writing` | `RISK.md`, `SPEC_DESIGN.md`, `PLAN_WRITING.md` at the root |
+| `overlays.risk`, `overlays.spec_design`, `overlays.plan_writing`, `overlays.architecture_design` | `RISK.md`, `SPEC_DESIGN.md`, `PLAN_WRITING.md`, `ARCHITECTURE_DESIGN.md` at the root |
 | `reviewer_models` (`low`, `medium`, `high`), `friction_threshold` | none; no skill reads them yet |
 
 An edit to `.claude/resistance-engine.json` is flagged High by the `RISK.md` hook, like an

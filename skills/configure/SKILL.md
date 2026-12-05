@@ -45,7 +45,7 @@ Put the steps in your task list and tick each off.
    | `issue_tracker` | none (read from the instructions) | the instructions name a tracker |
    | `specs_dir`, `plans_dir` | `docs/specs`, `docs/plans` | specs or plans already live elsewhere |
    | `inline_max_tasks` | 3 | the owner wants a different inline cut-off |
-   | `overlays.risk`, `.spec_design`, `.plan_writing` | `RISK.md`, `SPEC_DESIGN.md`, `PLAN_WRITING.md` at the root | an overlay lives at another path |
+   | `overlays.risk`, `.spec_design`, `.plan_writing`, `.architecture_design` | `RISK.md`, `SPEC_DESIGN.md`, `PLAN_WRITING.md`, `ARCHITECTURE_DESIGN.md` at the root | an overlay lives at another path |
    | `reviewer_models`, `friction_threshold` | none | the owner asks; no skill reads them yet |
 
    Don't write a key to restate its default, and don't guess: a value the repo doesn't show is left out. If no value differs, don't create the file. Then check it:

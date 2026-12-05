@@ -49,7 +49,8 @@
       "properties": {
         "risk": {"type": "path", "default": "RISK.md", "description": "The risk overlay: High areas with paths and lenses. Read by assessing-risk and the RISK.md hook (risk-paths.py)."},
         "spec_design": {"type": "path", "default": "SPEC_DESIGN.md", "description": "The spec overlay. Read by specifying-work-items."},
-        "plan_writing": {"type": "path", "default": "PLAN_WRITING.md", "description": "The plan overlay. Read by writing-plans."}
+        "plan_writing": {"type": "path", "default": "PLAN_WRITING.md", "description": "The plan overlay. Read by writing-plans."},
+        "architecture_design": {"type": "path", "default": "ARCHITECTURE_DESIGN.md", "description": "The architecture overlay: settings such as the model folder and the deps command. Read by defining-architecture, whose ARCH_STANDARDS.md defines it; the other stages that mention the overlay mean this file."}
       },
       "description": "Paths of the repo's overlay files, relative to the repository root, when they aren't at the root under their usual names. Moving the risk overlay changes which work is High, so an edit to this file is flagged like an edit to RISK.md."
     }

@@ -17,7 +17,8 @@ SCAN = SKILL / "scripts" / "find-old-names.py"
 
 KEYS = {"test_command", "issue_tracker", "specs_dir", "plans_dir", "reviewer_models",
         "inline_max_tasks", "friction_threshold", "overlays"}
-OVERLAY_DEFAULTS = {"risk": "RISK.md", "spec_design": "SPEC_DESIGN.md", "plan_writing": "PLAN_WRITING.md"}
+OVERLAY_DEFAULTS = {"risk": "RISK.md", "spec_design": "SPEC_DESIGN.md", "plan_writing": "PLAN_WRITING.md",
+                    "architecture_design": "ARCHITECTURE_DESIGN.md"}
 
 
 def schema() -> dict:
@@ -74,7 +75,7 @@ def test_an_empty_object_passes(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize("data, needle", [
     ({"test_cmd": "make test"}, "test_cmd"),
-    ({"overlays": {"architecture": "ARCH.md"}}, "overlays.architecture"),
+    ({"overlays": {"architecture": "ARCH.md"}}, "overlays.architecture:"),
     ({"reviewer_models": {"critical": "opus"}}, "reviewer_models.critical"),
 ])
 def test_unknown_keys_are_errors(tmp_path: Path, data: dict, needle: str) -> None:
@@ -155,8 +156,12 @@ def test_overlays_are_scanned_at_their_configured_paths(tmp_path: Path) -> None:
     (tmp_path / "docs").mkdir()
     (tmp_path / "docs" / "PLAN_WRITING.md").write_text("Follow test-driven-development.\n", encoding="utf-8")
     (tmp_path / "SPEC_DESIGN.md").write_text("Request review with requesting-code-review.\n", encoding="utf-8")
+    (tmp_path / "docs" / "ARCH.md").write_text("Then systematic-debugging.\n", encoding="utf-8")
+    (tmp_path / "ARCHITECTURE_DESIGN.md").write_text("Then systematic-debugging.\n", encoding="utf-8")
+    data = {"overlays": {"plan_writing": "docs/PLAN_WRITING.md", "architecture_design": "docs/ARCH.md"}}
+    (tmp_path / ".claude" / "resistance-engine.json").write_text(json.dumps(data), encoding="utf-8")
     files = {f["file"] for f in json.loads(scan(tmp_path, "--json").stdout)}
-    assert files == {"docs/PLAN_WRITING.md", "SPEC_DESIGN.md"}
+    assert files == {"docs/PLAN_WRITING.md", "SPEC_DESIGN.md", "docs/ARCH.md"}
 
 
 def test_stage_slash_commands_are_listed_but_stage_loads_are_not(tmp_path: Path) -> None:
@@ -205,7 +210,8 @@ def _readers() -> list[tuple[str, str]]:
 def test_every_key_with_a_reader_names_one() -> None:
     keyed = {k for k, _ in _readers()}
     assert keyed == {"test_command", "issue_tracker", "specs_dir", "plans_dir", "inline_max_tasks",
-                     "overlays.risk", "overlays.spec_design", "overlays.plan_writing"}
+                     "overlays.risk", "overlays.spec_design", "overlays.plan_writing",
+                     "overlays.architecture_design"}
 
 
 @pytest.mark.parametrize("key, skill", _readers())

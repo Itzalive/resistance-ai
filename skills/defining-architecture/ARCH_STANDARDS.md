@@ -4,7 +4,7 @@ Load at step 1. The overlay, the terms and the writing rules every step uses. Th
 
 ## Overlay
 
-Repo-root `ARCHITECTURE_DESIGN.md` is optional. Under a heading `## Architecture`, one `key: value` line per key. The overlay holds settings only; the architecture itself lives in the model folder.
+Repo-root `ARCHITECTURE_DESIGN.md` is optional; when `overlays.architecture_design` in `.claude/resistance-engine.json` gives another path, read it there instead (every mention of the overlay in the skills means that file). Under a heading `## Architecture`, one `key: value` line per key. The overlay holds settings only; the architecture itself lives in the model folder.
 
 | Key | Default | Meaning |
 |---|---|---|

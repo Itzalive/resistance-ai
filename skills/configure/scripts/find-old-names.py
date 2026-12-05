@@ -35,7 +35,8 @@ PATTERNS = [(re.compile(rf"(?<![\w/-]){re.escape(old)}(?![\w-])"), old, new)
 PATTERNS += [(re.compile(rf"(?<![\w-])/resistance-engine:{stage}(?![\w-])"),
               f"/resistance-engine:{stage}", STAGE_COMMAND) for stage in STAGES]
 
-OVERLAY_DEFAULTS = {"risk": "RISK.md", "spec_design": "SPEC_DESIGN.md", "plan_writing": "PLAN_WRITING.md"}
+OVERLAY_DEFAULTS = {"risk": "RISK.md", "spec_design": "SPEC_DESIGN.md", "plan_writing": "PLAN_WRITING.md",
+                    "architecture_design": "ARCHITECTURE_DESIGN.md"}
 
 
 def files_to_scan(root: Path) -> list[str]:
@@ -46,7 +47,7 @@ def files_to_scan(root: Path) -> list[str]:
         overlays.update({k: v for k, v in configured.items() if k in overlays and isinstance(v, str)})
     except (OSError, ValueError, AttributeError):
         pass
-    names = ["CLAUDE.md", ".claude/CLAUDE.md", "AGENTS.md", *overlays.values(), "ARCHITECTURE_DESIGN.md"]
+    names = ["CLAUDE.md", ".claude/CLAUDE.md", "AGENTS.md", *overlays.values()]
     return list(dict.fromkeys(names))
 
 

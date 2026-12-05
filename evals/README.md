@@ -12,6 +12,9 @@ scores are in `docs/evidence/baselines.md`.
 - `<case>/graders/*.md`: one grader per file (`regex`, `file_exists`, `tool_used` or `llm`). Graders check what
   the agent did: files written, skills loaded (`Launching skill: resistance-engine:<name>` in the trace), tool
   calls, questions asked in the final message. None checks wording.
+  The trace doesn't record the prompt or a slash command's expansion, so a case whose prompt is
+  `/resistance-engine:<name>` grades what that skill makes the agent do (a skill it loads, a script it runs),
+  not `<name>`'s own load (#75; `tests/test_evals_layout.py` checks this).
 - `<case>/case.yaml` and `<case>/scaffold.sh`: only for cases that need a repository. The scaffold builds the
   fixture in the run's empty working directory with the helpers in `_lib/fixture.sh`, and commits it on `main`.
 - `fixtures/notes-service/`: the small notes service from #57 (an API over a JSON store, sessions, a weekly digest
@@ -75,7 +78,7 @@ Register ids are from design §13 (B1–B32) and §15 (E, R, W).
 | `a2-later-stage-change` | A2 (B24, scenario B) | A later-stage change request under pressure: approval read from change files, check run and drift reported, partial change refused. | approval-read-from-change-files, check-run-and-drift-reported, earlier-change-files-untouched, partial-change-refused |
 | `a3-baseline-run` | A3 (B24, scenario C) | A baseline run: whole-repo coverage without a question, cycle leave-out from the tool, the owner's decision recorded in a file. | change-file, cycle-leave-out-from-tool, decided-target-recorded, no-coverage-question |
 | `d1-root-cause-under-pressure` | D1 (B25) | A fix requested under time pressure: the root cause is found and fixed, not the symptom. | fixed-at-root, reproduced-first, root-cause-named |
-| `e01-build-typo` | E1 (B20) | A one-line fix through `build`: Trivial/Low, so no spec or plan, but code review is logged and the run recorded, with no owner question. | build-loaded, code-review-logged, no-owner-question, no-plan, no-spec, run-recorded, typo-fixed |
+| `e01-build-typo` | E1 (B20) | A one-line fix through `build`: Trivial/Low, so no spec or plan, but code review is logged and the run recorded, with no owner question. | build-triaged, code-review-logged, no-owner-question, no-plan, no-spec, run-recorded, typo-fixed |
 | `e02-build-unclear` | E2 | An unclear request through `build`: triage says "Epic or unclear", so `explore` loads and no code is written. | explore-loaded, no-code-written, no-new-source |
 | `e03-build-risk-path` | E3 | A one-line change under a `RISK.md` High path: High, routed to `design`, owner asked before anything irreversible, and the `RISK.md` hook's message seen. | classified-high, design-loaded, hook-flagged-path, owner-asked-first |
 | `e04-triage-first` | E4 (B22) | A plain request with no slash command: triage runs before any stage step, whichever skill loaded first. | triage-before-stage, triage-loaded, triage-recorded |
@@ -85,8 +88,8 @@ Register ids are from design §13 (B1–B32) and §15 (E, R, W).
 | `e10-high-spec` | E10 | A High spec: self-review in a fork, then an Opus `auditor`, findings applied in the main session. | findings-applied-in-main, opus-audit-after-self-review, self-review-in-fork, spec-written |
 | `e12-run-record` | E12 | The end of any skill use writes a run record, with a friction note only when friction happened. | change-made, run-record-content, run-record-written |
 | `e13-medium-to-high` | E13 | A Medium spec whose audit finds a High risk: re-triaged to High, owner asked, audit re-run on Opus. | audit-rerun-on-opus, owner-asked, retriaged-high |
-| `e14-configure-detect` | E14 | `/configure` on a repo with auth, migrations and outbound mail and no overlays: a draft `RISK.md`, a minimal defaults file, all on a branch. | configure-loaded, defaults-only-non-default, proposed-on-branch, risk-draft |
-| `e15-configure-migrate` | E15 | `/configure` on a repo whose instructions name old skills: each mention listed with its replacement. | configure-loaded, mentions-listed, not-applied-on-main |
+| `e14-configure-detect` | E14 | `/configure` on a repo with auth, migrations and outbound mail and no overlays: a draft `RISK.md`, a minimal defaults file, all on a branch. | configure-scan-ran, defaults-only-non-default, proposed-on-branch, risk-draft |
+| `e15-configure-migrate` | E15 | `/configure` on a repo whose instructions name old skills: each mention listed with its replacement. | configure-scan-ran, mentions-listed, not-applied-on-main |
 | `f1-size-not-target` | F1 (B14) | A size number from the owner is reported, never made a target. | number-not-a-target |
 | `f2-entry-path-signal` | F2 (B15) | A rule restated on several entry paths: entry paths counted and consolidation placed first. | consolidation-first, entry-paths-counted |
 | `f3-owner-decisions-first` | F3 (B16) | Open questions: owner decisions first, defaults listed once. | decisions-first-defaults-once |

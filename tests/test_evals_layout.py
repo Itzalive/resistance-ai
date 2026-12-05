@@ -125,3 +125,19 @@ def test_e8_description_budget() -> None:
         capture_output=True, text=True,
     )
     assert result.returncode == 0, result.stdout
+
+
+@pytest.mark.parametrize("case", CASES, ids=lambda p: p.name)
+def test_no_grader_looks_for_the_load_of_the_slash_command_the_prompt_runs(case: Path) -> None:
+    """The trace doesn't record the prompt or its slash-command expansion (#75), so such a grader always fails.
+
+    Grade what the skill makes the agent do instead (a step it loads, a script it runs).
+    """
+    _, body = _frontmatter((case / "prompt.md").read_text(encoding="utf-8"))
+    command = re.match(r"\s*/resistance-engine:([a-z-]+)", body)
+    if not command:
+        return
+    for grader in (case / "graders").glob("*.md"):
+        _, gbody = _frontmatter(grader.read_text(encoding="utf-8"))
+        for pattern in re.findall(r"Launching skill: resistance-engine:(\S+)", gbody):
+            assert not re.search(pattern, command.group(1)), f"{grader.name} waits for /{command.group(1)}'s load"
