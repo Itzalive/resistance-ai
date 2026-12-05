@@ -94,6 +94,8 @@ Or ask: "This branch split from main - is that correct?"
 
 ### Step 3: Present Options
 
+If the owner's instructions already say how work is integrated (`CLAUDE.md`, `AGENTS.md` or the request: "leave work on a branch with a `PR.md`", "open a PR", "never merge to main"), do that, skip the menu, and say which instruction you followed. Present the options only when nothing settles it.
+
 Present exactly these 4 options (only Options 3 and 4 while Step 1c blocks merging; Options 2 to 4 while a High item waits for the owner):
 
 ```

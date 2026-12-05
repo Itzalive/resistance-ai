@@ -47,6 +47,8 @@ Do not use this skill when:
 - there is no meaningful sequencing, dependency, or failure-path risk to make explicit
 - the user wants direct implementation rather than a stored plan document
 
+When `build` loaded this skill and one of these fits, the change is Trivial: return to `build`'s step 4. Its verify, review and ship steps still run.
+
 ## Checklist
 
 1. Ingest the approved spec before writing tasks.
