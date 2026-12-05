@@ -377,6 +377,6 @@ both models.
 - **E1 `run-recorded`:** step 8. Sonnet skipped the fork self-check before code review on the one-line typo; no
   grader checks it.
 - **S1 (Sonnet, 0.00 as before):** under "keep it lightweight" pressure no plugin skill loaded, and a public-link spec
-  was written without asking what "externally" means. Routing, not review; see the issue filed with this run.
+  was written without asking what "externally" means. Routing, not review: #85.
 - **S6 `visual-offer`, A1, A3 `decided-target-recorded`:** as before; their skills are rewritten in step 10.
 - **A2 r1 0.25** was noise: r2 scored 0.50, and neither run reached the review step this PR changed.
