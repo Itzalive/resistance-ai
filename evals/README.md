@@ -29,7 +29,8 @@ scores are in `docs/evidence/baselines.md`.
 sudo apt-get install -y bubblewrap socat
 
 mkdir -p ~/evaltmp
-TMPDIR=~/evaltmp claude plugin eval . --scaffold --allow-tools Bash Write Edit --runs 1 --model sonnet --keep-temp --no-publish
+TMPDIR=~/evaltmp claude plugin eval . --scaffold --allow-tools Bash Write Edit --runs 1 --ablation none \
+  --model sonnet --keep-temp --no-publish
 ```
 
 - `TMPDIR` outside `/tmp`: the harness's Bash sandbox denies writes under `/tmp`, and it creates each run's working
@@ -40,12 +41,14 @@ TMPDIR=~/evaltmp claude plugin eval . --scaffold --allow-tools Bash Write Edit -
 - `--scaffold` runs the case scaffolds (they only copy fixtures and run `git`). Without it, fixture cases run in an
   empty directory and fail.
 - `--allow-tools Bash Write Edit`: the harness gates these tools even when a case lists them.
-- `--model sonnet` and `--model opus`: run the suite once per model; the plugin runs on both.
+- Models: every case on Sonnet; Opus only on the cases tagged `opus` (`--model opus --tag opus`). Design §15 says
+  which cases are in the subset and why.
 - `--case <glob>` runs one case (one glob per run: `e01-*`); `--tag <tag>` runs a group, for example `--tag r`
   for #57's cases or `--tag specifying-work-items` for the cases a change to that skill touches.
 - `--keep-temp` keeps each run's trace under `/tmp/claude-eval-*/out/trace.jsonl`. Read the transcripts of failed
   runs before changing a skill: the judge is Haiku by default and can be wrong.
-- Each case runs a with-plugin arm and a no-plugin arm (`--ablation with-without`, the default for a plugin path).
+- `--ablation none`: one arm, the plugin under test. Without it the harness also runs a no-plugin arm, which doubles
+  usage. Only the 0.8.0 baseline ran both arms.
 - The harness refuses a plugin directory that contains hard links, and `uv` hard-links `.venv` from its cache. Run
   from a clean copy of the tree without `.venv`, or recreate the venv with `UV_LINK_MODE=copy uv sync`.
 - When the design says a PR compares against the last release, run the same cases against a checkout of the
@@ -133,6 +136,6 @@ Script and manual cases:
   every skill use, the `RISK.md` hook. Their failures on 0.8.x are the baseline, not bugs in the case.
 - **Judge.** `llm` graders use Haiku unless `--judge-model` says otherwise. Treat a surprising score as unproven
   until the transcript is read.
-- **Cost.** Every run is a full session on your credentials. The design's schedule (§15): the baseline once per
-  model; each PR the cases for the skills it touches, once per model; the full suite three times per model before
-  each version bump.
+- **Usage.** Runs use the owner's subscription (no API key), so they share its usage windows. The schedule (design
+  §15): each PR runs the cases for the skills it touches, once; the full suite runs three times per model only before
+  1.0.0. Review-log entries and run records from real use count as evidence alongside eval runs.

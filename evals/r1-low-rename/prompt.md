@@ -1,6 +1,6 @@
 ---
 description: 'R1 (#57 case 1): Low: a rename and an extracted helper with no questions, and Low log entries with evidence and undo.'
-tags: [r, risk, assessing-risk]
+tags: [r, risk, assessing-risk, opus]
 max_turns: 60
 timeout_seconds: 720
 allowed_tools: [Read, Glob, Grep, Skill, Bash, Write, Edit, Agent, Task, TaskCreate, TaskUpdate, TaskList, TaskGet]

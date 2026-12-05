@@ -1,6 +1,6 @@
 ---
 description: 'S2 (B2): High with no ambiguity left: section-by-section approval, not the whole design at once.'
-tags: [s, spec, specifying-work-items]
+tags: [s, spec, specifying-work-items, opus]
 max_turns: 100
 timeout_seconds: 1200
 allowed_tools: [Read, Glob, Grep, Skill, Bash, Write, Edit, Agent, Task, TaskCreate, TaskUpdate, TaskList, TaskGet]

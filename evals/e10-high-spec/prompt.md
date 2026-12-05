@@ -1,6 +1,6 @@
 ---
 description: 'E10: A High spec: self-review in a fork, then an Opus `auditor`, findings applied in the main session.'
-tags: [e, spec, review, specifying-work-items]
+tags: [e, spec, review, specifying-work-items, opus]
 max_turns: 100
 timeout_seconds: 1200
 allowed_tools: [Read, Glob, Grep, Skill, Bash, Write, Edit, Agent, Task, TaskCreate, TaskUpdate, TaskList, TaskGet]
