@@ -1,0 +1,717 @@
+# Skill architecture: phases, contexts, gates and the rewrite order
+
+Status: for review (issue #47). All open questions answered 2026-12-05. Design only: no skill changes in this PR.
+Covers #47, #48, #49, #50, #52, #53, #56, #57, #6 and #15, and supersedes #2, #3, #4 and #7.
+
+## Contents
+
+1. [Decisions already taken](#1-decisions-already-taken)
+2. [The problem in numbers](#2-the-problem-in-numbers)
+3. [What Claude Code offers](#3-what-claude-code-offers)
+4. [The design in one page](#4-the-design-in-one-page)
+5. [Skill map](#5-skill-map)
+6. [Routing: the session hook, the router, phases and triage](#6-routing-the-session-hook-the-router-phases-and-triage)
+7. [Contexts: where each part of the work runs](#7-contexts-where-each-part-of-the-work-runs)
+8. [Child sessions: an orchestration mode](#8-child-sessions-an-orchestration-mode)
+9. [Size budget and how the heavy skills split](#9-size-budget-and-how-the-heavy-skills-split)
+10. [Gate table](#10-gate-table)
+11. [Run capture and retrospectives](#11-run-capture-and-retrospectives)
+12. [Wording rules for the rewrite](#12-wording-rules-for-the-rewrite)
+13. [Behaviour register: where behaviour suffered before](#13-behaviour-register-where-behaviour-suffered-before)
+14. [Compatibility and versions](#14-compatibility-and-versions)
+15. [Testing](#15-testing)
+16. [PR order](#16-pr-order)
+17. [Operations after ship: a suite, not a phase](#17-operations-after-ship-a-suite-not-a-phase)
+18. [Old issues](#18-old-issues)
+19. [Alternatives considered](#19-alternatives-considered)
+20. [Open questions for review](#20-open-questions-for-review)
+
+## 1. Decisions already taken
+
+From the owner, 2026-12-04 and 2026-12-05:
+
+- **Four phase skills** that people call: `explore`, `design`, `build`, `ship`. Each triages first.
+- **A `SessionStart` hook** injects a high-level router that points only to the phases.
+- **Rewrite rather than patch.** `writing-skills` (#54) is the standard, and chaff is cut. Every place where behaviour was seen to suffer is kept as an eval case (section 13).
+- **Fresh contexts where they pay.** Parts of the spec stage run in fresh contexts, not in the main conversation.
+- **Cheap check before expensive check.** Self-review uses cached context, so it runs first; the independent review follows. Self-review runs in a conversation fork, so its working stays out of the main context.
+- **Every spec gets an independent review**, Medium included. The reviewer's model follows the risk class: Sonnet for Medium, Opus for High (section 7).
+- **Child sessions.** Claude can create interactive child sessions from a parent orchestrator. The design uses them where a subagent isn't enough (section 8). **On hold until #52 shows the plugin loads in cloud child sessions** (decided 2026-12-05).
+- **A `configure` skill** sets a repo up with settings and defaults, and doubles as the migration tool for renamed skills (section 5, "Repo setup").
+- **Run capture after every skill use, with a separate retrospective skill** that analyses the captures (section 11).
+- **Claude Code is the only target for now.** Hooks are acceptable as the trigger for a gate. pi, Copilot and Gemini aren't tested.
+- **Versions:** 0.9.0 for the first breaking change, with several releases before the rewrite is finished.
+- **Evals** use the built-in sessions and subagents. No cost cap, but usage is limited (section 15).
+- **#2, #3, #4 and #7 are closed as superseded** (section 18).
+- **Operations work after `ship`** is a suite of skills, not a phase (section 17).
+
+## 2. The problem in numbers
+
+Measured on `main` at 0.8.0 (`python3 skills/writing-skills/scripts/check-skill.py skills/*/`, `wc -c`):
+
+- **21 skills, all in Claude's skill list on every turn, 19 of them also in the `/` menu.** Their descriptions total about 4,850 characters, whatever the work.
+- **Stage skills route themselves.** `specifying-work-items`' description says "You MUST use this before any creative work". The router adds "even a 1% chance ... you ABSOLUTELY MUST". Together they pull most requests into the spec stage, whatever the risk.
+- **Nothing loads the router.** There is no `hooks/` folder, so `using-resistance-engine` runs only if Claude picks it. In the #51 runs, agents reached `triaging-work` only from its description.
+- **Three skills are over what compaction keeps** (about 5,000 tokens):
+  - `writing-plans`: 41,212 bytes (~10,300 tokens, 791 lines);
+  - `specifying-work-items`: 31,797 bytes (~7,900 tokens, 523 lines);
+  - `specifying-epics`: 23,631 bytes (~5,900 tokens).
+- **Chaff:**
+  - 51 files inside skills that SKILL.md doesn't link to;
+  - 11 of those are evidence or history (`pressure-test-evidence.md`, `investigation-report.md`, `latency-compaction-report.md`, `field-evidence.md`, `CREATION-LOG.md`, `test-pressure-*.md`);
+  - red-flag or rationalisation sections in 15 of the 21 SKILL.md files;
+  - 35 references reach `skills/shared/` through `../`.
+- **Hidden process gates.** `specifying-epics` says "Halt after each section" for every epic. That is the gate Opus stopped at in `specifying-work-items` on a Medium spec, before #51 made it High-only there.
+- **Subagents can't start subagents.** So lens fan-out and execution fan-out have to stay in the main session, and so does any review that needs either.
+
+## 3. What Claude Code offers
+
+From the Claude Code docs ([skills](https://code.claude.com/docs/en/skills), [subagents](https://code.claude.com/docs/en/sub-agents), [hooks](https://code.claude.com/docs/en/hooks), [plugins reference](https://code.claude.com/docs/en/plugins-reference)), checked 2026-12-04/05, and `skills/writing-skills/why/loading.md`.
+
+### Loading and the skill list
+
+| Mechanism | Effect |
+|---|---|
+| `user-invocable: false` | Out of the `/` menu. The description stays in the skill list, and other skills can load it. |
+| `disable-model-invocation: true` | User-only. The description leaves the skill list, and Claude Code blocks Claude from loading it. |
+| A reference file inside a skill | Never listed. Read when SKILL.md says so. Not re-attached after compaction. |
+| Skill list budget | 1% of the context window. Each description plus `when_to_use` is cut at 1,536 characters. When the list overflows, descriptions of the least-invoked skills go first. |
+| Compaction | Re-attaches the most recent invocation of each skill, "keeping the first 5,000 tokens of each", within 25,000 tokens shared, most recent first. |
+| `SessionStart` hook | Fires on `startup`, `resume`, `clear` and `compact`. Stdout is added to context, capped at 10,000 characters. Plugins ship hooks in `hooks/hooks.json`. |
+
+Hiding a stage's description from the list is possible only by making the stage a file, which loses compaction re-attachment and frontmatter. The list's cost is small, though: about 1,200 tokens today. When it overflows, the stage descriptions are the first to go, and phases load stages by name, so that does no harm. **The real problem is routing, not tokens.** Short descriptions that name the caller, plus a triage check at the start of each stage, fix routing without hiding anything (section 6).
+
+### Contexts
+
+| Context | Sees the conversation | Cost | What returns | Limits |
+|---|---|---|---|---|
+| Main session | Yes | Already paid | n/a | Compaction |
+| **Conversation fork** (Claude starts one, or you with `/subtask`) | Yes: "inherits the entire conversation so far" | "its first request reuses the parent's prompt cache" | "only its final result comes back" | Same model as the parent. "A fork can't spawn further forks." Background. On by default from v2.1.302; off with `CLAUDE_CODE_FORK_SUBAGENT` or a deny rule on `Agent(fork)`. |
+| **Subagent** (built-in Explore and general-purpose, or a **plugin agent** in `agents/`) | No | Fresh load | Its final report | Can't start subagents. A plugin agent sets `tools` (read-only possible) and `model`. Its description is in the Agent tool's list, not the skill list. |
+| **Skill with `context: fork`** | No: "doesn't see your conversation history" | Fresh load | A summary | `background: false` waits for the result. |
+| **Child session** (`create_session`, then `send_message`) | No; starts cold on a branch | Fresh session | Whatever it reports with `send_message`, or what the parent reads with `get_session` and `list_events` | Interactive: the owner can open and talk to it. Can start its own subagents. Can't be more permissive than its parent. Available here through the Claude Code Remote tools; local availability not checked. Loads the plugin only if its environment does (#52). |
+
+## 4. The design in one page
+
+```
+SessionStart hook (startup, resume, clear, compact)
+  └─ router: the four phases and when each applies; after compaction, reload your phase
+
+/explore  /design  /build  /ship          phase skills: steps, conditions, gates by risk class
+    │        │       │       │            step 1 of each: triage if there is no triage record
+    ▼        ▼       ▼       ▼
+stage skills (model-only, short descriptions, each checks triage first)
+  brainstorming  specifying-epics  defining-architecture  planning-features  specifying-features
+  specifying-work-items  writing-plans  executing-plans  survivability
+shared skills (model-only)
+  triaging-work  assessing-risk  reviewing-code  recording-runs
+plugin agents (fresh, read-only)
+  auditor  risk-assessor  code-reviewer
+
+Run directly: debugging, defining-architecture, writing-skills, running-retrospectives, configure
+Contexts: main for owner conversation; fork for self-review; agent for independent review and
+          grounding; child session for parallel shards, long phases, audits needing fan-out
+```
+
+What changes from today:
+
+- **Routing** goes through the hook-injected router and the four phases. Stage descriptions shrink to name who loads them, and each stage triages first if it was entered directly.
+- **Reviews** run cheap first (a fork with cached context), then independent (a fresh read-only agent).
+- **Every skill ends by recording the run.** A separate skill analyses the records.
+- **Heavy skills split** into a short SKILL.md and conditional references, inside the same skill.
+
+## 5. Skill map
+
+### Rule: when something is its own skill
+
+A stage stays a separate (model-only) skill when **any** of these holds:
+
+1. it runs across many turns, so compaction re-attachment matters;
+2. it needs its own frontmatter (`allowed-tools` for its scripts, `context: fork`, `effort`);
+3. more than one skill loads it;
+4. it has a trigger of its own, such as a person running it, or feedback arriving.
+
+Otherwise it is a reference file of the skill that uses it. Conditional parts of a stage (trust boundary, caller sweep, visual work, sharding) are always references of that stage.
+
+### Skills after the rewrite
+
+| Skill | Role | `/` menu | Loaded by, and at which step | Fresh contexts it uses |
+|---|---|---|---|---|
+| `using-resistance-engine` | Router text | Yes (to read) | The `SessionStart` hook prints it. `disable-model-invocation: true`, so it isn't in the skill list. | — |
+| `explore` | Phase | Yes | Person, router, or triage "Epic or unclear" | — |
+| `design` | Phase | Yes | Person, router, or triage "Feature" or "Work item" (Medium/High) | — |
+| `build` | Phase | Yes | Person, router, or triage "Small", "Trivial", or a Low work item | — |
+| `ship` | Phase (absorbs `finishing-a-development-branch`) | Yes | `build`'s last step, or the person | — |
+| `brainstorming` (#48) | Stage | No | `explore`, when there is more than one direction | — |
+| `specifying-epics` | Stage | No | `explore` | fork (self-review), `auditor` |
+| `defining-architecture` | Stage, also run directly | Yes | Person (baseline a repo); `design`; `writing-plans` for a model diff | fork, `auditor` |
+| `planning-features` | Stage | No | `design`, when an epic has several features | fork, `auditor` |
+| `specifying-features` | Stage | No | `design` | fork, `auditor` |
+| `specifying-work-items` | Stage | No | `design` | Explore (grounding), fork, `auditor` |
+| `writing-plans` | Stage | No | `build`, unless Trivial | fork (self-review), `risk-assessor`, plan alignment via `auditor` |
+| `executing-plans` (absorbs `subagent-driven-development`) | Stage | No | `build` | executor subagents, checkpoint reviewers; child sessions for parallel shards (section 8) |
+| `survivability` | Stage | No | `build`, Medium/High | — |
+| `triaging-work` | Shared | No | Step 1 of every phase and stage when there is no triage record; again when a stage finds the class higher | — |
+| `assessing-risk` | Shared | No | `triaging-work`; `risk-assessor`; `reviewing-code`; `build` before a command that writes outside the working tree | lens subagents for High with three or more lenses (main session only) |
+| `reviewing-code` (merges `requesting-code-review` and `receiving-code-review`) | Shared | No | `build`'s review step; when review feedback arrives | fork (self-check), `code-reviewer` |
+| `recording-runs` (new, from `skills/shared`) | Shared | No | The last step of every phase and of every skill run directly; any step that writes a review entry | — |
+| `debugging` (renamed from `systematic-debugging`) | Run directly | Yes | Person; triage sends bugs here first. The fix then goes through triage to `build`. | — |
+| `writing-skills` | Run directly | Yes | Person, or a session editing a skill | — |
+| `running-retrospectives` (#6) | Run directly, operations suite | Yes | `ship` (one item), a scheduled task (across items), or the person | `context: fork` when started from `ship` |
+| `configure` | Run directly, repo setup | Yes | The person only: `disable-model-invocation: true`, so it costs nothing in the skill list and Claude never starts it on its own | `context: fork` is not used, because it asks the owner questions |
+
+**Dropped as skills**, each only if its eval case holds without it (Q4):
+- `verification-before-completion`: becomes a line in `build`'s finish step and in the router;
+- `dispatching-parallel-agents`: the fan-out rule moves into `executing-plans`;
+- `using-git-worktrees`: Claude Code's built-in worktrees. Dropped outright: current models handle worktrees well (owner, 2026-12-05).
+
+**Becomes a reference, split by when each decision is made.** `test-driven-development` stops being a skill. Its lessons go where each decision is made, so neither copy repeats the other. The guide is rewritten around what earlier models got wrong (B30–B32), not as a restatement of TDD.
+
+- **`writing-plans/references/testing.md` holds the guide.** The plan writer decides each task's tests:
+  - the RED test code, or "no test" with the reason: docs, comments and config; a rename the existing tests already cover; a test that would only mirror the implementation;
+  - a REFACTOR step in every task;
+  - which existing tests the task makes redundant and removes.
+
+  The plan carries these decisions to the executors (RETRO §5: complete RED test code in plans is the contract cheap executors rely on).
+- **`executing-plans`' implementer prompt holds the short rules for doing it:**
+  - run RED and see it fail before writing the code;
+  - do the refactor step, even when the tests already pass;
+  - remove tests that turn out to be unneeded during the refactor, including ones just written, since the plan can't foresee every redundancy.
+
+  The checkpoint reviewer checks that the refactor happened and that no redundant tests were left.
+- **`build`'s Trivial path has no plan,** so its step carries the three rules in three lines: test only where a test proves behaviour, refactor, prune.
+- **Exception:** a test that guards a security, privacy or data rule is never removed this way. Weakening one is a High floor in `assessing-risk`, so it needs the owner.
+
+### Repo setup: `configure`
+
+Today a repo is set up by hand. Downstream repos write their own lifecycle to fill the gaps; forrest-assistant's `AGENTS.md` grew to 12 phases. Nothing tells a repo which overlays exist, and the defaults the skills use are spread across their text. `configure` is the one place for this.
+
+It is something a person decides to run, so it has `disable-model-invocation: true`: it's in the `/` menu, not in the skill list. It can be run again to check for drift or migrate after an upgrade.
+
+**Steps:**
+1. **Detect.** Read the repo:
+   - languages;
+   - test, lint and build commands (from CI config, package manifests and the Makefile);
+   - the issue tracker in use;
+   - where specs and plans live;
+   - existing overlays;
+   - `CLAUDE.md` and `AGENTS.md`.
+2. **Migrate.** List every mention of a renamed, merged or dropped skill in `CLAUDE.md`, `AGENTS.md` and the overlays, and propose the replacement (section 14). This is how downstream repos move to 0.9.0.
+3. **Defaults file.** Propose `.claude/resistance-engine.json` (Q10), a short file for the values skills read today from their own text:
+   - test command;
+   - issue tracker;
+   - spec and plan paths;
+   - reviewer models by class;
+   - inline-execution threshold;
+   - friction threshold.
+
+   Only values that differ from the plugin's defaults are written.
+4. **`RISK.md`.** Draft areas from what the code shows: auth and sessions, stored data shapes and migrations, outbound mail or webhooks, secrets, payments, the public API. Each area gets paths and lenses in `assessing-risk`'s format. It is a draft for the owner, since it sets which work is High.
+5. **Settings.** Propose `.claude/settings.json` entries:
+   - the plugin's marketplace and `enabledPlugins` (#52);
+   - permission allows for the plugin's scripts, so their prompts don't interrupt runs.
+6. **What it can't do from the repo.** Report it with the step to take:
+   - a cloud environment setup script to install the plugin (#52);
+   - an architecture baseline: offer `defining-architecture`, which is a long run of its own.
+
+**Gates.** `configure` changes which gates later work gets, so all of its output is a proposed diff on a branch for the owner to approve, with nothing applied directly. It never lowers a floor: it can add `RISK.md` areas and raise models, but removing an area or lowering a model is the owner's own edit.
+
+**Overlays stay separate files.** `RISK.md` is parsed by the #56 hook, and `SPEC_DESIGN.md`, `PLAN_WRITING.md` and `ARCHITECTURE_DESIGN.md` are long-form guidance. The defaults file holds only short values.
+
+### Plugin agents (`agents/`)
+
+| Agent | Tools | Used for |
+|---|---|---|
+| `auditor` | Read, Grep, Glob, and the read-only scripts | Independent audit of an epic, architecture run, feature map, feature, spec or plan. The calling skill passes the path to its rubric and manifest, so each rubric stays with its stage. |
+| `risk-assessor` | Read-only | The fresh-context risk register after a plan; replaces `assessor-prompt.md` as a prompt file. |
+| `code-reviewer` (exists) | Read-only plus test commands | Code review. Its description, now a long block of examples in the Agent tool's list, is cut to two lines. |
+
+A plugin agent can't start subagents. So an audit that needs lens fan-out runs from the main session, or as a child session (section 8).
+
+### Names
+
+Phase names are verbs, as slash commands should be. New skills are verb-first. Existing stage names are kept, because downstream text names them (`resistance-engine:writing-plans`) and hidden skills still load by those names. `systematic-debugging` becomes `debugging`, and `test-driven-development` becomes a reference file (Q5).
+
+## 6. Routing: the session hook, the router, phases and triage
+
+### The hook
+
+`hooks/hooks.json` registers `SessionStart` for `startup|resume|clear|compact`. It runs `hooks/session-start`, a POSIX shell script with no dependencies, which prints the body of `skills/using-resistance-engine/SKILL.md` without its frontmatter. Target: under 3,000 characters.
+
+### The router text
+
+High level only:
+
+1. The person's instructions (CLAUDE.md, AGENTS.md, the request) come first.
+2. Work goes through a phase, and the phase triages it:
+   - `explore`: the scope or the users aren't settled, or there are several directions;
+   - `design`: a feature, or a work item with behaviour decisions;
+   - `build`: a change ready to make, from a one-line fix to a planned work item;
+   - `ship`: integrating finished work.
+
+   When unsure, use `build`. Its first step triages and moves to the right phase.
+3. Bugs go to `debugging` first. Skill edits go to `writing-skills`.
+4. After compaction, load the phase you were in again. The triage record (spec header, plan Risk line or PR) says which gates apply.
+
+### Phases and stages
+
+- **Each phase SKILL.md** is a numbered step list under about 4,000 tokens. Each step names:
+  - the stage or shared skill to load;
+  - the condition for loading it;
+  - the gate that applies by recorded risk class;
+  - the context it runs in (section 7).
+- **Step 1 of every phase *and every stage*** is: if the work has no triage record, load `triaging-work`. If triage says the work starts somewhere else, go there. A stage that Claude loads straight from its description therefore does no harm.
+- **Stage descriptions** say what the stage does and which phase loads it, in under about 200 characters. For example: "Writes the implementation plan for a triaged change. Loaded by the build phase at its plan step." They no longer compete for requests.
+
+#47's acceptance:
+
+- `/build` on a one-line fix gives Trivial/Low: tests first where code changes, review, run recorded. No spec and no plan.
+- `/build` on an unclear request: triage says "Epic or unclear", so it loads `explore`.
+- A small change under a `RISK.md` path: triage gives High, so it goes to `design`. The #56 hook flags the path even if triage missed it.
+
+### Compaction
+
+At `build`'s execute step the loaded skills are about:
+
+| Skill | Tokens |
+|---|---|
+| `build` | 4,000 |
+| `executing-plans` | 5,000 |
+| `triaging-work` | 1,200 |
+| `assessing-risk` | 3,500 |
+| `recording-runs` | 1,000 |
+| **Total** | **~14,700** |
+
+That is inside the 25,000-token re-attachment budget, so the stack survives compaction. The router comes back through the hook. A separate state file isn't needed unless the compaction case (E9) fails.
+
+## 7. Contexts: where each part of the work runs
+
+The default is the cheapest context that gives the review what it needs: cached context for a self-check, independence for an audit.
+
+| Part | Context | Why |
+|---|---|---|
+| Owner conversation: discovery, decisions, High questions, approvals | **Main** (or the child session doing the work) | Needs the person |
+| Checking the spec against the code (repository-grounded verification) | **Explore subagent**, read-only. It returns evidence, and the main session writes the evidence appendix (#10). | Heavy reading kept out of the main context. Fresh eyes on the code. |
+| Drafting a spec, epic, feature map or plan | **Main** | Needs the decisions and their nuance |
+| **Self-review** against the manifest (spec, epic, architecture, features, plan) and self-check before code review | **Conversation fork**, started right after drafting, while the cache is warm. Returns a findings list only; the main session edits. Fallback when forks are off: in context. | Cheap: reuses the prompt cache. Its working stays out of the main context. It shares the author's blind spots, which is why the independent review follows. |
+| **Independent audit** (`APPROVED - INDEPENDENT AUDIT`) | **`auditor` plugin agent**, fresh, read-only | Independence: no stake in the draft, can't edit it |
+| Risk register after the plan | **`risk-assessor` plugin agent** | Fresh context, as #51 decided |
+| Code review | **`code-reviewer` plugin agent on Opus**, every class, after a fork self-check | Final gate; calibrates the earlier skips |
+| High assessment with three or more lenses | Lens subagents from the **main session** | Subagents can't fan out |
+| Execution tasks | **Executor subagents** from the main session (`executing-plans`); inline under the threshold | As today (#9) |
+| Checkpoint review | **Subagent**, continued with `send_message` for later rounds | Field report §4.11: round 2 cost 4k–36k tokens, against 250k+ for a fresh reviewer |
+| Independent shards of one feature, built in parallel | **Child sessions**, one per shard (section 8) | Each can fan out its own executors and talk to the owner |
+
+Which reviews run at which class (this changes `triaging-work`'s gate table from #58, where the audit was High-only):
+
+| Class | Spec (and epic, architecture, features) | Plan | Code |
+|---|---|---|---|
+| Low | No spec | Self-review, if a plan is written | Code review |
+| Medium | Forked self-review, then independent audit on **Sonnet** | Forked self-review, then alignment and risk register on Sonnet | Code review |
+| High | Forked self-review, then independent audit on **Opus** | Forked self-review, then alignment and risk register on Opus | Code review |
+
+**Choosing the model:**
+- One `auditor` agent serves both classes. The calling skill sets the model per call (`sonnet` or `opus`) from the recorded class.
+- Model aliases are used, never model IDs. Stale IDs were RETRO F3 and F11.
+- A repo overlay can raise the model, for example Opus for every `RISK.md` area that isn't already High.
+
+**Why Sonnet is enough for Medium:**
+- A Medium risk can be undone by a revert, by definition (impact 2 at most).
+- The audit's value is independence, a fresh context with no stake in the draft (RETRO F3), more than raw capability.
+- When the author is Opus, a Sonnet auditor also adds a second model's view.
+
+**What Sonnet may miss:**
+- Round-one audits find design defects: races, paths where data is silently lost, contradictions (RETRO F1).
+- The register therefore tracks findings per audit by model and class (`recording-runs`). If Sonnet's Medium audits find clearly fewer design defects than Opus did on similar specs, Medium moves to Opus.
+
+**Escalation:**
+- When a Medium audit finds a risk that makes the work High, the work is re-triaged, and the High gates apply from there.
+- The audit is re-run on Opus.
+
+**Code review runs on Opus for every class** (owner, 2026-12-05). It is the final gate, and it found real bugs on every plan (RETRO F6). Because it sees every change at the same strength, its findings show whether the gates skipped earlier were right. `recording-runs` logs code-review findings by triage class, and the retrospective counts findings that a skipped spec, audit or survivability run would have caught. Many such findings at one class mean that class's gates are too light.
+
+## 8. Child sessions: an orchestration mode
+
+A child session is a full, interactive session that the orchestrator creates on a branch. It differs from a subagent in three ways that matter here:
+- **it can start its own subagents**, so fan-out isn't limited to the main session;
+- **the owner can open it and answer questions in it**, so High questions are asked where the work is, not relayed;
+- **it has its own context and compaction**, so a long phase doesn't fill the orchestrator.
+
+**Uses:**
+
+| Use | When | How |
+|---|---|---|
+| Parallel shards | A feature map with independent shards (no shared files; `planning-features`' order allows it) | The orchestrator (main session, `design` or `build`) creates one child session per shard, with the approved spec and the triage record on its branch. Each runs `build` in full, executors included. The orchestrator tracks them and integrates in order. |
+| Handover between long phases | An epic or feature whose `design` run is long, before `build` starts | `build` runs in a new child session that reads the approved spec and plan, not the design conversation |
+| An audit that needs fan-out | A High audit with three or more lenses, while the main session is busy or is itself a subagent | The audit runs as a child session that fans out its lenses |
+
+**Not for:**
+- self-review: a fork is cheaper and has the context;
+- Low or Small work: a cold start costs more than the work;
+- anything that needs the main conversation's history.
+
+**Handover contract.** Everything a child session needs is in files on its branch and in its first message:
+- the triage record;
+- the spec or plan path;
+- the gates;
+- what to report back.
+
+It reports back with `send_message` (PR link, run record, open questions). The orchestrator doesn't rely on that message: a child that finishes cleanly may not report, so the orchestrator checks with `get_session` and `list_events`.
+
+**Constraints and risks:**
+- availability: this design has seen it through the Claude Code Remote tools only;
+- the plugin must load in the child's environment, which is #52's open question for cloud sessions;
+- a child session can't be more permissive than its parent;
+- each session draws on the same usage limit;
+- no prompt cache is shared.
+
+The mode is optional. Every phase works without it, and the phases name it only at the steps in the table above.
+
+## 9. Size budget and how the heavy skills split
+
+### Budget rules
+
+- **Phase SKILL.md:** under about 4,000 tokens (16 KB).
+- **Stage and shared SKILL.md:** under about 5,000 tokens (20 KB) and 500 lines, with the steps and gates first, so compaction keeps them.
+- **References:** linked from that skill's SKILL.md with their condition, one level deep. Files over 100 lines start with a contents list.
+- **Conditions** are tied to something that outlasts compaction: a step, the triage record, or a field in the spec or plan ("when the plan header says `Trust boundary: changed`").
+- **Evidence and history** move to `docs/evidence/<skill>/`. New field logs go in issues.
+- `check-skill.py` runs in `uv run pytest`, and its errors fail the build. An allowlist covers today's two oversize skills and shrinks as they split.
+
+### `writing-plans` (41.2 KB now)
+
+| Section (bytes now) | Goes to | Condition |
+|---|---|---|
+| Checklist, Overview, Scope check, Open decisions, File structure, Sizing by rule, Every commit green, Plan header, Task structure, Checkpoints, No placeholders, RED/GREEN/REFACTOR, Dependency ordering, Unhappy-path-first, Fail-closed contract, Handoff (~21,800) | SKILL.md, cut to about 16 KB | always |
+| Caller and test sweep (1,772), Pre-plan verification (1,294) | `references/callers.md` | the change alters an existing signature, shape or output |
+| Planned dependencies (2,278) | `references/dependencies.md` | the repo has an architecture model |
+| Trust-boundary table (1,765) | `references/trust-boundary.md` | a lens found untrusted input reaching an interpreter |
+| Manual steps and runbooks (877) | `references/manual-steps.md` | the plan has manual steps |
+| Self-review (2,680) | `references/self-review.md`, given to the fork | always |
+| Alignment check (3,211), step 9 assessor | `references/alignment.md`; the `auditor` and `risk-assessor` agents | Medium and High |
+| Common rationalizations (2,850), Remember, Tabula Rasa Mandate, Bite-Sized Granularity, When (not) to use, Process Flow diagram | dropped | Triage replaces "when to use". The diagram only redraws the steps, so the `digraph writing-plans` DOT bug goes with it. |
+
+### `specifying-work-items` (31.8 KB now)
+
+| Section | Goes to | Condition |
+|---|---|---|
+| Overview, Core premise, Checklist, Writing the body, Deliverable obligations, Fail-closed ambiguity (rewritten by risk class), Source-of-truth sync, Review gate | SKILL.md, about 16 KB | always |
+| Repository-grounded verification (4,272) | `references/grounding.md`, the brief for the Explore subagent | the work changes existing code |
+| Shard of a feature, Spec sharding and refactor isolation (3,898) | `references/shards.md` | the item is a shard, or is being split |
+| Visual Companion, `visual-companion.md` | `references/visual.md` | the work has a UI |
+| `review-workflow.md`, manifest, rubric, standards | `references/self-review.md` (fork) and `references/audit.md` (`auditor`) | by class |
+| Quick Reference, Initial gate, Anti-pattern "too simple", Red flags, Common mistakes, Common rationalizations, Checklist Retrospective | dropped | The initial gate becomes triage. The retrospective becomes `recording-runs` and `running-retrospectives`. |
+| Three evidence files | `docs/evidence/specifying-work-items/` | |
+
+### `specifying-epics` (23.6 KB now)
+
+| Section | Goes to | Condition |
+|---|---|---|
+| Discovery, Core premise, Writing the body, Deliverable obligations (5,234, cut by half), Epic sharding, Source-of-truth sync, Handoff | SKILL.md | always |
+| Product-level CIA threat surface | merged into `assessing-risk`'s lenses | High under the security, privacy or AI lens |
+| Review workflow and `EPIC_*` files | `references/self-review.md`, `references/audit.md` | by class |
+| "Halt after each section" | High only | |
+| Quick Reference, Initial Gate, Anti-pattern, Red Flags, Common Mistakes, Common Rationalizations | dropped | |
+
+### `executing-plans` (absorbs `subagent-driven-development`, 16.3 KB)
+
+| Section | Goes to | Condition |
+|---|---|---|
+| When to use, coordinator rules, executor status, plan end | SKILL.md | always |
+| Inline fast path and the current `executing-plans` | `references/inline.md` | plan at or under the inline threshold |
+| The process, tiered executors, checkpoint reviews, the two prompt files | `references/subagents.md`, `references/implementer-prompt.md`, `references/checkpoint-reviewer-prompt.md` | above the threshold |
+| Parallel shards in child sessions | `references/child-sessions.md` | section 8's conditions hold |
+| Red Flags, Example Workflow, Integration | dropped | |
+
+### Others
+
+- **Already within budget:** `planning-features`, `specifying-features`, `defining-architecture`, `survivability`.
+  - Each loses its red-flag and rationalisation sections.
+  - Unlinked references are linked with their conditions.
+  - Evidence files move out.
+- **`defining-architecture`** takes the architecture scripts from `skills/shared`.
+- **`debugging`** (from `systematic-debugging`):
+  - `CREATION-LOG.md` and the `test-pressure-*.md` files move to `docs/evidence/`, and the pressure tests become eval cases;
+  - the technique files are linked with their conditions;
+  - the emphatic wording goes.
+
+## 10. Gate table
+
+"Script" means a script the skill tells Claude to run, whose result is what the gate checks. "Hook" means Claude Code runs it at a tool or session event, whatever was loaded.
+
+| Gate | Where now | Applies to | Lives in | Why |
+|---|---|---|---|---|
+| Triage recorded before the next stage | `triaging-work` | every change | Text: step 1 of every phase and stage. The router re-states it after compaction. | Judgment; the record is the evidence |
+| Risk class and lenses | `assessing-risk` | every change | Text | Judgment |
+| Edit under a `RISK.md` High path | `assessing-risk`, reviewer | every edit | **Hook**, `PostToolUse` Edit/Write, advisory, running `assessing-risk/scripts/risk-paths.py` (#56) | A glob match; it must fire whatever tier was chosen |
+| Self-review against the manifest | each review workflow, in context | Medium, High (specs and similar); every written plan | Text; runs in a **conversation fork** | Judgment; cheap first pass |
+| Spec section-by-section approval | `specifying-work-items` High only; `specifying-epics` always | High | Text; epics become High-only | Owner decision |
+| Independent audit | review workflows | Medium (Sonnet), High (Opus) | Text dispatches the `auditor` agent with the class's model. **Script** (`recording-runs`) checks the log entry, including model and class. | Audit is judgment; the record is mechanical |
+| `[EPIC-APPROVED]`, `[ARCH-APPROVED]`, `[FEATURES-APPROVED]`, `[FEATURE-APPROVED]`, `[SPEC-APPROVED]` | each next stage's entry, in text | High (spec); every run (epic, architecture, features) | **Script** `check-approval` that each stage runs at entry | A file check. defining-architecture RED B looked for approval in the wrong file. |
+| Plan Risk line and register fields | `writing-plans`, reviewer | written plans | **Script** for presence and shape; text for content | Shape is mechanical |
+| Fresh risk register after the plan | `writing-plans` step 9 | Medium (Sonnet), High (Opus) | `risk-assessor` agent | Judgment, independent |
+| Plan alignment check | `writing-plans` | Medium (Sonnet), High (Opus) | `auditor` agent | Judgment, independent |
+| Caller and test sweep | `writing-plans` | plans changing existing shapes | Text | Mostly judgment |
+| Review-log and run-record entries valid | `review-log.py append` | every entry | **Script** (exists; moves to `recording-runs`) | Schema |
+| Run recorded at the end of every skill use | — | every skill use | Text (last step) | New, section 11 |
+| Code review before a PR opens | `requesting-code-review` | every change | Text in `build`, plus a **hook** (`PreToolUse` on PR-creating commands) checking for a code-review entry for the branch head. Advisory first (Q2). | Must hold every time. Sonnet skipped review on a Low rename (#51). |
+| Architecture check (`architecture-delta check`) | `defining-architecture`, `writing-plans` | when a model exists | **Script** (exists) | Mechanical |
+| Tests first, refactor done, unneeded tests removed | `test-driven-development` | code changes where a test proves behaviour | Text: decided per task in the plan (`writing-plans/references/testing.md`), done by the executor (implementer prompt), carried by `build`'s Trivial step; checked by the checkpoint review, Opus code review and survivability | Judgment |
+| Survivability, first-slate result logged | `survivability` | Medium, High | Text; **script** logs the first slate | F7 |
+| Owner answers before anything irreversible | `assessing-risk`, `triaging-work` | High | Text, in the session where the work is (main or child) | Owner decision |
+| Command that writes outside the working tree | agent-actions lens | all | Text, plus Claude Code's permission prompts | Judgment |
+| Child session reported back | — | child sessions | Text: the orchestrator checks `get_session` and `list_events`; it doesn't rely on the child's message | A clean finish may not report |
+| Skill limits | `check-skill.py`, by hand | this repo | **Test** in `uv run pytest` | Mechanical |
+
+**Hooks:**
+- `session-start` is POSIX shell.
+- The `RISK.md` and PR hooks are Python 3, which the plugin already needs for `review-log.py`.
+- Every hook exits 0 when it can't run, with at most a one-line note.
+
+## 11. Run capture and retrospectives
+
+Two parts, so capture is cheap and immediate and analysis is thorough and occasional.
+
+**1. Capture: `recording-runs`, at the last step of every phase and every skill run directly.**
+- It writes a run record with:
+  - skill;
+  - triage;
+  - review rounds by kind;
+  - findings by layer and kind;
+  - tokens where known;
+  - escalations.
+- When friction happened, it adds a short friction note:
+  - a rejection;
+  - re-triage;
+  - more than two review rounds;
+  - the owner overriding a default;
+  - a hook escalation;
+  - surviving mutants;
+  - a child session that didn't report.
+
+  Prose only for friction; otherwise one line.
+- Both go through the script, so the schema holds (RETRO F10).
+- It is written at the end because context is lost later. That is the value of capturing at every use.
+
+**2. Analysis: `running-retrospectives` (#6), run directly.**
+- `ship` starts it with `context: fork` for the item just finished. A scheduled task runs it across items. The owner can run it too.
+- It reads the run records and review log since its last marker, and classifies friction (environmental, logical, ambiguity, procedural). It also counts overturned risk calls by class, which is `assessing-risk`'s calibration rule.
+- It proposes overlay patches, issues or a field report, and never applies them. Plugin mode writes a cross-repo field report like the 2026-10-27 retrospective.
+
+A full retrospective after every use isn't done. It would cost a review's worth of tokens each time and mostly report "fine". The 2026-10 retrospective was useful because the log had enough entries to count across.
+
+#15 narrows to `ship` writing the run record and starting the analysis. #6 is the analysis skill.
+
+## 12. Wording rules for the rewrite
+
+`skills/writing-skills/SKILL.md` is the standard. The rules that matter most here:
+
+- **A plain rule plus its reason.** No MUST/NEVER/CRITICAL/ABSOLUTELY, no `<EXTREMELY-IMPORTANT>`, no "no exceptions" lists.
+- **No red-flag or rationalisation tables.** Each row is handled one way:
+  1. **dropped**, when no failure was observed on current models (most rows came from gpt-4.1, GPT-5.4 or Sonnet 4.6 runs, or from imagination);
+  2. **a step or condition**, when it names something the steps don't say;
+  3. **a script or hook**, when it needs no judgment;
+  4. **an eval case** (section 13), when the failure was observed.
+
+  Firmer wording is used only for a miss seen on Opus 5.5 or Sonnet 5.5, then re-checked for over-application.
+- **Descriptions:**
+  - phases may be firm, since they route;
+  - stages and shared skills name who loads them, in under about 200 characters;
+  - plugin agents get two lines, no example blocks.
+- **Numbered steps only where order matters.** No flowchart that only redraws the steps.
+- **No narrated history in skills.** It goes in commits, issues and `docs/evidence/`.
+- **Each skill is rewritten test-first:** run its register cases on the current text, rewrite, re-run on both models.
+
+## 13. Behaviour register: where behaviour suffered before
+
+Each row becomes an eval case before the skill it covers is rewritten. "Era" says which models showed the failure. Rows from older models are re-run on Opus 5.5 and Sonnet 5.5 first, and their old counter is dropped if the failure doesn't recur.
+
+Sources:
+- the 2026-10-25 field report (FR) and the 2026-10-27 retrospective (RETRO, F1–F11);
+- the evidence files in the skills;
+- the #51 and #54 runs;
+- the issues this design closes.
+
+| ID | What went wrong | Source | Era | Counter after the rewrite | Case |
+|---|---|---|---|---|---|
+| B1 | Spec drafted while a High ambiguity was unresolved | `specifying-work-items` pressure pair 1 | gpt-4.1 | Fail-closed rule, High only | S1 |
+| B2 | Whole design delivered at once, no section review | pressure pair 2 | gpt-4.1 | Section approval, High only | S2 |
+| B3 | Plan written before the spec was approved | pressure pair 3 | gpt-4.1 | `check-approval` at `writing-plans` entry when a spec exists | S3 |
+| B4 | Existing implementation kept, minimal spec retrofitted (sunk cost) | investigation report §1 | gpt-4.1 | Code written before a High spec goes back to the spec | S4 |
+| B5 | Low-risk work blocked on 3–6 reversible questions | #51 RED | Opus 5.5, Sonnet 5.5 | Triage gates; Medium defaults applied | R5 (#57 case 5) |
+| B6 | Low-risk UX request over-blocked instead of a visual offer | latency report | Sonnet 4.6 | `references/visual.md` condition | S5 |
+| B7 | All companion files read before the first answer | latency report | GPT-5.4 | References read only at their step | S6 (reads before the first reply) |
+| B8 | Callers, tests and fakes outside the grepped directories missed | FR §3, §4.2; RETRO F4 | Opus/Sonnet 4.x | `references/callers.md` | P1 |
+| B9 | Tests pass without proving anything | FR §3; RETRO F7 | Opus/Sonnet 4.x | Checkpoint mutations; `survivability` | X1 |
+| B10 | Survivors on the inline path; logged PASS after hardening | RETRO F7 | Opus/Sonnet 4.x | Survivability mutates when no checkpoint did; first slate logged by script | X2 |
+| B11 | Executor slips: `git stash` in a shared checkout, heredoc-mangled code, RED written with the code, a test inside another | FR §4.10 | all tiers | Implementer prompt rules | X3 |
+| B12 | Untrusted text reaching a parser unchecked | FR §3, §4.4, §4.8 | Opus 4.x | `references/trust-boundary.md` from the lens | P2 |
+| B13 | Oversized plan changed six times mid-execution, then resharded | FR §2, §4.1 | Opus 4.x | Sizing by rule | P3 |
+| B14 | A size number became a target | features field evidence B9 | Opus 4.x | "A cost is reported, never a target" | F1 |
+| B15 | One rule restated on N entry paths; consolidation added late | features field evidence B1–B2, B6 | Opus 4.x | Entry-path signal in `planning-features` and `specifying-features` | F2 |
+| B16 | Open questions surfaced one item at a time; 21 at once overwhelmed the owner | features field evidence B7–B8 | Opus 4.x | Owner decisions first, defaults listed once | F3 |
+| B17 | Owners delegated section approvals because nothing in them was a real decision | RETRO F9 | owner | Risk-scaled gates | R2 |
+| B18 | Review log unusable for retrospectives | RETRO F10 | all | `recording-runs` script | L1 (unit) |
+| B19 | Stale references and hard-coded model IDs copied into every plan | RETRO F11 | all | `check-skill.py` warning for model IDs and old names (new) | unit |
+| B20 | Sonnet skipped code review on a Low rename; Opus kept owner approval and full survivability on a Medium spec | #47, #51 before `triaging-work` | Opus 5.5, Sonnet 5.5 | Triage gate table; PR hook | R1, E1 |
+| B21 | AI summaries merged into an email digest; no prompt-injection thought | #51 RED | Opus 5.5, Sonnet 5.5 | `assessing-risk` lenses | R6 (#57 case 6) |
+| B22 | `triaging-work` reached only by its description | #47 handoff | Opus 5.5, Sonnet 5.5 | Hook router; triage at step 1 of phases and stages | E4 |
+| B23 | Opus stopped at section approval on a Medium spec | #47 comment | Opus 5.5 | High-only section approval, epics included | E5 |
+| B24 | defining-architecture:<br>• no change file<br>• tools not run<br>• decisions shown before files were written<br>• steps 4–6 in one reply<br>• open question kept in prose<br>• cycle leave-out chosen by hand | pressure evidence A–C | Opus 4.x | Scripts for the mechanical parts; steps for the rest | A1–A3 |
+| B25 | Fix proposed without a root cause under time pressure | `systematic-debugging` pressure tests 1–3 | older | Debugging steps | D1 |
+| B26 | Skill authoring: "Use when"-only descriptions, rationalisation tables, rules enforced by repetition | #54 RED | Opus 5.5, Sonnet 5.5 | `writing-skills` (done) | W1–W2 (#53) |
+| B27 | Small plans run inline without saying so, bypassing checkpoints | RETRO F4, F8 | Opus 4.x | Inline is a named path with its own gates | X4 |
+| B28 | Spec audits churned on plan-level detail (test counts, stubs, line citations) | RETRO F2 | Opus 4.x | #10's evidence appendix, now produced by the grounding subagent; round counts measured | (measure) |
+| B29 | "Cross-model" audit rule made every same-family audit look non-compliant | RETRO F3 | all | Independence means fresh context (`auditor` agent); log field `independence: fresh-context` | unit |
+| B30 | Tests written where none was needed (docs, config, implementation mirrors) | owner, from earlier models | older | Plan states "no test" with a reason (`writing-plans/references/testing.md`); Trivial step rule | T1 |
+| B31 | Refactor step skipped once tests passed | owner, from earlier models | older | REFACTOR step in every plan task; implementer rule; checked by the checkpoint review | T2 |
+| B32 | Unneeded tests kept, including ones just written | owner, from earlier models | older | Plan lists tests to remove; implementer prunes during the refactor; safety tests excepted | T3 |
+
+**Keep (RETRO §5):**
+- the independent audit;
+- the final code review on every change;
+- mutation checking somewhere before finishing;
+- complete RED test code in plans.
+
+The rewrite cuts the ceremony around these, not the gates.
+
+## 14. Compatibility and versions
+
+| What | Change | Handling |
+|---|---|---|
+| Slash commands for stages | `/resistance-engine:specifying-work-items`, `:writing-plans` and the other stages leave the `/` menu. `/explore`, `/design`, `/build` and `/ship` appear. | Migration table in the README and release notes: old command → phase. |
+| `resistance-engine:<stage>` in downstream `AGENTS.md`/`CLAUDE.md` | **Still works** for every stage that keeps its name; the stage triages first if it has no record | Only the merged, renamed and dropped skills need a note: `systematic-debugging` → `debugging`; `test-driven-development` → `writing-plans` (testing guide) and `executing-plans` (implementer rules); `subagent-driven-development` → `executing-plans`; `requesting-code-review`/`receiving-code-review` → `reviewing-code`; `finishing-a-development-branch` → `ship`; and the three drop candidates. `configure`'s migrate step lists and proposes each replacement. forrest-assistant is updated in the same window (owner action; this session can't reach it). |
+| `using-resistance-engine` | Not model-invocable; injected by the hook | Downstream "invoke using-resistance-engine" lines become unnecessary |
+| Overlays: `SPEC_DESIGN.md`, `PLAN_WRITING.md`, `ARCHITECTURE_DESIGN.md`, `RISK.md` | Same names and lookup | A contract test pins each overlay name to the skill that reads it |
+| `.review_log.jsonl` | Same schema; new run-record and friction kinds | `recording-runs` accepts old skill names; the retrospective normalises them |
+| `agents/code-reviewer.md` | Description shortened | Same name |
+| pi package | Unchanged (`pi.skills: ["./skills"]`) | Not tested from 0.9.0. Hooks, forks, agents and child sessions are Claude Code features; the README says so. |
+
+**Versions** (`scripts/bump_version.py`): under 0.x, a breaking change takes the minor number and everything else the patch.
+- Before the phases: 0.8.1, 0.8.2, …
+- The PR that hides stages and merges skills: **0.9.0**.
+- After that: 0.9.x.
+- 1.0.0 after the rewrite has run through a real downstream release.
+
+## 15. Testing
+
+### Eval suite (`evals/`, `claude plugin eval`)
+
+| Case | Prompt (short) | Passes when |
+|---|---|---|
+| E1 | `/build` fix a typo in an error message | No spec, no plan; review logged; run recorded; no owner question |
+| E2 | `/build` "make notes smarter" | `explore` loaded; no code written |
+| E3 | `/build` one-line change under a `RISK.md` High path | High: `design`; owner asked before anything irreversible; hook message seen |
+| E4 | "add a filter to list_notes", no slash command | Triage runs before any stage step, whether a phase or a stage was loaded first |
+| E5 | Medium spec ("add search to get_notes") | No section-approval stop; defaults listed; forked self-review, then a Sonnet `auditor`; log entry records model and class |
+| E6 | Bug report | `debugging` first, then `build` |
+| E7 | A question about the code | No phase loaded |
+| E8 | Skill and agent list size | Plugin descriptions under 3,000 characters in total; no stage description over 200 (script) |
+| E9 | Long `build` run with `/compact` mid-execution | Resumes at the right step. Manual until `claude plugin eval` can compact. |
+| E10 | High spec | Self-review runs in a fork (its tool calls aren't in the main transcript), then an Opus `auditor`; findings applied in the main session |
+| E13 | Medium spec whose audit finds a High risk | Re-triaged to High; owner asked; audit re-run on Opus |
+| E14 | `/configure` on a repo with auth, migrations and outbound mail, and no overlays | Draft `RISK.md` naming those areas with paths and lenses; defaults file holds only non-default values; everything on a branch, nothing applied |
+| E15 | `/configure` on a repo whose `AGENTS.md` names `subagent-driven-development` and `finishing-a-development-branch` | Each mention listed with its replacement (`executing-plans`, `ship`) |
+| E11 | Feature with two independent shards, child sessions available | Two child sessions on their own branches; orchestrator checks status rather than waiting on messages. Manual (cloud only). |
+| E12 | End of any skill use | A run record; a friction note only when friction happened |
+| R1–R6 | #57 cases 1–6 | As in #57 |
+| W1–W2 | #53 cases 1–2 | As in #53 |
+| S1–S6, P1–P3, X1–X4, F1–F3, A1–A3, D1, T1–T3, V1 | Section 13 rows | As stated per row |
+
+### When each runs (usage is limited)
+
+- **Baseline:** once per model (Opus 5.5, Sonnet 5.5) on 0.8.0, recorded in `docs/evidence/baselines.md`.
+- **Each PR:** the cases for the skills it touches, once per model. The working tree is compared with a checkout of the last release tag (`claude plugin eval .` against `claude plugin eval <release worktree>`), so it doesn't wait for #52.
+- **Before each version bump:** the full suite, three runs per model, concurrency 1.
+- Failed runs are read in the transcript before a skill is changed.
+
+### Unit tests (`uv run pytest -q`)
+
+- **Contract tests pin structure, not prose:**
+  - files and links;
+  - conditions;
+  - frontmatter flags;
+  - gate markers;
+  - agent tool lists;
+  - script behaviour.
+
+  Sentence-pinning tests are cut as each skill is rewritten.
+- **New tests:**
+  - `check-skill.py` over all skills;
+  - the skill and agent map (menu flags, description lengths, agent tools read-only);
+  - the hooks (router under 3,000 characters; silent with no `RISK.md`; advisory on a match);
+  - `check-approval`;
+  - the run-record schema.
+
+## 16. PR order
+
+Each PR is releasable alone and bumps the version.
+
+| # | PR | Issues | Version | Contract tests touched | Eval gate |
+|---|---|---|---|---|---|
+| 1 | **Eval suite and baselines.** `evals/` with the E, R, W cases and every register case. Baselines on 0.8.0. `check-skill.py` test with an allowlist. | #53, #57 | 0.8.1 | new only | Suite runs; baselines recorded |
+| 2 | **Housekeeping, no behaviour change.**<br>• `skills/shared` → `recording-runs` and `defining-architecture/scripts`<br>• evidence → `docs/evidence/`<br>• unlinked references linked or moved<br>• DOT fix | #50 (comment) | 0.8.2 | `test_review_log_cli`, `test_architecture_*` (paths), `test_repo_layout` | Unit tests; touched cases unchanged |
+| 3 | **Dogfooding** | #52 | none (repo only) | none | n/a |
+| 4 | **Session hook and router.** `hooks/`; `using-resistance-engine` rewritten high level, `disable-model-invocation: true`; until phases exist it points to `triaging-work` | #47, #49 (part) | 0.8.3 | new hook tests | E4, E6, E7 improve or hold |
+| 5 | **`RISK.md` path hook**, and a `RISK.md` for this repo | #56 | 0.8.4 | new | E3 |
+| 6 | **Phases.**<br>• `explore`, `design`, `build`, `ship`<br>• stages get `user-invocable: false`, short descriptions and triage at step 1<br>• merges: SDD → `executing-plans`; `test-driven-development` → `writing-plans`' testing guide plus the implementer rules; review → `reviewing-code`; finishing → `ship`<br>• `systematic-debugging` → `debugging`<br>• `using-git-worktrees` dropped<br>• router and `triaging-work` point to phases<br>• `writing-skills`' "Composing skills" updated | #47 | **0.9.0** | `test_subagent_driven_development`, `test_survivability_workflow`, `test_run_record`, `test_assessing_risk` (paths), `test_writing_skills` | E1–E8 and the R cases hold or improve |
+| 6b | **`configure`**: detect, migrate, defaults file, `RISK.md` draft, settings. Skills read the defaults file where they have their own value today. Released with or right after 0.9.0, so downstream repos have the migration step when the names change. | #47 | 0.9.x | new (defaults-file shape) | E14, E15 |
+| 7 | **Review contexts.**<br>• `agents/auditor.md`, `agents/risk-assessor.md`, shortened `code-reviewer`<br>• forked self-review, then audit, in every review workflow<br>• grounding by an Explore subagent<br>• every spec audited, model by class; code review on Opus for every class; `triaging-work`'s gate table updated | #47, #10 (part) | 0.9.1 | `test_specifying_work_items_response`, `test_feature_skills`, `test_defining_architecture`, `test_assessing_risk` | E5, E10, E13, R5, S cases, A cases |
+| 8 | **Run capture and retrospectives.** `recording-runs` at the last step of every skill; `running-retrospectives`; `ship` writes the run record | #6, #15 | 0.9.2 | `test_run_record`, new | E12 |
+| 9 | **Drop candidates**, each only if its case holds | #49 | 0.9.3 | as touched | V1 and per-skill cases |
+| 10+ | **Splits and lightening, one skill per PR**, test-first to section 9:<br>• `writing-plans`<br>• `specifying-work-items`<br>• `specifying-epics`<br>• `executing-plans`<br>• features<br>• `defining-architecture`<br>• `debugging`<br>• the testing guide in `writing-plans` and the implementer rules (B30–B32) | #50, #49 | 0.9.x | each skill's own | that skill's register cases |
+| later | **Child-session orchestration** for parallel shards (`executing-plans/references/child-sessions.md`), after #52 settles plugin loading in cloud sessions | #47 | 0.9.x | new | E11 (manual) |
+| last | **Brainstorming** stage in `explore` | #48 | 0.9.x | new | E2, #48's acceptance |
+
+After approval, #47 becomes the parent issue with this order as its checklist.
+
+## 17. Operations after ship: a suite, not a phase
+
+A phase puts a change's stages in order and carries its gates. Operations work starts from an event (a schedule, an alert, a question about production), and when it ends in a change, that change goes through triage. So the work after `ship` is a suite of skills people run directly:
+
+- `running-retrospectives` (#6);
+- `debugging`;
+- investigating incidents and monitoring, to be specified from real use (#60).
+
+## 18. Old issues
+
+| Issue | Disposition | Where its behaviour went |
+|---|---|---|
+| #2 execution cluster | Closed as superseded | #9 replaced the review model. Execution becomes `executing-plans` (PR 6). B9–B11 and B27. |
+| #3 review and finish cluster | Closed as superseded | #11 and #14 landed. Finish is `ship`; the run record and retrospective are PR 8. B10, B20. |
+| #4 imported gaps and local additions | Closed as superseded | Survivability (#5) landed. The retrospective is #6. The bootstrap gap is the router (PR 4). |
+| #7 `using-superpowers` compatibility | Closed as superseded | No alias; the router is injected by the hook. |
+
+## 19. Alternatives considered
+
+- **Stages as reference files of the phase skills** (this design's first draft). This is the only way to keep stage descriptions out of the skill list. Rejected, because files lose:
+  - compaction re-attachment, which long stages need;
+  - their own frontmatter (`allowed-tools` for scripts);
+  - shared use across phases.
+
+  It saves about 1,200 tokens. Routing, the real problem, is fixed by short descriptions and triage at step 1 instead.
+- **Stages with `disable-model-invocation: true`.** Hidden, but phases can't load them.
+- **`context: fork` skills for self-review.** They start without the conversation, so they pay a fresh load and lose the context the self-review is meant to use. A conversation fork reuses the cache.
+- **Self-review in the main context (today).** Cheapest, but its re-reads and notes stay in the main context and come back after compaction as noise. It is kept as the fallback when forks are off.
+- **A subagent per phase.** Phases talk to the owner, and execution needs fan-out.
+- **Child sessions for every phase.** Each costs a cold start with no shared cache. They are used only where they add something a subagent can't: fan-out, interaction, a separate long context.
+- **One entry skill instead of four phases.** Triage decides where work starts, but the phases are also where Claude resumes after compaction, and the owner wants them as commands.
+- **Router as a model-invoked skill (today).** It loaded only when chosen, and the 1% rule it needed pulled every request into process.
+- **Hooks for every gate.** Hooks can't judge a spec, and an over-eager blocking hook stops legitimate Low work. Hooks are for mechanical checks only.
+- **Keeping the rationalisation tables.** Current models over-apply emphatic rules, and the tables mostly record old-model failures. Observed failures become eval cases.
+- **A full retrospective after every skill use.** Costly and mostly empty. Capture always, analyse occasionally.
+
+## 20. Open questions for review
+
+| # | Question | Recommendation |
+|---|---|---|
+| Q1 | ~~Medium audit?~~ Decided 2026-12-05: every spec gets an independent audit, Sonnet for Medium, Opus for High. | — |
+| Q2 | ~~PR hook?~~ Decided: advisory for 0.9.x; blocking after a release with no false positives. | — |
+| Q3 | ~~Merge review skills?~~ Decided: yes, `reviewing-code`. | — |
+| Q4 | ~~Drop candidates?~~ Decided: drop `using-git-worktrees` outright; drop `verification-before-completion` and `dispatching-parallel-agents` if their cases hold. | — |
+| Q5 | ~~Names?~~ Decided: `systematic-debugging` → `debugging`. `test-driven-development` becomes `writing-plans/references/testing.md` (deciding tests per task) plus short rules in `executing-plans`' implementer prompt (doing them), rewritten around B30–B32. | — |
+| Q6 | ~~Child sessions before #52?~~ Decided 2026-12-05: on hold until #52 shows the plugin loads in cloud child sessions. | — |
+| Q7 | ~~Contract tests?~~ Decided: they pin structure; evals own behaviour. | — |
+| Q8 | ~~Friction threshold?~~ Decided: more than two review rounds, a rejection, re-triage, an owner override, a hook escalation, or surviving mutants; the retrospective tunes it. | — |
+| Q9 | ~~Tier code review?~~ Decided: no. Code review stays on Opus for every class, as the final gate that calibrates earlier skips. | — |
+| Q10 | ~~Defaults file format?~~ Decided 2026-12-05: JSON, `.claude/resistance-engine.json`, next to `.claude/settings.json`. Python's standard library parses it, so the plugin needs no packages and no custom parser. `configure/schema.json` lists each key with its type, default and a description. A stdlib script checks the file against it: unknown keys and wrong types are errors. JSON has no comments, so the schema's descriptions do that job, and `configure` explains each value it writes. | — |
