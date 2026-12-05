@@ -56,7 +56,7 @@ Do not use this as a shortcut around repository inspection, review, or user appr
 3. Classify each ambiguity with `resistance-engine:assessing-risk`. If a High-risk ambiguity is unresolved, output blocking questions only. Do not output `Draft Spec`, `MVP`, or any proposed solution while a High-risk ambiguity remains unresolved. A Low or Medium ambiguity is not a blocker: pick a default, log it, and carry on.
 4. Before the first approved section, output only `## Assumptions surface` or blockers, then stop. Do not emit downstream sections such as goals, user stories, architecture, or implementation steps before the first approved section.
 5. If implementation already exists before design, stop. Do not retrofit a minimal spec around the current solution.
-6. After a written spec exists, load `review-workflow.md`. Run the forked self-review and the independent audit (`auditor` on Sonnet for Medium, Opus for High), record each outcome in `.review_log.jsonl` using the `resistance-engine:recording-runs` skill, and treat `[SPEC-APPROVED]` as the only valid transition into planning (`build`, which loads `writing-plans`).
+6. After a written spec exists, read [`review-workflow.md`](review-workflow.md). Run the forked self-review and the independent audit (`auditor` on Sonnet for Medium, Opus for High), record each outcome in `.review_log.jsonl` using the `resistance-engine:recording-runs` skill, and treat `[SPEC-APPROVED]` as the only valid transition into planning (`build`, which loads `writing-plans`).
 7. Sync the source-of-truth work item before handing off to `writing-plans`.
 
 ---
@@ -132,10 +132,9 @@ treating "obvious" scope as a shortcut.
 9. Write the spec using `## Writing the work item body`: the main body carries
     the business rules and key mechanics; supporting sections carry dense audit
     detail; acceptance criteria verify rather than define.
-10. After a written spec exists, load `review-workflow.md`, complete its review
-     loop (forked self-review, then the independent audit), record each outcome in
-     `.review_log.jsonl`, and do not invoke `writing-plans` until the class's
-     gate in rule 6 has passed.
+10. After a written spec exists, read [`review-workflow.md`](review-workflow.md) and follow it in order: the self-review in a fork, its log entry, the
+     `auditor` at the class's model, its log entry with `--risk-class`. The audit doesn't replace the self-review, and an
+     unlogged round didn't happen. Don't invoke `writing-plans` until the class's gate in rule 6 has passed.
 
 ## Writing the work item body
 
