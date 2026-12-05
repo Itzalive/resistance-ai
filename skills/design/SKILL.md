@@ -1,0 +1,33 @@
+---
+name: design
+description: "Designs a change that needs decisions first: a feature or a Medium or High work item. Runs the architecture, feature and spec stages to an approved spec."
+---
+
+# Design
+
+Turn a change that needs decisions into a spec `build` can plan from. The stages and their gates scale with the risk class triage recorded.
+
+## Steps
+
+1. **Triage.** If the work has no triage record (the epic, feature or spec header, the work item, or the PR description), load `resistance-engine:triaging-work`. Then:
+   - **Epic or unclear:** load `resistance-engine:explore`, and stop here.
+   - **Small, Trivial, or a Low work item**, and not High: load `resistance-engine:build`, and stop here.
+   - Otherwise go on.
+
+2. **Architecture**, when an approved epic has no architecture decided yet, or a later stage needs the architecture model changed: load `resistance-engine:defining-architecture`. Skip it for a single work item in a repository with no model.
+
+3. **Features.** For an epic with several features, load `resistance-engine:planning-features` to split and order them. For one feature, load `resistance-engine:specifying-features`: it answers the feature's questions and splits it into work items. Each stage stops for the owner's approval tag (`[FEATURES-APPROVED]`, `[FEATURE-APPROVED]`).
+
+4. **Work item spec.** Load `resistance-engine:specifying-work-items` for each work item, in the feature's order. Its gates follow the recorded class:
+
+   | Class | Spec | Owner | Review |
+   |---|---|---|---|
+   | Medium | Written in one pass, defaults applied and listed as *applied unless you object* | Reads the list; work doesn't wait | Self-review against the manifest |
+   | High | Section by section, with the threat model the lenses call for | Answers the High questions and approves the spec (`[SPEC-APPROVED]`) | Self-review, then the independent audit |
+
+5. **Hand off.** Put the triage line in the spec header. Then load `resistance-engine:build` for the work item. A High spec goes to `build` only once the owner has approved it.
+
+## Throughout
+
+- **Re-triage when a stage finds the class is higher** (a spec assumption turns out High, the audit finds a High risk): update the record and apply the higher class's gates from that point. Moving a class down needs the owner.
+- **After compaction,** load this skill again. The triage record and the approval tags in the files say which step you're at.

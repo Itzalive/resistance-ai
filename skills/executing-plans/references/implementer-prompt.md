@@ -32,14 +32,21 @@ Task tool (general-purpose):
     ## Your Job
 
     1. Write the RED tests exactly as the plan gives them, and run them. Confirm they
-       fail for the reason the plan expects.
+       fail for the reason the plan expects. If the plan says "no test" for this
+       task, run its verification commands instead.
     2. Implement the GREEN step.
-    3. Make every caller edit listed above.
-    4. Run the task's tests and the tests of every caller that moved, and the plan's
+    3. Do the REFACTOR step, even when the tests already pass: it is where
+       duplication and unclear names are removed while the tests guard behaviour.
+       Remove the tests the plan says this task makes redundant, and any test that
+       turns out to be redundant during the refactor, including one you just
+       wrote. Keep every test that guards a security, privacy or data rule, and
+       report it as a concern if it looks redundant: removing one needs the owner.
+    4. Make every caller edit listed above.
+    5. Run the task's tests and the tests of every caller that moved, and the plan's
        verification commands. All must pass.
-    5. Commit, with the commit message the plan gives.
-    6. Run any tests that check repository state (clean tree, committed files).
-    7. Report back.
+    6. Commit, with the commit message the plan gives.
+    7. Run any tests that check repository state (clean tree, committed files).
+    8. Report back.
 
     Work from: [directory]
 
@@ -84,6 +91,7 @@ Task tool (general-purpose):
 
     Check:
     - every RED test was run and failed before GREEN;
+    - the REFACTOR step was done, and the tests it made redundant are removed;
     - every listed caller edit is made and its tests pass;
     - nothing outside the task changed;
     - tests assert specific values, not just "not null".
@@ -94,6 +102,7 @@ Task tool (general-purpose):
     - **Commit:** SHA (when DONE)
     - **RED run:** the command and the failure it showed
     - **GREEN run:** the commands and results, including caller tests
+    - **Refactor:** what changed, and each test removed with its reason
     - **Attempts:** how many attempts the hardest step took
     - **Deviations from the plan:** each one, and which of code or test you took as
       the truth

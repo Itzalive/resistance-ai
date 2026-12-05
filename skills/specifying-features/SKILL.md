@@ -1,9 +1,12 @@
 ---
 name: specifying-features
-description: "Use when a feature from an approved feature map is about to start and none of its shards is specified yet, when a feature's last shard has merged and the feature must be closed, or when an approved shard map needs to change. Also use when a shard spec is about to be written before the feature is designed, when a refactor is about to be folded into a behaviour shard, or when work is being re-split for the second time."
+description: "Designs one feature: answers its questions, splits it into work items, and closes it when the last one merges. Loaded by the design phase."
+user-invocable: false
 ---
 
 # Specifying Features
+
+**Before you start:** if the work has no triage record (the spec or epic header, the plan's **Risk** line, the work item or the PR description), load `resistance-engine:triaging-work` first. If triage says the work starts somewhere else, go there.
 
 ## Overview
 

@@ -26,7 +26,7 @@ EVIDENCE = {
     "specifying-features": ["field-evidence.md"],
     "specifying-work-items": ["pressure-test-evidence.md", "investigation-report.md", "latency-compaction-report.md"],
     "writing-plans": ["alignment-check-evidence.md"],
-    "systematic-debugging": [
+    "debugging": [
         "CREATION-LOG.md", "test-pressure-1.md", "test-pressure-2.md", "test-pressure-3.md", "test-academic.md"
     ],
 }

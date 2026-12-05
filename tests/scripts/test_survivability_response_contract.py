@@ -51,7 +51,7 @@ def test_survivability_skill_allows_workflow_specific_review_timing() -> None:
 
     assert "- After implementation is complete" in when_to_use
     assert "- After review if your workflow includes one" in when_to_use
-    assert "- Before `finishing-a-development-branch`" in when_to_use
+    assert "- Before `ship`" in when_to_use
     assert "When AGENTS Phase 4 applies" not in when_to_use
 
 

@@ -14,8 +14,16 @@ The person's instructions (CLAUDE.md, AGENTS.md, the request) come first. Where 
 
 ## Where work starts
 
-- **A change to make**, of any size: a feature, a fix, a refactor, an idea, a request whose scope is unclear. Load `resistance-engine:triaging-work` before writing a spec, a plan or code. It classifies the risk and the size, records the triage, and names the skill the work starts at and the gates that apply.
-- **A bug or a failing test:** load `resistance-engine:systematic-debugging` first. Once the cause is known, the fix goes through triage.
+A change goes through a phase. Each phase triages the work first (`resistance-engine:triaging-work`) and moves it to the right phase if it started in the wrong one.
+
+- **`resistance-engine:explore`:** the scope or the users aren't settled, there are several directions, or it's an epic.
+- **`resistance-engine:design`:** a feature, or a work item with behaviour decisions to make.
+- **`resistance-engine:build`:** a change ready to make, from a one-line fix to a planned work item. When unsure, use `build`; its first step triages.
+- **`resistance-engine:ship`:** integrating finished work.
+
+Other starts:
+
+- **A bug or a failing test:** load `resistance-engine:debugging` first. Once the cause is known, the fix goes through `build`.
 - **A change to a skill:** load `resistance-engine:writing-skills`.
 - **A question, an explanation or a review that changes nothing:** answer it; no skill is needed.
 
@@ -23,7 +31,7 @@ A subagent dispatched for one task follows its prompt, not this routing.
 
 ## After compaction
 
-Load the skill you were in again. The triage record (the spec header, the plan's Risk line or the PR description) says which gates apply, so don't triage again unless the work itself changed.
+Load the phase you were in again. The triage record (the spec header, the plan's Risk line or the PR description) says which gates apply, so don't triage again unless the work itself changed.
 
 ## Other harnesses
 

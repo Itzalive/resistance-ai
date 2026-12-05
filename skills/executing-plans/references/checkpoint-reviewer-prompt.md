@@ -55,9 +55,15 @@ Task tool (general-purpose):
     5. Judge each executor deviation: which of code and test is the truth, and
        whether the plan needs to change.
 
-    6. Run the focused tests in the real checkout (and the full suite if asked).
+    6. Check that each task's REFACTOR step happened, and that no test the tasks
+       made redundant is left (one that only mirrors the implementation, or that
+       another test already covers). A redundant test left in is a `slip`. A
+       removed test that guarded a security, privacy or data rule is `critical`.
 
-    7. Keep the scratch copy: do not delete it. Report its path and the files
+
+    7. Run the focused tests in the real checkout (and the full suite if asked).
+
+    8. Keep the scratch copy: do not delete it. Report its path and the files
        that differ from the commit you copied (your verified tests), so the
        coordinator can reuse them instead of retyping them.
 

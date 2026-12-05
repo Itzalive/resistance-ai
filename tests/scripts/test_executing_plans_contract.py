@@ -1,0 +1,130 @@
+from __future__ import annotations
+
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+SKILL_DIR = REPO_ROOT / "skills" / "executing-plans"
+SKILL_PATH = SKILL_DIR / "SKILL.md"
+REFS = SKILL_DIR / "references"
+SUBAGENTS_PATH = REFS / "subagents.md"
+INLINE_PATH = REFS / "inline.md"
+IMPLEMENTER_PATH = REFS / "implementer-prompt.md"
+CHECKPOINT_PATH = REFS / "checkpoint-reviewer-prompt.md"
+TESTING_PATH = REPO_ROOT / "skills" / "writing-plans" / "references" / "testing.md"
+
+
+def read(path: Path) -> str:
+    return path.read_text(encoding="utf-8")
+
+
+def section(text: str, heading: str) -> str:
+    assert heading in text, f"missing {heading}"
+    return text.split(heading, 1)[1].split("\n## ", 1)[0]
+
+
+def test_per_task_two_stage_review_is_gone() -> None:
+    assert not (REFS / "spec-reviewer-prompt.md").exists()
+    assert not (REFS / "code-quality-reviewer-prompt.md").exists()
+    skill_text = read(SKILL_PATH)
+    assert "two-stage review" not in skill_text.lower()
+    assert "TodoWrite" not in skill_text
+    for path in REPO_ROOT.joinpath("skills").rglob("*.md"):
+        text = read(path)
+        assert "spec-reviewer-prompt.md" not in text, path
+        assert "code-quality-reviewer-prompt.md" not in text, path
+
+
+def test_executor_tier_comes_from_the_plan_with_escalation() -> None:
+    tiers = section(read(SUBAGENTS_PATH), "## Tiered executors")
+
+    assert "**Tier:**" in tiers
+    assert "fast" in tiers and "standard" in tiers and "strong" in tiers
+    assert "Two failed attempts" in tiers
+    assert "one tier up" in tiers
+
+
+def test_checkpoint_reviewer_mutates_every_reviewer_looks_at_item() -> None:
+    checkpoint_text = read(CHECKPOINT_PATH)
+
+    assert "Reviewer looks at" in checkpoint_text
+    assert "git archive HEAD | tar -x" in checkpoint_text
+    assert "killed" in checkpoint_text and "survived" in checkpoint_text
+    assert "verified test code" in checkpoint_text
+    assert "deviation" in checkpoint_text
+    subagents = read(SUBAGENTS_PATH)
+    assert "same reviewer" in section(subagents, "## Checkpoint reviews")
+    assert "--skill executing-plans --phase CHECKPOINT_REVIEW" in subagents
+
+
+def test_plan_end_runs_suites_then_code_review_then_survivability() -> None:
+    plan_end = section(read(SKILL_PATH), "## Plan end")
+
+    suites = plan_end.index("full suites")
+    review = plan_end.index("reviewing-code")
+    survivability = plan_end.index("survivability")
+    assert suites < review < survivability
+
+
+def test_implementer_prompt_carries_executor_hygiene_rules() -> None:
+    implementer_text = read(IMPLEMENTER_PATH)
+
+    hygiene = section(implementer_text, "## Hygiene rules")
+    assert "git stash" in hygiene
+    assert "heredoc" in hygiene
+    assert "RED" in hygiene
+    assert "between" in hygiene
+    assert "after committing" in hygiene
+
+
+def test_coordinator_rules_and_inline_fast_path_are_named() -> None:
+    skill_text = read(SKILL_PATH)
+
+    coordinator = section(skill_text, "## Coordinator rules")
+    assert "small verified fix" in coordinator
+    assert "Resume" in coordinator
+
+    choose = section(skill_text, "## Choose the path")
+    assert "three tasks or fewer" in choose and "no trust-boundary change" in choose
+    for ref in ("references/inline.md", "references/subagents.md", "references/implementer-prompt.md",
+                "references/checkpoint-reviewer-prompt.md"):
+        assert f"]({ref})" in skill_text, ref
+
+    fast_path = section(read(INLINE_PATH), "## Inline fast path")
+    assert "three tasks or fewer" in fast_path
+    assert "no trust-boundary change" in fast_path
+    assert "mutation" in fast_path
+
+
+def test_skill_is_a_build_stage_and_triages_first() -> None:
+    skill_text = read(SKILL_PATH)
+    front = skill_text.split("---", 2)[1]
+    assert "user-invocable: false" in front
+    assert "Loaded by the build phase" in front
+    before = section(skill_text, "## Before you start")
+    assert "resistance-engine:triaging-work" in before
+
+
+def test_executor_refactors_and_prunes_tests_but_keeps_safety_tests() -> None:
+    job = section(read(IMPLEMENTER_PATH), "## Your Job")
+    assert "REFACTOR step, even when the tests already pass" in job
+    assert "redundant" in job
+    assert "security, privacy or data rule" in job
+    assert job.index("RED tests") < job.index("GREEN step") < job.index("REFACTOR step")
+
+
+def test_checkpoint_reviewer_checks_refactor_and_redundant_tests() -> None:
+    steps = section(read(CHECKPOINT_PATH), "## What to do")
+    assert "REFACTOR step happened" in steps
+    assert "redundant" in steps
+    assert "`critical`" in steps
+
+
+def test_plan_writer_decides_tests_per_task() -> None:
+    guide = read(TESTING_PATH)
+    for heading in ("## 1. RED test code, or \"no test\" with the reason", "## 2. A REFACTOR step in every task",
+                    "## 3. Tests the task makes redundant"):
+        assert heading in guide, heading
+    assert "security, privacy or data rule is never removed" in guide
+    plans = read(REPO_ROOT / "skills" / "writing-plans" / "SKILL.md")
+    assert "](references/testing.md)" in plans
+    assert "](references/testing-anti-patterns.md)" in plans

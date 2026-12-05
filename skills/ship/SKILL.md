@@ -1,19 +1,20 @@
 ---
-name: finishing-a-development-branch
-description: Use when implementation is complete, all tests pass, and you need to decide how to integrate the work - guides completion of development work by presenting structured options for merge, PR, or cleanup
+name: ship
+description: "Integrates finished work: checks tests and review, writes the run record, then merges, opens a PR, or keeps or discards the branch."
 ---
 
-# Finishing a Development Branch
+# Ship
 
-## Overview
+Finish a branch: verify, record, then integrate it the way the owner chooses.
 
-Guide completion of development work by presenting clear options and handling chosen workflow.
+## Before you start
 
-**Core principle:** Verify tests → Present options → Execute choice → Clean up.
+- If the work has no triage record (the spec header, the plan's **Risk** line or the PR description), load `resistance-engine:triaging-work` first. If triage says the work isn't ready to ship, go where it says.
+- **Code review.** Every change is reviewed before it is merged or a PR opens, whatever its tier. If no code review covers the branch head (a `CODE_REVIEW` entry in `.review_log.jsonl` for this work item, or a review in this session after the last commit), load `resistance-engine:reviewing-code` and run it first.
+- **High risk.** Work triaged High merges only after the owner has answered its High questions and approved the spec. Until then offer only Options 2 to 4.
 
-**Announce at start:** "I'm using the finishing-a-development-branch skill to complete this work."
+## Steps
 
-## The Process
 
 ### Step 1: Verify Tests
 
@@ -93,7 +94,7 @@ Or ask: "This branch split from main - is that correct?"
 
 ### Step 3: Present Options
 
-Present exactly these 4 options (only Options 3 and 4 while Step 1c blocks merging):
+Present exactly these 4 options (only Options 3 and 4 while Step 1c blocks merging; Options 2 to 4 while a High item waits for the owner):
 
 ```
 Implementation complete. What would you like to do?
@@ -110,6 +111,8 @@ Which option?
 gap entries, shown above the options.
 
 ### Step 4: Execute Choice
+
+Don't force-push unless the owner asks for it: it rewrites history others may have.
 
 #### Option 1: Merge Locally
 
@@ -142,6 +145,9 @@ git push -u origin <feature-branch>
 gh pr create --title "<title>" --body "$(cat <<'EOF'
 ## Summary
 <2-3 bullets of what changed>
+
+## Triage
+<the triage record line, and the Medium items applied unless the owner objects>
 
 ## Architecture
 <known-gap entries removed in Step 1c, if any; otherwise omit this section>
@@ -206,48 +212,3 @@ git worktree remove <worktree-path>
 | 2. Create PR | - | ✓ | ✓ | - |
 | 3. Keep as-is | - | - | ✓ | - |
 | 4. Discard | - | - | - | ✓ (force) |
-
-## Common Mistakes
-
-**Skipping test verification**
-- **Problem:** Merge broken code, create failing PR
-- **Fix:** Always verify tests before offering options
-
-**Open-ended questions**
-- **Problem:** "What should I do next?" → ambiguous
-- **Fix:** Present exactly 4 structured options
-
-**Automatic worktree cleanup**
-- **Problem:** Remove worktree when might need it (Option 2, 3)
-- **Fix:** Only cleanup for Options 1 and 4
-
-**No confirmation for discard**
-- **Problem:** Accidentally delete work
-- **Fix:** Require typed "discard" confirmation
-
-## Red Flags
-
-**Never:**
-- Proceed with failing tests
-- Merge without verifying tests on result
-- Offer merge or a PR while the architecture check reports a new breach
-- Add a known-gap entry to get a branch through
-- Delete work without confirmation
-- Force-push without explicit request
-
-**Always:**
-- Verify tests before offering options
-- Write the run record before offering options when a plan was executed
-- Run the architecture check before offering options, where the repository has a model
-- Present exactly 4 options (Options 1 and 2 are withheld while the architecture check blocks them)
-- Get typed confirmation for Option 4
-- Clean up worktree for Options 1 & 4 only
-
-## Integration
-
-**Called by:**
-- **subagent-driven-development** (Plan end) - After full suites, code review and survivability
-- **executing-plans** (Step 5) - After all batches complete
-
-**Pairs with:**
-- **using-git-worktrees** - Cleans up worktree created by that skill

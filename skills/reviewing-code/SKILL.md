@@ -1,0 +1,82 @@
+---
+name: reviewing-code
+description: Requests code review from the code-reviewer agent and acts on feedback. Loaded by build and executing-plans, and when feedback arrives.
+user-invocable: false
+---
+
+# Reviewing Code
+
+Dispatch the `resistance-engine:code-reviewer` agent to catch issues before they cascade. The reviewer gets precisely crafted context for evaluation, never your session's history. This keeps it focused on the work product, not your thought process, and preserves your own context for continued work.
+
+## Before you start
+
+If the work has no triage record (the spec header, the plan's **Risk** line or the PR description), load `resistance-engine:triaging-work` first.
+
+## When to review
+
+- Every change, before it is merged or a PR opens, whatever its tier: `build` runs it for a change with no plan, `executing-plans` at plan end. It is where a change triaged too low is caught.
+- Checkpoint reviews during plan execution are `executing-plans`' own; this skill reviews the whole branch.
+- Also useful when stuck, before a large refactor, or after fixing a complex bug.
+
+## How to request
+
+**1. Get git SHAs:**
+```bash
+BASE_SHA=$(git rev-parse HEAD~1)  # or origin/main
+HEAD_SHA=$(git rev-parse HEAD)
+```
+
+**1b. Run the architecture check (before the whole-branch review at plan end, and before
+any review that precedes a merge; not before per-task or batch reviews):**
+
+Only where the repository has an architecture model: its model folder (`docs/architecture`
+unless the overlay `ARCHITECTURE_DESIGN.md` names another) holds a `.c4` file other than
+`c4.c4`. With no model, skip this step.
+
+Run the overlay's `deps-command`, then:
+
+```bash
+node <skills-dir>/defining-architecture/scripts/architecture-delta.mjs check --repo . --model <model> --deps <deps-file> --separator <separator>
+```
+
+Give the reviewer the whole output as `{ARCH_CHECK_OUTPUT}`.
+- **A breach not in the known gap is a Critical issue.** Fix it in code, or hold the merge
+  and hand a diff request to `defining-architecture`. Never resolve it by adding a
+  known-gap entry in the branch.
+- **Exit 2** stops the request with the tool's error.
+- **A stale entry** is not an issue. Note it for `ship`, which
+  removes it.
+
+**1c. Note the triaged risk class:**
+
+Take the class the work was triaged or specified with (the spec's `## Risk`, the plan's
+**Risk** line, or the PR description), or "not classified". The reviewer reclassifies from
+the diff with `resistance-engine:assessing-risk`; a diff above its triaged class goes back to
+the owner before merge, whatever its size or label.
+
+**2. Dispatch code-reviewer subagent:**
+
+Use Task tool with resistance-engine:code-reviewer type, fill the template in [`code-reviewer.md`](code-reviewer.md)
+
+**Placeholders:**
+- `{WHAT_WAS_IMPLEMENTED}` - What you just built
+- `{PLAN_OR_REQUIREMENTS}` - What it should do
+- `{BASE_SHA}` - Starting commit
+- `{HEAD_SHA}` - Ending commit
+- `{DESCRIPTION}` - Brief summary
+- `{ARCH_CHECK_OUTPUT}` - The architecture check's output from step 1b, "no architecture model", or "not run for this review"
+- `{TRIAGED_RISK}` - The class from step 1c, with the lenses already loaded, or "not classified"
+
+**3. Log the review.** Load `resistance-engine:recording-runs` and append one entry per
+round: `--skill reviewing-code --phase CODE_REVIEW`, the verdict, the reviewer model,
+`--independence fresh-context`, and one `--finding` per issue the reviewer raised.
+
+**4. Act on feedback:**
+- A risk escalation (the diff is above its triaged class) stops the merge until the owner
+  has seen it; the higher class's steps (spec, threat model, survivability) run first
+- Fix Critical issues immediately
+- Fix Important issues before proceeding
+- Note Minor issues for later
+- Push back if reviewer is wrong (with reasoning)
+
+For how to weigh and answer feedback, whether from this reviewer, the owner or a reviewer on GitHub, load [references/receiving.md](references/receiving.md).

@@ -72,11 +72,12 @@ def test_package_files_exist(name: str) -> None:
 
 
 @skill
-def test_frontmatter_names_the_folder_and_says_when_to_use(name: str) -> None:
+def test_frontmatter_names_the_folder_and_its_loader(name: str) -> None:
     fields, _ = skill_parts(name)
     assert fields["name"] == name
-    assert fields["description"].startswith("Use when")
-    assert len(fields["description"]) <= MAX_DESCRIPTION
+    assert "Loaded by the design phase" in fields["description"]
+    assert len(fields["description"]) <= 200
+    assert fields["user-invocable"] == "false"
 
 
 @skill

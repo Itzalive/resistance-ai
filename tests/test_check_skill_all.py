@@ -14,8 +14,8 @@ CHECKER = REPO / "skills" / "writing-skills" / "scripts" / "check-skill.py"
 
 # (skill directory, start of the error message) -> the PR that removes it (design §16).
 ALLOWLIST = {
-    ("writing-plans", "SKILL.md is 791 lines (limit 500)"): "step 10+, writing-plans split",
-    ("specifying-work-items", "SKILL.md is 523 lines (limit 500)"): "step 10+, specifying-work-items split",
+    ("writing-plans", "SKILL.md is 795 lines (limit 500)"): "step 10+, writing-plans split",
+    ("specifying-work-items", "SKILL.md is 526 lines (limit 500)"): "step 10+, specifying-work-items split",
 }
 
 

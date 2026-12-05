@@ -1,9 +1,7 @@
----
-name: receiving-code-review
-description: Use when receiving code review feedback, before implementing suggestions, especially if feedback seems unclear or technically questionable - requires technical rigor and verification, not performative agreement or blind implementation
----
+# Receiving code review
 
-# Code Review Reception
+Loaded by `reviewing-code` when review feedback arrives: from the code-reviewer agent, the owner, or a reviewer on GitHub.
+
 
 ## Overview
 

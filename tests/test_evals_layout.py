@@ -119,7 +119,6 @@ def test_notes_fixture_tests_pass(tmp_path: Path) -> None:
     assert result.returncode == 0, result.stderr
 
 
-@pytest.mark.xfail(strict=True, reason="E8 fails on 0.8.x; step 6 (phases, short stage descriptions) makes it pass")
 def test_e8_description_budget() -> None:
     result = subprocess.run(
         [sys.executable, str(EVALS / "e08-description-budget" / "check.py"), str(REPO)],
