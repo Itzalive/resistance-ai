@@ -35,13 +35,13 @@ This skill owns the model folder's content and changes no code. Outside the mode
 
 One step at a time: each step is its own reply, ending in that step's approval question, and nothing from the next step is sent with it. A step with nothing to decide (no cross-cutting decision, no new gap entry) is still presented on its own. An approval covers the step it answers, nothing more. Load each file at its step.
 
-1. **Assumptions surface** (load `ARCH_STANDARDS.md`). Your first output is this and nothing else: the trigger and its gate; required or waived (epic run); the overlay's values or defaults, `roots` included; the `deps-command`; for an epic run, the capabilities. No options and no design. Before writing it, run the `deps-command` and read the repository modules from the dependency file, so `roots` (or the shared prefix) can be checked; an overlay error stops the run here. Anything missing stops the run.
-2. **Baseline check** (load `tools.md` and `amendment.md`): `check`, then 2a (is the model current?), 2c (does a later-stage request stand?), 2b (how much to baseline? load `baseline-run.md`; a baseline run asks nothing and loads it here).
-3. **Write the draft amendment** (load `records.md`): the files first, then `change`, coverage, `export`, `check`, `architecture-docs build`. Nothing is presented before this step has run.
+1. **Assumptions surface** (load [`ARCH_STANDARDS.md`](ARCH_STANDARDS.md)). Your first output is this and nothing else: the trigger and its gate; required or waived (epic run); the overlay's values or defaults, `roots` included; the `deps-command`; for an epic run, the capabilities. No options and no design. Before writing it, run the `deps-command` and read the repository modules from the dependency file, so `roots` (or the shared prefix) can be checked; an overlay error stops the run here. Anything missing stops the run.
+2. **Baseline check** (load [`tools.md`](tools.md) and [`amendment.md`](amendment.md)): `check`, then 2a (is the model current?), 2c (does a later-stage request stand?), 2b (how much to baseline? load [`baseline-run.md`](baseline-run.md); a baseline run asks nothing and loads it here).
+3. **Write the draft amendment** (load [`records.md`](records.md)): the files first, then `change`, coverage, `export`, `check`, `architecture-docs build`. Nothing is presented before this step has run.
 4. **Cross-cutting decisions,** presented from the written records.
 5. **The diff,** presented from the generated change document and area documents.
 6. **The known gap,** from the written `check`.
-7. **Review and approval** (load `review-workflow.md`, `ARCH_REVIEW_MANIFEST.md`, `ARCH_RUBRIC.md`).
+7. **Review and approval** (load [`review-workflow.md`](review-workflow.md), [`ARCH_REVIEW_MANIFEST.md`](ARCH_REVIEW_MANIFEST.md), [`ARCH_RUBRIC.md`](ARCH_RUBRIC.md)).
 
 ## Rules
 
@@ -89,7 +89,7 @@ Adding a relationship because the code now has the import makes the drift legal 
 Each review round is logged with the append CLI, to the repository's review log unless told otherwise (`review-workflow.md` gives the loop):
 
 ```bash
-python <skills-dir>/shared/scripts/review-log.py append --item-id <id> --skill defining-architecture --phase ARCH_REVIEW --round <n> --verdict APPROVED|REJECTED --orchestrator <model> --reviewer-model <model> --independence self --reason "<reason>" [--finding <severity>:<kind>:<text> ...]
+python <skills-dir>/recording-runs/scripts/review-log.py append --item-id <id> --skill defining-architecture --phase ARCH_REVIEW --round <n> --verdict APPROVED|REJECTED --orchestrator <model> --reviewer-model <model> --independence self --reason "<reason>" [--finding <severity>:<kind>:<text> ...]
 ```
 
 The audit uses `--phase INDEPENDENT_AUDIT`. `<reason>` starts `epic`, `later-stage: <stage>` or `baseline`. Severities are `critical`, `important`, `minor`; kinds include `model-drift`, `deps-defect` and `unsourced` beside the shared ones.

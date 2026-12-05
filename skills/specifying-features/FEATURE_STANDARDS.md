@@ -46,7 +46,7 @@ Every id must be a model element; the tool exits 2 otherwise.
 Run the overlay's `deps-command`, then:
 
 ```bash
-node <skills-dir>/shared/scripts/architecture-delta.mjs check --repo . --model <model> --deps <deps-file> --separator <separator> --scope <element,element,...> --shards <shards file>
+node <skills-dir>/defining-architecture/scripts/architecture-delta.mjs check --repo . --model <model> --deps <deps-file> --separator <separator> --scope <element,element,...> --shards <shards file>
 ```
 
 Quote the whole text output in the design, with the exit code.

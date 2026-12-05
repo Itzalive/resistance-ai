@@ -103,7 +103,7 @@ If a chaos probe causes unsafe degradation or restore cannot complete, fail the 
 
 ## Review Log Submission
 
-Append a bounded experiment summary to `.review_log.jsonl` with the append CLI described in `skills/shared/review-log-jsonl.md`, using `--skill survivability --phase SURVIVABILITY`.
+Append a bounded experiment summary to `.review_log.jsonl` with the append CLI described in the `resistance-engine:recording-runs` skill, using `--skill survivability --phase SURVIVABILITY`.
 
 Do not copy full stdout/stderr, full diffs, or secret-bearing output into the log.
 

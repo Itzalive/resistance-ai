@@ -143,7 +143,7 @@ The reviewer:
 
 **Use the same reviewer for later rounds.** Send it the fix commit; it verifies its own findings at a fraction of a fresh reviewer's cost. Start a new reviewer only for the next checkpoint.
 
-Log every round with the append CLI described in `../shared/review-log-jsonl.md`: `--skill subagent-driven-development --phase CHECKPOINT_REVIEW`, the round, the reviewer model and `--independence`, `--reason "mutations killed=k/n"`, and one `--finding` per finding with its kind (`weak-test`, `slip`, `plan-hole`, `spec-hole`, `real-bug`, `missed-caller`). Record whether each finding is executor-attributable (`slip`) or plan-attributable — that is the measure for tier choices.
+Log every round with the append CLI described in the `resistance-engine:recording-runs` skill: `--skill subagent-driven-development --phase CHECKPOINT_REVIEW`, the round, the reviewer model and `--independence`, `--reason "mutations killed=k/n"`, and one `--finding` per finding with its kind (`weak-test`, `slip`, `plan-hole`, `spec-hole`, `real-bug`, `missed-caller`). Record whether each finding is executor-attributable (`slip`) or plan-attributable — that is the measure for tier choices.
 
 ## Plan end
 
@@ -174,8 +174,8 @@ Say that you are taking the inline fast path, and why the plan qualifies, before
 
 ## Prompt Templates
 
-- `./implementer-prompt.md` — dispatch an executor for one task
-- `./checkpoint-reviewer-prompt.md` — dispatch a checkpoint reviewer
+- [`implementer-prompt.md`](implementer-prompt.md) — dispatch an executor for one task
+- [`checkpoint-reviewer-prompt.md`](checkpoint-reviewer-prompt.md) — dispatch a checkpoint reviewer
 
 ## Example Workflow
 

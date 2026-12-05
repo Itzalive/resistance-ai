@@ -21,13 +21,11 @@ FILES = [
     "tools.md",
     "records.md",
     "amendment.md",
-    "pressure-test-evidence.md",
 ]
 FIXTURES = ENGINE / "tests" / "fixtures" / "defining-architecture"
 EMPTY = FIXTURES / "empty"
 MODELLED = FIXTURES / "modelled"
-CLI = ENGINE / "skills" / "shared" / "scripts" / "review-log.py"
-EVIDENCE = "pressure-test-evidence.md"
+CLI = ENGINE / "skills" / "recording-runs" / "scripts" / "review-log.py"
 
 
 def load_cli():
@@ -38,8 +36,8 @@ def load_cli():
 
 
 def package_text() -> str:
-    """The skill's own files; the evidence file quotes agents and is not package text."""
-    paths = sorted(path for path in PACKAGE.glob("*.md") if path.name != EVIDENCE)
+    """The skill's own files."""
+    paths = sorted(PACKAGE.glob("*.md"))
     return "".join(path.read_text(encoding="utf-8") for path in paths)
 
 
@@ -134,6 +132,6 @@ OLD_LAYOUT = re.compile(r"architecture\.md|(?<!design's )decision log only grew|
                                    "finishing-a-development-branch"])
 def test_other_skills_read_the_record_layout(skill: str) -> None:
     folder = ENGINE / "skills" / skill
-    hits = [f"{path.name}:{number}" for path in sorted(folder.glob("*.md")) if path.name != "field-evidence.md"
+    hits = [f"{path.name}:{number}" for path in sorted(folder.glob("*.md"))
             for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1) if OLD_LAYOUT.search(line)]
     assert hits == []

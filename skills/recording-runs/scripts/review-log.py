@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Append validated entries to .review_log.jsonl and .run_records.jsonl.
 
-The schema is documented in ../review-log-jsonl.md. Standard library only.
+The schema is documented in ../SKILL.md (the recording-runs skill). Standard library only.
 
   review-log.py append --item-id ID --skill SKILL --phase PHASE --round N
       --verdict VERDICT --orchestrator MODEL --reviewer-model MODEL

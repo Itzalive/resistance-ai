@@ -31,7 +31,7 @@ This skill owns the feature map and `close_by` on known-gap entries. It changes 
 
 ## Files and tools
 
-- Load `FEATURES_STANDARDS.md` at step 1, `replan-run.md` for a re-plan run, and `review-workflow.md` with the manifest and rubric only at step 6.
+- Load [`FEATURES_STANDARDS.md`](FEATURES_STANDARDS.md) at step 1, [`replan-run.md`](replan-run.md) for a re-plan run, and [`review-workflow.md`](review-workflow.md) with [`FEATURES_REVIEW_MANIFEST.md`](FEATURES_REVIEW_MANIFEST.md) and [`FEATURES_RUBRIC.md`](FEATURES_RUBRIC.md) only at step 6.
 - The delta tool and the overlay keys are those of `defining-architecture`.
 
 ## Ordering rules

@@ -11,13 +11,13 @@ import uuid
 from pathlib import Path
 
 ENGINE = Path(__file__).resolve().parents[2]
-SCRIPT = ENGINE / "skills" / "shared" / "scripts" / "architecture-delta.mjs"
-LIB = ENGINE / "skills" / "shared" / "scripts" / "architecture-delta"
-DOCS_SCRIPT = ENGINE / "skills" / "shared" / "scripts" / "architecture-docs.mjs"
-DOCS_LIB = ENGINE / "skills" / "shared" / "scripts" / "architecture-docs"
-RECORDS_SCRIPT = ENGINE / "skills" / "shared" / "scripts" / "architecture-records.mjs"
-RECORDS_LIB = ENGINE / "skills" / "shared" / "scripts" / "architecture-records"
-SHIPPED_SPEC = ENGINE / "skills" / "shared" / "architecture" / "c4.c4"
+SCRIPT = ENGINE / "skills" / "defining-architecture" / "scripts" / "architecture-delta.mjs"
+LIB = ENGINE / "skills" / "defining-architecture" / "scripts" / "architecture-delta"
+DOCS_SCRIPT = ENGINE / "skills" / "defining-architecture" / "scripts" / "architecture-docs.mjs"
+DOCS_LIB = ENGINE / "skills" / "defining-architecture" / "scripts" / "architecture-docs"
+RECORDS_SCRIPT = ENGINE / "skills" / "defining-architecture" / "scripts" / "architecture-records.mjs"
+RECORDS_LIB = ENGINE / "skills" / "defining-architecture" / "scripts" / "architecture-records"
+SHIPPED_SPEC = ENGINE / "skills" / "defining-architecture" / "architecture" / "c4.c4"
 LIKEC4_DIR = ENGINE / "node_modules" / "likec4"
 LIKEC4_ENTRY = LIKEC4_DIR / "dist" / "index.mjs"
 FIXTURES = ENGINE / "tests" / "fixtures" / "architecture"
@@ -165,11 +165,11 @@ def link_dir(target: Path, link: Path) -> None:
 def copy_engine(dest: Path) -> Path:
     """Copy the tool and the shipped spec into dest/engine with no node_modules; return the script."""
     root = dest / "engine"
-    shutil.copytree(LIB, root / "skills" / "shared" / "scripts" / "architecture-delta")
-    shutil.copyfile(SCRIPT, root / "skills" / "shared" / "scripts" / "architecture-delta.mjs")
-    (root / "skills" / "shared" / "architecture").mkdir(parents=True)
-    shutil.copyfile(SHIPPED_SPEC, root / "skills" / "shared" / "architecture" / "c4.c4")
-    return root / "skills" / "shared" / "scripts" / "architecture-delta.mjs"
+    shutil.copytree(LIB, root / "skills" / "defining-architecture" / "scripts" / "architecture-delta")
+    shutil.copyfile(SCRIPT, root / "skills" / "defining-architecture" / "scripts" / "architecture-delta.mjs")
+    (root / "skills" / "defining-architecture" / "architecture").mkdir(parents=True)
+    shutil.copyfile(SHIPPED_SPEC, root / "skills" / "defining-architecture" / "architecture" / "c4.c4")
+    return root / "skills" / "defining-architecture" / "scripts" / "architecture-delta.mjs"
 
 
 def make_shim(node_modules: Path, version: object = "1.59.0", source: str | None = None,

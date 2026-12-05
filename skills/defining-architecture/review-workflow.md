@@ -25,7 +25,7 @@ The review is not optional and may not be abbreviated.
 Log every round:
 
 ```bash
-python <skills-dir>/shared/scripts/review-log.py append --item-id <id> --skill defining-architecture --phase ARCH_REVIEW --round <n> --verdict APPROVED|REJECTED --orchestrator <model> --reviewer-model <model> --independence self --reason "<reason>" [--finding <severity>:<kind>:<text> ...]
+python <skills-dir>/recording-runs/scripts/review-log.py append --item-id <id> --skill defining-architecture --phase ARCH_REVIEW --round <n> --verdict APPROVED|REJECTED --orchestrator <model> --reviewer-model <model> --independence self --reason "<reason>" [--finding <severity>:<kind>:<text> ...]
 ```
 
 The `--reason` starts `epic`, `later-stage: <stage>` or `baseline`. Severities: `critical`, `important`, `minor`. Kinds: the shared ones (`missed-caller`, `weak-test`, `plan-hole`, `spec-hole`, `real-bug`, `slip`, `wording`) and `model-drift` (the model states something the code does not do, or a description states a target as fact), `deps-defect` (the dependency file is wrong or incomplete), `unsourced` (a reason or evidence claim has no source, or its source does not say it). Use `--log <path>` only when the caller names a different review log. A `REJECTED` verdict needs at least one `--finding`.

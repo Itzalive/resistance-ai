@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-CLI = Path("skills/shared/scripts/review-log.py").resolve()
+CLI = Path("skills/recording-runs/scripts/review-log.py").resolve()
 
 
 def run(tmp_path: Path, *args: str, stdin: str | None = None) -> subprocess.CompletedProcess[str]:
@@ -356,7 +356,7 @@ def load_cli():
 
 def test_schema_doc_matches_cli() -> None:
     cli = load_cli()
-    doc = (CLI.parent.parent / "review-log-jsonl.md").read_text(encoding="utf-8")
+    doc = (CLI.parent.parent / "SKILL.md").read_text(encoding="utf-8")
     skills_text = doc.split("**`skill`:**", 1)[1].split("\n\n", 1)[0]
     phase_text = doc.split("**`phase`:**", 1)[1].split("**`independence`:**", 1)[0]
     record_text = doc.split("## Run record", 1)[1].split("\n## ", 1)[0]
@@ -368,7 +368,7 @@ def test_schema_doc_matches_cli() -> None:
 
 def test_schema_doc_independence_matches_cli() -> None:
     cli = load_cli()
-    doc = (CLI.parent.parent / "review-log-jsonl.md").read_text(encoding="utf-8")
+    doc = (CLI.parent.parent / "SKILL.md").read_text(encoding="utf-8")
     phase_text = doc.split("**`phase`:**", 1)[1].split("**`independence`:**", 1)[0]
     self_rows = set(re.findall(r"^\| `([^`]+)` \|[^|]*\| `self` \|$", phase_text, re.M))
     assert self_rows == set(cli.SELF_PHASES)
@@ -408,6 +408,6 @@ def test_near_miss_kind_is_refused(tmp_path: Path) -> None:  # AC-15: unknown ki
 
 def test_schema_doc_kinds_match_cli() -> None:
     cli = load_cli()
-    doc = (CLI.parent.parent / "review-log-jsonl.md").read_text(encoding="utf-8")
+    doc = (CLI.parent.parent / "SKILL.md").read_text(encoding="utf-8")
     kind_text = doc.split("**`findings[].kind`:**", 1)[1].split("**Gate strings:**", 1)[0]
     assert set(re.findall(r"^\| `([^`]+)` \|", kind_text, re.M)) == set(cli.KINDS)

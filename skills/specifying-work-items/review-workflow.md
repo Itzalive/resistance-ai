@@ -20,7 +20,7 @@ The review is not optional and may not be abbreviated.
 **On rejection:**
 
 - Log the rejection with the append CLI described in
-  `../shared/review-log-jsonl.md`: `--phase SPEC_REVIEW --verdict REJECTED
+  the `resistance-engine:recording-runs` skill: `--phase SPEC_REVIEW --verdict REJECTED
   --independence self`, the round number, and one `--finding` per failed
   criterion.
 - Fix the spec inline.
@@ -77,7 +77,7 @@ finding. Start a new reviewer only after a rewrite of the spec.
 **Pass condition:** The reviewer returns `[SPEC-APPROVED]`.
 
 - Record the approval with the append CLI described in
-  `../shared/review-log-jsonl.md`: `--phase INDEPENDENT_AUDIT --verdict
+  the `resistance-engine:recording-runs` skill: `--phase INDEPENDENT_AUDIT --verdict
   APPROVED`, the round number, the reviewer model and its `--independence`.
 
 **On independent-audit rejection:**

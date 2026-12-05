@@ -9,8 +9,7 @@ from pathlib import Path
 import pytest
 
 ENGINE = Path(__file__).resolve().parents[2]
-CLI = ENGINE / "skills" / "shared" / "scripts" / "review-log.py"
-EVIDENCE = "field-evidence.md"
+CLI = ENGINE / "skills" / "recording-runs" / "scripts" / "review-log.py"
 MAX_SKILL_WORDS = 1000
 MAX_DESCRIPTION = 500
 
@@ -23,7 +22,6 @@ PACKAGES = {
             "FEATURES_REVIEW_MANIFEST.md",
             "FEATURES_RUBRIC.md",
             "review-workflow.md",
-            EVIDENCE,
         ],
         "phase": "FEATURES_PLAN_REVIEW",
     },
@@ -35,7 +33,6 @@ PACKAGES = {
             "FEATURE_REVIEW_MANIFEST.md",
             "FEATURE_RUBRIC.md",
             "review-workflow.md",
-            EVIDENCE,
         ],
         "phase": "FEATURE_REVIEW",
     },
@@ -56,8 +53,8 @@ def package(name: str) -> Path:
 
 
 def package_text(name: str) -> str:
-    """The skill's own files; the evidence file is a record, not instructions."""
-    paths = sorted(path for path in package(name).glob("*.md") if path.name != EVIDENCE)
+    """The skill's own files."""
+    paths = sorted(package(name).glob("*.md"))
     return "".join(path.read_text(encoding="utf-8") for path in paths)
 
 

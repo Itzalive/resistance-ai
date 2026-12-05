@@ -19,9 +19,9 @@ Coach and draw out; interrogate assumptions only after the full picture is visib
 
 Default authority lives in this package:
 - always load this `SKILL.md`
-- load `EPIC_STANDARDS.md` when the request exposes scope, user-identity, business-rule,
+- load [`EPIC_STANDARDS.md`](EPIC_STANDARDS.md) when the request exposes scope, user-identity, business-rule,
   or CIA ambiguity
-- load `review-workflow.md` only after a written epic spec exists
+- load [`review-workflow.md`](review-workflow.md) only after a written epic spec exists
 
 Repo-root `EPIC_DESIGN.md` is an optional overlay only. It may tighten or extend these
 defaults. It may not weaken them. Apply repo-root overlays strictly when present; if they
@@ -51,8 +51,8 @@ Do not use this skill to produce architecture decisions. It ends at the product 
 
 1. Load only the companion files needed for the current stage. Load `EPIC_STANDARDS.md`
    when the request exposes scope ambiguity, user-identity assumptions, conflicting
-   business rules, or missing success criteria. Load `EPIC_REVIEW_MANIFEST.md` and
-   `EPIC_RUBRIC.md` only after a written epic spec exists.
+   business rules, or missing success criteria. Load [`EPIC_REVIEW_MANIFEST.md`](EPIC_REVIEW_MANIFEST.md) and
+   [`EPIC_RUBRIC.md`](EPIC_RUBRIC.md) only after a written epic spec exists.
 2. Surface blocking product ambiguities before drafting the epic body. Who are the users?
    What is the real problem? What does success look like?
 3. If ambiguity is unresolved, output blocking questions only. Do not draft the epic spec
@@ -64,7 +64,7 @@ Do not use this skill to produce architecture decisions. It ends at the product 
    retrofit a product rationale around a predetermined solution.
 6. After a written epic spec exists, load `review-workflow.md`. Run self-review and
    independent audit, record each outcome in `.review_log.jsonl` using
-   `../shared/review-log-jsonl.md`, and treat `[EPIC-APPROVED]` as the only valid
+   the `resistance-engine:recording-runs` skill, and treat `[EPIC-APPROVED]` as the only valid
    transition into the handoff.
 7. Sync the source-of-truth epic before handing off.
 

@@ -39,7 +39,7 @@ If CLAUDE.md, GEMINI.md, or AGENTS.md says "don't use TDD" and a skill says "alw
 
 ## Platform Adaptation
 
-Skills use Claude Code tool names as the canonical reference. For platform-specific equivalents, see `references/copilot-tools.md` (Copilot CLI) and `references/codex-tools.md` (Codex). Gemini CLI users get the tool mapping loaded automatically via GEMINI.md. Pi users should translate those operations to the active pi toolset and skill-loading flow described above.
+Skills use Claude Code tool names as the canonical reference. For platform-specific equivalents, see [`references/copilot-tools.md`](references/copilot-tools.md) (Copilot CLI) and [`references/codex-tools.md`](references/codex-tools.md) (Codex). Gemini CLI users get the tool mapping ([`references/gemini-tools.md`](references/gemini-tools.md)) loaded automatically via GEMINI.md. Pi users should translate those operations to the active pi toolset and skill-loading flow described above.
 
 # Using Skills
 
