@@ -1,9 +1,12 @@
 ---
 name: specifying-epics
-description: "Use when a feature, initiative, or capability needs product-level scope defined — who the users are, what they need, what the business rules are, and what success looks like — before architecture or implementation begins."
+description: "Writes the epic: users, rules, acceptance criteria, metrics and capabilities, to the owner's approval. Loaded by the explore phase."
+user-invocable: false
 ---
 
 # Specifying Epics
+
+**Before you start:** if the work has no triage record (the spec or epic header, the plan's **Risk** line, the work item or the PR description), load `resistance-engine:triaging-work` first. If triage says the work starts somewhere else, go there.
 
 ## Overview
 

@@ -1,9 +1,11 @@
 ---
-name: systematic-debugging
-description: Use when encountering any bug, test failure, or unexpected behavior, before proposing fixes
+name: debugging
+description: Finds the root cause of a bug, failing test or unexpected behaviour before any fix. Use when one is reported; the fix then goes through build.
 ---
 
-# Systematic Debugging
+# Debugging
+
+This skill finds the cause. The fix goes through `resistance-engine:build`: once Phase 3 confirms the root cause, load `build` before editing any code under test. It triages the fix (a bug that leaks data between users is High however small the fix) and runs review. Phase 4 below is what to carry into it.
 
 ## Overview
 
@@ -169,6 +171,8 @@ You MUST complete each phase before proceeding to the next.
 
 ### Phase 4: Implementation
 
+Load `resistance-engine:build` now, if you haven't, and make the fix through it.
+
 **Fix the root cause, not the symptom:**
 
 1. **Create Failing Test Case**
@@ -176,7 +180,7 @@ You MUST complete each phase before proceeding to the next.
    - Automated test if possible
    - One-off test script if no framework
    - MUST have before fixing
-   - Use the `resistance-engine:test-driven-development` skill for writing proper failing tests
+   - Run it and see it fail for the reason the root cause predicts
 
 2. **Implement Single Fix**
    - Address the root cause identified
@@ -277,14 +281,14 @@ If systematic investigation reveals issue is truly environmental, timing-depende
 
 ## Supporting Techniques
 
-These techniques are part of systematic debugging and available in this directory:
+These techniques are part of this skill and available in this directory:
 
 - **`root-cause-tracing.md`** - Trace bugs backward through call stack to find original trigger
 - **[`defense-in-depth.md`](defense-in-depth.md)** - Add validation at multiple layers after finding root cause
 - **[`condition-based-waiting.md`](condition-based-waiting.md)** - Replace arbitrary timeouts with condition polling
 
 **Related skills:**
-- **resistance-engine:test-driven-development** - For creating failing test case (Phase 4, Step 1)
+- **resistance-engine:build** - Triages and carries the fix (Phase 4)
 - **resistance-engine:verification-before-completion** - Verify fix worked before claiming success
 
 ## Real-World Impact

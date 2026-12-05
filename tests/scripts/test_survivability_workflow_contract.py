@@ -3,24 +3,18 @@ from __future__ import annotations
 from pathlib import Path
 
 
-def test_executing_plans_invokes_survivability_before_finish() -> None:
+def test_executing_plans_runs_review_then_survivability_then_ship() -> None:
     skill_text = Path("skills/executing-plans/SKILL.md").read_text(encoding="utf-8")
+    plan_end = skill_text.split("## Plan end", 1)[1]
 
-    assert "Use resistance-engine:survivability" in skill_text
-    assert skill_text.index("Use resistance-engine:survivability") < skill_text.index(
-        "Use resistance-engine:finishing-a-development-branch"
-    )
+    review = plan_end.index("resistance-engine:reviewing-code")
+    survivability = plan_end.index("Use resistance-engine:survivability")
+    ship = plan_end.index("Use resistance-engine:ship")
+    assert review < survivability < ship
 
 
-def test_subagent_driven_development_invokes_survivability_before_finish() -> None:
-    skill_text = Path("skills/subagent-driven-development/SKILL.md").read_text(encoding="utf-8")
+def test_subagent_process_diagram_runs_survivability_before_ship() -> None:
+    text = Path("skills/executing-plans/references/subagents.md").read_text(encoding="utf-8")
 
-    assert "Use resistance-engine:survivability" in skill_text
-    assert '"Use resistance-engine:survivability"' in skill_text
-    assert skill_text.index("Use resistance-engine:survivability") < skill_text.index(
-        "Use resistance-engine:finishing-a-development-branch"
-    )
-    assert (
-        '"Dispatch final code reviewer subagent for entire implementation" -> "Use resistance-engine:finishing-a-development-branch";'
-        not in skill_text
-    )
+    assert '"Use resistance-engine:reviewing-code" -> "Use resistance-engine:survivability";' in text
+    assert '"Use resistance-engine:survivability" -> "Use resistance-engine:ship";' in text

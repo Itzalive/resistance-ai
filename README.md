@@ -82,10 +82,19 @@ changing the local/submodule flow described above.
 
 ## Workflow
 
-```
-specifying-epics -> defining-architecture -> planning-features -> specifying-features
-  -> specifying-work-items (per shard) -> writing-plans -> execution -> code review -> finishing
-```
+Work goes through four phases, each a slash command. Each one triages the work first and
+moves it to the right phase if it started in the wrong one.
+
+| Phase | Use it for | What it runs |
+|---|---|---|
+| `/resistance-engine:explore` | An unclear request, several directions, or an epic | Questions that settle scope, then `specifying-epics` |
+| `/resistance-engine:design` | A feature, or a Medium or High work item | `defining-architecture`, `planning-features`, `specifying-features`, `specifying-work-items`, to an approved spec |
+| `/resistance-engine:build` | A change ready to make, from a one-line fix to a planned work item | `writing-plans` and `executing-plans` (tiered executors, checkpoint reviews, survivability), or a Trivial change with no plan; code review every time |
+| `/resistance-engine:ship` | Integrating finished work | Tests, review check, run record, then merge, PR, keep or discard |
+
+When unsure, use `build`. Bugs start with `/resistance-engine:debugging`; skill changes
+with `/resistance-engine:writing-skills`. The stage skills are model-only: they're not in
+the `/` menu, and the phases load them.
 
 | Stage | What it decides | Approval tag |
 |---|---|---|
@@ -93,14 +102,11 @@ specifying-epics -> defining-architecture -> planning-features -> specifying-fea
 | `defining-architecture` | The target architecture model across the epic, cross-cutting decisions, the known gap | `[ARCH-APPROVED]` |
 | `planning-features` | The features and their order: decisions first, risky questions early, then value to cost | `[FEATURES-APPROVED]` |
 | `specifying-features` | One feature: questions answered, feature ACs, architecture delta, shard map, eval plan, costing | `[FEATURE-APPROVED]` |
-| `specifying-work-items` | One work item (a shard of a feature), specified just in time | `[SPEC-APPROVED]` |
-| `writing-plans` and execution | The plan, its tasks, reviews and survivability | plan alignment check |
+| `specifying-work-items` | One work item (a shard of a feature), specified just in time | `[SPEC-APPROVED]` (High) |
+| `writing-plans` and `executing-plans` | The plan, its tasks, reviews and survivability | plan alignment check |
 
-Short paths: one clear work item goes straight to `specifying-work-items`; an epic that
-ships as one feature skips `planning-features`.
-
-Risk sets how much process work gets. `triaging-work` (model-only) runs first: it takes
-the risk class, then the size, and records which stage the work enters at and which gates
+Risk sets how much process work gets. `triaging-work` (model-only) runs at step 1 of every phase: it takes
+the risk class, then the size, and records which phase and stage the work enters at and which gates
 apply (spec, owner approval, spec audit, survivability). `assessing-risk`, a model-only
 skill triage and the stages load, classifies each change and assumption as Low (decided and logged), Medium
 (applied and listed as "applied unless you object") or High (stops for the owner), and
@@ -115,6 +121,29 @@ behind the skills (pressure tests, field evidence, creation logs) live in `docs/
 The architecture model is LikeC4 (`.c4` files). The delta tool that compares it with the
 code, `skills/defining-architecture/scripts/architecture-delta.mjs`, needs Node. Every architecture step
 is skipped in a repository that has no model.
+
+## Upgrading to 0.9.0
+
+0.9.0 hides the stage skills from the `/` menu and merges, renames or drops seven skills.
+Every stage that keeps its name still loads as `resistance-engine:<stage>` from your
+`AGENTS.md` or `CLAUDE.md`; it triages first if it has no triage record. Replace mentions of
+the skills below:
+
+| Before 0.9.0 | From 0.9.0 |
+|---|---|
+| `/resistance-engine:specifying-work-items`, `:writing-plans` and the other stage commands | `/resistance-engine:design` or `/resistance-engine:build` |
+| `subagent-driven-development` | `executing-plans` (it picks inline or subagents) |
+| `requesting-code-review`, `receiving-code-review` | `reviewing-code` |
+| `finishing-a-development-branch` | `ship` |
+| `systematic-debugging` | `debugging` |
+| `test-driven-development` | `writing-plans`' testing guide, and the rules in `executing-plans`' implementer prompt; `build` for a Trivial change |
+| `using-git-worktrees` | Claude Code's built-in worktrees |
+| "invoke `using-resistance-engine`" | Not needed: a session hook prints the router |
+
+The overlays (`SPEC_DESIGN.md`, `PLAN_WRITING.md`, `ARCHITECTURE_DESIGN.md`, `RISK.md`) keep
+their names. `.review_log.jsonl` keeps its schema; the CLI still accepts the old skill names.
+Hooks, phases and plugin agents are Claude Code features: the pi package still loads the
+`skills/` tree but isn't tested from 0.9.0.
 
 ## Authoring defaults
 

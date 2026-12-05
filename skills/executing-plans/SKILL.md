@@ -1,74 +1,79 @@
 ---
 name: executing-plans
-description: Use when you have a written implementation plan to execute in a separate session with review checkpoints
+description: Runs a written plan task by task, inline or with tiered executor subagents and checkpoint reviews. Loaded by the build phase at its execute step.
+user-invocable: false
 ---
 
 # Executing Plans
 
-## Overview
+Execute a plan by dispatching a fresh executor per task at the tier the plan tags, with a checkpoint review every three to five tasks that runs a mutation for each "Reviewer looks at" item, then full suites, code review and survivability at plan end. A small plan runs inline under the same gates.
 
-Load plan, review critically, execute all tasks, report when complete.
+**Core principle:** Cheap executors transcribe a complete plan; a strong reviewer with real mutations proves the tests catch faults. The plan writer owns completeness, the checkpoint reviewer owns test sufficiency, and the coordinator keeps the two honest.
 
-**Announce at start:** "I'm using the executing-plans skill to implement this plan."
+## Before you start
 
-**Note:** Tell your human partner that Resistance Engine works much better with access to subagents. The quality of its work will be significantly higher if run on a platform with subagent support (such as Claude Code or Codex). If subagents are available, use resistance-engine:subagent-driven-development instead of this skill.
+If the work has no triage record (the plan's **Risk** line, the spec header or the PR description), load `resistance-engine:triaging-work` first. If triage says the work starts somewhere else, go there.
 
-## The Process
+Don't start implementation on main or master without the owner's consent.
 
-### Step 1: Load and Review Plan
-1. Read plan file
-2. Review critically - identify any questions or concerns about the plan
-3. If concerns: Raise them with your human partner before starting
-4. If no concerns: Track the plan's tasks in the project tracker and proceed
+## What the plan provides
 
-### Step 2: Execute Tasks
+This skill reads the plan format from `writing-plans`:
 
-For each task:
-1. Mark as in_progress
-2. Follow each step exactly (plan has bite-sized steps)
-3. Run verifications as specified
-4. Mark as completed
+- **Tier** per task (`fast`, `standard` or `strong`), which picks the executor.
+- **Callers that move with this task**, which the executor edits and tests in the same commit.
+- **Reviewer looks at** items per task: a decision point, a mutation and the test that should kill it.
+- **Checkpoints** table, which says when to run each checkpoint review and what it covers.
+- **Trust boundary** line in the header, and the **Trust-boundary table** when it changed.
+If any of these is missing, stop and send the plan back to `writing-plans`. Do not invent tiers or checkpoints during execution.
 
-### Step 3: Complete Development
+Plans written with `writing-plans`' testing guide also give, per task, "no test" with its reason where there is no test, and the tests the task removes. Older plans may not; executors still refactor and remove tests that turn out redundant, as the implementer prompt says. That isn't a plan hole.
 
-After all tasks complete and verified:
-- Announce: "I'm using the survivability skill to run the Phase 4 gate."
-- **REQUIRED SUB-SKILL:** Use resistance-engine:survivability, unless triage recorded the work as Low risk
-- Follow that skill to run the steady-state, mutation, chaos, and review-log checks
-- Announce: "I'm using the finishing-a-development-branch skill to complete this work."
-- **REQUIRED SUB-SKILL:** Use resistance-engine:finishing-a-development-branch
-- Follow that skill to verify tests, present options, execute choice
+## Choose the path
 
-## When to Stop and Ask for Help
+Say which path you are taking, and why the plan qualifies, before starting.
 
-**STOP executing immediately when:**
-- Hit a blocker (missing dependency, test fails, instruction unclear)
-- Plan has critical gaps preventing starting
-- You don't understand an instruction
-- Verification fails repeatedly
+- **Inline:** a plan with **three tasks or fewer** and **no trust-boundary change**, or a harness with no subagents. Load [references/inline.md](references/inline.md).
+- **Subagents:** every other plan. Load [references/subagents.md](references/subagents.md): the process, tiered executors and checkpoint reviews. Dispatch each executor with [references/implementer-prompt.md](references/implementer-prompt.md) and each checkpoint reviewer with [references/checkpoint-reviewer-prompt.md](references/checkpoint-reviewer-prompt.md). The inline path uses both prompts too.
 
-**Ask for clarification rather than guessing.**
+A plan that grows past three tasks or touches a trust boundary during inline execution moves to the subagent path.
 
-## When to Revisit Earlier Steps
+Track every task in the project's tracker (GitHub issues, beads, or whatever the repo uses), not in a session-only to-do list. Record on the work item, per task: tier, attempts, escalations and tokens. `ship` turns these into the run record.
 
-**Return to Review (Step 1) when:**
-- Partner updates the plan based on your feedback
-- Fundamental approach needs rethinking
+## Handling executor status
 
-**Don't force through blockers** - stop and ask.
+Executors report one of five statuses:
 
-## Remember
-- Review plan critically first
-- Follow plan steps exactly
-- Don't skip verifications
-- Reference skills when plan says to
-- Stop when blocked, don't guess
-- Never start implementation on main/master branch without explicit user consent
+**DONE:** The task is committed with its tests and its callers' tests passing. Check the commit exists, then move on (or run the checkpoint if one is due).
 
-## Integration
+**DONE_WITH_CONCERNS:** Read the concerns. Correctness or scope concerns go to the next checkpoint reviewer as an extra "looks at" item, or are resolved now if they block the next task. Observations are noted and carried on.
 
-**Required workflow skills:**
-- **resistance-engine:using-git-worktrees** - REQUIRED: Set up isolated workspace before starting
-- **resistance-engine:writing-plans** - Creates the plan this skill executes
-- **resistance-engine:survivability** - REQUIRED: run the Phase 4 gate before finishing
-- **resistance-engine:finishing-a-development-branch** - Complete development after all tasks
+**NEEDS_CONTEXT:** Provide the missing context and resume the same executor.
+
+**BLOCKED:** Assess the blocker:
+1. A context problem: provide more context and resume the same executor.
+2. Second failed attempt at the same step: escalate one tier.
+3. The task breaks the per-task rule: send it back to the plan.
+
+**PLAN_HOLE:** The plan contradicts itself, its tests, the spec or the code, or a decision is needed that the spec does not settle. Stop. A plan hole goes back to `writing-plans` (record it in the plan's change list); a missing decision goes back to the spec as an amendment. Never let an executor guess.
+
+Don't ignore an escalation or make the same tier retry without changes.
+
+## Coordinator rules
+
+- **Apply a small verified fix yourself.** When a reviewer hands you verified test code or a one-line fix, apply it, run the tests, and commit. Spawning a fix agent for a pre-verified change costs more than the change.
+- **Resume, don't restart.** When an executor or reviewer stops (rate limit, timeout, a question), its work is saved: message the same agent to continue (in Claude Code, `SendMessage` to its id). Restart only when its context is the problem.
+- **Give full text, not file paths.** Paste the task text, its callers and its "Reviewer looks at" items into the executor's prompt; never make it read the plan.
+- **One executor at a time** in a shared checkout. Parallel executors conflict.
+- **Check the commit.** After DONE, confirm the commit exists and its tests pass before dispatching the next task.
+- **Carry deviations forward.** Every executor deviation from the plan goes to the next checkpoint reviewer to judge.
+- **Reuse a check's scratch work; never ask a check to build.** Reviewers keep any scratch copy they build and report its path. When one holds applied plan work, start from it: the executor copies the task's tests in from the scratch copy, sees them fail, copies the task's code in from the scratch copy, sees them pass, and commits. When it holds a checkpoint's verified tests, copy them in, see them pass, and commit. Never brief a reviewer to delete its copy or to build the plan.
+
+## Plan end
+
+After the last task and its checkpoint:
+
+1. Run the full suites — every test command the repository has, not only the plan's focused ones. Fix failures before review.
+2. Load `resistance-engine:reviewing-code` for the whole branch diff. It sees across tasks, which checkpoint reviews don't, and finds real bugs on almost every plan.
+3. Use resistance-engine:survivability, unless triage recorded the work as Low risk. Pass it every checkpoint report: it skips mutating decision points the checkpoints already killed, mutates the rest, and always runs its chaos lane.
+4. Use resistance-engine:ship, which writes the run record and integrates the branch.

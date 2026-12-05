@@ -1,9 +1,12 @@
 ---
 name: planning-features
-description: "Use when an epic with an approved architecture needs to be split into features and ordered, when a feature has shipped or a split-out question has been answered and the remaining order must be re-checked, or when a feature design sends back an answer that changes another feature. Also use when work items are about to be grouped by the code they share, or ordered before their open questions and costs are known."
+description: Splits an approved epic into features and orders them, and re-checks the order as features ship. Loaded by the design phase.
+user-invocable: false
 ---
 
 # Planning Features
+
+**Before you start:** if the work has no triage record (the spec or epic header, the plan's **Risk** line, the work item or the PR description), load `resistance-engine:triaging-work` first. If triage says the work starts somewhere else, go there.
 
 ## Overview
 

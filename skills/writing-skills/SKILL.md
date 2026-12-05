@@ -1,12 +1,12 @@
 ---
 name: writing-skills
-description: Writes and edits agent skills (SKILL.md, its frontmatter and its reference files) test-first, from what an agent actually got wrong without the skill. Use when creating a skill, changing a skill's text or frontmatter, splitting or composing skills, or checking that a skill works before it is released.
+description: Writes and edits agent skills test-first. Use when creating or changing a skill, or checking one works before release.
 allowed-tools: Bash(python3 "${CLAUDE_SKILL_DIR}/scripts/check-skill.py" *)
 ---
 
 # Writing Skills
 
-A skill is instructions another Claude instance loads when its task calls for it. Writing one is test-driven: run the task without the skill, see what goes wrong, write the smallest text that fixes it, and run it again (the cycle in `resistance-engine:test-driven-development`).
+A skill is instructions another Claude instance loads when its task calls for it. Writing one is test-driven: run the task without the skill, see what goes wrong, write the smallest text that fixes it, and run it again (red, green, refactor, as for code).
 
 The reason for testing first: a skill written from imagination teaches what you expect to go wrong, not what does. Rules nobody needed still cost tokens on every load, and they make the rules that matter harder to find. If someone questions the baseline run, load [why/test-first.md](why/test-first.md).
 
@@ -170,13 +170,15 @@ When a skill passes either limit above, or parts of it apply only some of the ti
 
 ## Composing skills
 
-A large process is a small skill that loads others, not one large skill.
+A large process is a small skill that loads others.
 
-- **Phase skills load stage skills.** A phase skill (`build`) says which stage skill to load and under what condition: "Small tier: load `resistance-engine:writing-plans`; trivial tier: skip it." Stage skills set `user-invocable: false` and leave `disable-model-invocation` unset, so they're out of the `/` menu but the phase skill can load them.
+- **Phase skills load stage skills.** A phase (`build`) says which stage skill to load and under what condition: "Small: load `resistance-engine:writing-plans`; Trivial: skip it." Stage skills set `user-invocable: false` and leave `disable-model-invocation` unset, so they're out of the `/` menu but the phase skill can load them.
+- **A stage's description names what loads it**, in under about 200 characters ("Loaded by the build phase at its plan step").
+- **Every phase and stage checks for triage before its first step.** A stage Claude loads from its description then does no harm.
 - **Load each stage skill at the step that needs it, not all at the start.** After compaction, all invoked skills share 25,000 tokens, filled from the most recent, so a skill loaded early can be dropped entirely. A phase skill says to load a stage skill again when its step comes after a compaction.
 - **Shared parts become small model-only skills.** When two skills need the same procedure (a review log entry, a caller sweep), write it once as a `user-invocable: false` skill and have both load it. Copies drift apart, and a file reached through `../` from another skill depends on the plugin's layout and sits outside both skills' one-level rule. The shared skill's description names what uses it.
 - **Shared scripts and data belong to a skill too.** Put them in the `scripts/` of the skill that documents them, and call them as `${CLAUDE_SKILL_DIR}/scripts/<tool>` from that skill, with an `allowed-tools` grant. A shared folder outside any skill has no way to be loaded, no frontmatter to grant its scripts, and leaves each caller to work out its path.
-- **Reference a skill by its full name, and say whether it's needed:** "Load `resistance-engine:test-driven-development` before writing code" or "For background, see …". Don't @-link a file: that loads it at once, whether it's needed or not.
+- **Reference a skill by its full name, and say whether it's needed:** "Load `resistance-engine:assessing-risk` before classifying the change" or "For background, see …". Don't @-link a file: that loads it at once, whether it's needed or not.
 - **Don't restate what a loaded skill says.** Two copies disagree after the first edit.
 - **Use `context: fork` for one-shot work** that should run apart from the conversation, such as an independent audit that returns a verdict. When later rounds have to go back to the same reviewer with its context, have the skill dispatch a subagent instead, so the rounds share it.
 - **Use `paths`** for a skill that only matters for some files.

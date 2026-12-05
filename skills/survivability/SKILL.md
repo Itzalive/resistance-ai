@@ -1,9 +1,12 @@
 ---
 name: survivability
-description: Use when implementation is complete and you must prove tests resist realistic faults before finishing the branch
+description: Proves the tests resist realistic faults with mutation and chaos lanes before a branch ships. Loaded at executing-plans' plan end for Medium and High.
+user-invocable: false
 ---
 
 # Survivability
+
+**Before you start:** if the work has no triage record (the spec or epic header, the plan's **Risk** line, the work item or the PR description), load `resistance-engine:triaging-work` first. If triage says the work starts somewhere else, go there.
 
 ## Overview
 
@@ -15,7 +18,7 @@ under realistic disruption.
 
 - After implementation is complete
 - After review if your workflow includes one
-- Before `finishing-a-development-branch`
+- Before `ship`
 - When the change touched executable logic
 - Not when triage recorded the work as Low risk (`resistance-engine:triaging-work`):
   a Low change is code only, covered by its tests and undone by a revert, so code
@@ -36,7 +39,7 @@ If any item is missing, stop. No experiment runs without a measurable baseline.
 The chaos lane always runs. The mutation lane runs only where no earlier mutation has
 already proved the tests.
 
-Checkpoint reviews in `subagent-driven-development` mutate each "Reviewer looks at"
+Checkpoint reviews in `executing-plans` mutate each "Reviewer looks at"
 item on a scratch copy and log it as `CHECKPOINT_REVIEW`. Mutating the same decision
 points again is redundant; skipping the lane where no checkpoint mutated is where
 survivors were missed. So:
@@ -54,7 +57,7 @@ survivors were missed. So:
    - **`uncovered-only`** — some were covered. Run the mutation slate on the
      uncovered decision points only, with the same bounds.
    - **`full`** — run the full slate on the inline fast path, under
-     `executing-plans`, on any plan with no checkpoints, and whenever the checkpoint
+     `executing-plans`' inline path without checkpoints, on any plan with no checkpoints, and whenever the checkpoint
      reports are missing or don't show killed/survived per item.
 
 Never skip the lane on a claim that checkpoints ran. Skip it only on the reports.
@@ -148,5 +151,5 @@ A chaos probe that degrades unsafely is logged the same way: round 1 `FAIL` with
 ## Integration
 
 - called after implementation/review
-- runs before `finishing-a-development-branch`
+- runs before `ship`
 - hands the survivability score forward to retrospective work

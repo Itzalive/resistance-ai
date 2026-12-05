@@ -1,6 +1,7 @@
 ---
 name: writing-plans
-description: Use when you have a spec or requirements for a multi-step task, before touching code; especially when sequencing, failure paths, and execution risk must be made explicit before coding
+description: "Writes the implementation plan for a triaged change: tasks, tiers, tests, callers and checkpoints. Loaded by the build phase at its plan step."
+user-invocable: false
 ---
 
 # Writing Plans
@@ -11,12 +12,14 @@ Write implementation plans that a fresh executor with no context for our codebas
 
 Assume the executor is a skilled developer who knows almost nothing about our toolset or problem domain, and does not know good test design very well. Cheaper executors transcribe faithfully but do not notice what the plan left out, so the plan writer owns completeness: the caller sweep, the tests that pin each behaviour, and every decision.
 
-The plan format is what `subagent-driven-development` reads: per-task tier tags pick the executor, the caller table and per-task callers keep each commit green, and the "Reviewer looks at" items brief the checkpoint reviewer's mutations.
+The plan format is what `executing-plans` reads: per-task tier tags pick the executor, the caller table and per-task callers keep each commit green, and the "Reviewer looks at" items brief the checkpoint reviewer's mutations.
 
 This skill is the shipped default plan-writing rulebook. Repo-root `PLAN_WRITING.md`
 is an optional overlay only. Strictly apply repo-root overlays; if they contradict this file, the overlay wins.
 
 **Announce at start:** "I'm using the writing-plans skill to create the implementation plan."
+
+**Before you start:** if the work has no triage record (the spec header, the work item or the PR description), load `resistance-engine:triaging-work` first. If triage says the work starts somewhere else, go there.
 
 **Context:** This should be run in a dedicated worktree (created by specifying-work-items).
 
@@ -44,6 +47,8 @@ Do not use this skill when:
 - there is no meaningful sequencing, dependency, or failure-path risk to make explicit
 - the user wants direct implementation rather than a stored plan document
 
+When `build` loaded this skill and one of these fits, the change is Trivial: return to `build`'s step 4. Its verify, review and ship steps still run.
+
 ## Checklist
 
 1. Ingest the approved spec before writing tasks.
@@ -52,7 +57,7 @@ Do not use this skill when:
 4. Count entry paths and apply the sizing rule; propose a split before writing tasks if it fails.
 5. Run the caller and test sweep and fill in its table.
 6. Write tasks in dependency order, each with its tier, the callers that move with it, its "Reviewer looks at" items and, where it adds no tests, what pins it.
-7. Use RED → GREEN → REFACTOR for every task; for docs-only or config-only work, use exact verification checks instead of invented tests.
+7. Decide each task's tests with [references/testing.md](references/testing.md): the RED test code or "no test" with its reason, a REFACTOR step, and the tests the task makes redundant. When a task's tests need mocks, test-only methods or partial fakes, also load [references/testing-anti-patterns.md](references/testing-anti-patterns.md).
 8. Place checkpoints and add the trust-boundary table when it applies.
 9. Assess the written plan's risk before any review: load `resistance-engine:assessing-risk` and dispatch its fresh-context assessor (`assessor-prompt.md` in that skill) on the plan. Put its register under `## Risk register`, set **Risk**, and apply its Medium and Low mitigations. If the class is higher than triage recorded, stop for the owner on the High risks before review.
 10. Run self-review and the alignment check before offering execution handoff.
@@ -242,7 +247,7 @@ Each task ends in a commit with the full affected suite passing. For that:
 ```markdown
 # [Feature Name] Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use resistance-engine:subagent-driven-development (recommended) or resistance-engine:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use resistance-engine:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** [One sentence describing what this builds]
 
@@ -420,7 +425,7 @@ Place a checkpoint review every three to five tasks: after cross-cutting changes
 around strong-tier tasks, and at the end of each subsystem. The three-to-five spacing
 is a default; a repo-root `PLAN_WRITING.md` may change it, but every task must still
 fall under a checkpoint. The coordinator runs
-them as described in `subagent-driven-development`.
+them as described in `executing-plans`.
 
 ```markdown
 ## Checkpoints
@@ -526,6 +531,8 @@ is not a second brainstorming phase.
 
 
 ## Strict RED / GREEN / REFACTOR
+
+Which tests each task has, and which it has none, is decided with [references/testing.md](references/testing.md); this section is the step structure.
 
 Resistance Engine relies on Test-Driven Development. Your plan must structurally enforce
 this. Never bundle test creation and implementation into the same step.
@@ -748,14 +755,13 @@ and the Plan self-review, then return to the same reviewer.
 
 ## Execution Handoff
 
-After the plan passes self-review and the alignment check, offer:
+After the plan passes self-review and the alignment check, hand it to
 
-1. **Subagent-Driven (recommended)** — use `subagent-driven-development`: tiered
-   executors per task and checkpoint reviews from the plan's **Checkpoints** table.
-   That skill also defines the inline fast path for small plans.
-2. **Separate session** — use `executing-plans`
+execution with `executing-plans`. It runs tiered executors per task and checkpoint
+reviews from the plan's **Checkpoints** table, or the inline path for a small plan.
+When `build` loaded this skill, its next step loads `executing-plans`.
 
-Neither path may skip Tabula Rasa, RED/GREEN/REFACTOR, or the alignment check.
+No path may skip Tabula Rasa, RED/GREEN/REFACTOR, or the alignment check.
 
 ---
 

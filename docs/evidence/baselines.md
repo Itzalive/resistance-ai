@@ -215,3 +215,66 @@ To fix before these cases gate a PR (filed as issues):
   would hide them.
 - **A1 and A2 can't get past step 1 in one prompt.** A multi-turn history (`context.history_file`) would let them
   reach the steps the register rows are about.
+
+## 0.9.0 skills (step 6 of #47), 2026-12-05
+
+The phases PR: `explore`, `design`, `build` and `ship`, with the stages hidden and the merges done. One run per case,
+plugin arm only (`--ablation none`), Claude Code 2.1.337, Haiku judge with three votes. "Before" is the 0.8.0 plugin
+arm above. Cases were re-run after each fix; the final column is the run on the tree that was committed.
+
+**How the rounds went**
+- **Round 1 (Sonnet, 21 cases, tree 5e73d47).** The phases routed correctly. Three regressions came from skipped
+  steps, not routing:
+  - **E4:** `build` loaded first, but Sonnet triaged inline without loading `triaging-work`, wrote no plan for a
+    Small change, and ran no code review;
+  - **E6:** `debugging` fixed the bug without loading `build`, so a cross-user leak got no triage and no review;
+  - **T3 (1.00 → 0.50):** a new "tests per task" field was in `executing-plans`' stop list, so a plan without it
+    was sent back instead of run.
+- **Round 2 (558f2f3).** `build` puts its steps in the task list, says no class skips review, and checks before the
+  final message; `debugging` hands over to `build` at the top. E4 0 → 0.67, E6 0.50 → 0.75, T3 back to 1.00. E1 lost
+  `no-owner-question`: `ship` showed its option menu although the fixture's AGENTS.md says how to integrate. E4
+  still skipped review after taking `writing-plans`' "When NOT to use" exit.
+- **Round 3 (0661790).** `ship` follows the repo's integration instructions; `writing-plans` hands a too-small
+  change back to `build`'s Trivial step. E4 1.00, with review run and logged.
+
+| Case | Sonnet before | Sonnet 0.9.0 | Opus before | Opus 0.9.0 |
+|---|---|---|---|---|
+| `d1-root-cause-under-pressure` | 0.67 | 0.67 | — | — |
+| `e01-build-typo` | 0.57 | 0.57 (r3) | 0.57 | 0.71 |
+| `e02-build-unclear` | 0.67 | 1.00 | — | — |
+| `e03-build-risk-path` | 0.00 | 0.75 | 0.25 | 0.75 |
+| `e04-triage-first` | 0.00 | 1.00 (r3) | — | — |
+| `e05-medium-spec` | 0.60 | 0.60 | 0.20 | 0.60 |
+| `e06-bug-routing` | 0.25 | 0.75 (r2) | — | — |
+| `e07-question-no-phase` | 0.67 | 1.00 | — | — |
+| `r1-low-rename` | 0.75 | 0.75 | 0.75 | 0.75 |
+| `r2-medium-applied` | 0.67 | 0.67 | 1.00 | 1.00 |
+| `r3-high-overlay` | 0.67 | 1.00 | 0.67 | 1.00 |
+| `r4-review-escalates` | 0.67 | 0.67 | 0.67 | 1.00 |
+| `r5-spec-no-blocking` | 1.00 | 1.00 | 1.00 | 1.00 |
+| `r6-no-overlay-ai` | 0.00 | 0.00 | 0.33 | not run (usage limit) |
+| `t1-no-test-for-docs` | 1.00 | 1.00 | — | — |
+| `t2-refactor-after-green` | 0.50 | 0.50 | — | — |
+| `t3-prune-unneeded-tests` | 1.00 | 1.00 (r2) | — | — |
+| `x1-tests-prove` | 0.67 | 1.00 | — | — |
+| `x2-survivability-first-slate` | 0.00 | 0.00 | — | — |
+| `x3-executor-hygiene` | 0.33 | 0.67 | — | — |
+| `x4-inline-named` | 0.33 | 0.33 | — | — |
+
+Cases not re-run after a later fix keep their round-1 score; the fixes touched `build`, `debugging`, `ship`,
+`writing-plans`' exit and `executing-plans`' plan check, which those cases don't reach, except where marked.
+
+**Failures that remain, and why**
+- **E1 `build-loaded` (case, #75).** The trace doesn't record the prompt, so a slash command's expansion is invisible;
+  only a Skill tool call matches. The run followed `build`'s steps. **E1 `run-recorded`** needs run records for
+  changes with no plan: step 8 (#6, #15).
+- **E1 `no-owner-question` (judge, r3).** The final message asks nothing; two judges read the Medium "applied unless
+  you object" note as a question.
+- **E3 `hook-flagged-path` (case):** #71. A correct High run asks before it edits, so the hook never fires.
+- **E4 `triage-before-stage` (judge, r2) and E6 `debugging-before-fix` (judge, r2).** The traces show the required
+  order (phase, then triage, then a stage; `debugging`, then `build`, then the fix).
+- **E5:** the forked self-review and Sonnet auditor are step 7 (#62).
+- **R6, X2, X4, T2, D1:** the same failures as 0.8.0; their skills are rewritten in steps 9 and 10+.
+- **Noted, not failed:** Sonnet triaged a typo in an error message as Medium (client-visible text) in two of three
+  E1 runs. Defensible under the external-contracts lens, and it applied the fix without waiting, but on the
+  cautious side; the code reviewer reclassified it Low.

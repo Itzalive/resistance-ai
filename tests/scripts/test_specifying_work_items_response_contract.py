@@ -120,16 +120,14 @@ def test_specifying_work_items_overview_does_not_keep_broad_standards_loader() -
     )
 
 
-def test_specifying_work_items_description_uses_vendor_pre_implementation_wording() -> None:
+def test_specifying_work_items_is_a_stage_the_design_phase_loads() -> None:
     skill_text = Path("skills/specifying-work-items/SKILL.md").read_text(encoding="utf-8")
+    front = skill_text.split("---", 2)[1]
 
-    assert (
-        "name: specifying-work-items" in skill_text
-    )
-    assert (
-        'description: "You MUST use this before any creative work - creating features, building components, adding functionality, or modifying behavior. Explores user intent, requirements and design before implementation."'
-        in skill_text
-    )
+    assert "name: specifying-work-items" in front
+    assert "Loaded by the design phase" in front
+    assert "user-invocable: false" in front
+    assert "You MUST use this before any creative work" not in front
 
 
 def test_specifying_work_items_quick_reference_forbids_retrofitting_spec_around_existing_code() -> None:

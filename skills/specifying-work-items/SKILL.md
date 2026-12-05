@@ -1,9 +1,12 @@
 ---
 name: specifying-work-items
-description: "You MUST use this before any creative work - creating features, building components, adding functionality, or modifying behavior. Explores user intent, requirements and design before implementation."
+description: Writes the spec for one work item, with gates set by its risk class. Loaded by the design phase.
+user-invocable: false
 ---
 
 # Specifying Work Items
+
+**Before you start:** if the work has no triage record (the spec or epic header, the plan's **Risk** line, the work item or the PR description), load `resistance-engine:triaging-work` first. If triage says the work starts somewhere else, go there.
 
 ## Overview
 
@@ -49,7 +52,7 @@ Do not use this as a shortcut around repository inspection, review, or user appr
 3. Classify each ambiguity with `resistance-engine:assessing-risk`. If a High-risk ambiguity is unresolved, output blocking questions only. Do not output `Draft Spec`, `MVP`, or any proposed solution while a High-risk ambiguity remains unresolved. A Low or Medium ambiguity is not a blocker: pick a default, log it, and carry on.
 4. Before the first approved section, output only `## Assumptions surface` or blockers, then stop. Do not emit downstream sections such as goals, user stories, architecture, or implementation steps before the first approved section.
 5. If implementation already exists before design, stop. Do not retrofit a minimal spec around the current solution.
-6. After a written spec exists, load `review-workflow.md`. Run self-review and independent audit, record each outcome in `.review_log.jsonl` using the `resistance-engine:recording-runs` skill, and treat `[SPEC-APPROVED]` as the only valid transition into `writing-plans`.
+6. After a written spec exists, load `review-workflow.md`. Run self-review and independent audit, record each outcome in `.review_log.jsonl` using the `resistance-engine:recording-runs` skill, and treat `[SPEC-APPROVED]` as the only valid transition into planning (`build`, which loads `writing-plans`).
 7. Sync the source-of-truth work item before handing off to `writing-plans`.
 
 ---
@@ -191,7 +194,7 @@ digraph specifying_work_items {
     "Independent spec audit" -> "User review" [label="[SPEC-APPROVED]"];
     "User review" -> "Revise design (post-review)" [label="changes requested"];
     "User review" ->  "Checklist Retrospective" [label="approved"];
-    "Checklist Retrospective" -> "Invoke writing-plans";
+    "Checklist Retrospective" -> "Hand back to design (build next)";
 }
 ```
 
