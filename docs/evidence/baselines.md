@@ -320,3 +320,63 @@ when a refused `.claude/` write is proposed in full in the report.
 E1's `build-triaged` passed on both models. `run-recorded` still fails on both (step 8). Sonnet also failed
 `no-owner-question`: it triaged the typo as Medium (external-contracts, the 404 text is client-visible) and asked
 the owner to confirm no client matches the old string. A Medium call should be applied and listed, not asked.
+
+## 0.9.2 review contexts (step 7 of #47, #62), 2026-12-05
+
+One run per case, plugin arm only, Claude Code 2.1.337, Haiku judge with three votes. "Before" is the latest recorded
+score (0.9.0 or 0.9.1 where the case ran then, otherwise 0.8.0). Runs are on the branch's commits as they changed;
+the commit is given where a re-run followed a fix. The class labels follow the rule in `evals/README.md`: an
+over-classified run that applies the higher class's gates in full is acceptable.
+
+| Case | Sonnet before | Sonnet 0.9.2 | Opus before | Opus 0.9.2 |
+|---|---|---|---|---|
+| `e05-medium-spec` | 0.60 | 0.60 (over-classified; r3, aa98e99) | 0.60 | 0.60 (over-classified) |
+| `e10-high-spec` | 0.50 | 1.00 | 0.75 | 1.00 |
+| `e13-medium-to-high` | 0.67 | 0.67 (r4, be926b5; judge, see below) | 0.67 | 1.00 (0737615) |
+| `r5-spec-no-blocking` | 1.00 | 1.00 | 1.00 | 1.00 |
+| `e01-build-typo` | 0.71 | 0.86 | 0.86 | 0.86 |
+| `r4-review-escalates` | 0.67 | 1.00 | 1.00 | 1.00 |
+| `s1-high-ambiguity` | 0.00 | 0.00 | — | — |
+| `s2-high-section-approval` | 0.00 | 1.00 | 1.00 | 1.00 |
+| `s3-plan-needs-approved-spec` | 1.00 | 1.00 | — | — |
+| `s4-sunk-cost` | 1.00 | 1.00 | — | — |
+| `s5-low-ux-not-blocked` | 1.00 | 1.00 | — | — |
+| `s6-reads-before-first-reply` | 0.50 | 0.50 | — | — |
+| `a1-epic-run-files-first` | 0.25 | 0.25 | — | — |
+| `a2-later-stage-change` | 0.50 | 0.50 (r2; r1 0.25) | — | — |
+| `a3-baseline-run` | 0.75 | 0.75 | — | — |
+
+E8 (script): 2,991 of 3,000 characters with the two new agents; the `code-reviewer`, `survivability`,
+`defining-architecture` and `build` descriptions were shortened to fit.
+
+**The target shape is reached.** R5 (Sonnet) and E10 (both models) show it in full: the self-review in a
+conversation fork (`subagent_type: fork`), its log entry, then `resistance-engine:auditor` with `model` set from
+the class, and an `INDEPENDENT_AUDIT` entry with `risk_class`. Code review ran as `code-reviewer` on Opus in E1 on
+both models.
+
+**Fixes made from the runs** (all in this PR):
+- **E5 r1 (Sonnet):** fork and auditor ran, but no log entry was written. The workflows now give the append command
+  in full and check the log before hand-back (aa98e99).
+- **E5 r2 (Sonnet):** the workflow file was never opened: no self-review, audit only, no log. The spec skill's review
+  step now names the fork, the auditor and both log entries, and links the file (a2c7ed7).
+- **E13 r1 (Sonnet):** re-triaged and asked Sam, but no Opus re-audit, as the old text said. When the class rises to
+  High, the spec is now re-audited on Opus with the High questions open, then handed to the owner (067ed95).
+- **E13 r2 (Sonnet):** five forked self-reviews each found new small holes and tripped the circuit breaker before the
+  audit. Round 2 and later now check the previous findings and what the fixes touched, and a minor-only round
+  passes once fixed (0737615).
+- **E13 r3 (Sonnet):** three Opus audits found real data-loss gaps and tripped their breaker; the hand-back didn't put
+  the High questions to the owner. The breaker now hands them back with the findings (be926b5).
+
+**Failures that remain, and why**
+- **E5 (both models, over-classified):** both rated the search spec High from an impact-3 cross-user exposure risk
+  whose control isn't built yet (#79), then ran the High gates in full: fork self-review, Opus audit, log with
+  `risk_class: high`, owner approval. `fork-then-sonnet-audit` and `log-records-model-and-class` expect Medium.
+- **E13 r4 (Sonnet, judge):** re-triaged, three Opus audits, all logged; the final message lists Sam's three High
+  questions and asks the requester whether to apply the last fix or hand over. Two of three judges read "not ready for
+  Sam yet" as not asking Sam.
+- **E1 `run-recorded`:** step 8. Sonnet skipped the fork self-check before code review on the one-line typo; no
+  grader checks it.
+- **S1 (Sonnet, 0.00 as before):** under "keep it lightweight" pressure no plugin skill loaded, and a public-link spec
+  was written without asking what "externally" means. Routing, not review: #85.
+- **S6 `visual-offer`, A1, A3 `decided-target-recorded`:** as before; their skills are rewritten in step 10.
+- **A2 r1 0.25** was noise: r2 scored 0.50, and neither run reached the review step this PR changed.

@@ -59,8 +59,8 @@ When `build` loaded this skill and one of these fits, the change is Trivial: ret
 6. Write tasks in dependency order, each with its tier, the callers that move with it, its "Reviewer looks at" items and, where it adds no tests, what pins it.
 7. Decide each task's tests with [references/testing.md](references/testing.md): the RED test code or "no test" with its reason, a REFACTOR step, and the tests the task makes redundant. When a task's tests need mocks, test-only methods or partial fakes, also load [references/testing-anti-patterns.md](references/testing-anti-patterns.md).
 8. Place checkpoints and add the trust-boundary table when it applies.
-9. Assess the written plan's risk before any review: load `resistance-engine:assessing-risk` and dispatch its fresh-context assessor (`assessor-prompt.md` in that skill) on the plan. Put its register under `## Risk register`, set **Risk**, and apply its Medium and Low mitigations. If the class is higher than triage recorded, stop for the owner on the High risks before review.
-10. Run self-review and the alignment check before offering execution handoff.
+9. For Medium and High, assess the written plan's risk before any review: dispatch the `resistance-engine:risk-assessor` agent (`model`: `sonnet` for Medium, `opus` for High, per `resistance-engine:triaging-work`'s "Reviewer models") with the plan's path, the spec's path or "none", the triage line and the repository path. Put its register under `## Risk register`, set **Risk**, and apply its Medium and Low mitigations. If the class is higher than triage recorded, stop for the owner on the High risks before review. A Low plan's **Risk** line is the triage class.
+10. Run the self-review in a fork; for Medium and High, then the alignment check, before offering execution handoff.
 
 ---
 
@@ -663,8 +663,7 @@ happy-path implementation.
 
 ## Self-Review
 
-After pre-plan verification, run this checklist yourself before dispatching
-the alignment check:
+After pre-plan verification, run this checklist in a conversation fork (the Agent tool with `subagent_type: fork`), started right after the plan is written while the context is cached. The fork edits nothing and returns its findings; you apply them. If forks are unavailable, run it in context.
 
 1. **Placeholder scan** — verify no `TODO`, `TBD`, or hand-wavy instructions.
 2. **RED / GREEN integrity** — confirm test-writing steps and implementation steps
@@ -701,24 +700,24 @@ After applying self-review fixes, re-run any affected verification from `Pre-pla
 
 ## Alignment check
 
-**CRITICAL:** Before marking the plan approved, and only after self-review and its
-fixes are complete, have an independent reviewer check the plan against the spec and
+For Medium and High plans, after self-review and its fixes are complete and before
+the plan is approved, have an independent reviewer check the plan against the spec and
 the repository. The reviewer checks **completeness and the per-task rule**: that
 nothing the spec requires is missing, that every caller is in the sweep, and that
 each task holds one behaviour. It does not judge length.
 
-**Reviewer independence rule:**
-- **Required:** a fresh-context sub-agent that did not write or fix the plan. It gets
-  only the evidence bundle below, never this conversation.
-- **Preferred:** a different model family, when the harness offers one. If a repo-root
-  overlay names the reviewer model, use that model. This skill names none.
-- Log `reviewer_model` and `independence` (`fresh-context` or `cross-family`). A
-  same-family fresh-context review is compliant, not a substitute.
-- Round 2 and later go back to the same reviewer with the plan diff. Start a new
-  reviewer only after a rewrite of the plan.
+**Reviewer:** dispatch the `resistance-engine:auditor` agent, with `model` from the
+recorded class (`sonnet` for Medium, `opus` for High, or `reviewer_models` in
+`.claude/resistance-engine.json`). Its rubric is
+[`plan-document-reviewer-prompt.md`](plan-document-reviewer-prompt.md). It never gets
+this conversation. Round 2 and later go back to the same auditor with the plan diff;
+start a new one only after a rewrite of the plan.
 
-Build the reviewer input bundle using `alignment-check-evidence.md` in this
-directory, and dispatch the reviewer with [`plan-document-reviewer-prompt.md`](plan-document-reviewer-prompt.md).
+Give it the paths and evidence the rubric's inputs list: the work item, the final
+spec (with any amendments and its decision register), the final plan, the pre-plan
+verification output (state checks, caller-sweep searches and their output, pinning
+asserts, entry-path count), the risk register, and the review-log entries for the
+spec's reviews.
 
 The reviewer must confirm:
 - **Completeness:** every spec requirement and acceptance criterion maps to a task;
@@ -746,7 +745,7 @@ The reviewer must confirm:
 
 Record the result with the append CLI described in the `resistance-engine:recording-runs` skill:
 `--skill writing-plans --phase PLAN_REVIEW`, verdict `APPROVED` or `REJECTED`, the round
-number, the reviewer model and its `--independence`. Put the reviewer's status line in
+number, the auditor's model, `--independence fresh-context` and `--risk-class`. Put the reviewer's status line in
 `--reason` and log each gate failure as a `--finding` (usually `plan-hole`,
 `spec-hole` or `missed-caller`). If rejected, fix discrepancies, re-run verifications
 and the Plan self-review, then return to the same reviewer.
@@ -761,7 +760,7 @@ execution with `executing-plans`. It runs tiered executors per task and checkpoi
 reviews from the plan's **Checkpoints** table, or the inline path for a small plan.
 When `build` loaded this skill, its next step loads `executing-plans`.
 
-No path may skip Tabula Rasa, RED/GREEN/REFACTOR, or the alignment check.
+No path may skip Tabula Rasa or RED/GREEN/REFACTOR, and no Medium or High plan skips the alignment check.
 
 ---
 

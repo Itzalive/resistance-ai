@@ -92,10 +92,12 @@ def test_wording_changes_are_not_contract_breaks() -> None:
 
 
 def test_plan_stage_assessment_is_wired() -> None:
-    assert (SKILL_DIR / "assessor-prompt.md").exists()
-    assert "(assessor-prompt.md)" in _text(SKILL)
+    assert not (SKILL_DIR / "assessor-prompt.md").exists()
+    assert "resistance-engine:risk-assessor" in _text(SKILL)
+    assert Path("agents/risk-assessor.md").exists()
     plans = _text("skills/writing-plans/SKILL.md")
-    assert "Assess the written plan's risk before any review" in plans
+    assert "assess the written plan's risk before any review" in plans
+    assert "resistance-engine:risk-assessor" in plans
     assert "## Risk register" in _text("skills/writing-plans/plan-document-reviewer-prompt.md")
     assert "This runs on every change, with or without a plan." in _text("skills/reviewing-code/code-reviewer.md")
 
@@ -150,7 +152,7 @@ def test_triage_loads_assessing_risk_and_records_the_tier() -> None:
 
 def test_gates_table_rows() -> None:
     text = _text(TRIAGE)
-    for row in ("| Spec |", "| Owner |", "| Spec review |", "| Plan |", "| Tests |", "| Code review |", "| Survivability |"):
+    for row in ("| Spec |", "| Owner |", "| Spec review |", "| Plan |", "| Plan review |", "| Tests |", "| Code review |", "| Survivability |"):
         assert row in text, row
     assert "Code review runs on every change, whatever its tier" in text
 
@@ -158,7 +160,9 @@ def test_gates_table_rows() -> None:
 def test_stages_honour_the_recorded_class() -> None:
     spec = _text("skills/specifying-work-items/SKILL.md")
     assert "by the risk class recorded at triage" in spec
-    assert "A Medium spec skips this section." in _text("skills/specifying-work-items/review-workflow.md")
+    workflow = _text("skills/specifying-work-items/review-workflow.md")
+    assert "`sonnet` for Medium, `opus` for High" in workflow
+    assert "When the class rises to High" in workflow
     assert "Not when triage recorded the work as Low risk" in _text("skills/survivability/SKILL.md")
     for f in ("skills/executing-plans/SKILL.md",):
         assert "unless triage recorded the work as Low risk" in _text(f), f

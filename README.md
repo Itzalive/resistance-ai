@@ -7,7 +7,11 @@ independently.
 ## Layout
 
 - `skills/` - skill directories with their support files
-- `agents/` - top-level agent markdown files
+- `agents/` - the plugin's read-only reviewer agents: `auditor` (independent audit of a
+  spec, epic, architecture run, feature map, feature or plan), `risk-assessor` (the risk
+  register after a plan) and `code-reviewer` (final code review, on Opus). The calling skill
+  sets the audit model from the triaged class: Sonnet for Medium, Opus for High
+  (`skills/triaging-work/SKILL.md`, "Reviewer models").
 - `hooks/` - Claude Code hooks. `session-start` prints the router
   (`skills/using-resistance-engine/SKILL.md`, without its frontmatter) at every session
   start and after compaction. Other harnesses don't run it; there the router is an
@@ -147,7 +151,8 @@ The defaults file's keys, their defaults and the skills that read them are in
 | `specs_dir`, `plans_dir` | `docs/specs`, `docs/plans` |
 | `inline_max_tasks` | 3 |
 | `overlays.risk`, `overlays.spec_design`, `overlays.plan_writing`, `overlays.architecture_design` | `RISK.md`, `SPEC_DESIGN.md`, `PLAN_WRITING.md`, `ARCHITECTURE_DESIGN.md` at the root |
-| `reviewer_models` (`low`, `medium`, `high`), `friction_threshold` | none; no skill reads them yet |
+| `reviewer_models` (`low`, `medium`, `high`) | `sonnet` for Low and Medium audits, `opus` for High; code review is always Opus |
+| `friction_threshold` | none; no skill reads it yet |
 
 An edit to `.claude/resistance-engine.json` is flagged High by the `RISK.md` hook, like an
 edit to `RISK.md`: moving the risk overlay changes which work is High.

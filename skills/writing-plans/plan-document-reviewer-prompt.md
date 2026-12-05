@@ -1,25 +1,19 @@
-# Plan Document Reviewer Prompt Template
+# Plan alignment rubric
 
-Use this template when dispatching the alignment check reviewer sub-agent.
+The rubric the `resistance-engine:auditor` agent applies in the alignment check.
 
 **Purpose:** Verify the plan is complete, meets the per-task rule, and is ready for execution — not merely tidy.
 
 **Dispatch after:** The Plan self-review is finished and any inline fixes are applied.
 
-**Reviewer independence rule (hard gate):**
-- The reviewer must be a fresh-context sub-agent that did not write or fix the plan. It
-  gets only the inputs in the prompt below.
-- Prefer a different model family when the harness offers one. If a repo-root overlay
-  names the reviewer model, use that model. Otherwise omit `model` and use the default.
-- Round 2 and later go back to the same reviewer with the plan diff. Start a new
-  reviewer only after a rewrite of the plan.
+**Dispatch:** the `auditor` agent, with `model` set from the recorded class (`sonnet` for
+Medium, `opus` for High). Fill the inputs below and pass this file as its rubric. Round 2
+and later go back to the same auditor with the plan diff.
 
 ```
-Task tool (general-purpose):
+Agent tool (resistance-engine:auditor):
   description: "Alignment check: review plan document"
-  agent_type: "general-purpose"
-  name: "plan-document-reviewer"
-  model: [REVIEWER_MODEL_IF_OVERLAY_NAMES_ONE]
+  model: [sonnet | opus, by class]
   prompt: |
     You are a paranoid plan reviewer. Your job is NOT to approve quickly — it is to
     find everything the plan misses that would break execution or let a weak test

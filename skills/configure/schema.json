@@ -27,11 +27,11 @@
       "type": "object",
       "default": {},
       "properties": {
-        "low": {"type": "string", "default": null, "description": "Model for reviewers of Low work."},
+        "low": {"type": "string", "default": null, "description": "Model for audits of Low work (epics, architecture, features)."},
         "medium": {"type": "string", "default": null, "description": "Model for reviewers of Medium work."},
         "high": {"type": "string", "default": null, "description": "Model for reviewers of High work."}
       },
-      "description": "Reviewer model by risk class, such as `opus` or a full model id. No skill reads this yet: agent-level model routing arrives in #47 step 7. configure may raise a model; lowering one is the owner's own edit."
+      "description": "Reviewer model by risk class, such as `opus`. Replaces the model triaging-work names for that class's audits, plan risk-assessor and alignment check (the review workflows and writing-plans read it); code review stays on Opus. Prefer aliases to model ids. configure may raise a model; lowering one is the owner's own edit."
     },
     "inline_max_tasks": {
       "type": "integer",

@@ -46,7 +46,8 @@ Put the steps in your task list and tick each off.
    | `specs_dir`, `plans_dir` | `docs/specs`, `docs/plans` | specs or plans already live elsewhere |
    | `inline_max_tasks` | 3 | the owner wants a different inline cut-off |
    | `overlays.risk`, `.spec_design`, `.plan_writing`, `.architecture_design` | `RISK.md`, `SPEC_DESIGN.md`, `PLAN_WRITING.md`, `ARCHITECTURE_DESIGN.md` at the root | an overlay lives at another path |
-   | `reviewer_models`, `friction_threshold` | none | the owner asks; no skill reads them yet |
+   | `reviewer_models` | `sonnet` for Low and Medium audits, `opus` for High (`triaging-work`) | the owner asks for a stronger reviewer, or a `RISK.md` area that isn't High should get Opus |
+   | `friction_threshold` | none | the owner asks; no skill reads it yet |
 
    Don't write a key to restate its default, and don't guess: a value the repo doesn't show is left out. If no value differs, don't create the file. Then check it:
 

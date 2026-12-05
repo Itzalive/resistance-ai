@@ -54,9 +54,14 @@ def test_defaults_match_what_the_skills_say_today() -> None:
     assert keys["inline_max_tasks"]["default"] == 3
 
 
-@pytest.mark.parametrize("name", ["reviewer_models", "friction_threshold"])
+@pytest.mark.parametrize("name", ["friction_threshold"])
 def test_keys_with_no_reader_yet_say_so(name: str) -> None:
     assert "no skill reads" in schema()["keys"][name]["description"].lower()
+
+
+def test_reviewer_models_is_read_by_triage() -> None:
+    assert "no skill reads" not in schema()["keys"]["reviewer_models"]["description"].lower()
+    assert "reviewer_models" in (Path(__file__).resolve().parents[1] / "skills" / "triaging-work" / "SKILL.md").read_text(encoding="utf-8")
 
 
 # --- checker --------------------------------------------------------------------------------
