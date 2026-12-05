@@ -54,6 +54,11 @@ Task tool (general-purpose):
       Use the edit and write tools.
     - **RED before GREEN.** Write the failing tests and run them before writing any
       implementation. Never write both together.
+    - **Do the task's refactor step**, even when the tests already pass: that is when
+      duplication and naming are cheapest to fix.
+    - **Remove tests the refactor shows are unneeded**, including ones you just wrote
+      (a test that only mirrors the implementation, or one another test already covers).
+      Keep any test that guards a security, privacy or data rule; report it instead.
     - **Insert new tests between existing test functions**, never inside one. Check
       the surrounding lines before inserting.
     - **Run repository-state tests only after committing.** Tests that check the

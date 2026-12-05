@@ -1,19 +1,21 @@
 ---
-name: finishing-a-development-branch
-description: Use when implementation is complete, all tests pass, and you need to decide how to integrate the work - guides completion of development work by presenting structured options for merge, PR, or cleanup
+name: ship
+description: Ship phase. Use when work on a branch is finished: checks tests, records the run and the architecture check, then merges, opens a PR, keeps or discards the branch.
 ---
 
-# Finishing a Development Branch
+# Ship
 
-## Overview
+The last phase: integrate a finished branch. `build` hands over here after code review and, where the class needs it, survivability. The person can also run `/ship` on a branch they finished themselves.
 
-Guide completion of development work by presenting clear options and handling chosen workflow.
+**Core principle:** Verify tests → Record the run → Present options → Execute choice → Clean up.
 
-**Core principle:** Verify tests → Present options → Execute choice → Clean up.
-
-**Announce at start:** "I'm using the finishing-a-development-branch skill to complete this work."
+**Announce at start:** "I'm using the ship skill to complete this work."
 
 ## The Process
+
+### Step 0: Check the Triage and the Review
+
+If the work has no triage record (the issue, the spec header, the plan's **Risk** line or the PR description), load `resistance-engine:triaging-work` first: the class decides whether survivability should have run. If no code review was logged for the branch head, run `resistance-engine:reviewing-code` before Step 1. Code review runs on every change, whatever its class.
 
 ### Step 1: Verify Tests
 
@@ -246,8 +248,8 @@ git worktree remove <worktree-path>
 ## Integration
 
 **Called by:**
-- **subagent-driven-development** (Plan end) - After full suites, code review and survivability
-- **executing-plans** (Step 5) - After all batches complete
+- **build** - after code review and survivability
+- **executing-plans** (plan end) - through `build`
+- The person, with `/ship`
 
-**Pairs with:**
-- **using-git-worktrees** - Cleans up worktree created by that skill
+**Worktrees:** Step 5 removes a worktree that Claude Code or the person created for the branch.

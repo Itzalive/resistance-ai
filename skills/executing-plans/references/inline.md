@@ -1,17 +1,10 @@
----
-name: executing-plans
-description: Use when you have a written implementation plan to execute in a separate session with review checkpoints
----
-
-# Executing Plans
+# Executing a plan without subagents
 
 ## Overview
 
 Load plan, review critically, execute all tasks, report when complete.
 
-**Announce at start:** "I'm using the executing-plans skill to implement this plan."
-
-**Note:** Tell your human partner that Resistance Engine works much better with access to subagents. The quality of its work will be significantly higher if run on a platform with subagent support (such as Claude Code or Codex). If subagents are available, use resistance-engine:subagent-driven-development instead of this skill.
+**Note:** Tell your human partner that Resistance Engine works much better with access to subagents. The quality of its work will be significantly higher if run on a platform with subagent support (such as Claude Code or Codex). If subagents are available, use the process in `executing-plans`' SKILL.md instead of this file.
 
 ## The Process
 
@@ -31,13 +24,11 @@ For each task:
 
 ### Step 3: Complete Development
 
-After all tasks complete and verified:
-- Announce: "I'm using the survivability skill to run the Phase 4 gate."
-- **REQUIRED SUB-SKILL:** Use resistance-engine:survivability, unless triage recorded the work as Low risk
-- Follow that skill to run the steady-state, mutation, chaos, and review-log checks
-- Announce: "I'm using the finishing-a-development-branch skill to complete this work."
-- **REQUIRED SUB-SKILL:** Use resistance-engine:finishing-a-development-branch
-- Follow that skill to verify tests, present options, execute choice
+After all tasks complete and verified, run plan end as `executing-plans`' SKILL.md describes it:
+- Run the full suites
+- Use resistance-engine:reviewing-code for the whole branch diff
+- Use resistance-engine:survivability, unless triage recorded the work as Low risk
+- Return to the build phase, which hands the branch to `resistance-engine:ship`
 
 ## When to Stop and Ask for Help
 
@@ -67,8 +58,6 @@ After all tasks complete and verified:
 
 ## Integration
 
-**Required workflow skills:**
-- **resistance-engine:using-git-worktrees** - REQUIRED: Set up isolated workspace before starting
-- **resistance-engine:writing-plans** - Creates the plan this skill executes
-- **resistance-engine:survivability** - REQUIRED: run the Phase 4 gate before finishing
-- **resistance-engine:finishing-a-development-branch** - Complete development after all tasks
+- **resistance-engine:writing-plans** - Creates the plan this file executes
+- **resistance-engine:survivability** - Run before finishing, unless triage recorded the work as Low risk
+- **resistance-engine:ship** - Complete development after all tasks

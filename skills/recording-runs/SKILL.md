@@ -1,6 +1,6 @@
 ---
 name: recording-runs
-description: Appends review entries and run records through a validating CLI, and holds their schemas. Loaded at any step of another skill that records a review or a run.
+description: Appends review entries and run records through a validating CLI. Loaded by any step that records a review or a run.
 user-invocable: false
 allowed-tools:
   - Bash(python "${CLAUDE_SKILL_DIR}/scripts/review-log.py" *)
@@ -46,9 +46,10 @@ Load this skill when another skill requires review outcomes to be appended to
 | `reason` | no | Short raw note from the reviewer, such as the approval note |
 
 **`skill`:** `specifying-epics`, `specifying-work-items`, `writing-plans`,
-`subagent-driven-development`, `executing-plans`, `requesting-code-review`,
-`survivability`, `finishing-a-development-branch`, `defining-architecture`,
-`planning-features`, `specifying-features`.
+`executing-plans`, `reviewing-code`, `survivability`, `ship`, `defining-architecture`,
+`planning-features`, `specifying-features`. The names used before 0.9.0
+(`subagent-driven-development`, `requesting-code-review`,
+`finishing-a-development-branch`) are still accepted, so older entries validate.
 
 **`phase`:**
 
@@ -124,7 +125,7 @@ surviving mutant as a finding. Survivability entries also need
 
 ## Run record (one per plan)
 
-`finishing-a-development-branch` writes one run record per executed plan to
+`ship` writes one run record per executed plan to
 `.run_records.jsonl`, so later retrospectives can compare plans without
 normalising free text. Write the record as a JSON file (or pipe it), then:
 

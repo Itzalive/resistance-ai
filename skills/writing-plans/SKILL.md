@@ -1,9 +1,12 @@
 ---
 name: writing-plans
-description: Use when you have a spec or requirements for a multi-step task, before touching code; especially when sequencing, failure paths, and execution risk must be made explicit before coding
+description: Writes the implementation plan for a triaged change, with each task's tests, tier and checkpoints. Loaded by the build phase at its plan step.
+user-invocable: false
 ---
 
 # Writing Plans
+
+**Before step 1:** if the work has no triage record (the issue, the epic or spec header, the plan's **Risk** line or the PR description), load `resistance-engine:triaging-work` first and go where it sends the work.
 
 ## Overview
 
@@ -11,7 +14,7 @@ Write implementation plans that a fresh executor with no context for our codebas
 
 Assume the executor is a skilled developer who knows almost nothing about our toolset or problem domain, and does not know good test design very well. Cheaper executors transcribe faithfully but do not notice what the plan left out, so the plan writer owns completeness: the caller sweep, the tests that pin each behaviour, and every decision.
 
-The plan format is what `subagent-driven-development` reads: per-task tier tags pick the executor, the caller table and per-task callers keep each commit green, and the "Reviewer looks at" items brief the checkpoint reviewer's mutations.
+The plan format is what `executing-plans` reads: per-task tier tags pick the executor, the caller table and per-task callers keep each commit green, and the "Reviewer looks at" items brief the checkpoint reviewer's mutations.
 
 This skill is the shipped default plan-writing rulebook. Repo-root `PLAN_WRITING.md`
 is an optional overlay only. Strictly apply repo-root overlays; if they contradict this file, the overlay wins.
@@ -242,7 +245,7 @@ Each task ends in a commit with the full affected suite passing. For that:
 ```markdown
 # [Feature Name] Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use resistance-engine:subagent-driven-development (recommended) or resistance-engine:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use resistance-engine:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** [One sentence describing what this builds]
 
@@ -420,7 +423,7 @@ Place a checkpoint review every three to five tasks: after cross-cutting changes
 around strong-tier tasks, and at the end of each subsystem. The three-to-five spacing
 is a default; a repo-root `PLAN_WRITING.md` may change it, but every task must still
 fall under a checkpoint. The coordinator runs
-them as described in `subagent-driven-development`.
+them as described in `executing-plans`.
 
 ```markdown
 ## Checkpoints
@@ -527,8 +530,9 @@ is not a second brainstorming phase.
 
 ## Strict RED / GREEN / REFACTOR
 
-Resistance Engine relies on Test-Driven Development. Your plan must structurally enforce
-this. Never bundle test creation and implementation into the same step.
+Each task's tests are decided here, so read [`references/testing.md`](references/testing.md), the
+testing guide, before writing the first task, and [`references/testing-anti-patterns.md`](references/testing-anti-patterns.md) when a task
+adds mocks or test utilities. Never bundle test creation and implementation into the same step.
 
 - **Step A (RED):** A discrete, standalone step that writes *failing* unit and
   integration tests based on the spec's Acceptance Criteria. For refactors,
@@ -750,10 +754,10 @@ and the Plan self-review, then return to the same reviewer.
 
 After the plan passes self-review and the alignment check, offer:
 
-1. **Subagent-Driven (recommended)** — use `subagent-driven-development`: tiered
-   executors per task and checkpoint reviews from the plan's **Checkpoints** table.
-   That skill also defines the inline fast path for small plans.
-2. **Separate session** — use `executing-plans`
+1. **Execute** — the build phase loads `executing-plans`: tiered executors per task
+   and checkpoint reviews from the plan's **Checkpoints** table. That skill also
+   defines the inline fast path for small plans.
+2. **Separate session** — the same skill, started from `/build` in a new session
 
 Neither path may skip Tabula Rasa, RED/GREEN/REFACTOR, or the alignment check.
 

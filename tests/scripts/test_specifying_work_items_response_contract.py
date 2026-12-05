@@ -120,18 +120,6 @@ def test_specifying_work_items_overview_does_not_keep_broad_standards_loader() -
     )
 
 
-def test_specifying_work_items_description_uses_vendor_pre_implementation_wording() -> None:
-    skill_text = Path("skills/specifying-work-items/SKILL.md").read_text(encoding="utf-8")
-
-    assert (
-        "name: specifying-work-items" in skill_text
-    )
-    assert (
-        'description: "You MUST use this before any creative work - creating features, building components, adding functionality, or modifying behavior. Explores user intent, requirements and design before implementation."'
-        in skill_text
-    )
-
-
 def test_specifying_work_items_quick_reference_forbids_retrofitting_spec_around_existing_code() -> None:
     skill_text = Path("skills/specifying-work-items/SKILL.md").read_text(encoding="utf-8")
 

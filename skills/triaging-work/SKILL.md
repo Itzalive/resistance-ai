@@ -1,6 +1,6 @@
 ---
 name: triaging-work
-description: Decides how much process a piece of work gets before it starts, from its risk class first and its size second, and records the tier where later stages read it. Use at the start of any change request, bug fix, feature or idea, before loading a specifying, planning or execution skill, and again whenever a later stage finds the work riskier than it was triaged.
+description: Classifies a change by risk, then size, and records its tier and gates. Loaded at step 1 of every phase and stage with no triage record.
 user-invocable: false
 ---
 
@@ -13,22 +13,22 @@ Process exists to manage risk, so risk decides how much of it a change gets: whe
 1. **Classify the risk.** Load `resistance-engine:assessing-risk` and classify the whole change from the code it will touch (core questions, the repo's `RISK.md`, the lenses its signals call for). Low, Medium or High.
 2. **Size it.** Pick the first row that fits:
 
-   | Size | Looks like | Enters at |
-   |---|---|---|
-   | Epic or unclear | The scope or the users aren't settled, or it spans several features | `resistance-engine:specifying-epics` |
-   | Feature | Several work items that ship together | `resistance-engine:specifying-features` (`planning-features` first when there are several features) |
-   | Work item | One behaviour with decisions to make about it | `resistance-engine:specifying-work-items` when the class is Medium or High; `writing-plans` when Low |
-   | Small | One bug or one behaviour, with nothing left to decide | `resistance-engine:writing-plans` |
-   | Trivial | A mechanical edit in one place: a typo, a rename, a config value, a one-line fix | Straight to the change, no written plan |
+   | Size | Looks like | Phase | Enters at |
+   |---|---|---|---|
+   | Epic or unclear | The scope or the users aren't settled, or it spans several features | `explore` | `specifying-epics` |
+   | Feature | Several work items that ship together | `design` | `specifying-features` (`planning-features` first when there are several features) |
+   | Work item | One behaviour with decisions to make about it | `design` when the class is Medium or High; `build` when Low | `specifying-work-items`; `writing-plans` when Low |
+   | Small | One bug or one behaviour, with nothing left to decide | `build` | `writing-plans` |
+   | Trivial | A mechanical edit in one place: a typo, a rename, a config value, a one-line fix | `build` | Straight to the change, no written plan |
 
-   A bug enters through `resistance-engine:systematic-debugging` first, then takes the row its fix fits.
+   A bug enters through `resistance-engine:debugging` first, then takes the row its fix fits.
 3. **Apply the class's gates** from the table below. Where the class and the size disagree, the class wins: a Trivial change that is High still gets a spec, a threat model where its lens asks for one, and the owner's answer before anything irreversible.
 4. **Record the triage** before loading the next skill, in the place later stages read: the work item (issue), the spec's header, or the plan's **Risk** line, and the PR description. One line:
 
-   `Triage: Small. Risk: Medium. Lenses: external-contracts. Starts at: writing-plans.`
+   `Triage: Small. Risk: Medium. Lenses: external-contracts. Phase: build. Starts at: writing-plans.`
 
    The record outlasts compaction and tells each later stage which gates apply, so a stage doesn't re-derive them.
-5. **Tell the owner in one line and start.** Don't ask whether to proceed unless the class is High.
+5. **Tell the owner in one line and start** in the phase the record names: load `resistance-engine:<phase>` if it isn't the one already running. Don't ask whether to proceed unless the class is High.
 
 ## Gates by class
 
@@ -38,8 +38,8 @@ Process exists to manage risk, so risk decides how much of it a change gets: whe
 | Owner | Reads the Low entries in the PR | Reads the *applied unless you object* list at the spec or the PR; work doesn't wait | Answers the High questions and approves the spec before anything irreversible |
 | Spec review | — | Self-review against the manifest | Self-review and the independent audit (`APPROVED - INDEPENDENT AUDIT`) |
 | Plan | `writing-plans` unless Trivial | `writing-plans` | `writing-plans`, with the trust-boundary table when a lens found untrusted input reaching an interpreter |
-| Tests first | `test-driven-development` for any code change; none for docs or comments | The same | The same |
-| Code review | `requesting-code-review`, every change | The same | The same, plus Claude Code's `security-review` where the security lens is loaded |
+| Tests first | Decided per task in the plan (`writing-plans`' testing guide), or by `build`'s Trivial step; none for docs or comments | The same | The same |
+| Code review | `reviewing-code`, every change | The same | The same, plus Claude Code's `security-review` where the security lens is loaded |
 | Survivability | Skipped | `survivability` | `survivability`, both lanes in full |
 
 Code review runs on every change, whatever its tier: it is where a change triaged too low is caught, because the reviewer reclassifies from the diff.

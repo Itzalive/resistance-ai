@@ -11,7 +11,6 @@ import pytest
 ENGINE = Path(__file__).resolve().parents[2]
 CLI = ENGINE / "skills" / "recording-runs" / "scripts" / "review-log.py"
 MAX_SKILL_WORDS = 1000
-MAX_DESCRIPTION = 500
 
 PACKAGES = {
     "planning-features": {
@@ -72,11 +71,9 @@ def test_package_files_exist(name: str) -> None:
 
 
 @skill
-def test_frontmatter_names_the_folder_and_says_when_to_use(name: str) -> None:
+def test_frontmatter_names_the_folder(name: str) -> None:
     fields, _ = skill_parts(name)
     assert fields["name"] == name
-    assert fields["description"].startswith("Use when")
-    assert len(fields["description"]) <= MAX_DESCRIPTION
 
 
 @skill

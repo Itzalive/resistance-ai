@@ -1,9 +1,9 @@
 ---
-name: systematic-debugging
-description: Use when encountering any bug, test failure, or unexpected behavior, before proposing fixes
+name: debugging
+description: Finds the root cause of a bug, failing test or unexpected behaviour before any fix. Use first for any bug; the fix then goes through build.
 ---
 
-# Systematic Debugging
+# Debugging
 
 ## Overview
 
@@ -176,7 +176,7 @@ You MUST complete each phase before proceeding to the next.
    - Automated test if possible
    - One-off test script if no framework
    - MUST have before fixing
-   - Use the `resistance-engine:test-driven-development` skill for writing proper failing tests
+   - Run it and see it fail for the bug's reason before writing the fix
 
 2. **Implement Single Fix**
    - Address the root cause identified
@@ -284,8 +284,7 @@ These techniques are part of systematic debugging and available in this director
 - **[`condition-based-waiting.md`](condition-based-waiting.md)** - Replace arbitrary timeouts with condition polling
 
 **Related skills:**
-- **resistance-engine:test-driven-development** - For creating failing test case (Phase 4, Step 1)
-- **resistance-engine:verification-before-completion** - Verify fix worked before claiming success
+- **resistance-engine:build** - Once the root cause is known, the fix goes through `build`: it triages the fix, then runs the test-first change, verification and code review
 
 ## Real-World Impact
 

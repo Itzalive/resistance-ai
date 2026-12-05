@@ -26,14 +26,17 @@ SKILLS = (
     "specifying-epics",
     "specifying-work-items",
     "writing-plans",
-    "subagent-driven-development",
     "executing-plans",
-    "requesting-code-review",
+    "reviewing-code",
     "survivability",
-    "finishing-a-development-branch",
+    "ship",
     "defining-architecture",
     "planning-features",
     "specifying-features",
+    # Names from before 0.9.0, kept so older log entries and downstream runs still validate.
+    "subagent-driven-development",
+    "requesting-code-review",
+    "finishing-a-development-branch",
 )
 SELF_PHASES = (
     "EPIC_REVIEW",

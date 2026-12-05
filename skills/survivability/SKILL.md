@@ -1,9 +1,12 @@
 ---
 name: survivability
-description: Use when implementation is complete and you must prove tests resist realistic faults before finishing the branch
+description: Proves the tests resist realistic faults with mutation and chaos lanes. Loaded at plan end by executing-plans when the class is Medium or High.
+user-invocable: false
 ---
 
 # Survivability
+
+**Before step 1:** if the work has no triage record (the issue, the epic or spec header, the plan's **Risk** line or the PR description), load `resistance-engine:triaging-work` first and go where it sends the work.
 
 ## Overview
 
@@ -15,7 +18,7 @@ under realistic disruption.
 
 - After implementation is complete
 - After review if your workflow includes one
-- Before `finishing-a-development-branch`
+- Before `ship`
 - When the change touched executable logic
 - Not when triage recorded the work as Low risk (`resistance-engine:triaging-work`):
   a Low change is code only, covered by its tests and undone by a revert, so code
@@ -36,7 +39,7 @@ If any item is missing, stop. No experiment runs without a measurable baseline.
 The chaos lane always runs. The mutation lane runs only where no earlier mutation has
 already proved the tests.
 
-Checkpoint reviews in `subagent-driven-development` mutate each "Reviewer looks at"
+Checkpoint reviews in `executing-plans` mutate each "Reviewer looks at"
 item on a scratch copy and log it as `CHECKPOINT_REVIEW`. Mutating the same decision
 points again is redundant; skipping the lane where no checkpoint mutated is where
 survivors were missed. So:
@@ -148,5 +151,5 @@ A chaos probe that degrades unsafely is logged the same way: round 1 `FAIL` with
 ## Integration
 
 - called after implementation/review
-- runs before `finishing-a-development-branch`
+- runs before `ship`
 - hands the survivability score forward to retrospective work

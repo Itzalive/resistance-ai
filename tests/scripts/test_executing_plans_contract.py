@@ -3,10 +3,10 @@ from __future__ import annotations
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-SDD_DIR = REPO_ROOT / "skills" / "subagent-driven-development"
+SDD_DIR = REPO_ROOT / "skills" / "executing-plans"
 SKILL_PATH = SDD_DIR / "SKILL.md"
-IMPLEMENTER_PATH = SDD_DIR / "implementer-prompt.md"
-CHECKPOINT_PATH = SDD_DIR / "checkpoint-reviewer-prompt.md"
+IMPLEMENTER_PATH = SDD_DIR / "references" / "implementer-prompt.md"
+CHECKPOINT_PATH = SDD_DIR / "references" / "checkpoint-reviewer-prompt.md"
 
 
 def read(path: Path) -> str:
@@ -56,7 +56,7 @@ def test_plan_end_runs_suites_then_code_review_then_survivability() -> None:
     plan_end = section(read(SKILL_PATH), "## Plan end")
 
     suites = plan_end.index("full suites")
-    review = plan_end.index("requesting-code-review")
+    review = plan_end.index("reviewing-code")
     survivability = plan_end.index("survivability")
     assert suites < review < survivability
 
@@ -70,6 +70,8 @@ def test_implementer_prompt_carries_executor_hygiene_rules() -> None:
     assert "RED" in hygiene
     assert "between" in hygiene
     assert "after committing" in hygiene
+    assert "refactor step" in hygiene
+    assert "security, privacy or data rule" in hygiene
 
 
 def test_coordinator_rules_and_inline_fast_path_are_named() -> None:

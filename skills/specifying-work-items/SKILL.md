@@ -1,9 +1,12 @@
 ---
 name: specifying-work-items
-description: "You MUST use this before any creative work - creating features, building components, adding functionality, or modifying behavior. Explores user intent, requirements and design before implementation."
+description: Writes the spec for one work item, with gates scaled to its risk class. Loaded by the design phase at its spec step.
+user-invocable: false
 ---
 
 # Specifying Work Items
+
+**Before step 1:** if the work has no triage record (the issue, the epic or spec header, the plan's **Risk** line or the PR description), load `resistance-engine:triaging-work` first and go where it sends the work.
 
 ## Overview
 

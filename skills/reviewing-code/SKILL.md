@@ -1,9 +1,10 @@
 ---
-name: requesting-code-review
-description: Use when completing tasks, implementing major features, or before merging to verify work meets requirements
+name: reviewing-code
+description: Requests a code review of a diff and handles its feedback. Loaded by build and executing-plans, and when review feedback arrives.
+user-invocable: false
 ---
 
-# Requesting Code Review
+# Reviewing Code
 
 Dispatch resistance-engine:code-reviewer subagent to catch issues before they cascade. The reviewer gets precisely crafted context for evaluation — never your session's history. This keeps the reviewer focused on the work product, not your thought process, and preserves your own context for continued work.
 
@@ -12,7 +13,7 @@ Dispatch resistance-engine:code-reviewer subagent to catch issues before they ca
 ## When to Request Review
 
 **Mandatory:**
-- At plan end in subagent-driven development (checkpoint reviews cover tasks during execution)
+- At plan end in `executing-plans` (checkpoint reviews cover tasks during execution)
 - After completing major feature
 - Before merge to main
 
@@ -47,8 +48,7 @@ Give the reviewer the whole output as `{ARCH_CHECK_OUTPUT}`.
   and hand a diff request to `defining-architecture`. Never resolve it by adding a
   known-gap entry in the branch.
 - **Exit 2** stops the request with the tool's error.
-- **A stale entry** is not an issue. Note it for `finishing-a-development-branch`, which
-  removes it.
+- **A stale entry** is not an issue. Note it for `ship`, which removes it.
 
 **1c. Note the triaged risk class:**
 
@@ -59,7 +59,7 @@ the owner before merge, whatever its size or label.
 
 **2. Dispatch code-reviewer subagent:**
 
-Use Task tool with resistance-engine:code-reviewer type, fill template at [`code-reviewer.md`](code-reviewer.md)
+Use Task tool with resistance-engine:code-reviewer type, fill template at [`references/code-reviewer.md`](references/code-reviewer.md)
 
 **Placeholders:**
 - `{WHAT_WAS_IMPLEMENTED}` - What you just built
@@ -70,7 +70,7 @@ Use Task tool with resistance-engine:code-reviewer type, fill template at [`code
 - `{ARCH_CHECK_OUTPUT}` - The architecture check's output from step 1b, "no architecture model", or "not run for this review"
 - `{TRIAGED_RISK}` - The class from step 1c, with the lenses already loaded, or "not classified"
 
-**3. Act on feedback:**
+**3. Act on feedback** (from this reviewer or any other, including a person on the PR): read [`references/receiving.md`](references/receiving.md) before changing code for it.
 - A risk escalation (the diff is above its triaged class) stops the merge until the owner
   has seen it; the higher class's steps (spec, threat model, survivability) run first
 - Fix Critical issues immediately
@@ -108,14 +108,9 @@ You: [Fix progress indicators]
 
 ## Integration with Workflows
 
-**Subagent-Driven Development:**
-- Review after EACH task
-- Catch issues before they compound
-- Fix before moving to next task
-
 **Executing Plans:**
-- Review after each batch (3 tasks)
-- Get feedback, apply, continue
+- Checkpoint reviews cover tasks during execution
+- This review covers the whole branch at plan end
 
 **Ad-Hoc Development:**
 - Review before merge
@@ -133,5 +128,3 @@ You: [Fix progress indicators]
 - Push back with technical reasoning
 - Show code/tests that prove it works
 - Request clarification
-
-See template at: requesting-code-review/code-reviewer.md

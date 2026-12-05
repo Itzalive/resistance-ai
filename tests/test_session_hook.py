@@ -77,10 +77,10 @@ def test_router_is_printed_by_the_hook_not_loaded_by_claude() -> None:
     assert not re.search(r"^user-invocable: false$", meta, re.MULTILINE)
 
 
-def test_router_routes_to_triage_debugging_and_skill_edits() -> None:
+def test_router_routes_to_the_phases_debugging_and_skill_edits() -> None:
     text = run_hook(REPO).stdout
-    for skill in ("resistance-engine:triaging-work", "resistance-engine:systematic-debugging",
-                  "resistance-engine:writing-skills"):
+    for skill in ("resistance-engine:explore", "resistance-engine:design", "resistance-engine:build",
+                  "resistance-engine:ship", "resistance-engine:debugging", "resistance-engine:writing-skills"):
         assert skill in text
     assert "compact" in text.lower()
 

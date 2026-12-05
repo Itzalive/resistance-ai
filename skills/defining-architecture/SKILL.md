@@ -1,9 +1,11 @@
 ---
 name: defining-architecture
-description: "Use when an approved epic needs its architecture decided before features are planned, when a later stage asks for the architecture model to be changed, or when a repository with no architecture model is onboarded. Also use when someone asks to just draw the boxes, skip the architecture checks, treat a model change as a one-line edit, or stop a run early because its request will be refused."
+description: Defines or changes a repo's architecture model through checked change files. Run directly to baseline a repo; loaded by design and later stages.
 ---
 
 # Defining Architecture
+
+**Before step 1:** if the work has no triage record (the issue, the epic or spec header, the plan's **Risk** line or the PR description), load `resistance-engine:triaging-work` first and go where it sends the work. A baseline run started directly needs no triage.
 
 ## Overview
 
@@ -18,7 +20,7 @@ This skill keeps a target C4 model of the repository in the model folder and ame
 | Trigger | Entry gate |
 |---|---|
 | An epic needs its architecture (epic run) | The epic has `[EPIC-APPROVED]` |
-| A later stage (`planning-features`, `specifying-features`, `specifying-work-items`, `writing-plans`, the code review before a merge, or `finishing-a-development-branch`) needs the model changed (later-stage run) | The model is approved: every file in `changes/` has a non-null `approved`, and the asking stage has written a diff request |
+| A later stage (`planning-features`, `specifying-features`, `specifying-work-items`, `writing-plans`, the code review before a merge, or `ship`) needs the model changed (later-stage run) | The model is approved: every file in `changes/` has a non-null `approved`, and the asking stage has written a diff request |
 | A repository is onboarded with no model (baseline run) | None |
 
 ## When NOT to Use

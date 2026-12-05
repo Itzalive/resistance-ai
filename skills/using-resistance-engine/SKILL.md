@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # Using Resistance Engine
 
-Resistance Engine scales process to risk: a risky change gets a spec, owner approval and audits; a safe one goes straight to tests and review. This note says where work starts. Each skill says the rest.
+Resistance Engine scales process to risk: a risky change gets a spec, owner approval and audits; a safe one goes straight to tests and review. This note says where work starts. Each phase says the rest.
 
 ## Whose instructions come first
 
@@ -14,16 +14,26 @@ The person's instructions (CLAUDE.md, AGENTS.md, the request) come first. Where 
 
 ## Where work starts
 
-- **A change to make**, of any size: a feature, a fix, a refactor, an idea, a request whose scope is unclear. Load `resistance-engine:triaging-work` before writing a spec, a plan or code. It classifies the risk and the size, records the triage, and names the skill the work starts at and the gates that apply.
-- **A bug or a failing test:** load `resistance-engine:systematic-debugging` first. Once the cause is known, the fix goes through triage.
+Work goes through one of four phases. Each triages first, so starting in the wrong one costs a step, not the work.
+
+- **`resistance-engine:explore`:** the scope or the users aren't settled, the request is unclear, or there are several directions.
+- **`resistance-engine:design`:** a feature, or a work item with behaviour decisions to make.
+- **`resistance-engine:build`:** a change ready to make, from a one-line fix to a planned work item. When unsure which phase applies, use `build`: its first step triages and moves the work to the right phase.
+- **`resistance-engine:ship`:** integrating finished work on a branch.
+
+Other entry points:
+
+- **A bug or a failing test:** load `resistance-engine:debugging` first. Once the cause is known, the fix goes through `build`.
 - **A change to a skill:** load `resistance-engine:writing-skills`.
 - **A question, an explanation or a review that changes nothing:** answer it; no skill is needed.
+
+Before saying work is done, run the command that proves it and read the output.
 
 A subagent dispatched for one task follows its prompt, not this routing.
 
 ## After compaction
 
-Load the skill you were in again. The triage record (the spec header, the plan's Risk line or the PR description) says which gates apply, so don't triage again unless the work itself changed.
+Load the phase you were in again. The triage record (the spec header, the plan's Risk line or the PR description) says which gates apply, so don't triage again unless the work itself changed.
 
 ## Other harnesses
 

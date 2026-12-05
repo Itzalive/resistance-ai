@@ -46,14 +46,11 @@ def test_package_files_exist() -> None:
     assert missing == []
 
 
-def test_description_starts_use_when_and_fits() -> None:
+def test_frontmatter_names_the_folder() -> None:
     text = (PACKAGE / "SKILL.md").read_text(encoding="utf-8")
     front = text.split("---", 2)[1]
     fields = dict(line.split(":", 1) for line in front.strip().splitlines())
     assert fields["name"].strip() == "defining-architecture"
-    description = fields["description"].strip().strip('"')
-    assert description.startswith("Use when")
-    assert len(description) <= 500
 
 
 def test_review_log_names_are_accepted_by_the_cli() -> None:

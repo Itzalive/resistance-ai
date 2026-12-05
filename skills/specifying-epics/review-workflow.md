@@ -41,7 +41,7 @@ context and no stake in the draft. A different model family helps but is not
 required. Load `EPIC_REVIEW_MANIFEST.md` to create the audit context and ensure the
 auditor applies the same standards.
 
-**Invocation Syntax:** Physically invoke the `requesting-code-review` skill with a
+**Invocation Syntax:** Physically invoke the `reviewing-code` skill with a
 fresh-context reviewer. It must not be you, and it must not be a sub-agent that helped
 draft or fix the epic spec.
 

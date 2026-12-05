@@ -43,7 +43,7 @@ no stake in the draft. A different model family helps but is not required.
 Load `SPEC_REVIEW_MANIFEST.md` to create the audit context and ensure the
 auditor applies the same standards.
 
-**Invocation Syntax:** You must physically invoke the `requesting-code-review`
+**Invocation Syntax:** You must physically invoke the `reviewing-code`
 skill with a fresh-context reviewer. It must not be you, and it must not be a
 sub-agent that helped draft or fix the spec.
 

@@ -1,6 +1,7 @@
 ---
 name: dispatching-parallel-agents
-description: Use when facing 2+ independent tasks that can be worked on without shared state or sequential dependencies
+description: Dispatches one subagent per independent task when the tasks share no state. Loaded by executing-plans when independent work can fan out.
+user-invocable: false
 ---
 
 # Dispatching Parallel Agents

@@ -1,6 +1,6 @@
 ---
 name: assessing-risk
-description: Lists the risks in a change, plan or decision, scores each by impact and evidence-backed likelihood with floors for one-way doors, and takes the highest as the Low, Medium or High class that sets how much the owner is asked. Loads only the lenses the work calls for (security, privacy, AI and model, data integrity, external contracts, availability and cost, supply chain, deployment and operations, correctness, test integrity, agent actions). Use when triaging work, when a spec meets an unknown, after a plan is written and before it is reviewed, when reviewing any diff, and before running a command that deletes, migrates, deploys or sends.
+description: Scores a change's risks into Low, Medium or High, with floors and lenses. Loaded by triaging-work, reviewing-code, and before commands that write outside the tree.
 user-invocable: false
 ---
 

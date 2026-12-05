@@ -1,9 +1,10 @@
 ---
-name: subagent-driven-development
-description: Use when executing implementation plans with independent tasks in the current session
+name: executing-plans
+description: Executes a written plan task by task with tiered executor subagents and checkpoint reviews. Loaded by the build phase at its execute step.
+user-invocable: false
 ---
 
-# Subagent-Driven Development
+# Executing Plans
 
 Execute a plan by dispatching a fresh executor per task at the tier the plan tags, with a checkpoint review every three to five tasks that runs a mutation for each "Reviewer looks at" item, then full suites, code review and survivability at plan end.
 
@@ -11,31 +12,16 @@ Execute a plan by dispatching a fresh executor per task at the tier the plan tag
 
 **Core principle:** Cheap executors transcribe a complete plan; a strong reviewer with real mutations proves the tests catch faults. The plan writer owns completeness, the checkpoint reviewer owns test sufficiency, and the coordinator keeps the two honest.
 
-**Announce at start:** "I'm using the subagent-driven-development skill to execute this plan."
+**Announce at start:** "I'm using the executing-plans skill to execute this plan."
+
+**Before you start:** if the work has no triage record (the issue, the spec header, the plan's **Risk** line or the PR description), load `resistance-engine:triaging-work` first and go where it sends the work.
 
 ## When to Use
 
-```dot
-digraph when_to_use {
-    "Have implementation plan?" [shape=diamond];
-    "Tasks mostly independent?" [shape=diamond];
-    "Stay in this session?" [shape=diamond];
-    "Three tasks or fewer, no trust-boundary change?" [shape=diamond];
-    "subagent-driven-development" [shape=box];
-    "Inline fast path (this skill)" [shape=box];
-    "executing-plans" [shape=box];
-    "Manual execution or specify first" [shape=box];
-
-    "Have implementation plan?" -> "Tasks mostly independent?" [label="yes"];
-    "Have implementation plan?" -> "Manual execution or specify first" [label="no"];
-    "Tasks mostly independent?" -> "Stay in this session?" [label="yes"];
-    "Tasks mostly independent?" -> "Manual execution or specify first" [label="no - tightly coupled"];
-    "Stay in this session?" -> "Three tasks or fewer, no trust-boundary change?" [label="yes"];
-    "Stay in this session?" -> "executing-plans" [label="no - separate session"];
-    "Three tasks or fewer, no trust-boundary change?" -> "Inline fast path (this skill)" [label="yes"];
-    "Three tasks or fewer, no trust-boundary change?" -> "subagent-driven-development" [label="no"];
-}
-```
+- **A plan with subagents available:** the process below.
+- **Three tasks or fewer and no trust-boundary change:** the [inline fast path](#inline-fast-path).
+- **No subagents** (a harness without them, or a separate session that must run alone): follow [`references/inline.md`](references/inline.md).
+- **No plan, or tightly coupled tasks:** go back to the build phase; it decides whether a plan is needed.
 
 ## What the plan provides
 
@@ -56,41 +42,41 @@ digraph process {
     rankdir=TB;
 
     "Read plan once; extract every task with full text; track tasks in the project tracker" [shape=box];
-    "Dispatch executor at the task's tier (./implementer-prompt.md)" [shape=box];
+    "Dispatch executor at the task's tier (references/implementer-prompt.md)" [shape=box];
     "Executor status?" [shape=diamond];
     "Answer, add context, or escalate one tier" [shape=box];
     "Plan or spec hole: stop, take it back" [shape=box];
     "Checkpoint due?" [shape=diamond];
-    "Checkpoint review with mutations (./checkpoint-reviewer-prompt.md)" [shape=box];
+    "Checkpoint review with mutations (references/checkpoint-reviewer-prompt.md)" [shape=box];
     "Findings?" [shape=diamond];
     "Apply verified fixes; same reviewer re-checks" [shape=box];
     "More tasks remain?" [shape=diamond];
     "Plan end: full suites" [shape=box];
-    "Use resistance-engine:requesting-code-review" [shape=box];
+    "Use resistance-engine:reviewing-code" [shape=box];
     "Use resistance-engine:survivability" [shape=box style=filled fillcolor=khaki];
-    "Use resistance-engine:finishing-a-development-branch" [shape=box style=filled fillcolor=lightgreen];
+    "Use resistance-engine:ship" [shape=box style=filled fillcolor=lightgreen];
 
-    "Read plan once; extract every task with full text; track tasks in the project tracker" -> "Dispatch executor at the task's tier (./implementer-prompt.md)";
-    "Dispatch executor at the task's tier (./implementer-prompt.md)" -> "Executor status?";
+    "Read plan once; extract every task with full text; track tasks in the project tracker" -> "Dispatch executor at the task's tier (references/implementer-prompt.md)";
+    "Dispatch executor at the task's tier (references/implementer-prompt.md)" -> "Executor status?";
     "Executor status?" -> "Answer, add context, or escalate one tier" [label="NEEDS_CONTEXT / BLOCKED"];
-    "Answer, add context, or escalate one tier" -> "Dispatch executor at the task's tier (./implementer-prompt.md)";
+    "Answer, add context, or escalate one tier" -> "Dispatch executor at the task's tier (references/implementer-prompt.md)";
     "Executor status?" -> "Plan or spec hole: stop, take it back" [label="PLAN_HOLE"];
     "Executor status?" -> "Checkpoint due?" [label="DONE"];
-    "Checkpoint due?" -> "Checkpoint review with mutations (./checkpoint-reviewer-prompt.md)" [label="yes"];
+    "Checkpoint due?" -> "Checkpoint review with mutations (references/checkpoint-reviewer-prompt.md)" [label="yes"];
     "Checkpoint due?" -> "More tasks remain?" [label="no"];
-    "Checkpoint review with mutations (./checkpoint-reviewer-prompt.md)" -> "Findings?";
+    "Checkpoint review with mutations (references/checkpoint-reviewer-prompt.md)" -> "Findings?";
     "Findings?" -> "Apply verified fixes; same reviewer re-checks" [label="yes"];
     "Apply verified fixes; same reviewer re-checks" -> "Findings?";
     "Findings?" -> "More tasks remain?" [label="none"];
-    "More tasks remain?" -> "Dispatch executor at the task's tier (./implementer-prompt.md)" [label="yes"];
+    "More tasks remain?" -> "Dispatch executor at the task's tier (references/implementer-prompt.md)" [label="yes"];
     "More tasks remain?" -> "Plan end: full suites" [label="no"];
-    "Plan end: full suites" -> "Use resistance-engine:requesting-code-review";
-    "Use resistance-engine:requesting-code-review" -> "Use resistance-engine:survivability";
-    "Use resistance-engine:survivability" -> "Use resistance-engine:finishing-a-development-branch";
+    "Plan end: full suites" -> "Use resistance-engine:reviewing-code";
+    "Use resistance-engine:reviewing-code" -> "Use resistance-engine:survivability";
+    "Use resistance-engine:survivability" -> "Use resistance-engine:ship";
 }
 ```
 
-Track every task in the project's tracker (GitHub issues, beads, or whatever the repo uses), not in a session-only to-do list. Record on the work item, per task: tier, attempts, escalations and tokens. `finishing-a-development-branch` turns these into the run record.
+Track every task in the project's tracker (GitHub issues, beads, or whatever the repo uses), not in a session-only to-do list. Record on the work item, per task: tier, attempts, escalations and tokens. `ship` turns these into the run record.
 
 ## Tiered executors
 
@@ -127,7 +113,7 @@ Executors report one of five statuses:
 
 ## Checkpoint reviews
 
-Run a checkpoint after the task each row of the plan's **Checkpoints** table names. Dispatch a **strong**-tier reviewer with `./checkpoint-reviewer-prompt.md`. The checkpoint review is where test sufficiency is proved, so it is never run at a lower tier.
+Run a checkpoint after the task each row of the plan's **Checkpoints** table names. Dispatch a **strong**-tier reviewer with `references/checkpoint-reviewer-prompt.md`. The checkpoint review is where test sufficiency is proved, so it is never run at a lower tier.
 
 The reviewer:
 - reads the code and test diffs for the checkpoint's tasks against the plan and spec;
@@ -143,16 +129,16 @@ The reviewer:
 
 **Use the same reviewer for later rounds.** Send it the fix commit; it verifies its own findings at a fraction of a fresh reviewer's cost. Start a new reviewer only for the next checkpoint.
 
-Log every round with the append CLI described in the `resistance-engine:recording-runs` skill: `--skill subagent-driven-development --phase CHECKPOINT_REVIEW`, the round, the reviewer model and `--independence`, `--reason "mutations killed=k/n"`, and one `--finding` per finding with its kind (`weak-test`, `slip`, `plan-hole`, `spec-hole`, `real-bug`, `missed-caller`). Record whether each finding is executor-attributable (`slip`) or plan-attributable — that is the measure for tier choices.
+Log every round with the append CLI described in the `resistance-engine:recording-runs` skill: `--skill executing-plans --phase CHECKPOINT_REVIEW`, the round, the reviewer model and `--independence`, `--reason "mutations killed=k/n"`, and one `--finding` per finding with its kind (`weak-test`, `slip`, `plan-hole`, `spec-hole`, `real-bug`, `missed-caller`). Record whether each finding is executor-attributable (`slip`) or plan-attributable — that is the measure for tier choices.
 
 ## Plan end
 
 After the last task and its checkpoint:
 
 1. Run the full suites — every test command the repository has, not only the plan's focused ones. Fix failures before review.
-2. **REQUIRED SUB-SKILL:** Use resistance-engine:requesting-code-review for the whole branch diff. It sees across tasks, which checkpoint reviews don't, and finds real bugs on almost every plan.
+2. **REQUIRED SUB-SKILL:** Use resistance-engine:reviewing-code for the whole branch diff. It sees across tasks, which checkpoint reviews don't, and finds real bugs on almost every plan.
 3. **REQUIRED SUB-SKILL:** Use resistance-engine:survivability, unless triage recorded the work as Low risk. Pass it every checkpoint report: it skips mutating decision points the checkpoints already killed, mutates the rest, and always runs its chaos lane.
-4. **REQUIRED SUB-SKILL:** Use resistance-engine:finishing-a-development-branch, which writes the run record.
+4. Return to the build phase, which hands the branch to `resistance-engine:ship`; `ship` writes the run record.
 
 ## Coordinator rules
 
@@ -166,7 +152,7 @@ After the last task and its checkpoint:
 
 ## Inline fast path
 
-A plan with **three tasks or fewer** and **no trust-boundary change** may run inline: the coordinator executes the tasks itself, following the same hygiene rules as an executor (`./implementer-prompt.md`), with one commit per task.
+A plan with **three tasks or fewer** and **no trust-boundary change** may run inline: the coordinator executes the tasks itself, following the same hygiene rules as an executor (`references/implementer-prompt.md`), with one commit per task.
 
 Then, before plan end, one review covers all the tasks: dispatch the checkpoint reviewer with every task's "Reviewer looks at" items, including a **mutation** per item on a scratch copy, and handle its findings as above. Log it as `CHECKPOINT_REVIEW`. Plan end runs in full, and survivability runs its mutation lane in full because no checkpoint ran during execution.
 
@@ -174,13 +160,13 @@ Say that you are taking the inline fast path, and why the plan qualifies, before
 
 ## Prompt Templates
 
-- [`implementer-prompt.md`](implementer-prompt.md) — dispatch an executor for one task
-- [`checkpoint-reviewer-prompt.md`](checkpoint-reviewer-prompt.md) — dispatch a checkpoint reviewer
+- [`references/implementer-prompt.md`](references/implementer-prompt.md) — dispatch an executor for one task
+- [`references/checkpoint-reviewer-prompt.md`](references/checkpoint-reviewer-prompt.md) — dispatch a checkpoint reviewer
 
 ## Example Workflow
 
 ```
-You: I'm using the subagent-driven-development skill to execute this plan.
+You: I'm using the executing-plans skill to execute this plan.
 
 [Read plan once: docs/plans/2026-10-27-42-record-loader.md]
 [Extract 6 tasks with tier, callers and "Reviewer looks at" items; track them on issue #42]
@@ -209,7 +195,7 @@ above strong, so report BLOCKED to the owner with the reviewer's analysis.
 
 Checkpoint C2 ... approved round 1.
 
-[Full suites] [requesting-code-review] [survivability] [finishing-a-development-branch]
+[Full suites] [reviewing-code] [survivability] [ship]
 ```
 
 ## Red Flags
@@ -229,15 +215,7 @@ Checkpoint C2 ... approved round 1.
 
 ## Integration
 
-**Required workflow skills:**
-- **resistance-engine:using-git-worktrees** - REQUIRED: Set up isolated workspace before starting
-- **resistance-engine:writing-plans** - Creates the plan this skill executes, with tiers and checkpoints
-- **resistance-engine:requesting-code-review** - REQUIRED at plan end
-- **resistance-engine:survivability** - REQUIRED: run the Phase 4 gate before finishing
-- **resistance-engine:finishing-a-development-branch** - Complete development and write the run record
-
-**Executors should use:**
-- **resistance-engine:test-driven-development** - RED before GREEN for each task
-
-**Alternative workflow:**
-- **resistance-engine:executing-plans** - Use for a separate session instead of same-session execution
+- **resistance-engine:build** loads this skill at its execute step and runs `ship` after plan end.
+- **resistance-engine:writing-plans** writes the plan, with tiers, checkpoints and each task's tests.
+- **resistance-engine:reviewing-code** at plan end.
+- **resistance-engine:survivability** before `ship`, unless triage recorded the work as Low risk.

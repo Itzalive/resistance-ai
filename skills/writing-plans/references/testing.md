@@ -1,9 +1,6 @@
----
-name: test-driven-development
-description: Use when implementing any feature or bugfix, before writing implementation code
----
+# Testing guide
 
-# Test-Driven Development (TDD)
+Read by `writing-plans` when deciding each task's tests, and by anyone making a Trivial change through the build phase. The plan records, per task: the RED test code, or "no test" with the reason (docs, comments, config, a rename the existing tests already cover, a test that would only mirror the implementation); the REFACTOR step; and the existing tests the task makes redundant.
 
 ## Overview
 
@@ -356,7 +353,7 @@ Never fix bugs without a test.
 
 ## Testing Anti-Patterns
 
-When adding mocks or test utilities, read [`testing-anti-patterns.md`](testing-anti-patterns.md) in this skill directory to avoid common pitfalls:
+When adding mocks or test utilities, read `testing-anti-patterns.md` beside this file to avoid common pitfalls:
 - Testing mock behavior instead of real behavior
 - Adding test-only methods to production classes
 - Mocking without understanding dependencies
