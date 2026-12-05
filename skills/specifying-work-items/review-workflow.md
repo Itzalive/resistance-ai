@@ -67,8 +67,10 @@ python <skills-dir>/recording-runs/scripts/review-log.py append --item-id <id> -
 - Commit the updated spec before returning to the self-review.
   `git commit -m "spec(<work_item_id>): cr<N> fixes..."`
 - Re-run the review from the self-review.
-- **Circuit breaker:** after three consecutive failed audits, stop. Output the exact
-  rubric failure and ask the owner for guidance and whether to continue.
+- **Circuit breaker:** after three consecutive failed audits, stop and hand back to the
+  owner: the open High questions, if any, for them to answer; the unresolved findings
+  with the exact rubric failure; and whether to continue. Their answers often settle
+  what the audits kept finding.
 - The spec does not go on to plan writing until both reviews pass.
 
 ## When the class rises to High
