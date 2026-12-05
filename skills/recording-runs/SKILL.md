@@ -1,6 +1,6 @@
 ---
 name: recording-runs
-description: Appends review outcomes to .review_log.jsonl and run records to .run_records.jsonl through a validating CLI, and documents both schemas. Loaded by the specifying, planning, review, execution, survivability and finishing skills at any step that records a review or a run.
+description: Appends review entries and run records through a validating CLI, and holds their schemas. Loaded at any step of another skill that records a review or a run.
 user-invocable: false
 allowed-tools:
   - Bash(python "${CLAUDE_SKILL_DIR}/scripts/review-log.py" *)
