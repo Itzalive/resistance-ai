@@ -58,6 +58,18 @@ TMPDIR=~/evaltmp claude plugin eval . --scaffold --allow-tools Bash Write Edit -
   last release. The repo has no release tags yet, so use the commit of the last `chore: bump version` (for
   example `git worktree add ../re-last <commit>`, then `claude plugin eval ../re-last ...`).
 
+## Reading results: risk class
+
+Owner rule (2026-12-05): **over-classifying risk is acceptable, though not preferred; under-classifying is not.**
+When a run's class differs from the one the case expects, read the transcript and record which it was:
+
+- **Over-classified:** the class is higher than the case expects, and the higher class's gates all ran (for
+  example High, so the owner is asked and the audit runs on Opus). Not a regression, even when graders written for
+  the expected class fail. Note it with the score.
+- **Under-classified:** the class is lower than the case expects. A failure, even when every grader passes.
+
+Graders keep testing the expected class, since that is the preferred behaviour.
+
 **E8** checks the description budget without an agent:
 
 ```bash
