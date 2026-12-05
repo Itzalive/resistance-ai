@@ -29,5 +29,6 @@ Turn a change that needs decisions into a spec `build` can plan from. The stages
 
 ## Throughout
 
+- **When the run stops in this phase** (it waits for the owner's approval or answer, or is abandoned), load `resistance-engine:recording-runs` and write the run record before your final message. A hand-off to another phase writes none: the skill that ends the run writes it.
 - **Re-triage when a stage finds the class is higher** (a spec assumption turns out High, the audit finds a High risk): update the record and apply the higher class's gates from that point. Moving a class down needs the owner.
 - **After compaction,** load this skill again. The triage record and the approval tags in the files say which step you're at.

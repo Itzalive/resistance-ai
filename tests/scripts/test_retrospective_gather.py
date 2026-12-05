@@ -1,0 +1,134 @@
+"""running-retrospectives' gather script (design §11, #6): what it reads and what it counts."""
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+GATHER = Path("skills/running-retrospectives/scripts/gather.py").resolve()
+
+
+def run_record(item: str, ts: str, risk: str | None = "low", friction: list | None = None, **extra: object) -> dict:
+    return {"ts": ts, "item_id": item, "skill": "build",
+            "triage": None if risk is None else {"size": "small", "risk_class": risk},
+            "reviews": {"CODE_REVIEW": 1}, "findings": {}, "tokens": {}, "friction": friction or [], **extra}
+
+
+def review(item: str, ts: str, verdict: str = "APPROVED", **extra: object) -> dict:
+    return {"ts": ts, "item_id": item, "skill": "reviewing-code", "phase": "CODE_REVIEW", "round": 1,
+            "verdict": verdict, "orchestrator": "opus", "reviewer_model": "claude-opus-5-5",
+            "independence": "fresh-context", "risk_class": "low",
+            "findings": [{"severity": "important", "kind": "real-bug", "text": "x"}] if verdict == "REJECTED" else [],
+            **extra}
+
+
+def write(path: Path, rows: list[object]) -> None:
+    path.write_text("".join((row if isinstance(row, str) else json.dumps(row)) + "\n" for row in rows), encoding="utf-8")
+
+
+def gather(tmp_path: Path, *args: str) -> dict:
+    result = subprocess.run([sys.executable, str(GATHER), *args], cwd=tmp_path, capture_output=True, text=True,
+                            encoding="utf-8")
+    assert result.returncode == 0, result.stderr
+    return json.loads(result.stdout)
+
+
+RETRIAGE = {"kind": "re-triage", "note": "The diff touched session handling.", "from": "low", "to": "high"}
+
+
+def test_with_no_logs_there_is_nothing_to_report(tmp_path: Path) -> None:
+    summary = gather(tmp_path)
+    assert summary["scope"] == "all" and summary["since"] is None
+    assert summary["counts"]["runs"] == 0
+
+
+def test_one_item_reads_only_that_items_records(tmp_path: Path) -> None:
+    write(tmp_path / ".run_records.jsonl", [run_record("a", "2026-12-01T00:00:00Z"), run_record("b", "2026-12-02T00:00:00Z")])
+    write(tmp_path / ".review_log.jsonl", [review("a", "2026-12-01T00:00:00Z", "REJECTED"), review("b", "2026-12-02T00:00:00Z")])
+    summary = gather(tmp_path, "--item", "a")
+    assert summary["scope"] == "item:a"
+    assert [r["item_id"] for r in summary["runs"]] == ["a"]
+    assert [e["item_id"] for e in summary["reviews"]] == ["a"]
+    assert summary["counts"]["rounds"] == {"CODE_REVIEW": {"entries": 1, "rejected": 1}}
+
+
+def test_across_items_starts_after_the_last_retrospective(tmp_path: Path) -> None:
+    marker = {**run_record("all", "2026-12-02T00:00:00Z", risk=None), "skill": "running-retrospectives", "reviews": {}}
+    write(tmp_path / ".run_records.jsonl", [run_record("old", "2026-12-01T00:00:00Z"), marker,
+                                            run_record("new", "2026-12-03T00:00:00Z")])
+    write(tmp_path / ".review_log.jsonl", [review("old", "2026-12-01T00:00:00Z"), review("new", "2026-12-03T00:00:00Z")])
+    summary = gather(tmp_path)
+    assert summary["since"] == "2026-12-02T00:00:00Z"
+    assert summary["counts"]["runs"] == 1
+    assert summary["counts"]["rounds"]["CODE_REVIEW"]["entries"] == 1
+
+
+def test_all_runs_ignores_the_marker(tmp_path: Path) -> None:
+    marker = {**run_record("all", "2026-12-02T00:00:00Z", risk=None), "skill": "running-retrospectives", "reviews": {}}
+    write(tmp_path / ".run_records.jsonl", [run_record("old", "2026-12-01T00:00:00Z"), marker])
+    assert gather(tmp_path, "--all")["counts"]["runs"] == 1
+
+
+def test_friction_is_counted_and_quoted(tmp_path: Path) -> None:
+    write(tmp_path / ".run_records.jsonl", [
+        run_record("a", "2026-12-01T00:00:00Z", risk="high", friction=[RETRIAGE]),
+        run_record("b", "2026-12-01T00:00:00Z"),
+    ])
+    counts = gather(tmp_path)["counts"]
+    assert counts["friction"] == {"re-triage": 1}
+    assert counts["runs_with_friction"] == 1
+    notes = gather(tmp_path)["friction_notes"]
+    assert notes == [{"item_id": "a", "skill": "build", "ts": "2026-12-01T00:00:00Z", **RETRIAGE}]
+
+
+def test_overturned_risk_calls_are_counted_by_the_class_triage_first_gave(tmp_path: Path) -> None:
+    lowered = {"kind": "re-triage", "note": "Owner confirmed no stored data.", "from": "medium", "to": "low"}
+    write(tmp_path / ".run_records.jsonl", [
+        run_record("a", "2026-12-01T00:00:00Z", risk="high", friction=[RETRIAGE]),
+        run_record("b", "2026-12-01T00:00:00Z", risk="low"),
+        run_record("c", "2026-12-01T00:00:00Z", risk="low", friction=[lowered]),
+        run_record("d", "2026-12-01T00:00:00Z", risk=None),
+    ])
+    assert gather(tmp_path)["counts"]["overturned"] == {
+        "low": {"runs": 2, "raised": 1, "lowered": 0},
+        "medium": {"runs": 1, "raised": 0, "lowered": 1},
+    }
+
+
+def test_review_findings_are_split_by_model_and_class(tmp_path: Path) -> None:
+    write(tmp_path / ".review_log.jsonl", [review("a", "2026-12-01T00:00:00Z", "REJECTED"),
+                                           review("a", "2026-12-01T01:00:00Z", round=2)])
+    assert gather(tmp_path)["counts"]["by_reviewer"] == [
+        {"phase": "CODE_REVIEW", "reviewer_model": "claude-opus-5-5", "risk_class": "low",
+         "entries": 2, "rejected": 1, "findings": {"real-bug": 1}},
+    ]
+
+
+def test_older_entries_are_read_under_their_new_names(tmp_path: Path) -> None:
+    old_plan_record = {"ts": "2026-10-01T00:00:00Z", "item_id": "p", "plan": "docs/plans/p.md", "tasks": 2,
+                       "tiers": {}, "escalations": [], "attempts": {}, "tokens": {},
+                       "findings": {"checkpoint": {"slip": 1}}, "plan_changes": [], "slips": []}
+    old_review = {"timestamp": "2026-10-01T00:00:00Z", "bead_id": "p", "stage": "brainstorming",
+                  "phase": "CROSS_MODEL_AUDIT", "status": "[REJECTED - SPEC HOLE]", "model": "gpt-5.4"}
+    renamed = {**review("p", "2026-10-02T00:00:00Z"), "skill": "requesting-code-review"}
+    write(tmp_path / ".run_records.jsonl", [old_plan_record])
+    write(tmp_path / ".review_log.jsonl", [old_review, renamed, "{not json"])
+    summary = gather(tmp_path, "--item", "p")
+    [run] = summary["runs"]
+    assert run["skill"] == "executing-plans" and run["triage"] is None and run["friction"] == []
+    first, second = summary["reviews"]
+    assert first["item_id"] == "p" and first["ts"] == "2026-10-01T00:00:00Z"
+    assert first["skill"] == "specifying-work-items" and first["phase"] == "INDEPENDENT_AUDIT"
+    assert first["verdict"] == "REJECTED" and first["reviewer_model"] == "gpt-5.4"
+    assert second["skill"] == "reviewing-code"
+    assert summary["legacy"] == {"runs": 1, "reviews": 2}
+    assert summary["malformed"] == 1
+    assert summary["counts"]["findings"] == {"checkpoint": {"slip": 1}}
+
+
+def test_legacy_counts_cover_only_the_scope(tmp_path: Path) -> None:
+    old = {"ts": "2026-10-01T00:00:00Z", "item_id": "other", "plan": "p.md", "tasks": 1, "tiers": {},
+           "escalations": [], "attempts": {}, "tokens": {}, "findings": {}, "plan_changes": [], "slips": []}
+    write(tmp_path / ".run_records.jsonl", [old, run_record("a", "2026-12-01T00:00:00Z")])
+    assert gather(tmp_path, "--item", "a")["legacy"] == {"runs": 0, "reviews": 0}

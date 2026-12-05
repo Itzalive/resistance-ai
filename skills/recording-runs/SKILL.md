@@ -10,8 +10,8 @@ allowed-tools:
 # Recording Runs
 
 Load this skill when another skill requires review outcomes to be appended to
-`.review_log.jsonl` at the repository root, or a run record to be appended to
-`.run_records.jsonl`.
+`.review_log.jsonl` at the repository root, and at the end of every run to append its
+run record to `.run_records.jsonl`.
 
 ## Rules
 
@@ -126,31 +126,69 @@ surviving mutant as a finding. Survivability entries also need
 `mutation_lane` and `first_slate: {killed, total}`. Round 1 with survivors must be
 `FAIL`; the hardened rerun is round 2.
 
-## Run record (one per plan)
+## Run record (one per run)
 
-`ship` writes one run record per executed plan to
-`.run_records.jsonl`, so later retrospectives can compare plans without
-normalising free text. Write the record as a JSON file (or pipe it), then:
+A run is what a person starts, a phase or a skill run directly, up to where it stops:
+shipped, handed to the owner (an approval to give, a question to answer), or abandoned.
+Each run gets one record, written at its last step, before the final message. It is
+written then because what happened is still in context; it is lost later. The
+retrospective (`running-retrospectives`) reads these records and counts across them.
+
+- **The skill that ends the run writes it.** A phase that hands off to another in the
+  same run (`build` loads `ship`, `design` loads `build`) writes none; the one that ends
+  the run does, and names in `skill` the skill the run started with.
+- **One line when nothing went wrong.** `friction` is `[]`. Add a friction note only for
+  something that happened in this run (kinds below), in a sentence of prose: what
+  happened and what it cost.
+- **Plan fields only when a plan ran.** `executing-plans`' tallies go in the plan
+  fields; a run with no plan leaves them all out.
+
+Write the record as JSON to a temporary file (or pipe it), then:
 
 ```bash
 python "${CLAUDE_SKILL_DIR}/scripts/review-log.py" run-record --from run-record.json
 ```
 
-All fields except `feature` are required; use `0`, `{}` or `[]` when there is nothing to report.
+If the CLI rejects it (exit code 2), fix the field it names and rerun. A trivial fix
+through `build`, for example:
+
+```json
+{"item_id": "fix-title-message", "skill": "build", "triage": {"size": "trivial", "risk_class": "low"},
+ "reviews": {"CODE_REVIEW": 1}, "findings": {}, "tokens": {}, "friction": []}
+```
 
 | Field | Shape | Meaning |
 |---|---|---|
-| `item_id` | string | Work item the plan implements |
-| `feature` | string, optional | Feature the plan's work item belongs to; omit when the work item is not part of a feature |
-| `plan` | string | Path to the plan file |
-| `tasks` | integer | Number of tasks executed |
-| `tiers` | `{tier: count}` | Tasks per executor tier or model, e.g. `{"haiku": 3, "sonnet": 2}` |
-| `escalations` | list of `{task, from, to, reason}` | Every executor escalation |
-| `attempts` | `{task: count}` | Attempts per task |
-| `tokens` | `{phase: count}` | Tokens per phase, e.g. `planning`, `execution`, `code-review` |
+| `item_id` | string | The work item: its issue, else the branch name. `all` for a retrospective across items |
+| `skill` | string | The skill the run started with (enum below) |
+| `triage` | `{size, risk_class}` or `null` | The triage the run ended with. `size` is `epic-or-unclear`, `feature`, `work-item`, `small` or `trivial`; `risk_class` is `low`, `medium` or `high`. `null` only when the run triaged nothing, such as a retrospective |
+| `reviews` | `{phase: rounds}` | Review rounds in this run by review phase (the `phase` values above); `{}` when none ran |
 | `findings` | `{layer: {kind: count}}` | Findings per layer and kind; layers are `self-review`, `spec-audit`, `plan-review`, `checkpoint`, `code-review`, `survivability`; kinds as above |
-| `plan_changes` | list of strings | Changes made to the plan during execution |
-| `slips` | list of strings | Executor or orchestrator slips |
+| `tokens` | `{phase: count}` | Tokens per phase where known, e.g. `planning`, `execution`, `code-review`; `{}` when not known |
+| `friction` | list of `{kind, note}` | One note per thing that went wrong (kinds below); `[]` when nothing did. A `re-triage` note also has `from` and `to`, the classes before and after |
+| `feature` | string, optional | Feature the work item belongs to; omit when it isn't part of one |
+| `plan` | string, plan runs only | Path to the plan file |
+| `tasks` | integer, plan runs only | Number of tasks executed |
+| `tiers` | `{tier: count}`, plan runs only | Tasks per executor tier or model, e.g. `{"haiku": 3, "sonnet": 2}` |
+| `escalations` | list of `{task, from, to, reason}`, plan runs only | Every executor escalation |
+| `attempts` | `{task: count}`, plan runs only | Attempts per task |
+| `plan_changes` | list of strings, plan runs only | Changes made to the plan during execution |
+| `slips` | list of strings, plan runs only | Executor or orchestrator slips |
+
+**Run record `skill`:** any review skill above, or `explore`, `design`, `build`,
+`debugging`, `writing-skills`, `running-retrospectives`, `configure`.
+
+**`friction[].kind`:**
+
+| Kind | Write one when |
+|---|---|
+| `rejection` | A review or audit rejected the artifact, or the owner rejected it |
+| `re-triage` | The class changed during the run (a stage, the reviewer or a hook found it higher). Give `from` and `to` |
+| `review-rounds` | A review phase took more than two rounds. The CLI refuses a record with more than two rounds of a phase and no such note |
+| `owner-override` | The owner overrode a default the skill applied, or a decision it recommended |
+| `hook-escalation` | A hook (the `RISK.md` path hook) flagged an edit |
+| `surviving-mutants` | Survivability left mutants alive in its first run. The CLI refuses survivability findings without it |
+| `silent-child-session` | A child session didn't report back |
 
 ## Reading older entries
 

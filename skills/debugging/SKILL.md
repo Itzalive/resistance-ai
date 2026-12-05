@@ -7,6 +7,8 @@ description: Finds the root cause of a bug, failing test or unexpected behaviour
 
 This skill finds the cause. The fix goes through `resistance-engine:build`: once Phase 3 confirms the root cause, load `build` before editing any code under test. It triages the fix (a bug that leaks data between users is High however small the fix) and runs review. Phase 4 below is what to carry into it.
 
+`build` (through `ship`) writes the run's record, naming `debugging` as the skill the run started with. When the run ends here instead (no root cause yet, or the owner takes it from here), load `resistance-engine:recording-runs` and write the run record before your final message.
+
 ## Overview
 
 Random fixes waste time and create new bugs. Quick patches mask underlying issues.

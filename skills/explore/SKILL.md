@@ -23,4 +23,5 @@ Settle the scope before anything is designed or built. Explore writes no code an
 
 ## Throughout
 
+- **When the run stops in this phase** (it waits for the owner's approval or answer, or is abandoned), load `resistance-engine:recording-runs` and write the run record before your final message. A hand-off to another phase writes none: the skill that ends the run writes it.
 - **After compaction,** load this skill again. The triage record and the epic file say which step you're at.

@@ -41,13 +41,18 @@ Stop. Don't proceed to Step 2.
 
 ### Step 1b: Write the Run Record
 
-If this branch executed a plan, append one run record before presenting options, so
-later retrospectives can compare plans. Skip this step only when no plan was executed.
+`ship` ends the run, so it writes the run's one record, before presenting options: what
+happened is still in context now. Load `resistance-engine:recording-runs` for the fields.
 
-Build it from `.review_log.jsonl` entries for this item and your own tallies during
-execution: tasks, executor tiers, escalations, attempts per task, tokens per phase,
-findings per layer and kind, plan changes and slips. Field shapes are in
-the `resistance-engine:recording-runs` skill. Write the JSON to a temporary file, then:
+- `skill` is the skill the run started with (`build`, or `ship` when the owner ran it
+  directly), and `triage` the class and size it ended with.
+- Take review rounds and findings from `.review_log.jsonl` entries for this item.
+- Add a friction note for each rejection, re-triage, phase with more than two rounds,
+  owner override, hook flag or surviving mutant in this run; `[]` when there was none.
+- When a plan was executed, add the plan fields from your tallies during execution:
+  tasks, executor tiers, escalations, attempts per task, plan changes and slips.
+
+Write the JSON to a temporary file, then:
 
 ```bash
 python <skills-dir>/recording-runs/scripts/review-log.py run-record --from <run-record.json>
@@ -206,6 +211,15 @@ git worktree remove <worktree-path>
 ```
 
 **For Option 3:** Keep worktree.
+
+### Step 6: Retrospective
+
+For Options 1 to 3, load `resistance-engine:running-retrospectives` with this item's id as its
+argument. It runs in a fork, reads this item's records and returns what went wrong and what it
+proposes; show that to the owner. It applies nothing.
+
+Skip it when the run record from Step 1b has no friction and no findings beyond self-review:
+there is nothing to analyse. Say so in one line.
 
 ## Quick Reference
 

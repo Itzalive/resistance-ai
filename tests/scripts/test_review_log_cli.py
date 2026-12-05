@@ -183,6 +183,10 @@ def test_risk_class_is_optional_elsewhere(tmp_path: Path, phase: str) -> None:
 
 RUN_RECORD = {
     "item_id": "re-13",
+    "skill": "build",
+    "triage": {"size": "small", "risk_class": "medium"},
+    "reviews": {"PLAN_SELF_REVIEW": 1, "CHECKPOINT_REVIEW": 2, "CODE_REVIEW": 1},
+    "friction": [],
     "plan": "docs/plans/2026-10-27-review-log.md",
     "tasks": 4,
     "tiers": {"haiku": 2, "sonnet": 2},
@@ -215,7 +219,7 @@ def test_run_record_rejects_unknown_finding_kind_and_writes_nothing(tmp_path: Pa
 
 
 def test_run_record_rejects_missing_field(tmp_path: Path) -> None:
-    bad = {k: v for k, v in RUN_RECORD.items() if k != "slips"}
+    bad = {k: v for k, v in RUN_RECORD.items() if k != "slips"}  # a plan record needs every plan field
 
     result = run(tmp_path, "run-record", "--from", "-", stdin=json.dumps(bad))
 
@@ -387,11 +391,15 @@ def test_schema_doc_matches_cli() -> None:
     doc = (CLI.parent.parent / "SKILL.md").read_text(encoding="utf-8")
     skills_text = doc.split("**`skill`:**", 1)[1].split("\n\n", 1)[0]
     phase_text = doc.split("**`phase`:**", 1)[1].split("**`independence`:**", 1)[0]
-    record_text = doc.split("## Run record", 1)[1].split("\n## ", 1)[0]
+    record_text = doc.split("## Run record", 1)[1].split("**Run record `skill`:**", 1)[0]
     row = re.compile(r"^\| `([^`]+)` \|", re.M)
     assert set(re.findall(r"`([^`]+)`", skills_text)) == set(cli.SKILLS)
     assert set(row.findall(phase_text)) == set(cli.PHASES)
-    assert set(row.findall(record_text)) == set(cli.RUN_RECORD_FIELDS) | {"feature"}
+    assert set(row.findall(record_text)) == set(cli.RUN_RECORD_FIELDS) | set(cli.PLAN_RUN_FIELDS) | {"feature"}
+    friction_text = doc.split("**`friction[].kind`:**", 1)[1].split("\n## ", 1)[0]
+    assert set(row.findall(friction_text)) == set(cli.FRICTION_KINDS)
+    run_skills_text = doc.split("**Run record `skill`:**", 1)[1].split("\n\n", 1)[0]
+    assert set(re.findall(r"`([^`]+)`", run_skills_text)) == set(cli.RUN_SKILLS) - set(cli.SKILLS)
 
 
 def test_schema_doc_independence_matches_cli() -> None:
