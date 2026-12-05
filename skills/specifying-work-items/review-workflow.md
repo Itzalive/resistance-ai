@@ -70,14 +70,14 @@ python <skills-dir>/recording-runs/scripts/review-log.py append --item-id <id> -
   rubric failure and ask the owner for guidance and whether to continue.
 - The spec does not go on to plan writing until both reviews pass.
 
-## When the audit finds a High risk in a Medium spec
+## When the class rises to High
 
-The auditor reports `Risk: higher` with its evidence. Then:
+The auditor reports `Risk: higher` with its evidence, or you find a High risk yourself (grounding, a `RISK.md` path, a floor). Either way, the review goes on at High; it doesn't stop at the first High question:
 
-1. Re-triage: update the triage line in the spec header to High, citing the auditor's evidence (the `RISK.md` area or the floor).
-2. Apply the High gates from here: put the High questions to the owner, and write the threat model the lenses call for.
-3. Once the spec answers them, run the self-review again, then a new audit on `opus` (`--risk-class high`).
-4. The spec waits for the owner's `[SPEC-APPROVED]`, like any High spec.
+1. Re-triage: update the triage line in the spec header to High, citing the evidence (the `RISK.md` area or the floor).
+2. Write the High questions into the spec as open questions, with the threat model the lenses call for.
+3. Run the self-review again, then a new audit on `opus` (`--risk-class high`), on the spec with those questions still open. An audit changes nothing irreversible, so it doesn't wait for the owner, and the owner then answers against an audited spec.
+4. Hand back with the High questions and the audit verdict. The spec waits for the owner's answers and `[SPEC-APPROVED]`; answers that change the spec go back through both reviews.
 
 ## Before handing back
 

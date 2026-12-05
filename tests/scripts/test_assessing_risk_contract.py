@@ -162,7 +162,7 @@ def test_stages_honour_the_recorded_class() -> None:
     assert "by the risk class recorded at triage" in spec
     workflow = _text("skills/specifying-work-items/review-workflow.md")
     assert "`sonnet` for Medium, `opus` for High" in workflow
-    assert "When the audit finds a High risk in a Medium spec" in workflow
+    assert "When the class rises to High" in workflow
     assert "Not when triage recorded the work as Low risk" in _text("skills/survivability/SKILL.md")
     for f in ("skills/executing-plans/SKILL.md",):
         assert "unless triage recorded the work as Low risk" in _text(f), f
