@@ -33,8 +33,10 @@ def append_args(**overrides: str) -> list[str]:
         "--orchestrator": "claude-opus-5-5",
         "--reviewer-model": "claude-sonnet-5-5",
         "--independence": "fresh-context",
+        "--risk-class": "medium",
     }
     fields.update(overrides)
+    fields = {flag: value for flag, value in fields.items() if value is not None}
     return ["append", *[part for pair in fields.items() for part in pair]]
 
 
@@ -54,6 +56,7 @@ def test_append_writes_one_schema_entry(tmp_path: Path) -> None:
     assert entry["verdict"] == "APPROVED"
     assert entry["reviewer_model"] == "claude-sonnet-5-5"
     assert entry["independence"] == "fresh-context"
+    assert entry["risk_class"] == "medium"
     assert entry["findings"] == []
     assert entry["tokens"] == 120000
     assert entry["reason"] == "Approved after r1."
@@ -151,6 +154,31 @@ def test_independent_audit_rejects_self_independence(tmp_path: Path) -> None:
 
     assert result.returncode == 2
     assert "independence" in result.stderr
+
+
+@pytest.mark.parametrize("phase", ["INDEPENDENT_AUDIT", "PLAN_REVIEW", "CODE_REVIEW"])
+def test_reviewer_gates_require_the_risk_class(tmp_path: Path, phase: str) -> None:
+    result = run(tmp_path, *append_args(**{"--phase": phase, "--risk-class": None}))
+
+    assert result.returncode == 2
+    assert "--risk-class" in result.stderr
+    assert not (tmp_path / ".review_log.jsonl").exists()
+
+
+def test_rejects_unknown_risk_class(tmp_path: Path) -> None:
+    result = run(tmp_path, *append_args(**{"--risk-class": "critical"}))
+
+    assert result.returncode == 2
+    assert "risk_class" in result.stderr
+
+
+@pytest.mark.parametrize("phase", ["SPEC_REVIEW", "CHECKPOINT_REVIEW"])
+def test_risk_class_is_optional_elsewhere(tmp_path: Path, phase: str) -> None:
+    independence = "self" if phase == "SPEC_REVIEW" else "fresh-context"
+    result = run(tmp_path, *append_args(**{"--phase": phase, "--independence": independence, "--risk-class": None}))
+
+    assert result.returncode == 0, result.stderr
+    assert "risk_class" not in read_log(tmp_path)[0]
 
 
 RUN_RECORD = {

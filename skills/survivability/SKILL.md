@@ -1,6 +1,6 @@
 ---
 name: survivability
-description: Proves the tests resist realistic faults with mutation and chaos lanes before a branch ships. Loaded at executing-plans' plan end for Medium and High.
+description: Proves the tests resist realistic faults (mutation and chaos lanes) before a branch ships. Loaded at plan end for Medium and High.
 user-invocable: false
 ---
 

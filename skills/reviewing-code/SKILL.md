@@ -54,9 +54,17 @@ Take the class the work was triaged or specified with (the spec's `## Risk`, the
 the diff with `resistance-engine:assessing-risk`; a diff above its triaged class goes back to
 the owner before merge, whatever its size or label.
 
-**2. Dispatch code-reviewer subagent:**
+**1d. Self-check in a fork.** Before the reviewer, start a conversation fork (the Agent
+tool with `subagent_type: fork`) to read the diff against the plan or requirements and
+return what it would flag: a missed requirement, a debug leftover, a test that doesn't
+prove its behaviour. It reuses the cached context and edits nothing; fix what it finds,
+then go on. If forks are unavailable, do the check in context.
 
-Use Task tool with resistance-engine:code-reviewer type, fill the template in [`code-reviewer.md`](code-reviewer.md)
+**2. Dispatch the code-reviewer agent on Opus:**
+
+Use the Agent tool with the `resistance-engine:code-reviewer` type and `model: opus`,
+whatever the class: it is the final gate, and its findings show whether the gates skipped
+earlier were right. Fill the template in [`code-reviewer.md`](code-reviewer.md).
 
 **Placeholders:**
 - `{WHAT_WAS_IMPLEMENTED}` - What you just built
@@ -69,7 +77,8 @@ Use Task tool with resistance-engine:code-reviewer type, fill the template in [`
 
 **3. Log the review.** Load `resistance-engine:recording-runs` and append one entry per
 round: `--skill reviewing-code --phase CODE_REVIEW`, the verdict, the reviewer model,
-`--independence fresh-context`, and one `--finding` per issue the reviewer raised.
+`--independence fresh-context`, `--risk-class` (the class from step 1c; the reviewer's
+class when it escalated), and one `--finding` per issue the reviewer raised.
 
 **4. Act on feedback:**
 - A risk escalation (the diff is above its triaged class) stops the merge until the owner

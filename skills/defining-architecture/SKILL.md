@@ -1,6 +1,6 @@
 ---
 name: defining-architecture
-description: Decides an epic's architecture as a LikeC4 model, changes the model when a later stage asks, or baselines a repo without one. Run directly, or loaded by design.
+description: Decides an epic's architecture as a LikeC4 model, changes the model when a later stage asks, or baselines a repo. Run directly, or loaded by design.
 ---
 
 # Defining Architecture
@@ -94,7 +94,7 @@ Each review round is logged with the append CLI, to the repository's review log 
 python <skills-dir>/recording-runs/scripts/review-log.py append --item-id <id> --skill defining-architecture --phase ARCH_REVIEW --round <n> --verdict APPROVED|REJECTED --orchestrator <model> --reviewer-model <model> --independence self --reason "<reason>" [--finding <severity>:<kind>:<text> ...]
 ```
 
-The audit uses `--phase INDEPENDENT_AUDIT`. `<reason>` starts `epic`, `later-stage: <stage>` or `baseline`. Severities are `critical`, `important`, `minor`; kinds include `model-drift`, `deps-defect` and `unsourced` beside the shared ones.
+The audit uses `--phase INDEPENDENT_AUDIT`, `--independence fresh-context` and `--risk-class`. `<reason>` starts `epic`, `later-stage: <stage>` or `baseline`. Severities are `critical`, `important`, `minor`; kinds include `model-drift`, `deps-defect` and `unsourced` beside the shared ones.
 
 ## Handoff
 

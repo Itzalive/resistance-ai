@@ -41,6 +41,7 @@ Load this skill when another skill requires review outcomes to be appended to
 | `orchestrator` | yes | Model running the workflow |
 | `reviewer_model` | yes | Model that performed the review (the orchestrator for self-review) |
 | `independence` | yes | `self`, `fresh-context` or `cross-family` |
+| `risk_class` | for `INDEPENDENT_AUDIT`, `PLAN_REVIEW`, `CODE_REVIEW` | `low`, `medium` or `high`: the class recorded at triage when the review ran (`--risk-class`). The reviewer's model follows it, so the retrospective compares findings by model and class. |
 | `findings` | yes | List of `{severity, kind, text}`; may be empty only on `APPROVED` or `PASS` |
 | `tokens` | no | Tokens spent on this review round |
 | `reason` | no | Short raw note from the reviewer, such as the approval note |
@@ -107,6 +108,7 @@ python "${CLAUDE_SKILL_DIR}/scripts/review-log.py" append \
   --orchestrator "<orchestrator_model>" \
   --reviewer-model "<reviewer_model>" \
   --independence fresh-context \
+  --risk-class medium \
   --finding "critical:spec-hole:Empty-list behaviour for search results is undecided" \
   --finding "minor:wording:AC3 says 'should' where it means 'must'" \
   --tokens 85000

@@ -1,97 +1,68 @@
 # Specifying-work-items review workflow
 
-Load this support file only after a written spec exists.
+Load this support file only after a written spec exists. Every Medium and High spec gets both reviews: a self-review first, because it is cheap, then an independent audit, because the self-review shares the author's blind spots. Which model audits follows the recorded class (`resistance-engine:triaging-work`, "Reviewer models").
 
-## Review loop discipline
+## Self-review, in a fork
 
-Run the review using the shipped `SPEC_REVIEW_MANIFEST.md` in this directory.
-The review is not optional and may not be abbreviated.
+Start it right after the spec is written, while the context is cached: a conversation fork (the Agent tool with `subagent_type: fork`) with this task:
 
-**Review procedure:**
+1. Read `SPEC_REVIEW_MANIFEST.md` and `SPEC_RUBRIC.md` in this directory.
+2. If repo-root overlays exist, apply them only where they tighten the defaults.
+3. Run every check in the manifest against the spec and grade every rubric item.
+4. Edit nothing. Return `[SPEC-APPROVED]` or `[SPEC-REJECTED]`, each failed criterion and the exact correction.
 
-1. Ingest `SPEC_REVIEW_MANIFEST.md` and `SPEC_RUBRIC.md` using your workspace
-   reading tools.
-2. If repo-root overlays exist, apply them only if they tighten the defaults.
-3. Run every check in the manifest against the drafted spec.
-4. Grade against every rubric item.
-5. Output `[SPEC-APPROVED]` or `[SPEC-REJECTED]` with the failed criterion and
-   the exact correction needed.
+If forks are unavailable (the call is refused), run the same steps in context.
+
+Log each round with the append CLI described in the `resistance-engine:recording-runs` skill: `--phase SPEC_REVIEW --independence self`, your own model as `--reviewer-model`, the round number, and one `--finding` per failed criterion.
 
 **On rejection:**
 
-- Log the rejection with the append CLI described in
-  the `resistance-engine:recording-runs` skill: `--phase SPEC_REVIEW --verdict REJECTED
-  --independence self`, the round number, and one `--finding` per failed
-  criterion.
-- Fix the spec inline.
+- Apply the findings yourself, in the main session.
 - Run a post-fix consistency check across every affected section.
-- Commit the updated spec before dispatching the next review round.
+- Commit the updated spec before the next round.
   `git commit -m "spec(<work_item_id>): r<N> fixes..."`
-- Re-run the full review from the beginning.
-- **Circuit Breaker:** If you fail self-review five consecutive times, you are
-  strictly forbidden from attempting a sixth fix. You must halt, output the
-  exact rubric failure, and ask the human for architectural guidance and
-  whether to continue.
-- A rejected spec may **not** proceed to plan writing. No exceptions.
+- Re-run the full self-review from the beginning.
+- **Circuit breaker:** after five consecutive failed self-reviews, stop. Output the
+  exact rubric failure and ask the owner for guidance and whether to continue.
+- A rejected spec does not go on to plan writing.
 
 ## Independent audit
 
-For a High-risk work item (the class recorded at triage), after the spec
-passes self-review, an independent reviewer must audit it before planning
-begins. A Medium spec skips this section. What the audit needs is independence: fresh context and
-no stake in the draft. A different model family helps but is not required.
-Load `SPEC_REVIEW_MANIFEST.md` to create the audit context and ensure the
-auditor applies the same standards.
+After the spec passes self-review, dispatch the `resistance-engine:auditor` agent with the Agent tool, setting `model` from the recorded class: `sonnet` for Medium, `opus` for High, unless `.claude/resistance-engine.json` sets `reviewer_models` for the class. It must not be you or a subagent that helped draft or fix the spec, and it never gets this conversation or your drafting notes.
 
-**Invocation Syntax:** You must physically invoke the `reviewing-code`
-skill with a fresh-context reviewer. It must not be you, and it must not be a
-sub-agent that helped draft or fix the spec.
+The auditor receives only:
 
-- **Required:** fresh context. The reviewer gets only the inputs listed below,
-  never this conversation or your drafting notes.
-- **Preferred:** a different model family, when the harness offers one. If a
-  repo-root overlay names the reviewer model, use that model. This skill names
-  none.
-- Record the result as `independence: "cross-family"` when the reviewer is from
-  another model family, otherwise `independence: "fresh-context"`. A
-  fresh-context review from the same family is a compliant audit, not a
-  substitute. Do not log an excuse for it.
+- the issue title and description;
+- the spec's path;
+- the grounding report from repository-grounded verification (`SKILL.md`), as the spec's evidence;
+- the git diff or file paths of any repository changes the spec depends on;
+- `SPEC_REVIEW_MANIFEST.md` and `SPEC_RUBRIC.md` (their paths in this directory);
+- the triage line, and the verdict tokens `[SPEC-APPROVED]` / `[SPEC-REJECTED]`.
 
-The reviewer receives only:
+**Scratch work:** the audit is read-only and builds nothing the spec describes.
 
-- The issue title and description.
-- The full spec text.
-- The `grep` and `ls` logs generated during `Empirical verification before
-  review`.
-- The git diff or file paths of any repository changes the spec depends on.
-- The shipped `SPEC_RUBRIC.md`.
+**Same auditor across rounds:** round 2 and later go back to the same auditor (resume or message it) with the spec diff and your response to each finding. Start a new one only after a rewrite of the spec, or when the class changes.
 
-**Scratch work:** the audit is a review and builds nothing the spec
-describes. If it probes or builds something to check a claim, it keeps that
-work, does not delete it, and reports its path, so later stages can reuse it.
+**Logging:** every round with the append CLI: `--phase INDEPENDENT_AUDIT`, the verdict, the round number, the auditor's model as `--reviewer-model`, `--independence fresh-context` (`cross-family` when it is from another model family), `--risk-class` (the class the audit ran at), and one `--finding` per blocking finding.
 
-**Same reviewer across rounds:** round 2 and later go back to the same
-reviewer (resume or message it) with the spec diff and your response to each
-finding. Start a new reviewer only after a rewrite of the spec.
+**Pass condition:** the auditor returns `[SPEC-APPROVED]`.
 
-**Pass condition:** The reviewer returns `[SPEC-APPROVED]`.
+**On rejection:**
 
-- Record the approval with the append CLI described in
-  the `resistance-engine:recording-runs` skill: `--phase INDEPENDENT_AUDIT --verdict
-  APPROVED`, the round number, the reviewer model and its `--independence`.
-
-**On independent-audit rejection:**
-
-- Log the rejection with the append CLI: `--phase INDEPENDENT_AUDIT --verdict
-  REJECTED`, the round number, the reviewer model, its `--independence`, and
-  one `--finding` per blocking finding.
-- **Circuit Breaker:** If you fail independent audit three consecutive times,
-  you are strictly forbidden from attempting a fourth fix. You must halt,
-  output the exact rubric failure, and ask the human for architectural guidance
-  and whether to continue.
-- Fix the spec inline.
+- Apply the findings in the main session.
 - Run a post-fix consistency check across every affected section.
-- Commit the updated spec before returning to the self-review loop.
+- Commit the updated spec before returning to the self-review.
   `git commit -m "spec(<work_item_id>): cr<N> fixes..."`
-- Re-run the full review loop from the self-review step.
-- The spec may not proceed to plan writing until both reviews pass.
+- Re-run the review from the self-review.
+- **Circuit breaker:** after three consecutive failed audits, stop. Output the exact
+  rubric failure and ask the owner for guidance and whether to continue.
+- The spec does not go on to plan writing until both reviews pass.
+
+## When the audit finds a High risk in a Medium spec
+
+The auditor reports `Risk: higher` with its evidence. Then:
+
+1. Re-triage: update the triage line in the spec header to High, citing the auditor's evidence (the `RISK.md` area or the floor).
+2. Apply the High gates from here: put the High questions to the owner, and write the threat model the lenses call for.
+3. Once the spec answers them, run the self-review again, then a new audit on `opus` (`--risk-class high`).
+4. The spec waits for the owner's `[SPEC-APPROVED]`, like any High spec.

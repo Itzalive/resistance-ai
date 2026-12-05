@@ -5,8 +5,9 @@ The schema is documented in ../SKILL.md (the recording-runs skill). Standard lib
 
   review-log.py append --item-id ID --skill SKILL --phase PHASE --round N
       --verdict VERDICT --orchestrator MODEL --reviewer-model MODEL
-      --independence LEVEL [--finding SEVERITY:KIND:TEXT ...] [--tokens N]
+      --independence LEVEL [--risk-class CLASS] [--finding SEVERITY:KIND:TEXT ...] [--tokens N]
       [--reason TEXT] [--log PATH]
+      INDEPENDENT_AUDIT, PLAN_REVIEW and CODE_REVIEW need --risk-class
       SURVIVABILITY also takes --mutation-lane LANE [--first-slate K/N]
 
   review-log.py run-record --from FILE|- [--log PATH]
@@ -48,6 +49,10 @@ SELF_PHASES = (
 )
 REVIEWER_PHASES = ("INDEPENDENT_AUDIT", "PLAN_REVIEW", "CHECKPOINT_REVIEW", "CODE_REVIEW")
 PHASES = SELF_PHASES + REVIEWER_PHASES + ("SURVIVABILITY",)
+# Reviews whose model follows the triaged class: the class is logged so the
+# retrospective can compare findings by model and class (design §7).
+CLASSED_PHASES = ("INDEPENDENT_AUDIT", "PLAN_REVIEW", "CODE_REVIEW")
+RISK_CLASSES = ("low", "medium", "high")
 VERDICTS = ("APPROVED", "REJECTED", "PASS", "FAIL")
 INDEPENDENCE = ("self", "fresh-context", "cross-family")
 SEVERITIES = ("critical", "important", "minor")
@@ -174,6 +179,10 @@ def build_entry(args: argparse.Namespace) -> dict[str, object]:
         "independence": independence,
         "findings": findings,
     }
+    if phase in CLASSED_PHASES:
+        require(args.risk_class is not None, f"{phase} needs --risk-class ({'|'.join(RISK_CLASSES)})")
+    if args.risk_class is not None:
+        entry["risk_class"] = one_of("risk_class", args.risk_class, RISK_CLASSES)
     entry.update(survivability_fields(args, phase, verdict))
     if args.tokens is not None:
         entry["tokens"] = count("tokens", args.tokens)
@@ -260,6 +269,7 @@ def parser() -> argparse.ArgumentParser:
     append.add_argument("--orchestrator", required=True)
     append.add_argument("--reviewer-model", required=True)
     append.add_argument("--independence", required=True)
+    append.add_argument("--risk-class", metavar="|".join(RISK_CLASSES))
     append.add_argument("--finding", action="append", default=[], metavar="SEVERITY:KIND:TEXT")
     append.add_argument("--tokens", type=int)
     append.add_argument("--reason")

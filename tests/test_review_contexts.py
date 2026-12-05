@@ -1,0 +1,89 @@
+"""Review contexts (design §5 plugin agents, §7, §10; #47 step 7, #62).
+
+Pins structure, not prose: the reviewer agents exist and are read-only, each review workflow
+self-reviews in a fork and audits with the `auditor` agent at the class's model, and every
+independent review logs its risk class.
+"""
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+import pytest
+
+REPO = Path(__file__).resolve().parents[1]
+AGENTS = REPO / "agents"
+WRITE_TOOLS = {"Edit", "Write", "NotebookEdit", "MultiEdit"}
+
+REVIEW_WORKFLOWS = ("specifying-work-items", "specifying-epics", "defining-architecture",
+                    "planning-features", "specifying-features")
+
+
+def agent_fields(name: str) -> dict[str, str]:
+    text = (AGENTS / f"{name}.md").read_text(encoding="utf-8")
+    match = re.match(r"---\n(.*?)\n---\n", text, re.DOTALL)
+    assert match, name
+    return dict(line.split(":", 1) for line in match.group(1).splitlines() if ":" in line)
+
+
+def field(name: str, key: str) -> str:
+    return agent_fields(name).get(key, "").strip()
+
+
+def text(path: str) -> str:
+    return (REPO / path).read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("name", ["auditor", "risk-assessor"])
+def test_reviewer_agents_are_read_only(name: str) -> None:
+    tools = {t.strip() for t in field(name, "tools").split(",") if t.strip()}
+    assert tools, f"{name} must list its tools"
+    assert not tools & WRITE_TOOLS
+
+
+@pytest.mark.parametrize("name", ["auditor", "risk-assessor"])
+def test_audit_agents_take_their_model_from_the_call(name: str) -> None:
+    assert field(name, "model") == "inherit"
+
+
+def test_code_review_runs_on_opus() -> None:
+    assert field("code-reviewer", "model") == "opus"
+    assert "`model: opus`" in text("skills/reviewing-code/SKILL.md")
+
+
+def test_old_prompt_files_are_folded_into_agents() -> None:
+    assert not (REPO / "skills/specifying-work-items/spec-document-reviewer-prompt.md").exists()
+    assert not (REPO / "skills/assessing-risk/assessor-prompt.md").exists()
+
+
+@pytest.mark.parametrize("skill", REVIEW_WORKFLOWS)
+def test_each_workflow_self_reviews_in_a_fork_then_dispatches_the_auditor(skill: str) -> None:
+    workflow = text(f"skills/{skill}/review-workflow.md")
+    fork = workflow.index("subagent_type: fork")
+    audit = workflow.index("resistance-engine:auditor")
+    assert fork < audit
+    assert "`sonnet`" in workflow and "`opus`" in workflow
+    assert "--risk-class" in workflow
+    assert "reviewing-code" not in workflow  # audits are not code reviews
+
+
+def test_plan_reviews_use_the_agents() -> None:
+    plans = text("skills/writing-plans/SKILL.md")
+    assert "resistance-engine:risk-assessor" in plans
+    assert "resistance-engine:auditor" in plans
+    assert "subagent_type: fork" in plans
+    assert "--risk-class" in plans
+
+
+def test_triage_names_the_model_for_each_class() -> None:
+    triage = text("skills/triaging-work/SKILL.md")
+    section = triage.split("## Reviewer models", 1)[1].split("\n## ", 1)[0]
+    for row in ("| Spec audit (`auditor`) |", "| Code review (`code-reviewer`) |"):
+        assert row in section, row
+    assert "reviewer_models" in section
+    assert re.search(r"claude-[a-z]+-\d", section) is None  # aliases, never model ids
+
+
+def test_spec_grounding_runs_in_an_explore_subagent() -> None:
+    assert "subagent_type: Explore" in text("skills/specifying-work-items/SKILL.md")
+    assert "grounding report" in text("skills/specifying-work-items/review-workflow.md")

@@ -1,6 +1,6 @@
 ---
 name: build
-description: Start here for a change to make, from a one-line fix to a planned work item. Triages it, then plans, tests, reviews and ships it at the gates its risk calls for.
+description: Start here for a change to make, from a one-line fix to a planned work item. Triages it, then plans, tests and reviews it at the gates its risk calls for.
 ---
 
 # Build

@@ -56,7 +56,7 @@ Do not use this as a shortcut around repository inspection, review, or user appr
 3. Classify each ambiguity with `resistance-engine:assessing-risk`. If a High-risk ambiguity is unresolved, output blocking questions only. Do not output `Draft Spec`, `MVP`, or any proposed solution while a High-risk ambiguity remains unresolved. A Low or Medium ambiguity is not a blocker: pick a default, log it, and carry on.
 4. Before the first approved section, output only `## Assumptions surface` or blockers, then stop. Do not emit downstream sections such as goals, user stories, architecture, or implementation steps before the first approved section.
 5. If implementation already exists before design, stop. Do not retrofit a minimal spec around the current solution.
-6. After a written spec exists, load `review-workflow.md`. Run self-review and independent audit, record each outcome in `.review_log.jsonl` using the `resistance-engine:recording-runs` skill, and treat `[SPEC-APPROVED]` as the only valid transition into planning (`build`, which loads `writing-plans`).
+6. After a written spec exists, load `review-workflow.md`. Run the forked self-review and the independent audit (`auditor` on Sonnet for Medium, Opus for High), record each outcome in `.review_log.jsonl` using the `resistance-engine:recording-runs` skill, and treat `[SPEC-APPROVED]` as the only valid transition into planning (`build`, which loads `writing-plans`).
 7. Sync the source-of-truth work item before handing off to `writing-plans`.
 
 ---
@@ -96,13 +96,13 @@ assume hidden privacy, auth, or dependency risk.
 6. Planning gate, by the risk class recorded at triage
    (`resistance-engine:triaging-work`). A High spec proceeds to `writing-plans`
    only with `APPROVED - INDEPENDENT AUDIT` and `[SPEC-APPROVED]`. A Medium spec
-   proceeds once its self-review passes and its *applied unless you object* list
-   is in front of the owner; it doesn't wait for an answer. With no triage
+   proceeds once its self-review and its Sonnet audit pass and its *applied unless
+   you object* list is in front of the owner; it doesn't wait for an answer. With no triage
    record, classify the work item first.
 
 <HARD-GATE>
 Do NOT invoke any implementation skill, write any code, scaffold any project, or take any implementation action until you have presented a design and its risk class's gate has passed. This applies to EVERY project regardless of perceived simplicity.
-In this skill, that design is the reviewed spec. For High, `writing-plans` requires `APPROVED - INDEPENDENT AUDIT` and the user's `[SPEC-APPROVED]`. For Medium, it requires a passed self-review and the presented *applied unless you object* list.
+In this skill, that design is the reviewed spec. For High, `writing-plans` requires `APPROVED - INDEPENDENT AUDIT` and the user's `[SPEC-APPROVED]`. For Medium, it requires a passed self-review, `APPROVED - INDEPENDENT AUDIT` and the presented *applied unless you object* list.
 </HARD-GATE>
 
 ---
@@ -133,7 +133,7 @@ treating "obvious" scope as a shortcut.
     the business rules and key mechanics; supporting sections carry dense audit
     detail; acceptance criteria verify rather than define.
 10. After a written spec exists, load `review-workflow.md`, complete its review
-     loop (and, for High, its independent audit), record each outcome in
+     loop (forked self-review, then the independent audit), record each outcome in
      `.review_log.jsonl`, and do not invoke `writing-plans` until the class's
      gate in rule 6 has passed.
 
@@ -267,8 +267,10 @@ verifies, it does not belong in the work item body.
 
 ## Repository-grounded verification
 
-You must ground the spec in the actual codebase before writing the spec body, and
-you must preserve that evidence through review. Memory is not a substitute.
+Ground the spec in the actual codebase before writing the spec body, and keep that evidence through review. Memory is not a substitute.
+
+**Where it runs.** When the work changes existing code, dispatch an Explore subagent (the Agent tool, `subagent_type: Explore`) once the decisions are known and before you write the body. Give it the work item, the claims the spec will rest on (the functions, fields, safeguards, settings and dependencies it names), and this section from "Before finalizing any design" to the end as its brief. It returns, for each claim, confirmed or refuted with the command it ran and the relevant output. Its heavy reading stays out of the main context, and it reads the code with fresh eyes. Write the spec from its report: a refuted claim changes the spec, not the evidence. Keep the report as the spec's evidence section (a supporting section after the body) and pass it to the auditor; the auditor checks it against the code. For greenfield work with no existing code to check, run the few checks that apply in context.
+
 Because this skill operates across diverse repositories (frontend, backend,
 infrastructure), adapt your search tools (`grep`, `find`, `cat`) and search
 syntax (`def`, `class`, `interface`, `type`, `func`) to the current project.
@@ -460,10 +462,8 @@ These are workflow controls, not deliverable-spec sections.
 Do not emit `## Review and Audit Gate` in the spec body unless a repository overlay
 explicitly requires it as implementation-relevant content.
 
-A spec may not proceed to `writing-plans` until self-review passes and
-source-of-truth sync is complete. For High, the independent audit must also
-return `APPROVED - INDEPENDENT AUDIT` and the user must approve the written
-spec with `[SPEC-APPROVED]`.
+A spec may not proceed to `writing-plans` until self-review and the independent audit pass (`APPROVED - INDEPENDENT AUDIT`) and source-of-truth sync is complete.
+For High, the user must also approve the written spec with `[SPEC-APPROVED]`.
 
 ---
 

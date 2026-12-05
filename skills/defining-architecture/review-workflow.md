@@ -14,7 +14,7 @@ The self-review and the audit work from:
 
 ## Self-review
 
-The review is not optional and may not be abbreviated.
+Run it in a conversation fork (the Agent tool with `subagent_type: fork`) started as soon as this step begins, while the context is cached. The fork edits nothing and returns the verdict and findings; you apply them in the main session. If forks are unavailable (the call is refused), run it in context.
 
 1. Load `ARCH_REVIEW_MANIFEST.md` and `ARCH_RUBRIC.md`.
 2. If repo-root overlays exist, apply them only where they tighten the defaults.
@@ -34,13 +34,17 @@ The `--reason` starts `epic`, `later-stage: <stage>` or `baseline`. Severities: 
 
 ## Independent audit
 
-After self-review passes, a reviewer with fresh context and no stake in the draft audits it. It receives only the inputs above, `tools.md` (to rerun `check`, `cycles`, `change --compare` and `architecture-docs check`), the overlay, `ARCH_REVIEW_MANIFEST.md` and `ARCH_RUBRIC.md`; never this conversation or your notes. Round 2 and later go back to the same reviewer with the diff and your answer to each finding.
+After self-review passes, a reviewer with fresh context and no stake in the draft audits it.
+
+Dispatch the `resistance-engine:auditor` agent with the Agent tool, setting `model` from the recorded class: `sonnet` for Low and Medium, `opus` for High, unless `.claude/resistance-engine.json` sets `reviewer_models` for the class (`resistance-engine:triaging-work`, "Reviewer models"). Give it the verdict tokens `[ARCH-REVIEW-PASSED]` / `[ARCH-REVIEW-FAILED]`. When it reports a risk above the recorded class, re-triage, apply the higher class's gates, and audit again with that class's model.
+
+It receives only the inputs above, `tools.md` (to rerun `check`, `cycles`, `change --compare` and `architecture-docs check`), the overlay, `ARCH_REVIEW_MANIFEST.md` and `ARCH_RUBRIC.md`; never this conversation or your notes. Round 2 and later go back to the same reviewer with the diff and your answer to each finding.
 
 **The auditor checks the dependency file by a second method.** It scans the source for imports by its own search over import statements, independent of the `deps-command`, and compares the module edges it finds inside the coverage with the dependency file. An edge it finds that the file lacks is a `deps-defect` finding and fails the audit. Its report names the search it used and how many module edges it compared.
 
 **A `deps-defect` stops the run.** Report the missing edges to the owner with a recommended fix to the `deps-command`; the owner, or a work item, makes it, since this skill changes no file outside the model folder. Then resume at step 2, keeping the before copy.
 
-Log every round with `--phase INDEPENDENT_AUDIT --independence fresh-context` (or `cross-family` for a reviewer of another model family), otherwise as above. **Circuit breaker:** after 3 consecutive failed audits, stop and ask the owner.
+Log every round with `--phase INDEPENDENT_AUDIT --independence fresh-context` (or `cross-family` for a reviewer of another model family) and `--risk-class`, otherwise as above. **Circuit breaker:** after 3 consecutive failed audits, stop and ask the owner.
 
 ## Owner approval
 

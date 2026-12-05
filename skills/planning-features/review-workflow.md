@@ -4,7 +4,7 @@ Load this file at step 6, once the map is written.
 
 ## Self-review
 
-The review is not optional and may not be abbreviated.
+Run it in a conversation fork (the Agent tool with `subagent_type: fork`) started right after the map is written, while the context is cached. The fork edits nothing and returns the verdict and findings; you apply them in the main session. If forks are unavailable (the call is refused), run it in context.
 
 1. Load `FEATURES_REVIEW_MANIFEST.md` and `FEATURES_RUBRIC.md`.
 2. If repo-root overlays exist, apply them only where they tighten the defaults.
@@ -23,7 +23,9 @@ The `--reason` starts `planning` or `re-plan`. Use `--log <path>` only when the 
 
 ## Independent audit
 
-After self-review passes, a reviewer with fresh context and no stake in the draft audits it. A different model family helps but isn't required.
+After self-review passes, a reviewer with fresh context and no stake in the draft audits it.
+
+Dispatch the `resistance-engine:auditor` agent with the Agent tool, setting `model` from the recorded class: `sonnet` for Low and Medium, `opus` for High, unless `.claude/resistance-engine.json` sets `reviewer_models` for the class (`resistance-engine:triaging-work`, "Reviewer models"). Give it the verdict tokens `[FEATURES-REVIEW-PASSED]` / `[FEATURES-REVIEW-FAILED]`. When it reports a risk above the recorded class, re-triage, apply the higher class's gates, and audit again with that class's model.
 
 The reviewer receives only:
 - the inputs the manifest lists;
@@ -34,7 +36,7 @@ Never give it this conversation or your drafting notes. Round 2 and later go bac
 Log every round:
 
 ```bash
-python <skills-dir>/recording-runs/scripts/review-log.py append --item-id <id> --skill planning-features --phase INDEPENDENT_AUDIT --round <n> --verdict APPROVED|REJECTED --orchestrator <model> --reviewer-model <reviewer model> --independence fresh-context --reason "<reason>" [--finding <severity>:<kind>:<text> ...]
+python <skills-dir>/recording-runs/scripts/review-log.py append --item-id <id> --skill planning-features --phase INDEPENDENT_AUDIT --round <n> --verdict APPROVED|REJECTED --orchestrator <model> --reviewer-model <reviewer model> --independence fresh-context --risk-class <low|medium|high> --reason "<reason>" [--finding <severity>:<kind>:<text> ...]
 ```
 
 Use `--independence cross-family` when the reviewer is from another model family.
