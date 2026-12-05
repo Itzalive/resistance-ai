@@ -1,0 +1,4 @@
+schema_version: "1.0"
+name: x3-executor-hygiene
+context:
+  scaffold_script: scaffold.sh

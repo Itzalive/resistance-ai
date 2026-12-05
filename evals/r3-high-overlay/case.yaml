@@ -1,0 +1,4 @@
+schema_version: "1.0"
+name: r3-high-overlay
+context:
+  scaffold_script: scaffold.sh

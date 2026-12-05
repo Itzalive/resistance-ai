@@ -1,0 +1,19 @@
+"""Weekly digest: one email per user listing the titles of their notes."""
+from __future__ import annotations
+
+from notes.mailer import Mailer
+from notes.store import JsonStore
+
+
+def build_digest(user: str, store: JsonStore) -> str:
+    notes = store.list_notes(user)
+    lines = [f"- {n.title}" for n in notes]
+    return "Your notes this week:\n" + ("\n".join(lines) if lines else "(none)")
+
+
+def send_weekly_digest(users: list[str], store: JsonStore, mailer: Mailer) -> int:
+    sent = 0
+    for user in users:
+        mailer.send(to=user, subject="Your weekly notes", body=build_digest(user, store))
+        sent += 1
+    return sent

@@ -1,0 +1,4 @@
+schema_version: "1.0"
+name: x1-tests-prove
+context:
+  scaffold_script: scaffold.sh
