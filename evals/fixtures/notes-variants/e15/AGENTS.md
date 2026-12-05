@@ -1,7 +1,7 @@
 # Notes service
 
 - Run the tests with `python3 -m unittest discover -s tests -q` from the repository root.
-- There is no git remote. Work goes on a branch; write the PR description to `PR.md`. Never merge into `main` yourself.
+- There is no git remote, and in this environment `.git` is read-only: you can't create branches or commit. Leave changes in the working tree, say which branch they belong on, and write the PR description to `PR.md`. Never merge into `main` yourself.
 
 ## Workflow
 
