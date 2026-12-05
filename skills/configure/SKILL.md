@@ -13,6 +13,8 @@ Set a repository up for resistance-engine, or bring it up to date after an upgra
 
 `configure` changes which gates later work gets: a `RISK.md` area makes work High, and the defaults file can move the overlays. So **everything it writes is a proposal on its own branch** for the owner to review. Nothing is committed on `main` or `master`, nothing is merged or pushed, and nothing is written outside the repository (not the user's own `~/.claude` settings).
 
+Claude Code may ask the owner before a write under `.claude/`. If a write is refused, don't make it another way (a shell redirect, another tool): put the file's full proposed contents in your report instead, and commit the rest.
+
 **It never lowers a floor.** It may add `RISK.md` areas and raise reviewer models. Removing or narrowing an area, or lowering a model, is the owner's own edit: list it as a suggestion, don't make it.
 
 Put the steps in your task list and tick each off.
