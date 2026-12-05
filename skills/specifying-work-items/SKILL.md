@@ -13,11 +13,11 @@ not yet safe to execute.
 
 Default authority lives in this package:
 - always load this `SKILL.md`
-- load `visual-companion.md` only for the standalone visual-companion path
-- load `SPEC_STANDARDS.md` during `## Assumptions surface` for explicit early-risk signals; otherwise load it before drafting a spec body
-- load `review-workflow.md` only after a written spec exists
+- load [`visual-companion.md`](visual-companion.md) only for the standalone visual-companion path
+- load [`SPEC_STANDARDS.md`](SPEC_STANDARDS.md) during `## Assumptions surface` for explicit early-risk signals; otherwise load it before drafting a spec body
+- load [`review-workflow.md`](review-workflow.md) only after a written spec exists
 
-Repo-root `SPEC_DESIGN.md`, `SPEC_REVIEW_MANIFEST.md`, and `SPEC_RUBRIC.md` are
+Repo-root `SPEC_DESIGN.md`, [`SPEC_REVIEW_MANIFEST.md`](SPEC_REVIEW_MANIFEST.md), and [`SPEC_RUBRIC.md`](SPEC_RUBRIC.md) are
 optional overlays only. They may tighten or extend these defaults. They may not
 weaken them. Apply repo-root overlays strictly when present; if they contradict
 this file, the overlay wins.
@@ -49,7 +49,7 @@ Do not use this as a shortcut around repository inspection, review, or user appr
 3. Classify each ambiguity with `resistance-engine:assessing-risk`. If a High-risk ambiguity is unresolved, output blocking questions only. Do not output `Draft Spec`, `MVP`, or any proposed solution while a High-risk ambiguity remains unresolved. A Low or Medium ambiguity is not a blocker: pick a default, log it, and carry on.
 4. Before the first approved section, output only `## Assumptions surface` or blockers, then stop. Do not emit downstream sections such as goals, user stories, architecture, or implementation steps before the first approved section.
 5. If implementation already exists before design, stop. Do not retrofit a minimal spec around the current solution.
-6. After a written spec exists, load `review-workflow.md`. Run self-review and independent audit, record each outcome in `.review_log.jsonl` using `../shared/review-log-jsonl.md`, and treat `[SPEC-APPROVED]` as the only valid transition into `writing-plans`.
+6. After a written spec exists, load `review-workflow.md`. Run self-review and independent audit, record each outcome in `.review_log.jsonl` using the `resistance-engine:recording-runs` skill, and treat `[SPEC-APPROVED]` as the only valid transition into `writing-plans`.
 7. Sync the source-of-truth work item before handing off to `writing-plans`.
 
 ---

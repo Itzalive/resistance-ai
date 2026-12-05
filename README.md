@@ -8,6 +8,10 @@ independently.
 
 - `skills/` - skill directories with their support files
 - `agents/` - top-level agent markdown files
+- `hooks/` - Claude Code hooks. `session-start` prints the router
+  (`skills/using-resistance-engine/SKILL.md`, without its frontmatter) at every session
+  start and after compaction. Other harnesses don't run it; there the router is an
+  ordinary skill.
 
 ## Packaging and consumption
 
@@ -104,8 +108,12 @@ loads only the risk lenses the change calls for. A repo names its own High areas
 optional root `RISK.md`; code review reclassifies from the diff and sends work back when
 it is above its triaged class.
 
+Review outcomes and run records go to `.review_log.jsonl` and `.run_records.jsonl` through
+`recording-runs`, a model-only skill whose CLI validates every entry. Evidence and history
+behind the skills (pressure tests, field evidence, creation logs) live in `docs/evidence/`.
+
 The architecture model is LikeC4 (`.c4` files). The delta tool that compares it with the
-code, `skills/shared/scripts/architecture-delta.mjs`, needs Node. Every architecture step
+code, `skills/defining-architecture/scripts/architecture-delta.mjs`, needs Node. Every architecture step
 is skipped in a repository that has no model.
 
 ## Authoring defaults

@@ -19,7 +19,7 @@ The review is not optional and may not be abbreviated.
 
 **On rejection:**
 
-- Log the rejection with the append CLI described in `../shared/review-log-jsonl.md`:
+- Log the rejection with the append CLI described in the `resistance-engine:recording-runs` skill:
   `--skill specifying-epics --phase EPIC_REVIEW --verdict REJECTED --independence self`,
   the round number, and one `--finding` per failed criterion.
 - Fix the spec inline.

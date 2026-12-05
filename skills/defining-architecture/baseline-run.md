@@ -4,7 +4,7 @@ Load at step 2b, or for a baseline run. A baseline describes what the code **is*
 
 ## What a baseline holds
 
-1. **Folder.** When the model folder is empty, create it and copy the shipped spec `<skills-dir>/shared/architecture/c4.c4` into it unchanged. Never edit `c4.c4`.
+1. **Folder.** When the model folder is empty, create it and copy the shipped spec `<skills-dir>/defining-architecture/architecture/c4.c4` into it unchanged. Never edit `c4.c4`.
 2. **Structure.** One `system` for the repository, and a `container` for each part the repository builds or ships separately (a server, an app, a library kept apart), each named in the run's step 2 proposal. One `component` per top-level module group inside the coverage, with `code` set to the group's prefix and no `rules`; where a group's modules are depended on from different directions, `code` values below the group split it into several components.
 3. **Outside systems.** An `external` element for each outside system the code calls, and a runtime link (a relationship with a kind other than `uses`) for each call that is not an import.
 4. **Relationships.** One import relationship per element pair with at least one code edge between them, edge nodes included. Edges from an edge node into unmodelled code point at no element, and the tool ignores them.

@@ -14,7 +14,7 @@ The review is not optional and may not be abbreviated.
 Log every round:
 
 ```bash
-python <skills-dir>/shared/scripts/review-log.py append --item-id <id> --skill planning-features --phase FEATURES_PLAN_REVIEW --round <n> --verdict APPROVED|REJECTED --orchestrator <model> --reviewer-model <model> --independence self --reason "<reason>" [--finding <severity>:<kind>:<text> ...]
+python <skills-dir>/recording-runs/scripts/review-log.py append --item-id <id> --skill planning-features --phase FEATURES_PLAN_REVIEW --round <n> --verdict APPROVED|REJECTED --orchestrator <model> --reviewer-model <model> --independence self --reason "<reason>" [--finding <severity>:<kind>:<text> ...]
 ```
 
 The `--reason` starts `planning` or `re-plan`. Use `--log <path>` only when the caller names a different review log.
@@ -34,7 +34,7 @@ Never give it this conversation or your drafting notes. Round 2 and later go bac
 Log every round:
 
 ```bash
-python <skills-dir>/shared/scripts/review-log.py append --item-id <id> --skill planning-features --phase INDEPENDENT_AUDIT --round <n> --verdict APPROVED|REJECTED --orchestrator <model> --reviewer-model <reviewer model> --independence fresh-context --reason "<reason>" [--finding <severity>:<kind>:<text> ...]
+python <skills-dir>/recording-runs/scripts/review-log.py append --item-id <id> --skill planning-features --phase INDEPENDENT_AUDIT --round <n> --verdict APPROVED|REJECTED --orchestrator <model> --reviewer-model <reviewer model> --independence fresh-context --reason "<reason>" [--finding <severity>:<kind>:<text> ...]
 ```
 
 Use `--independence cross-family` when the reviewer is from another model family.

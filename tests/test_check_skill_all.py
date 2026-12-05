@@ -16,7 +16,6 @@ CHECKER = REPO / "skills" / "writing-skills" / "scripts" / "check-skill.py"
 ALLOWLIST = {
     ("writing-plans", "SKILL.md is 791 lines (limit 500)"): "step 10+, writing-plans split",
     ("specifying-work-items", "SKILL.md is 523 lines (limit 500)"): "step 10+, specifying-work-items split",
-    ("shared", "skills/shared: no SKILL.md"): "step 2, skills/shared moves into recording-runs and defining-architecture",
 }
 
 

@@ -1,0 +1,11 @@
+#!/bin/sh
+# SessionStart: print the router (using-resistance-engine's body, without its frontmatter).
+# Claude Code adds this hook's stdout to the session's context. It never fails a session start.
+root=${CLAUDE_PLUGIN_ROOT:-$(dirname "$0")/..}
+router="$root/skills/using-resistance-engine/SKILL.md"
+if [ ! -r "$router" ]; then
+  echo "resistance-engine: router not found at $router" >&2
+  exit 0
+fi
+awk 'NR == 1 && $0 == "---" { fm = 1; next } fm && $0 == "---" { fm = 0; next } !fm' "$router" || true
+exit 0

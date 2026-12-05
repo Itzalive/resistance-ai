@@ -491,7 +491,7 @@ Every step must contain the actual content an engineer needs. These are **plan f
 ## Process Flow
 
 ```dot
-digraph writing-plans {
+digraph writing_plans {
     "Read spec" -> "Explore context";
     "Explore context" -> "Open decisions?";
     "Open decisions?" -> "Amend spec with owner" [label="yes"];
@@ -711,7 +711,7 @@ each task holds one behaviour. It does not judge length.
   reviewer only after a rewrite of the plan.
 
 Build the reviewer input bundle using `alignment-check-evidence.md` in this
-directory, and dispatch the reviewer with `plan-document-reviewer-prompt.md`.
+directory, and dispatch the reviewer with [`plan-document-reviewer-prompt.md`](plan-document-reviewer-prompt.md).
 
 The reviewer must confirm:
 - **Completeness:** every spec requirement and acceptance criterion maps to a task;
@@ -737,7 +737,7 @@ The reviewer must confirm:
   requires, misses callers, or breaks the per-task rule.
 - `[REJECTED - SPEC INCOMPLETE]` — the spec fails the work item or leaves a decision open.
 
-Record the result with the append CLI described in `../shared/review-log-jsonl.md`:
+Record the result with the append CLI described in the `resistance-engine:recording-runs` skill:
 `--skill writing-plans --phase PLAN_REVIEW`, verdict `APPROVED` or `REJECTED`, the round
 number, the reviewer model and its `--independence`. Put the reviewer's status line in
 `--reason` and log each gate failure as a `--finding` (usually `plan-hole`,

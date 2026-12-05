@@ -115,7 +115,7 @@ def test_specifying_work_items_overview_does_not_keep_broad_standards_loader() -
 
     assert "- load `SPEC_STANDARDS.md` for risk analysis or spec drafting" not in overview
     assert (
-        "- load `SPEC_STANDARDS.md` during `## Assumptions surface` for explicit early-risk signals; otherwise load it before drafting a spec body"
+        "- load [`SPEC_STANDARDS.md`](SPEC_STANDARDS.md) during `## Assumptions surface` for explicit early-risk signals; otherwise load it before drafting a spec body"
         in overview
     )
 

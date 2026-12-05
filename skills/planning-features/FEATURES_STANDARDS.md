@@ -7,7 +7,7 @@ Load this file at step 1.
 The overlay (`ARCHITECTURE_DESIGN.md`) and its keys are defined in `defining-architecture`'s `ARCH_STANDARDS.md`. Run the overlay's `deps-command`, then:
 
 ```bash
-node <skills-dir>/shared/scripts/architecture-delta.mjs check --repo . --model <model> --deps <deps-file> --separator <separator>
+node <skills-dir>/defining-architecture/scripts/architecture-delta.mjs check --repo . --model <model> --deps <deps-file> --separator <separator>
 ```
 
 Exit 0 passes the gate. Exit 1 (a new breach or a stale gap entry) or exit 2 sends the run to `defining-architecture`.
@@ -83,4 +83,4 @@ One work item per feature and per split-out question, in the project's tracker o
 
 ## `close_by`
 
-Each entry in `<model>/known-gap.json` gets `close_by`: the id of the feature expected to close it, or `not planned: <reason>`. Change nothing else in the model folder but `generated/`: run `node <skills-dir>/shared/scripts/architecture-docs.mjs build --repo . --model <model>` so `generated/` shows the new values.
+Each entry in `<model>/known-gap.json` gets `close_by`: the id of the feature expected to close it, or `not planned: <reason>`. Change nothing else in the model folder but `generated/`: run `node <skills-dir>/defining-architecture/scripts/architecture-docs.mjs build --repo . --model <model>` so `generated/` shows the new values.

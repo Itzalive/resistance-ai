@@ -39,7 +39,7 @@ unless the overlay `ARCHITECTURE_DESIGN.md` names another) holds a `.c4` file ot
 Run the overlay's `deps-command`, then:
 
 ```bash
-node <skills-dir>/shared/scripts/architecture-delta.mjs check --repo . --model <model> --deps <deps-file> --separator <separator>
+node <skills-dir>/defining-architecture/scripts/architecture-delta.mjs check --repo . --model <model> --deps <deps-file> --separator <separator>
 ```
 
 Give the reviewer the whole output as `{ARCH_CHECK_OUTPUT}`.
@@ -59,7 +59,7 @@ the owner before merge, whatever its size or label.
 
 **2. Dispatch code-reviewer subagent:**
 
-Use Task tool with resistance-engine:code-reviewer type, fill template at `code-reviewer.md`
+Use Task tool with resistance-engine:code-reviewer type, fill template at [`code-reviewer.md`](code-reviewer.md)
 
 **Placeholders:**
 - `{WHAT_WAS_IMPLEMENTED}` - What you just built

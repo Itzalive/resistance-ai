@@ -1,18 +1,26 @@
-# `.review_log.jsonl` reference
+---
+name: recording-runs
+description: Appends review entries and run records through a validating CLI, and holds their schemas. Loaded at any step of another skill that records a review or a run.
+user-invocable: false
+allowed-tools:
+  - Bash(python "${CLAUDE_SKILL_DIR}/scripts/review-log.py" *)
+  - Bash(python3 "${CLAUDE_SKILL_DIR}/scripts/review-log.py" *)
+---
 
-Use this support file when a skill requires review outcomes to be appended to
+# Recording Runs
+
+Load this skill when another skill requires review outcomes to be appended to
 `.review_log.jsonl` at the repository root, or a run record to be appended to
 `.run_records.jsonl`.
 
 ## Rules
 
-- Write entries only with the append CLI, `scripts/review-log.py` in this
-  directory. Never write JSON by hand, with `jq`, or with `echo`. The CLI
+- Write entries only with the append CLI, [`scripts/review-log.py`](scripts/review-log.py) in this
+  skill. Never write JSON by hand, with `jq`, or with `echo`. The CLI
   validates every field and escapes the text, and writes nothing when an entry
   is invalid (exit code 2).
-- Run it from the repository root, using its path relative to where this
-  skill is installed, for example:
-  `python <skills-dir>/shared/scripts/review-log.py append ...`
+- Run it from the repository root:
+  `python "${CLAUDE_SKILL_DIR}/scripts/review-log.py" append ...`
 - Treat both logs as append-only. Never rewrite or delete prior entries.
 - Use the current work item identifier.
 - Use only the values listed below. If a review does not fit a phase, use the
@@ -88,7 +96,7 @@ output such as `[REJECTED - PLAN DRIFT]` goes in `--reason`; the verdict is
 ## Appending a review entry
 
 ```bash
-python <skills-dir>/shared/scripts/review-log.py append \
+python "${CLAUDE_SKILL_DIR}/scripts/review-log.py" append \
   --item-id "<work_item_id>" \
   --skill specifying-work-items \
   --phase INDEPENDENT_AUDIT \
@@ -121,7 +129,7 @@ surviving mutant as a finding. Survivability entries also need
 normalising free text. Write the record as a JSON file (or pipe it), then:
 
 ```bash
-python <skills-dir>/shared/scripts/review-log.py run-record --from run-record.json
+python "${CLAUDE_SKILL_DIR}/scripts/review-log.py" run-record --from run-record.json
 ```
 
 All fields except `feature` are required; use `0`, `{}` or `[]` when there is nothing to report.

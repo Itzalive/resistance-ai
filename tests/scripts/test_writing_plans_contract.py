@@ -7,7 +7,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 PLANS_DIR = REPO_ROOT / "skills" / "writing-plans"
 SKILL_PATH = PLANS_DIR / "SKILL.md"
 REVIEWER_PATH = PLANS_DIR / "plan-document-reviewer-prompt.md"
-EVIDENCE_PATH = PLANS_DIR / "alignment-check-evidence.md"
+EVIDENCE_PATH = REPO_ROOT / "docs" / "evidence" / "writing-plans" / "alignment-check-evidence.md"
 
 
 def read(path: Path) -> str:

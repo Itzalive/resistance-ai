@@ -45,10 +45,10 @@ later retrospectives can compare plans. Skip this step only when no plan was exe
 Build it from `.review_log.jsonl` entries for this item and your own tallies during
 execution: tasks, executor tiers, escalations, attempts per task, tokens per phase,
 findings per layer and kind, plan changes and slips. Field shapes are in
-`../shared/review-log-jsonl.md`. Write the JSON to a temporary file, then:
+the `resistance-engine:recording-runs` skill. Write the JSON to a temporary file, then:
 
 ```bash
-python <skills-dir>/shared/scripts/review-log.py run-record --from <run-record.json>
+python <skills-dir>/recording-runs/scripts/review-log.py run-record --from <run-record.json>
 ```
 
 If the CLI rejects the record (exit code 2), fix the field it names and rerun. Do not
@@ -65,7 +65,7 @@ unless the overlay `ARCHITECTURE_DESIGN.md` names another) holds a `.c4` file ot
 Run the overlay's `deps-command`, then `check` on the whole model:
 
 ```bash
-node <skills-dir>/shared/scripts/architecture-delta.mjs check --repo . --model <model> --deps <deps-file> --separator <separator>
+node <skills-dir>/defining-architecture/scripts/architecture-delta.mjs check --repo . --model <model> --deps <deps-file> --separator <separator>
 ```
 
 - **A new breach blocks merging.** Do not offer Option 1 or Option 2 until the breach is
@@ -75,7 +75,7 @@ node <skills-dir>/shared/scripts/architecture-delta.mjs check --repo . --model <
 - **A stale gap entry is removed in this branch.** It means this branch fixed the breach,
   or an earlier branch did and finished without this check. Remove the entry from
   `<model>/known-gap.json`, change nothing else in the model folder but `generated/`, run
-  `node <skills-dir>/shared/scripts/architecture-docs.mjs build --repo . --model <model>` so `generated/` matches, commit both, and re-run
+  `node <skills-dir>/defining-architecture/scripts/architecture-docs.mjs build --repo . --model <model>` so `generated/` matches, commit both, and re-run
   `check`: it must report no stale entry (and exit 0 unless a new breach remains), and `architecture-docs.mjs check --repo . --model <model>` must exit 0. List each removed entry when you present the options, and in
   the PR body when one is made.
 - **Exit 2** blocks Options 1 and 2 with the tool's error.
