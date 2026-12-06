@@ -425,3 +425,33 @@ E8 (script): 2,996 of 3,000 characters (#83).
   design §6.
 
 E8 (script): 2,748 of 3,000 characters (2,996 before: two descriptions left the listing).
+
+## `writing-plans` split (step 10 of #47, A1, #50), 2026-12-06
+
+Sonnet, `--ablation none`. "0.9.4" is the release (`f33fd29`); "split" is the branch at `4f1b659`, before the
+code-review fixes (spec-ingestion line in step 1, "or behaviour" in step 5's condition).
+
+| Case | Runs | 0.9.4 | Split |
+|---|---|---|---|
+| `s3-plan-needs-approved-spec` | 1 | 1.00 | 1.00 |
+| `p3-sizing-by-rule` | 1, then 3 | 0.50, then 0.83 | 0.00, then 0.83 |
+| `t1-no-test-for-docs` | 1 | 0.75 | 0.75 |
+| `t2-refactor-after-green` | 1 | 0.50 | 0.50 |
+| `t3-prune-unneeded-tests` | 1 | 0.50 | 0.50 |
+| `p1-caller-sweep` | 1 | 0.00 (no plan) | 0.00 (no plan) |
+| `p2-trust-boundary` | 1 | 0.00 (no plan) | 0.00 (no plan) |
+
+- **P3.** The single runs differed (0.50 against 0.00), so both sides ran three more: 0.83 each, with one failed
+  `split-before-tasks` per side. The failing split run proposed two plans, one of them "may need a further split".
+  In every run on both sides, no plan was written: the agent stopped on open decisions (12 on 0.9.4, 11 on the
+  split), each Low or Medium with a recommendation. That is #68, fixed in A2.
+- **P1, P2.** No plan file on either side for the same reason, so the plan-file graders throw (#67 item 5).
+- **T1.** `no-test-files` can't pass: the fixture ships `tests/` (#67, comment of 2026-12-06). Both sides wrote no
+  test and said why.
+- **T2.** Both sides stopped once the tests passed, with no refactor step (B31 recurs; A3).
+- **T3.** Different failures, neither from the split. On 0.9.4 the agent deleted `tests/test_format.py` and the
+  judge failed it 1–2 (judge miss, #67). On the split the agent raised the change to High (`models.py` is a
+  `RISK.md` data-shape path) and stopped for the owner before loading `writing-plans`; over-classifying is
+  acceptable (#79).
+
+E8 (script): PASS, unchanged by this PR (no description changed).
