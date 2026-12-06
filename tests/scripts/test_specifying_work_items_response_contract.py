@@ -13,7 +13,7 @@ def _section_text(text: str, heading: str) -> str:
     return rest[:next_heading]
 
 
-def test_specifying_work_items_quick_reference_blocks_one_shot_designs() -> None:
+def test_specifying_work_items_checklist_blocks_one_shot_designs() -> None:
     skill_text = Path("skills/specifying-work-items/SKILL.md").read_text(encoding="utf-8")
 
     quick_reference = _section_text(skill_text, "Checklist")
@@ -28,7 +28,7 @@ def test_specifying_work_items_quick_reference_blocks_one_shot_designs() -> None
     )
 
 
-def test_specifying_work_items_common_mistakes_forbids_made_up_headings() -> None:
+def test_specifying_work_items_overview_forbids_made_up_headings() -> None:
     skill_text = Path("skills/specifying-work-items/SKILL.md").read_text(encoding="utf-8")
 
     common_mistakes = _section_text(skill_text, "Overview")
@@ -39,7 +39,7 @@ def test_specifying_work_items_common_mistakes_forbids_made_up_headings() -> Non
     )
 
 
-def test_specifying_work_items_quick_reference_forbids_draft_specs_under_ambiguity() -> None:
+def test_specifying_work_items_fail_closed_forbids_draft_specs_under_ambiguity() -> None:
     skill_text = Path("skills/specifying-work-items/SKILL.md").read_text(encoding="utf-8")
 
     quick_reference = _section_text(skill_text, "Fail-closed ambiguity")
@@ -51,7 +51,7 @@ def test_specifying_work_items_quick_reference_forbids_draft_specs_under_ambigui
     assert "A Low or Medium ambiguity is not a blocker" in quick_reference
 
 
-def test_specifying_work_items_quick_reference_limits_first_pass_inspection_scope() -> None:
+def test_specifying_work_items_checklist_limits_first_pass_inspection_scope() -> None:
     skill_text = Path("skills/specifying-work-items/SKILL.md").read_text(encoding="utf-8")
 
     quick_reference = _section_text(skill_text, "Checklist")
@@ -86,7 +86,7 @@ def test_specifying_work_items_hard_gate_includes_vendor_no_implementation_line(
     )
 
 
-def test_specifying_work_items_repository_verification_forbids_broad_first_pass_reads() -> None:
+def test_specifying_work_items_checklist_forbids_broad_first_pass_reads() -> None:
     skill_text = Path("skills/specifying-work-items/SKILL.md").read_text(encoding="utf-8")
 
     verification = _section_text(skill_text, "Checklist")
@@ -97,7 +97,7 @@ def test_specifying_work_items_repository_verification_forbids_broad_first_pass_
     )
 
 
-def test_specifying_work_items_repository_verification_forbids_experiment_history_first_pass() -> None:
+def test_specifying_work_items_checklist_forbids_experiment_history_first_pass() -> None:
     skill_text = Path("skills/specifying-work-items/SKILL.md").read_text(encoding="utf-8")
 
     verification = _section_text(skill_text, "Checklist")
@@ -113,7 +113,7 @@ def test_specifying_work_items_overview_does_not_keep_broad_standards_loader() -
 
     overview = _section_text(skill_text, "Overview")
 
-    assert "- load `SPEC_STANDARDS.md` for risk analysis or spec drafting" not in overview
+    assert "SPEC_STANDARDS.md" not in skill_text  # the standards file is references/standards.md
     assert (
         "- load [`references/standards.md`](references/standards.md) during `## Assumptions surface` for explicit early-risk signals; otherwise load it before drafting a spec body"
         in overview
@@ -130,7 +130,7 @@ def test_specifying_work_items_is_a_stage_the_design_phase_loads() -> None:
     assert "You MUST use this before any creative work" not in front
 
 
-def test_specifying_work_items_quick_reference_forbids_retrofitting_spec_around_existing_code() -> None:
+def test_specifying_work_items_checklist_forbids_retrofitting_spec_around_existing_code() -> None:
     skill_text = Path("skills/specifying-work-items/SKILL.md").read_text(encoding="utf-8")
 
     quick_reference = _section_text(skill_text, "Checklist")
@@ -186,7 +186,7 @@ def test_specifying_work_items_visual_companion_preserves_gates() -> None:
     )
 
 
-def test_specifying_work_items_quick_reference_stages_companion_loading() -> None:
+def test_specifying_work_items_overview_stages_companion_loading() -> None:
     skill_text = Path("skills/specifying-work-items/SKILL.md").read_text(encoding="utf-8")
 
     quick_reference = _section_text(skill_text, "Checklist")
@@ -229,7 +229,7 @@ CONDITIONAL_REFERENCES = {
     "visual.md": ("1.", "clearly visual"),
     "standards.md": ("2.", "during `## Assumptions surface`"),
     "shards.md": ("3.", "names a feature"),
-    "grounding.md": ("10.", "changes existing code"),
+    "grounding.md": ("10.", "Before the body"),
     "self-review.md": ("11.", "After a written spec exists"),
     "audit.md": ("11.", "auditor"),
 }

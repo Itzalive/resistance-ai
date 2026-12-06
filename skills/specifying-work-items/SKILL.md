@@ -19,7 +19,7 @@ Load only the companion files needed for the current stage:
 - load [`references/visual.md`](references/visual.md) only for the standalone visual-companion path (step 1)
 - load [`references/standards.md`](references/standards.md) during `## Assumptions surface` for explicit early-risk signals; otherwise load it before drafting a spec body
 - load [`references/shards.md`](references/shards.md) when the work item names a feature, the repository has an architecture model, or the request may need splitting (steps 3 and 8)
-- load [`references/grounding.md`](references/grounding.md) when the work changes existing code, before the spec body (step 10)
+- load [`references/grounding.md`](references/grounding.md) before the spec body; its Explore subagent runs when the work changes existing code (step 10)
 - load [`references/self-review.md`](references/self-review.md) only after a written spec exists, and [`references/audit.md`](references/audit.md) once the self-review passes (step 11). `SPEC_REVIEW_MANIFEST.md` and `SPEC_RUBRIC.md` are required only after a written spec exists.
 
 Cite only headings that actually exist in this package. Inventing headings such as "Rapid Spec Drafting", "Pressure-Test Protocol", or "Plan-Gate Protocol" is a common mistake.
@@ -53,14 +53,14 @@ this file, the overlay wins.
 5. Interrogate assumptions before clarifying questions.
 6. Ask targeted clarifying questions about business logic only after risks are cleared, so the answers aren't spent on a design the risks would change.
 7. Surface every assumption as VERIFIED (with repository evidence) or UNVERIFIED, and give each an assumption-log entry from `resistance-engine:assessing-risk` (id, class, evidence, undo). Only High UNVERIFIED assumptions block; Low and Medium ones carry a default, and Medium ones are listed for the owner as *applied unless you object*.
-8. Evaluate whether the request should be split into multiple specs before drafting: load [`references/shards.md`](references/shards.md) for the sharding triggers and refactor isolation when the request touches two or more subsystems or mixes a refactor with a behaviour change.
+8. Evaluate whether the request should be split into multiple specs before drafting: load [`references/shards.md`](references/shards.md) for the sharding triggers and refactor isolation when the request touches two or more subsystems, mixes a refactor with a behaviour change, or has a part that can't be reviewed, tested or reverted on its own.
 9. High: present design sections and collect user approval section-by-section.
     Halt after presenting one section, and don't generate the next until the user
     approves it, so each approval is of a section the user has read. Medium: write the spec in one pass with the defaults applied;
     the owner reviews the whole spec and its Medium list instead.
 10. Write the spec using `## Writing the work item body`: the main body carries
     the business rules and key mechanics; supporting sections carry dense audit
-    detail; acceptance criteria verify rather than define. When the work changes existing code, first load [`references/grounding.md`](references/grounding.md) and dispatch its Explore subagent once the decisions are known; write the body from its report.
+    detail; acceptance criteria verify rather than define. Before the body, load [`references/grounding.md`](references/grounding.md): when the work changes existing code, dispatch its Explore subagent once the decisions are known and write the body from its report; for greenfield work, run the checks that apply in context.
 11. After a written spec exists, read [`references/self-review.md`](references/self-review.md) and follow it: the self-review in a fork and its log entry. Then read [`references/audit.md`](references/audit.md): the
      `auditor` at the class's model, its log entry with `--risk-class`. The audit doesn't replace the self-review, and an
      unlogged round didn't happen. Don't invoke `writing-plans` until the class's gate in rule 6 has passed.

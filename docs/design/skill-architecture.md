@@ -414,7 +414,10 @@ same checks, so `SPEC_REVIEW_MANIFEST.md` and `SPEC_RUBRIC.md` move unchanged to
 repo-root overlays) rather than into either half (owner, 2026-12-06). `SPEC_STANDARDS.md` is read before drafting, not
 at review, so it becomes `references/standards.md`. The unique lines of the dropped Quick Reference and Initial gate
 moved to the step they govern (first reply, exploring, fail-closed); the two first-pass inspection limits stay in step
-3, since grounding loads later. The evidence files had already moved in 0.8.2.
+3, since grounding loads later. The evidence files had already moved in 0.8.2. Not pure moves: the connective
+lines that tie each step to its reference (steps 1, 3, 8, 10 and 11, "First reply"), "is a common mistake" on the
+invented-headings line, and "Read the rest of this file" in `visual.md`. `grounding.md` loads at step 10 for every
+spec, so its greenfield line and its anti-hallucination rule still reach work with no existing code.
 
 ### `specifying-epics` (23.6 KB now)
 
