@@ -36,3 +36,12 @@ No test is written for tasks 3–6 and 8: prose, covered by `test_skill_map`'s n
 ## Eval gate
 
 V1 on Sonnet, on this branch. X4 (`x4-inline-named`, touches coordinator rules) on Sonnet if usage allows. E8 script.
+
+## Changed after review (owner, 2026-12-06)
+
+The risk and alignment review rejected the gate: no V1 run on this branch, and no case for `dispatching-parallel-agents`. A `writing-skills` check then found tasks 3, 4 and 5's parallel-investigation line were rules with no observed failure: V1 passes without the plugin, `why/models.md` says Opus 5.5 verifies and delegates unprompted, and the router line repeated `build` step 5 in every session. Owner chose to drop them:
+
+- Tasks 3 and 4 are reverted: no router section, no fan-out bullet. "One executor at a time" stays.
+- Task 5 keeps only the old skill's limit: failures that may share a cause are investigated together.
+- `find-old-names.py` and the README name `build`'s verify step for the first skill, and nothing for the second.
+- Gate: V1 on Sonnet, 3 runs, 1.00 each, on the branch before this change (the router line was the only difference V1 could see, and the 0.8.0 no-plugin arm already scored 1.00). X4 not run: `executing-plans` ends this step unchanged.

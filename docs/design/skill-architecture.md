@@ -165,7 +165,7 @@ Otherwise it is a reference file of the skill that uses it. Conditional parts of
 - `dispatching-parallel-agents`: the fan-out rule moves into `executing-plans`;
 - `using-git-worktrees`: Claude Code's built-in worktrees. Dropped outright: current models handle worktrees well (owner, 2026-12-05).
 
-**As built (0.9.4).** Both candidates are dropped. `build` step 5 already said to verify after the last edit; the router gained "Before saying it's done", which also covers work outside a phase and subagent reports. The fan-out rule is a coordinator rule in `executing-plans`, and `debugging` points to it for unrelated failures. `configure`'s migrate step lists both names. V1's result is in `docs/evidence/baselines.md`.
+**As built (0.9.4).** Both candidates are dropped, and neither rule moved, against the two lines above. `writing-skills` adds rules only for failures a run shows (owner, 2026-12-06): V1 scored 1.00 on Sonnet 5.5 without the plugin on 0.8.0 and 1.00 (3 runs) on 0.9.4, and `why/models.md` says Opus 5.5 verifies and delegates unprompted, with verification prompts causing over-verification. `build` step 5 already verifies a change; `executing-plans` already keeps executors one at a time; `debugging` keeps the old skill's one limit, that failures which may share a cause are investigated together. `configure`'s migrate step lists both names.
 
 **Becomes a reference, split by when each decision is made.** `test-driven-development` stops being a skill. Its lessons go where each decision is made, so neither copy repeats the other. The guide is rewritten around what earlier models got wrong (B30–B32), not as a restatement of TDD.
 

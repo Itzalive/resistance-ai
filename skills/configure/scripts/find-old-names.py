@@ -23,8 +23,8 @@ REPLACEMENTS = {
     "systematic-debugging": "debugging",
     "test-driven-development": "writing-plans' testing guide and executing-plans' implementer prompt; build for a Trivial change",
     "using-git-worktrees": "Claude Code's built-in worktrees",
-    "verification-before-completion": "build's verify step and the router's \"Before saying it's done\" (run the check after the last edit and read its output)",
-    "dispatching-parallel-agents": "executing-plans' fan-out rule (parallel subagents for independent, read-only work)",
+    "verification-before-completion": "build's verify step (step 5); current models verify unprompted",
+    "dispatching-parallel-agents": "nothing: current models fan out on their own; executing-plans keeps executors one at a time",
     "using-resistance-engine": "nothing: a session hook prints the router",
 }
 # Stages still load as resistance-engine:<stage>, but are gone from the / menu.

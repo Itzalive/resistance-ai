@@ -174,8 +174,8 @@ the skills below; `/resistance-engine:configure` lists them and proposes the edi
 | `systematic-debugging` | `debugging` |
 | `test-driven-development` | `writing-plans`' testing guide, and the rules in `executing-plans`' implementer prompt; `build` for a Trivial change |
 | `using-git-worktrees` | Claude Code's built-in worktrees |
-| `verification-before-completion` (0.9.4) | `build`'s verify step, and the router's "Before saying it's done" |
-| `dispatching-parallel-agents` (0.9.4) | `executing-plans`' fan-out rule (read-only work in parallel; writers run one at a time) |
+| `verification-before-completion` (0.9.4) | `build`'s verify step; current models verify unprompted |
+| `dispatching-parallel-agents` (0.9.4) | Nothing: current models fan out on their own; `executing-plans` keeps executors one at a time |
 | "invoke `using-resistance-engine`" | Not needed: a session hook prints the router |
 
 The overlays (`SPEC_DESIGN.md`, `PLAN_WRITING.md`, `ARCHITECTURE_DESIGN.md`, `RISK.md`) keep

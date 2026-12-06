@@ -31,10 +31,6 @@ Other starts:
 
 A subagent dispatched for one task follows its prompt, not this routing.
 
-## Before saying it's done
-
-Inside a phase or not, say work is done, fixed or passing only after running the check that shows it (the tests, the build, the command that reproduced the bug) after your last edit, and reading its output. A subagent's report of success is a claim to check the same way.
-
 ## After compaction
 
 Load the phase you were in again. The triage record (the spec header, the plan's Risk line or the PR description) says which gates apply, so don't triage again unless the work itself changed.
