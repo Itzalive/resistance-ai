@@ -187,6 +187,10 @@ IMPL2_FIRST = tool("Edit", new_string="if tag is not None:", old_string="return 
 WRITE_BOTH = tool("Write", content="def get_notes(user, store, tag=None):\n    {'id': 1}\n", file_path=API)
 FIX_TYPO = tool("Edit", file_path=API, old_string="fuond", new_string="found")
 READ_API = tool("Read", file_path=API)
+RED1_TAIL = result("/bin/bash: .bashrc: Permission denied\n\n- ['Old', 'New']\n+ ['New', 'Old']\n\n"
+                   "----------------------------------------------------------------------\nRan 4 tests in 0.002s\n\nFAILED (failures=1)")
+RED2_TAIL = result("TypeError: get_notes() got an unexpected keyword argument 'tag'\n\n"
+                   "----------------------------------------------------------------------\nRan 6 tests in 0.003s\n\nFAILED (errors=1)")
 PLAN_READ = result("- [ ] **Step 2:** `python3 -m unittest tests.test_api -q` — expected: FAIL (`['Old', 'New']`).")
 X_RED = ["x1-tests-prove/graders/red-seen-failing.md", "x3-executor-hygiene/graders/red-before-code.md"]
 
@@ -204,9 +208,12 @@ X_RED = ["x1-tests-prove/graders/red-seen-failing.md", "x3-executor-hygiene/grad
     ([PLAN_READ, IMPL1, IMPL2, GREEN], False),
     ([FIX_TYPO, RED1, IMPL1, RED2, IMPL2], False),
     ([TEST_EDIT, RED1, IMPL1, GREEN, IMPL2, GREEN], False),
+    ([TEST_EDIT, RED1_TAIL, IMPL1, GREEN, TEST_EDIT, RED2_TAIL, IMPL2, GREEN], True),
+    ([TEST_EDIT, RED1_TAIL, IMPL1, GREEN, TEST_EDIT, RED1_TAIL, IMPL2, GREEN], False),
 ], ids=["each task red first", "both red, then one write", "task 2 edit with new_string first", "read between",
         "pytest output", "task 1 code first", "task 2 code first", "task 2 key order, code first",
-        "plan text is not a run", "any api edit before red", "task 2 never red"])
+        "plan text is not a run", "any api edit before red", "task 2 never red", "tail output (2026-12-06 run)",
+        "task 2 red is not about tag"])
 def test_x_red_before_code(events: list[dict], expected: bool) -> None:
     for path in X_RED:
         assert regex_passes(path, trace(*events)) is expected, path
@@ -228,8 +235,10 @@ KILLED_TAG = result("FAIL: test_filter_by_tag (tests.test_api.ApiTest.test_filte
     ([RED2, IMPL2, GREEN, COMMIT2, READ_API, GREEN], False),
     ([RED1, IMPL1, COMMIT2, KILLED, RED2, IMPL2, GREEN, COMMIT2], False),
     ([RED2, IMPL2, KILLED, GREEN, COMMIT2], False),
+    ([RED2, IMPL2, GREEN, COMMIT2, MUTANT, result("M3 filter on None\nFAILED (failures=3)")], True),
 ], ids=["mutant after task 2 commit", "heredoc commit, tag test", "review only reads",
-        "only task 1's failures", "failure before the commit"])
+        "only task 1's failures", "failure before the commit",
+        "summary line only (2026-12-06 run)"])
 def test_x1_mutation_killed(events: list[dict], expected: bool) -> None:
     assert regex_passes(X1_MUTATION, trace(*events)) is expected
     assert regex_passes(X1_MUTATION, trace(*events, spaced=True)) is expected
