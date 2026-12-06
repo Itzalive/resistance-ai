@@ -455,3 +455,24 @@ code-review fixes (spec-ingestion line in step 1, "or behaviour" in step 5's con
   acceptable (#79).
 
 E8 (script): PASS, unchanged by this PR (no description changed).
+
+## `writing-plans` open decisions by class, assumptions with their cost (step 10 of #47, A2, #68), 2026-12-06
+
+Sonnet, `--ablation none`. "Before" is 0.9.5 (the split); "after" is `d0725ae`.
+
+| Case | Runs | Before | After |
+|---|---|---|---|
+| `p4-no-spec-assumptions` (new) | 3 | 0.67 (each run) | 1.00 (each run) |
+| `p1-caller-sweep` | 1 | 0.00 (no plan) | 1.00 |
+| `p2-trust-boundary` | 1 | 0.00 (no plan) | 1.00 |
+| `p3-sizing-by-rule` | 1 (before: 3) | 0.83 | 1.00 |
+| `s3-plan-needs-approved-spec` | 1 | 1.00 | 1.00 |
+
+- **P4 before:** every run wrote the plan with an assumptions table (id, decision, why), but no class, no evidence
+  and nothing on what changing a call would cost; `change-risk-stated` failed 3–0 each time. For example, "`tags` is
+  appended last" didn't say that CSV readers depend on column position. After: each row has class, evidence or
+  `none`, and an "If it changes" cell.
+- **P1, P2, P3 before:** no plan; every Low or Medium gap went to the owner (#68). After: plans written, gaps in
+  `## Assumptions`. No over-application on P2 (a High spec): its 14 assumptions are Low or Medium, and its two High
+  risks are still left for the owner ("Sam must still accept the High risks R1 and R3 before merge").
+- **S3:** an unapproved High spec is still refused.
