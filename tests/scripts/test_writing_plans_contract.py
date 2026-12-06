@@ -141,7 +141,7 @@ def test_each_reference_is_loaded_at_its_step_with_its_condition() -> None:
 def test_spec_ingestion_proof_is_produced_and_handed_to_the_auditor() -> None:
     assert "keep that command and its output" in steps_line("1.")
     assert "spec-ingestion" in read(REFS / "alignment.md")
-    assert "spec-ingestion proof" in read(REVIEWER_PATH)
+    assert "spec-ingestion proof" in read(REVIEWER_PATH).lower()
 
 
 def steps_line(step: str) -> str:

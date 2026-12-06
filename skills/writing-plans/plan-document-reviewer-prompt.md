@@ -23,7 +23,7 @@ Agent tool (resistance-engine:auditor):
     **Spec for reference:** [SPEC_FILE_PATH]
     **Work item / issue:** [WORK_ITEM_DETAILS]
     **Verification evidence:** [SHELL_VERIFICATION_EVIDENCE]
-    **Tabula Rasa / spec-ingestion proof:** [TABULA_RASA_EVIDENCE]
+    **Spec-ingestion proof:** [SPEC_INGESTION_PROOF]
     **Phase 4 audit evidence:** [PHASE_4_AUDIT_EVIDENCE]
     **`.review_log.jsonl` chain:** [REVIEW_LOG_CHAIN]
     **Reviewer independence proof:** [REVIEWER_INDEPENDENCE_PROOF]
@@ -45,8 +45,8 @@ Agent tool (resistance-engine:auditor):
       **Risk** line match its highest class? Reject if it is missing, or if a High
       risk in it has no owner decision recorded.
 
-    **2. Tabula Rasa evidence**
-    - Does the plan body or the supplied `Tabula Rasa / spec-ingestion proof` field
+    **2. Spec-ingestion evidence**
+    - Does the plan body or the supplied `Spec-ingestion proof` field
       show shell-based spec ingestion (e.g., a `cat` or `ls` against the spec file)
       before the first task?
     - If neither source shows this, it is a hard rejection.
