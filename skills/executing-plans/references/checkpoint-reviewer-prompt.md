@@ -9,6 +9,9 @@ every executor deviation. Weak tests are the main thing to find.
 **Later rounds:** send the fix commit to this same reviewer instead of dispatching a
 new one.
 
+Contents of the prompt: inputs, reviewer looks at, what to do (mutations on a scratch copy, deviations,
+refactor and redundant tests), classify each finding, report format.
+
 ```
 Task tool (general-purpose):
   description: "Checkpoint C[N] review: tasks [A-B]"

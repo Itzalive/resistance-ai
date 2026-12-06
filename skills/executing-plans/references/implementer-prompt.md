@@ -3,6 +3,10 @@
 Use this template when dispatching an executor for one task. Dispatch it at the
 task's **Tier** from the plan (or one tier up after an escalation).
 
+Contents of the prompt: task description, callers, context, before you begin, your job (RED, GREEN,
+REFACTOR, commit), hygiene rules, deviations and plan holes, when you're in over your head, before reporting
+back, report format.
+
 ```
 Task tool (general-purpose):
   description: "Implement Task N: [task name]"

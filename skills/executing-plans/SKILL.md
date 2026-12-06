@@ -8,7 +8,7 @@ user-invocable: false
 
 Execute a plan by dispatching a fresh executor per task at the tier the plan tags, with a checkpoint review every three to five tasks that runs a mutation for each "Reviewer looks at" item, then full suites, code review and survivability at plan end. A small plan runs inline under the same gates.
 
-**Core principle:** Cheap executors transcribe a complete plan; a strong reviewer with real mutations proves the tests catch faults. The plan writer owns completeness, the checkpoint reviewer owns test sufficiency, and the coordinator keeps the two honest.
+Cheap executors can transcribe a complete plan; a strong reviewer running real mutations shows whether the tests catch faults. The plan writer answers for completeness, the checkpoint reviewer for the tests, and the coordinator for both being done.
 
 ## Before you start
 
@@ -25,7 +25,7 @@ This skill reads the plan format from `writing-plans`:
 - **Reviewer looks at** items per task: a decision point, a mutation and the test that should kill it.
 - **Checkpoints** table, which says when to run each checkpoint review and what it covers.
 - **Trust boundary** line in the header, and the **Trust-boundary table** when it changed.
-If any of these is missing, stop and send the plan back to `writing-plans`. Do not invent tiers or checkpoints during execution.
+If any of these is missing, stop and send the plan back to `writing-plans`: tiers and checkpoints made up during execution were never reviewed with the plan.
 
 Plans written with `writing-plans`' testing guide also give, per task, "no test" with its reason where there is no test, and the tests the task removes. Older plans may not; executors still refactor and remove tests that turn out redundant, as the implementer prompt says. That isn't a plan hole.
 
@@ -55,9 +55,9 @@ Executors report one of five statuses:
 2. Second failed attempt at the same step: escalate one tier.
 3. The task breaks the per-task rule: send it back to the plan.
 
-**PLAN_HOLE:** The plan contradicts itself, its tests, the spec or the code, or a decision is needed that the spec does not settle. Stop. A plan hole goes back to `writing-plans` (record it in the plan's change list). Classify a missing decision with `resistance-engine:assessing-risk`: a High one goes to the owner and back to the spec as an amendment; a Low or Medium one becomes a new row in the plan's `## Assumptions` and an entry in its change list. Never let an executor guess.
+**PLAN_HOLE:** The plan contradicts itself, its tests, the spec or the code, or a decision is needed that the spec does not settle. Stop. A plan hole goes back to `writing-plans` (record it in the plan's change list). Classify a missing decision with `resistance-engine:assessing-risk`: a High one goes to the owner and back to the spec as an amendment; a Low or Medium one becomes a new row in the plan's `## Assumptions` and an entry in its change list. An executor that guesses writes a decision nobody made.
 
-Don't ignore an escalation or make the same tier retry without changes.
+A retry at the same tier with nothing changed tends to fail the same way: change the context, the tier or the plan.
 
 ## Coordinator rules
 
