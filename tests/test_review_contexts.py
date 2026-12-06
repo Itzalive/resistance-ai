@@ -70,9 +70,10 @@ def test_each_workflow_self_reviews_in_a_fork_then_dispatches_the_auditor(skill:
 def test_plan_reviews_use_the_agents() -> None:
     plans = text("skills/writing-plans/SKILL.md")
     assert "resistance-engine:risk-assessor" in plans
-    assert "resistance-engine:auditor" in plans
-    assert "subagent_type: fork" in plans
-    assert "--risk-class" in plans
+    alignment = text("skills/writing-plans/references/alignment.md")
+    assert "resistance-engine:auditor" in alignment
+    assert "subagent_type: fork" in text("skills/writing-plans/references/self-review.md")
+    assert "--risk-class" in alignment
 
 
 def test_triage_names_the_model_for_each_class() -> None:
