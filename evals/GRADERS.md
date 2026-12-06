@@ -24,11 +24,14 @@ can be changed by a flag or an environment variable.
 
 - **`focus: trace`:** the first 12 and last 12 trace events. Everything between is replaced by
   `[…N messages elided…]`, and the character limit below then applies too. A run has over a thousand events
-  (the E4 run of 2026-12-06 had 1,410), so the judge sees the session hook, `init` and the first stream deltas,
+  (the E4 run of 2026-12-06 had 1,411), so the judge sees the session hook, `init` and the first stream deltas,
   then the closing messages: none of the skill loads, tool calls, edits or commits in between. A trace judge
   can't grade what a run did (#92).
-- **`focus: last_message` or `{source: file}`:** the first 80,000 and last 20,000 characters, which is enough for
-  a final answer or a written file.
+- **Any other text focus** (`last_message`, `{source: file}`, `files`, `mock_calls`): the first 80,000 and last
+  20,000 characters, which is enough for a final answer or a written file. An image file goes to the judge as an
+  image, not cut by characters.
+- **`baseline` graders** build both trajectories the same way as a trace focus (12 + 12 events each), so they
+  have the same blind spot; the guard counts them too.
 
 So:
 

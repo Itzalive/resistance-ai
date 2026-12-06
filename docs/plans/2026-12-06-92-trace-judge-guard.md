@@ -62,7 +62,7 @@ Run inline: 2 tasks, no trust boundary.
 - [ ] RED: in `test_grader_notes_name_the_judge_and_its_window`, add `assert "first 12 and last 12" in notes`; run → FAIL.
 - [ ] GREEN:
   - GRADERS.md table row `llm`: "`focus: trace`: the first 12 and last 12 trace events, the rest replaced by `[…N messages elided…]`; other focuses: the first 80,000 and last 20,000 characters".
-  - Rewrite "The judge's window" to explain both. Use the E4 example (1,410 events, so 24 seen) and point to #92.
+  - Rewrite "The judge's window" to explain both. Use the E4 example (1,411 events, so 24 seen) and point to #92.
   - In the "So:" list, reword the Haiku bullet: a stronger judge helps on judgement over `last_message` or a file, but can't fix a trace focus (#92).
   - Append to the stream 0 section of `baselines.md`: "Correction (#92): for `focus: trace` the judge sees the first 12 and last 12 events, not 80,000 + 20,000 characters. `triage-recorded`'s FAIL is still a judge-window miss, for that reason."
   - Append to the stream 0 plan's Task 8 as-built note: "(for `focus: trace`, 12 + 12 events; #92)".

@@ -159,16 +159,23 @@ def test_grader_notes_name_the_judge_and_its_window() -> None:
     assert "](GRADERS.md)" in (EVALS / "README.md").read_text(encoding="utf-8")
 
 
+def _plain(value: str) -> str:
+    """A one-line YAML scalar without its comment, spaces or quotes."""
+    return re.sub(r"\s+#.*$", "", value).strip().strip("'\"")
+
+
 def _trace_judges() -> set[str]:
     found = set()
     for path in EVALS.glob("*/graders/*.md"):
         keys, _ = grader(str(path.relative_to(EVALS)))
-        if keys.get("type") == "llm" and keys.get("focus", "").strip().strip("'\"") == "trace":
+        kind = _plain(keys.get("type", ""))
+        if kind == "baseline" or (kind == "llm" and _plain(keys.get("focus", "")) == "trace"):
             found.add(f"{path.parent.parent.name}/{path.stem}")
     return found
 
 
-# llm graders that read the trace: the judge sees only its first 12 and last 12 events (#92).
+# llm graders that read the trace (and any baseline grader): the judge sees only the first 12 and last 12
+# events (#92).
 # Convert them (evals/GRADERS.md) and remove each from this list; never add to it.
 TRACE_JUDGES_TO_CONVERT = frozenset({
     "a1-epic-run-files-first/decision-as-record",

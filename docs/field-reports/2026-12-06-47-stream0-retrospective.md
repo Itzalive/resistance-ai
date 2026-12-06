@@ -14,7 +14,7 @@ The retrospective proposes and doesn't apply. The owner chose to keep its report
 | Runs | 3, all with friction notes |
 | Friction notes | 7: 4 rejections, 2 owner overrides, 1 extra review round |
 | Plan review | 4 entries, 3 rejected (the `writing-skills` run had none) |
-| Code review | 3 entries, none rejected; 4 findings were `unsourced` claims |
+| Code review | 4 entries, none rejected; 4 findings were `unsourced` claims |
 | Self-review | 1 entry, 7 findings, all plan holes |
 | Survivability | 5/5 mutants killed, chaos 1/1 (stream 0) |
 | Risk calls overturned | 1 down: the risk assessor rated stream 0's plan High; the class stayed Medium |
@@ -27,7 +27,7 @@ The retrospective proposes and doesn't apply. The owner chose to keep its report
 | 2 | The owner dropped the router line and fan-out rule instead of moving them as design §6 said | ambiguity | The design, which moved rules with no observed failure |
 | 3 | The `writing-plans` split dropped Tabula Rasa, but the auditor's gate 2 still required it; the caller-sweep condition left out behaviour changes | logical (missed caller), procedural | The plan's caller sweep. The sweep condition has since been fixed (`skills/writing-plans/SKILL.md`) |
 | 4 | Stream 0's Task 4 bundled six graders, and its real-trace gate ran E7, which exercises neither E4 nor T3 | logical (plan-hole, weak-test) | Plan self-review, which found 7 holes but not these two |
-| 5 | Stream 0's plan review took three rounds; round 3 only fixed stale task numbers | procedural | A round was rejected for a minor slip alone |
+| 5 | Stream 0's plan review took three rounds; round 2 was rejected only for stale task numbers | procedural | A round was rejected for a minor slip alone |
 | 6 | The risk assessor rated stream 0's plan High: keyword regexes for R4 and E7 would pass reviews that flag nothing | logical (weak-test) | Self-review flagged the R4 regex but under-corrected |
 | 7 | The owner moved the grader notes from `evals/README.md` to `evals/GRADERS.md` | ambiguity | Nothing says where eval grader notes go |
 
