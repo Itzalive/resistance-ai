@@ -57,11 +57,16 @@ Agent tool (resistance-engine:auditor):
     - Does the spec itself meet the work item? If not, reject as SPEC INCOMPLETE.
 
     **4. Open decisions**
-    - Does the plan make any behaviour decision the spec leaves open (a default, what
-      an empty value means, id composition, ordering, concurrency, a threshold)?
-    - Does every decision it applies cite the spec or its decision register?
-    - Any decision made in the plan is a SPEC INCOMPLETE rejection: it goes back to
+    - List every behaviour decision the plan makes that the spec (or, with no spec, the
+      request) leaves open: a default, what an empty value means, id composition,
+      ordering, concurrency, a threshold.
+    - Each one must be a row in `## Assumptions` with its class, its evidence or
+      `none`, and what changing it would cost; the tasks that rely on it cite its id.
+      A decision missing from the table is a PLAN DRIFT rejection.
+    - Check each row's class with `resistance-engine:assessing-risk`. A High decision
+      made in the plan is a SPEC INCOMPLETE rejection: it goes to the owner and back to
       the spec as an amendment.
+    - Does every decision it applies from the spec cite the spec or its decision register?
 
     **5. Caller and test sweep**
     - Is there a **Caller and test sweep** table with one row per site and a literal

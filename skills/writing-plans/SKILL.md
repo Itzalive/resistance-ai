@@ -33,7 +33,7 @@ Load each reference at the step that names it, not before.
 
 1. Ingest the approved spec before writing tasks: shell-read it (`ls <specs-dir>/`, then `cat` the file) and keep that command and its output, which the alignment check's auditor asks for as spec-ingestion proof.
 2. Verify current repository reality, including whether the target section, file, feature, or prior plan already exists.
-3. List open decisions. Anything the spec does not settle goes back to the spec before tasks are written.
+3. List open decisions and classify each: a High one goes to the owner before tasks are written; decide a Low or Medium one and record it in the plan's `## Assumptions` table, with what changing it would cost. With no spec, every behaviour the request didn't state is one of these.
 4. Count entry paths and apply the sizing rule; propose a split before writing tasks if it fails.
 5. Run the caller and test sweep and fill in its table: when the change alters an existing signature, return shape, default, fixture, output or behaviour, load [references/callers.md](references/callers.md). Otherwise the table is one line saying so. Where the repository has an architecture model (its model folder, `docs/architecture` unless the overlay `ARCHITECTURE_DESIGN.md` names another, holds a `.c4` file other than `c4.c4`), also load [references/dependencies.md](references/dependencies.md) and list the planned dependencies.
 6. Write tasks in dependency order, each with its tier, the callers that move with it, its "Reviewer looks at" items and, where it adds no tests, what pins it. When the spec requires manual configuration, infrastructure provisioning or third-party credentials, load [references/manual-steps.md](references/manual-steps.md).
@@ -60,24 +60,49 @@ complex mock setups not defined in the spec, stop and push back on the spec:
 
 Do not silently absorb spec complexity into the plan.
 
-## Open decisions go back to the spec
+## Open decisions and assumptions
 
-A plan translates decisions; it does not make them. Before writing tasks, list every
-behaviour question the spec leaves open: defaults, what an empty value means, id
-composition, ordering and concurrency rules, what happens at each threshold. For each
-one, name the concrete gates or thresholds it crosses and what happens at each.
+A plan translates decisions; it makes only the ones the owner doesn't need to. Before
+writing tasks, list every behaviour question the spec leaves open (with no spec, that the
+request leaves open): defaults, what an empty value means, id composition, ordering and
+concurrency rules, what happens at each threshold. For each one, name the concrete gates
+or thresholds it crosses and what happens at each. Then classify it with
+`resistance-engine:assessing-risk`:
 
+- **High:** stop. Take it to the owner with a recommendation, then amend the spec (see
+  `specifying-work-items`) so the spec stays the single source of truth; with no spec,
+  the work goes back to `design` (`resistance-engine:triaging-work`). Write tasks only
+  after the owner has answered.
+- **Low or Medium:** decide it, record it in `## Assumptions`, and cite its id in each
+  task that relies on it. Medium ones are listed for the owner as *applied unless you
+  object*, in the plan and in the hand-off.
 - If the list is empty, say so in the plan header (`**Open decisions:** none`).
-- If it is not empty, stop. Take the questions to the owner with a recommendation,
-  then amend the spec (see `specifying-work-items`) so the spec stays the single
-  source of truth. Write tasks only after the amendment is approved.
 - Where the spec has a decision register, cite decision ids in the tasks that apply
   them instead of restating the decision.
 - A decision that surfaces during execution is a spec gap too: the executor stops,
-  and the coordinator takes it back to the spec.
+  and the coordinator classifies it the same way.
 
-Decisions settled in chat and recorded only in the plan get lost, and each one found
-late costs a plan rewrite and another review round.
+**The `## Assumptions` table** comes after the header. Every plan with no spec has one;
+a plan with a spec has one when it decided anything. Each row is an unverified call:
+what the plan does because nobody said otherwise.
+
+```markdown
+## Assumptions
+
+| Id | Assumption | Class | Evidence | If it changes |
+|---|---|---|---|---|
+| A1 | `tags` is appended as the last CSV column | Medium | none | Task 2 and its header test change; after release, anyone reading the CSV by position breaks, so moving it is a breaking change |
+| A2 | Tag matching is exact and case-sensitive | Low | `store.py:31` stores tags as entered | Task 1's filter and two tests change; revert |
+```
+
+- **Evidence** is the file, symbol, test or command output the call rests on, or `none`.
+- **If it changes** says what changing the call later costs: the tasks and tests that
+  would change, and what can't be taken back once it ships (an output format others
+  read, stored data, anything sent out). This is what lets the owner choose which
+  assumptions to check before execution.
+
+Decisions settled in chat and recorded nowhere get lost, and each one found late costs
+a plan rewrite and another review round.
 
 ## Sizing by rule
 
@@ -137,13 +162,13 @@ This structure informs the task decomposition. Each task should produce self-con
 
 **Spec:** [path] — decisions applied: [decision ids, or "none"]
 
-**Open decisions:** none
+**Open decisions:** none — assumptions: [A1–An in `## Assumptions`, or "none"]
 
 **Size:** [N] tasks, [M] entry paths ([names]), [L] lines (reported, not a target)
 
 **Trust boundary:** [changed — see Trust-boundary table | unchanged]
 
-**Risk:** [Low | Medium | High] — lenses: [names, or "none"]; assumptions: [log ids, and where the log lives]
+**Risk:** [Low | Medium | High] — lenses: [names, or "none"]; assumptions: [ids from `## Assumptions`, or "none"]
 
 ### Risk & Confidence Assessment
 
@@ -176,14 +201,14 @@ Rules:
   does the same. Each main failure mode is a register entry.
 - A plan with unresolved unknowns is a guess. Classify each unknown with
   `resistance-engine:assessing-risk`: ask the owner about a High one before
-  proceeding; decide a Low or Medium one, add it to the assumption log, and cite
+  proceeding; decide a Low or Medium one, add it to `## Assumptions`, and cite
   its id in the task that relies on it.
 - Take **Risk** from the spec when there is one. With no spec, classify the
   change with `resistance-engine:assessing-risk` and record the class and lenses
   here. A plan whose class turns out higher than its triage goes back to the
   owner before execution.
 
-After the header come, in order: the **Caller and test sweep** table, the
+After the header come, in order: the **Assumptions** table (when the plan has one), the **Caller and test sweep** table, the
 **Planned dependencies** list (where the repository has an architecture model), the
 **Trust-boundary table** (when required), the **Checkpoints** table, then the tasks.
 

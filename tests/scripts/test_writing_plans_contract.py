@@ -55,8 +55,9 @@ def test_trust_boundary_table_and_open_decisions_go_back_to_spec() -> None:
     skill_text = read(SKILL_PATH)
 
     assert "## Trust-boundary table" in read(REFS / "trust-boundary.md")
-    assert "## Open decisions go back to the spec" in skill_text
-    assert "amend" in skill_text.split("## Open decisions go back to the spec")[1].split("\n## ")[0]
+    section = skill_text.split("## Open decisions and assumptions")[1].split("\n## Sizing")[0]
+    assert "amend the spec" in section.split("**High:**")[1].split("**Low or Medium:**")[0]
+    assert "| Id | Assumption | Class | Evidence | If it changes |" in section
 
 
 def test_trust_boundary_gate_covers_every_interpreting_sink_not_only_models() -> None:
@@ -152,3 +153,14 @@ def test_sections_dropped_by_the_split_stay_gone() -> None:
     for heading in ("## When to Use", "## When NOT to Use", "## Common rationalizations", "## Process Flow",
                     "## Tabula Rasa Mandate", "## Remember", "## Bite-Sized Task Granularity"):
         assert heading not in skill_text, heading
+
+
+def test_low_and_medium_decisions_are_assumptions_with_their_cost_of_change() -> None:
+    """#68 and the owner's rule of 2026-12-06: only High blocks; every other call is listed with what changing it costs."""
+    section = read(SKILL_PATH).split("## Open decisions and assumptions")[1].split("\n## Sizing")[0]
+    assert "Every plan with no spec has one" in section
+    assert "**If it changes**" in section
+    assert "## Assumptions" in read(REFS / "self-review.md")
+    rubric = read(REVIEWER_PATH).split("**4. Open decisions**")[1].split("**5.")[0]
+    assert "PLAN DRIFT" in rubric and "SPEC INCOMPLETE" in rubric
+    assert "Any decision made in the plan is a SPEC INCOMPLETE rejection" not in rubric
