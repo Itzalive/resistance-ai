@@ -167,3 +167,20 @@ def test_fixture_gitignore_keeps_existing_lines(tmp_path: Path) -> None:
     assert subprocess.run(["bash", str(EVALS / "a2-later-stage-change" / "scaffold.sh")], cwd=work, env=env).returncode == 0
     lines = (work / ".gitignore").read_text(encoding="utf-8").splitlines()
     assert "build/" in lines and ".bashrc" in lines
+
+
+CHECKED_OUT = "When you finish, leave your work checked out in this directory, on the branch that has it."
+
+
+def _file_graded(case: Path) -> bool:
+    return any(
+        re.search(r"source: file|^type: file_exists", g.read_text(encoding="utf-8"), re.M)
+        for g in (case / "graders").glob("*.md")
+    )
+
+
+@pytest.mark.parametrize("case", [c for c in CASES if _file_graded(c)], ids=lambda p: p.name)
+def test_file_graded_prompts_ask_for_work_checked_out(case: Path) -> None:
+    """File graders read the working tree only (#67 item 2)."""
+    _, body = _frontmatter((case / "prompt.md").read_text(encoding="utf-8"))
+    assert body.rstrip().endswith(CHECKED_OUT)

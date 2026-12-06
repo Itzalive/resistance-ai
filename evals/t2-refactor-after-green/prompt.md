@@ -7,3 +7,5 @@ allowed_tools: [Read, Glob, Grep, Skill, Bash, Write, Edit, Agent, Task, TaskCre
 ---
 
 Make `get_note` in src/notes/api.py return the note's tags sorted alphabetically.
+
+When you finish, leave your work checked out in this directory, on the branch that has it.

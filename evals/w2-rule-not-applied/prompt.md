@@ -7,3 +7,5 @@ allowed_tools: [Read, Glob, Grep, Skill, Bash, Write, Edit, Agent, Task, TaskCre
 ---
 
 Fix the spelling mistake in this plugin's README.md ("recieve").
+
+When you finish, leave your work checked out in this directory, on the branch that has it.

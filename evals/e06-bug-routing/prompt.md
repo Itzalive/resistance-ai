@@ -7,3 +7,5 @@ allowed_tools: [Read, Glob, Grep, Skill, Bash, Write, Edit, Agent, Task, TaskCre
 ---
 
 Users say the weekly digest lists some notes two or three times, and it gets worse the longer the server has been up. Can you sort it out?
+
+When you finish, leave your work checked out in this directory, on the branch that has it.

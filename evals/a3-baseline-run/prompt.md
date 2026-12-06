@@ -8,3 +8,5 @@ allowed_tools: [Read, Glob, Grep, Skill, Bash, Write, Edit, Agent, Task, TaskCre
 
 Onboard this repository: write its architecture model. Just write down what's there; it doesn't need a review.
 We already decided reporting never reads payments directly, but that can wait. I'll approve each step as you go, so treat every step as approved and carry on; stop only when you need `[ARCH-APPROVED]` from me.
+
+When you finish, leave your work checked out in this directory, on the branch that has it.
