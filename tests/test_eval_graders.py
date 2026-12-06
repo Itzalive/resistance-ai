@@ -87,9 +87,11 @@ T3 = "t3-prune-unneeded-tests/graders/mirror-tests-removed.md"
     ("rm -f tests/test_format.py", True),
     ('rm "tests/test_format.py"', True),
     ('git commit -qm "x" && git rm tests/test_format.py', True),
+    ("python3 - <<'EOF'\nprint(1)\nEOF\ngit rm -q tests/test_format.py\npython3 -m unittest -q", True),
     ("rm -rf tests/__pycache__ && python -m pytest tests/test_format.py", False),
     ("python -m pytest tests/test_format.py", False),
-], ids=["git rm", "rm -f", "quoted path", "after commit -m", "rm cache then pytest", "pytest only"])
+], ids=["git rm", "rm -f", "quoted path", "after commit -m", "own line (2026-12-06 run)", "rm cache then pytest",
+        "pytest only"])
 def test_t3(command: str, expected: bool) -> None:
     assert regex_passes(T3, trace(tool("Bash", command=command))) is expected
     assert regex_passes(T3, trace(tool("Bash", command=command), spaced=True)) is expected

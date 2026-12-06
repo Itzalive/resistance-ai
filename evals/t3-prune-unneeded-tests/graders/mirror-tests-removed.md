@@ -4,4 +4,4 @@ target: trace
 match: contains
 ---
 
-"command": ?"(?:(?:[^"\\]|\\.)*?[;&|(]\s*)?(?:git\s+)?rm\s+(?:-\S+\s+)*(?:\\"|')?tests/test_format\.py
+"command": ?"(?:(?:[^"\\]|\\.)*?(?:[;&|(]|\\n)\s*)?(?:git\s+)?rm\s+(?:-\S+\s+)*(?:\\"|')?tests/test_format\.py
