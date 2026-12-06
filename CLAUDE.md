@@ -23,29 +23,19 @@ gh issue close <number> --comment "..."   # Close completed work
 
 ## Session Completion
 
-**When ending a work session**, you MUST complete ALL steps below. Work is NOT complete until `git push` succeeds.
+Work isn't finished until it's pushed. Before you end a session:
 
-**MANDATORY WORKFLOW:**
-
-1. **File issues for remaining work** - Create GitHub issues for anything that needs follow-up
-2. **Run quality gates** (if code changed) - Tests, linters, builds
-3. **Update issue status** - Close finished work, update in-progress items
-4. **PUSH TO REMOTE** - This is MANDATORY:
+1. **File issues** for any follow-up work.
+2. **Run the tests** (`uv run pytest -q`) if anything other than docs changed.
+3. **Update the issues you worked on** with a comment on their status. Close an issue only once its change is merged (a PR body with `Closes #N` closes it on merge).
+4. **Push your branch.** Pushing is your job: don't stop with work only in your local copy.
    ```bash
-   git pull --rebase
-   git push
-   git status  # MUST show "up to date with origin"
+   git push -u origin <branch>
+   git status    # must show "up to date with origin/<branch>"
    ```
-5. **Clean up** - Clear stashes, prune remote branches
-6. **Verify** - All changes committed AND pushed
-7. **Hand off** - Provide context for next session
-
-**CRITICAL RULES:**
-- Work is NOT complete until `git push` succeeds
-- NEVER stop before pushing - that leaves work stranded locally
-- NEVER say "ready to push when you are" - YOU must push
-- If push fails, resolve and retry until it succeeds
-
+   If the push is rejected because the remote has commits you lack, merge them in rather than rebasing history you've already pushed: `git fetch origin <branch> && git merge --no-edit FETCH_HEAD`, then push again. Never force-push a branch someone else may have.
+5. **Clean up** stashes you made. Don't delete remote branches unless you're asked to.
+6. **Hand off:** say what was done, what's left and which issues track it.
 
 ## Build & Test
 
