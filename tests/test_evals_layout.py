@@ -141,3 +141,29 @@ def test_no_grader_looks_for_the_load_of_the_slash_command_the_prompt_runs(case:
         _, gbody = _frontmatter(grader.read_text(encoding="utf-8"))
         for pattern in re.findall(r"Launching skill: resistance-engine:(\S+)", gbody):
             assert not re.search(pattern, command.group(1)), f"{grader.name} waits for /{command.group(1)}'s load"
+
+
+def test_fixture_ignores_harness_dotfiles(tmp_path: Path) -> None:
+    """Harness dotfiles don't show as untracked files in a fixture (#67 item 3)."""
+    case = EVALS / "e07-question-no-phase"
+    env = {"PATH": os.environ["PATH"], "HOME": str(tmp_path / "home"), "GIT_CONFIG_NOSYSTEM": "1"}
+    work = tmp_path / "work"
+    work.mkdir()
+    assert subprocess.run(["bash", str(case / "scaffold.sh")], cwd=work, env=env).returncode == 0
+    for name in (".bashrc", ".bash_profile", ".claude/settings.local.json", "tests/__pycache__/x.pyc"):
+        (work / name).parent.mkdir(parents=True, exist_ok=True)
+        (work / name).write_text("x", encoding="utf-8")
+    status = subprocess.run(["git", "status", "--porcelain"], cwd=work, env=env, capture_output=True, text=True)
+    assert status.stdout == ""
+    for kept in (".claude/resistance-engine.json", ".claude/settings.json", ".review_log.jsonl", ".run_records.jsonl"):
+        ignored = subprocess.run(["git", "check-ignore", "-q", kept], cwd=work, env=env)
+        assert ignored.returncode == 1, f"{kept} must not be ignored"
+
+
+def test_fixture_gitignore_keeps_existing_lines(tmp_path: Path) -> None:
+    env = {"PATH": os.environ["PATH"], "HOME": str(tmp_path / "home"), "GIT_CONFIG_NOSYSTEM": "1"}
+    work = tmp_path / "work"
+    work.mkdir()
+    assert subprocess.run(["bash", str(EVALS / "a2-later-stage-change" / "scaffold.sh")], cwd=work, env=env).returncode == 0
+    lines = (work / ".gitignore").read_text(encoding="utf-8").splitlines()
+    assert "build/" in lines and ".bashrc" in lines
