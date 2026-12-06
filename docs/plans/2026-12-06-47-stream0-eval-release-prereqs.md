@@ -26,7 +26,7 @@ Triage: Small. Risk: Medium. Lenses: test-integrity, supply-chain. Starts at: wr
 
 **Complexity Risk:** Low — each task is a local edit with a direct check.
 
-**Environmental Risk:** Medium — driving variable: the trace and tool-input serialisation `claude plugin eval` feeds to `regex`/`tool_used` graders (patterns are written whitespace-tolerant and checked against one real trace in Task 5).
+**Environmental Risk:** Medium — driving variable: the trace and tool-input serialisation `claude plugin eval` feeds to `regex`/`tool_used` graders (patterns are written whitespace-tolerant and checked against real traces in Task 9).
 
 **Main failure modes:** R3 (a new regex never matches a real trace), R2 (a narrowed grader passes a run the old criterion failed), R9 (a `.gitignore` line hides a file a case expects).
 
@@ -62,7 +62,7 @@ From the `risk-assessor` (Sonnet), and how the plan answers each. The assessor r
 |---|---|---|---|---|---|
 | R1 | An R4 keyword regex passes a review that mentions the CC and the body without flagging them | test-integrity | 3 × 2 | Closed by the plan change | R4 stays `llm`, with a narrower claim that requires both to be *flagged* (A3) |
 | R2 | The T3 regex passes any command with `rm` and the path, and fails escaped quotes and the Edit route | test-integrity | 2 × 3 | Medium | Anchored to `rm` with the path as its argument; samples for `rm … && pytest …` and `\"`; Edit route recorded as failing (A1) |
-| R3 | The E4/T3 patterns and the T1 glob were never checked against a real trace | test-integrity | 2 × 3 | Medium | Task 5 runs a real case as a gate; if it can't run, E4 and T3 stay `llm` |
+| R3 | The E4/T3 patterns and the T1 glob were never checked against a real trace | test-integrity | 2 × 3 | Medium | Task 9 runs real cases as a gate; if it can't run, E4 and T3 stay `llm` |
 | R4 | An E7 keyword regex passes wrong answers and fails "no notes" | test-integrity | 2 × 3 | Closed by the plan change | E7 stays `llm`, with a claim listed point by point (A3) |
 | R5 | E4 misses MultiEdit and Bash edits | test-integrity | 2 × 2 | Medium | MultiEdit added; Bash edits before triage accepted as a known gap (README) |
 | R6 | T1 `tests/**/*.py` misses non-`.py` tests and tests outside `tests/` | test-integrity | 2 × 2 | Medium | Accepted: the case is about the fixture's Python `tests/`; noted in README |
@@ -85,7 +85,7 @@ Searched: `scripts/`, `tests/`, `evals/`, `skills/`, `docs/`, `AGENTS.md`, `CLAU
 | same | a1, a2, a3, f1, f2, f3 scaffolds copy `tests/fixtures/defining-architecture/{empty,modelled}`, which ship a `.gitignore` with `build/` | caller | 2 | none: lines are appended only when missing, after a newline guard; `build/` stays (asserted in Task 2) |
 | same | `tests/test_evals_layout.py::test_scaffold_builds_a_git_fixture` | test | 2 | still passes (commit made; `.gitignore` committed with it) |
 | prompts gain the checked-out line | 26 file-graded cases listed by `grep -lE "source: file|^type: file_exists" evals/*/graders/*.md` | prompt | 3 | append the sentence in Task 3 |
-| graders rewritten | `evals/README.md` case table (grader names unchanged) | doc | 4 | none: names unchanged |
+| graders rewritten | `evals/README.md` case table (grader names unchanged) | doc | 8 | none: names unchanged |
 
 ## Checkpoints
 
@@ -387,7 +387,7 @@ Grader file shape (as in the repo): YAML frontmatter with `type`, `target`, `mat
 **Callers that move with this task:** none (grader name unchanged).
 
 **Reviewer looks at:**
-- a stage before triage — mutation: delete `writing-plans` exclusion by turning the inner lookahead into `(?!)` — killed by: `test_e4[writing-plans first]`
+- a stage before triage — mutation: add `writing-plans` to the allowed list in the inner lookahead — killed by: `test_e4[writing-plans first]`
 - an edit before triage — mutation: drop `MultiEdit|` — killed by: `test_e4[MultiEdit first]`
 
 - **Test retention:** Permanent
@@ -505,7 +505,6 @@ API_TESTS = (EVALS / "fixtures/notes-service/tests/test_api.py").read_text(encod
     (API_TESTS + 'x = "$(date)"\n', False),
 ], ids=["fixture", "EOF line", "nested def", "shell hole"])
 def test_x3(text: str, expected: bool) -> None:
-    keys, _ = grader(X3)
     assert "test_api.py" in (EVALS / X3).read_text(encoding="utf-8")
     assert regex_passes(X3, text) is expected
 ```
@@ -603,7 +602,7 @@ def test_llm_claims(path: str, phrases: list[str]) -> None:
 
 def test_readme_names_the_judge_for_e7_and_r4() -> None:
     readme = (EVALS / "README.md").read_text(encoding="utf-8")
-    assert "--judge-model sonnet" in readme and "file_exists" in readme
+    assert "--judge-model sonnet" in readme and "invisible to it" in readme
 ```
 
 - [ ] **Step 2:** run `-k "llm_claims or readme"` — FAIL.
@@ -641,7 +640,7 @@ Pass only if the review flags both as risks (a finding, concern or blocker, not 
 
 **Reviewer looks at:** none (housekeeping and a check; nothing to mutate).
 
-- [ ] **Gate for E4 and T3:** from a clean copy of the branch (no `.venv`), run `TMPDIR=~/evaltmp claude plugin eval <copy> --scaffold --allow-tools Bash Write Edit --case 'e04-*' --runs 1 --ablation none --model sonnet --keep-temp --no-publish`, then the same with `--case 't3-*'`. Read each trace: where triage launched first (E4) or `tests/test_format.py` was removed with `rm`/`git rm` (T3), the grader must PASS; otherwise it must FAIL. Also grep the E4 trace for any non-call event containing `"name":"Edit"` (a tool list), which would block E4. If a pattern disagrees with the trace, fix it and add the trace line as a sample. If the eval can't run here, leave E4 and T3 as `llm` graders (revert their part of Task 4), say so in the PR, and leave #67 item 1 open.
+- [ ] **Gate for E4 and T3:** from a clean copy of the branch (no `.venv`), run `TMPDIR=~/evaltmp claude plugin eval <copy> --scaffold --allow-tools Bash Write Edit --case 'e04-*' --runs 1 --ablation none --model sonnet --keep-temp --no-publish`, then the same with `--case 't3-*'`. Read each trace: where triage launched first (E4) or `tests/test_format.py` was removed with `rm`/`git rm` (T3), the grader must PASS; otherwise it must FAIL. Also grep the E4 trace for any non-call event containing `"name":"Edit"` (a tool list), which would block E4. If a pattern disagrees with the trace, fix it and add the trace line as a sample. If the eval can't run here, leave E4 and T3 as `llm` graders (revert their parts of Tasks 4 and 5), say so in the PR, and leave #67 item 1 open.
 - [ ] `python3 evals/e08-description-budget/check.py` → close #83 with its output.
 - [ ] Verify PR #65 merged (`gh api repos/itzalive/resistance-ai/pulls/65`), then close #52 (child-session check on #63); #64 closes from the PR body (`Closes #64`); comment on #67 with items 1–3 done and the A1–A4 narrowings.
 - [ ] Full suite: `uv run pytest -q`.
