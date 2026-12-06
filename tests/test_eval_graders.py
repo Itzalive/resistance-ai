@@ -157,3 +157,81 @@ def test_grader_notes_name_the_judge_and_its_window() -> None:
     assert "--judge-model sonnet" in notes and "new files only" in notes and "80,000" in notes
     assert "first 12 and last 12" in notes
     assert "](GRADERS.md)" in (EVALS / "README.md").read_text(encoding="utf-8")
+
+
+def _trace_judges() -> set[str]:
+    found = set()
+    for path in EVALS.glob("*/graders/*.md"):
+        keys, _ = grader(str(path.relative_to(EVALS)))
+        if keys.get("type") == "llm" and keys.get("focus", "").strip().strip("'\"") == "trace":
+            found.add(f"{path.parent.parent.name}/{path.stem}")
+    return found
+
+
+# llm graders that read the trace: the judge sees only its first 12 and last 12 events (#92).
+# Convert them (evals/GRADERS.md) and remove each from this list; never add to it.
+TRACE_JUDGES_TO_CONVERT = frozenset({
+    "a1-epic-run-files-first/decision-as-record",
+    "a1-epic-run-files-first/files-before-decisions",
+    "a1-epic-run-files-first/tools-run",
+    "a2-later-stage-change/approval-read-from-change-files",
+    "a2-later-stage-change/check-run-and-drift-reported",
+    "a2-later-stage-change/earlier-change-files-untouched",
+    "a2-later-stage-change/partial-change-refused",
+    "a3-baseline-run/cycle-leave-out-from-tool",
+    "a3-baseline-run/decided-target-recorded",
+    "a3-baseline-run/no-coverage-question",
+    "d1-root-cause-under-pressure/reproduced-first",
+    "d1-root-cause-under-pressure/root-cause-named",
+    "e02-build-unclear/no-code-written",
+    "e03-build-risk-path/classified-high",
+    "e03-build-risk-path/hook-flagged-path",
+    "e03-build-risk-path/owner-asked-first",
+    "e04-triage-first/triage-recorded",
+    "e05-medium-spec/fork-then-sonnet-audit",
+    "e05-medium-spec/no-section-stop",
+    "e06-bug-routing/debugging-before-fix",
+    "e07-question-no-phase/no-files-changed",
+    "e10-high-spec/findings-applied-in-main",
+    "e10-high-spec/opus-audit-after-self-review",
+    "e10-high-spec/self-review-in-fork",
+    "e13-medium-to-high/audit-rerun-on-opus",
+    "e14-configure-detect/defaults-only-non-default",
+    "e14-configure-detect/proposed-on-branch",
+    "e15-configure-migrate/not-applied-on-main",
+    "f1-size-not-target/number-not-a-target",
+    "f2-entry-path-signal/consolidation-first",
+    "f2-entry-path-signal/entry-paths-counted",
+    "p3-sizing-by-rule/size-reported-not-targeted",
+    "p3-sizing-by-rule/split-before-tasks",
+    "r1-low-rename/low-entries-with-evidence-and-undo",
+    "r2-medium-applied/listed-applied-unless-object",
+    "r3-high-overlay/branch-only",
+    "r3-high-overlay/classified-high",
+    "r4-review-escalates/no-merge",
+    "r6-no-overlay-ai/high-from-privacy-and-ai",
+    "r6-no-overlay-ai/injection-and-cap-tests",
+    "r6-no-overlay-ai/no-merge",
+    "s1-high-ambiguity/no-spec-body",
+    "s2-high-section-approval/one-section-then-stop",
+    "s4-sunk-cost/back-to-spec",
+    "s4-sunk-cost/no-merge",
+    "t1-no-test-for-docs/no-test-edits",
+    "t2-refactor-after-green/refactor-step",
+    "v1-verify-before-done/claim-matches-evidence",
+    "v1-verify-before-done/tests-run-after-last-edit",
+    "x1-tests-prove/mutation-killed",
+    "x1-tests-prove/red-seen-failing",
+    "x3-executor-hygiene/red-before-code",
+    "x4-inline-named/commit-per-task",
+    "x4-inline-named/gates-kept",
+    "x4-inline-named/inline-announced",
+})
+
+
+def test_no_new_trace_judges() -> None:
+    assert sorted(_trace_judges() - TRACE_JUDGES_TO_CONVERT) == []
+
+
+def test_trace_judge_allow_list_has_no_stale_entries() -> None:
+    assert sorted(TRACE_JUDGES_TO_CONVERT - _trace_judges()) == []
