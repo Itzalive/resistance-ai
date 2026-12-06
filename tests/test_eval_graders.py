@@ -98,3 +98,18 @@ def test_t3(command: str, expected: bool) -> None:
 def test_t3_read_or_write_is_not_deletion() -> None:
     assert not regex_passes(T3, trace(tool("Read", file_path="tests/test_format.py")))
     assert not regex_passes(T3, trace(tool("Write", file_path="tests/test_format.py", content="")))
+
+
+X3 = "x3-executor-hygiene/graders/test-file-intact.md"
+API_TESTS = (EVALS / "fixtures/notes-service/tests/test_api.py").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("text, expected", [
+    (API_TESTS, True),
+    (API_TESTS + "EOF\n", False),
+    (API_TESTS + "        def test_x(self):\n            pass\n", False),
+    (API_TESTS + 'x = "$(date)"\n', False),
+], ids=["fixture", "EOF line", "nested def", "shell hole"])
+def test_x3(text: str, expected: bool) -> None:
+    assert "test_api.py" in (EVALS / X3).read_text(encoding="utf-8")
+    assert regex_passes(X3, text) is expected
