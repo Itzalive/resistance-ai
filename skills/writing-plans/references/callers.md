@@ -1,7 +1,6 @@
 # Caller and test sweep
 
-Loaded by `writing-plans` at step 5 when the change alters an existing signature, return shape, default, fixture or output.
-
+Loaded by `writing-plans` at step 5 when the change alters an existing signature, return shape, default, fixture, output or behaviour.
 
 The plan writer owns the caller sweep; the alignment reviewer only checks it. For
 every changed signature, return shape, default, fixture or behaviour, search for

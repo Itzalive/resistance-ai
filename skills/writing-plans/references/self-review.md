@@ -2,7 +2,6 @@
 
 Loaded by `writing-plans` at step 10 for every plan; the fork runs it.
 
-
 After pre-plan verification, run this checklist in a conversation fork (the Agent tool with `subagent_type: fork`), started right after the plan is written while the context is cached. The fork edits nothing and returns its findings; you apply them. If forks are unavailable, run it in context.
 
 1. **Placeholder scan** — verify no `TODO`, `TBD`, or hand-wavy instructions.

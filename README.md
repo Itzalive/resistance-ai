@@ -191,7 +191,7 @@ Hooks, phases and plugin agents are Claude Code features: the pi package still l
 - `skills/writing-plans/SKILL.md` is self-sufficient by default
 - the self-contained `specifying-work-items` default also carries sharding, source-of-truth
   sync, empirical verification, self-review, and independent audit requirements
-- the self-contained `writing-plans` default also carries Tabula Rasa ingestion,
+- the self-contained `writing-plans` default also carries shell-read spec ingestion,
   topological TDD, rule-based sizing, the caller and test sweep, tier tags and
   checkpoints, pre-plan verification, runbook rules, and alignment check requirements
 - repo-root `SPEC_DESIGN.md`, `PLAN_WRITING.md`, `SPEC_REVIEW_MANIFEST.md`,

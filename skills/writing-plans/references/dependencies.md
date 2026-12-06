@@ -2,7 +2,6 @@
 
 Loaded by `writing-plans` at step 5 when the repository has an architecture model.
 
-
 This section applies only where the repository has an architecture model: its model
 folder (`docs/architecture` unless the overlay `ARCHITECTURE_DESIGN.md` names another)
 holds a `.c4` file other than `c4.c4`. With no model, skip it.

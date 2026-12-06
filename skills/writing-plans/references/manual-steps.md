@@ -2,7 +2,6 @@
 
 Loaded by `writing-plans` at step 6 when the spec requires manual configuration, provisioning or credentials.
 
-
 LLMs cannot execute manual web-UI tasks (clicking through a console, generating an
 API key, configuring a webhook).
 

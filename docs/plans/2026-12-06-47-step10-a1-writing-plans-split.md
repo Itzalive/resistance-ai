@@ -25,6 +25,12 @@ the spec. No `RISK.md` path is touched.
   directories, test runners, naming collisions) apply to every plan; behind the caller condition a plan for new
   code would skip them.
 - Step numbers stay 1–10, because `assessing-risk` (a `RISK.md` High path) cites "`writing-plans` step 9".
+- The caller-sweep condition says "fixture, output or behaviour": §9's "signature, shape or output" would skip
+  the sweep for a change that only alters behaviour, which the sweep's own text covers (code review, finding 3).
+- Tabula Rasa is dropped, but its one rule the auditor checks (rubric gate 2, spec-ingestion proof) moves into
+  step 1, and `alignment.md` hands the proof to the auditor (code review, finding 1).
+- `plan-document-reviewer-prompt.md` stays beside SKILL.md: only the agent reads it, and moving it would only
+  change paths.
 - Two wording changes were needed for the move: the handoff's "Tabula Rasa" becomes "ingesting the spec", and
   `alignment.md` names the rubric file in place of a link, which SKILL.md's step 10 now holds (references link one
   level deep).
@@ -43,7 +49,8 @@ Sonnet, one run each, `--ablation none`: S3, P1, P2, P3, T1–T3 on 0.9.4 (`f33f
 
 ## Left for later PRs
 
-- **A2:** wording (SKILL.md still 23.7 KB against about 16 KB; one MUST; the stale "dedicated worktree" line) and
-  open decisions by class (#68).
+- **A2:** wording (SKILL.md still 23.7 KB against about 16 KB; one MUST; the stale "dedicated worktree" line;
+  step 8's trust-boundary condition names the sinks and the stored-input case, code review finding 4; the rubric's
+  "Tabula Rasa" label) and open decisions by class (#68).
 - **A3:** `testing-anti-patterns.md` (299 lines, no contents list) and B30–B32.
 - `plan-document-reviewer-prompt.md` has no contents list (a warning, as before).

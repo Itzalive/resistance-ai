@@ -2,7 +2,6 @@
 
 Loaded by `writing-plans` at step 8, after the tasks are written, and again after self-review fixes.
 
-
 Before review, physically execute shell commands to verify:
 
 1. **Existing implementation / state** — verify whether the target file, section,
@@ -19,4 +18,4 @@ Before review, physically execute shell commands to verify:
 9. **Naming collisions** — confirm no existing file already serves the planned purpose.
 10. **Planned dependencies** — where the repository has an architecture model, the mapping
     of each planned dependency onto model elements and the `check` output on the planned
-    copy (see `## Planned dependencies`).
+    copy (see `references/dependencies.md`).

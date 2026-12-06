@@ -2,7 +2,6 @@
 
 Loaded by `writing-plans` at step 10 for Medium and High plans, after the self-review.
 
-
 For Medium and High plans, after self-review and its fixes are complete and before
 the plan is approved, have an independent reviewer check the plan against the spec and
 the repository. The reviewer checks **completeness and the per-task rule**: that
@@ -17,7 +16,8 @@ this conversation. Round 2 and later go back to the same auditor with the plan d
 start a new one only after a rewrite of the plan.
 
 Give it the paths and evidence the rubric's inputs list: the work item, the final
-spec (with any amendments and its decision register), the final plan, the pre-plan
+spec (with any amendments and its decision register), the final plan, the spec-ingestion
+proof from step 1 (the shell command that read the spec, and its output), the pre-plan
 verification output (state checks, caller-sweep searches and their output, pinning
 asserts, entry-path count), the risk register, and the review-log entries for the
 spec's reviews.

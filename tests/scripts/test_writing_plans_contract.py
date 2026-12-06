@@ -115,7 +115,7 @@ def test_writing_plans_names_no_superpowers_paths() -> None:
 # Each conditional reference is loaded at a numbered step, with its condition, so the
 # condition survives compaction (design §9).
 CONDITIONAL_REFERENCES = {
-    "callers.md": ("5.", "alters an existing signature"),
+    "callers.md": ("5.", "fixture, output or behaviour"),
     "dependencies.md": ("5.", "architecture model"),
     "manual-steps.md": ("6.", "manual configuration"),
     "trust-boundary.md": ("8.", "untrusted input"),
@@ -132,6 +132,19 @@ def test_each_reference_is_loaded_at_its_step_with_its_condition() -> None:
         line = steps[step]
         assert f"](references/{name})" in line, name
         assert condition in line, name
+    # Pre-plan verification runs for every plan, not only behind step 8's trust-boundary condition.
+    step8 = steps["8."]
+    assert step8.index(". Then load [references/verification.md]") > step8.index("](references/trust-boundary.md)")
+
+
+def test_spec_ingestion_proof_is_produced_and_handed_to_the_auditor() -> None:
+    assert "keep that command and its output" in steps_line("1.")
+    assert "spec-ingestion" in read(REFS / "alignment.md")
+    assert "spec-ingestion proof" in read(REVIEWER_PATH)
+
+
+def steps_line(step: str) -> str:
+    return next(line for line in read(SKILL_PATH).splitlines() if line.startswith(step + " "))
 
 
 def test_sections_dropped_by_the_split_stay_gone() -> None:

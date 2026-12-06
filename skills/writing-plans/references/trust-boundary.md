@@ -2,7 +2,6 @@
 
 Loaded by `writing-plans` at step 8 when untrusted input can reach a place that interprets it or acts on it.
 
-
 **Required when untrusted input can reach a place that interprets it or acts on it**,
 including input that was stored earlier and is read back later. Such places include a
 model prompt, a query, a shell or subprocess command, a template or HTML output, a
