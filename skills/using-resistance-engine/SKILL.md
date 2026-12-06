@@ -16,6 +16,8 @@ The person's instructions (CLAUDE.md, AGENTS.md, the request) come first. Where 
 
 A change goes through a phase. Each phase triages the work first (`resistance-engine:triaging-work`) and moves it to the right phase if it started in the wrong one.
 
+That includes a one-line edit: load the phase before the first edit. `build`'s path for a trivial change is short, and its review and run record are how a change that looked too small to matter gets caught and counted.
+
 - **`resistance-engine:explore`:** the scope or the users aren't settled, there are several directions, or it's an epic.
 - **`resistance-engine:design`:** a feature, or a work item with behaviour decisions to make.
 - **`resistance-engine:build`:** a change ready to make, from a one-line fix to a planned work item. When unsure, use `build`; its first step triages.

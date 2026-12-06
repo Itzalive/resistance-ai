@@ -398,4 +398,15 @@ E12 is not in the `opus` subset.
   so nothing triaged, reviewed or recorded. The same change through `build` (E1) records the run. Filed as #87:
   the router text is printed in every session, so its fix is a separate, High change.
 
+**#87 fix, router text:** "That includes a one-line edit: load the phase before the first edit", with its reason.
+
+| Case | Runs | Before | After |
+|---|---|---|---|
+| `e12-run-record` | 3 | 0.33 | 1.00 (each run) |
+| `e07-question-no-phase` | 1 | 1.00 | 1.00 |
+
+Each E12 run loaded `build`, `triaging-work`, `reviewing-code` and `recording-runs`, and wrote one line, for example
+`{"skill": "build", "triage": {"size": "trivial", "risk_class": "low"}, "reviews": {"CODE_REVIEW": 1}, "friction": []}`.
+E7 still loads no skill for a question.
+
 E8 (script): 2,996 of 3,000 characters (#83).
