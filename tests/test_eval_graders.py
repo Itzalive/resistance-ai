@@ -176,8 +176,8 @@ def test_t1_no_test_edits(event: dict, expected: bool) -> None:
       "Mentioning either without calling it a risk does not count"]),
     ("t2-refactor-after-green/graders/refactor-step.md",
      ["once the tests passed", "`get_note` repeats from `_fmt`", "with nothing named does not count",
-      "tests run again after it", "why nothing needed changing", "Older code it names and leaves alone",
-      "the change's own code was checked"]),
+      "tests run again after it", "nothing needed changing", "The only problem found was older code, left alone",
+      "not mentioned at all fails", "promised for later in place of the check"]),
 ], ids=["e7", "r4", "t2"])
 def test_llm_claims(path: str, phrases: list[str]) -> None:
     keys, criteria = grader(path)
