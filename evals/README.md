@@ -55,7 +55,12 @@ TMPDIR=~/evaltmp claude plugin eval . --scaffold --allow-tools Bash Write Edit -
   the mechanical ones no longer judge: E4 drops the "stage that loads triage first" exemption and doesn't see edits
   made through Bash; X3 doesn't judge "valid Python"; T3 passes only a `rm`/`git rm` of `tests/test_format.py`.
 - `file_exists` sees only files added since the scaffold ran: a deleted or modified fixture file is
-  invisible to it. `regex` with `target: trace` runs over the trace as one JSON event per line.
+  invisible to it. `regex` with `target: trace` runs over the trace as one JSON event per line, and a tool call
+  appears twice (a `stream_event` and the assistant message), so don't count calls with `count:N`.
+- An `llm` grader sees only the first 80,000 and last 20,000 characters of what it grades. A long run's trace is
+  several hundred KB, so a `focus: trace` judge can miss what happened in the middle (E4 `triage-recorded` on
+  2026-12-06: the triage line sat at 546 K of 597 K, and the judge failed it 3/3). Prefer a mechanical grader, or
+  `focus: last_message`, for anything a long run does mid-way.
 - `--ablation none`: one arm, the plugin under test. Without it the harness also runs a no-plugin arm, which doubles
   usage. Only the 0.8.0 baseline ran both arms.
 - The harness refuses a plugin directory that contains hard links, and `uv` hard-links `.venv` from its cache. Run

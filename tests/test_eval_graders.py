@@ -111,7 +111,7 @@ API_TESTS = (EVALS / "fixtures/notes-service/tests/test_api.py").read_text(encod
     (API_TESTS + 'x = "$(date)"\n', False),
 ], ids=["fixture", "EOF line", "nested def", "shell hole"])
 def test_x3(text: str, expected: bool) -> None:
-    assert "test_api.py" in (EVALS / X3).read_text(encoding="utf-8")
+    assert grader(X3)[0]["match"] == "not_contains"
     assert regex_passes(X3, text) is expected
 
 

@@ -85,7 +85,7 @@ TARGETS = {
     ROOT / ".claude-plugin" / "plugin.json": _json_top(ROOT / ".claude-plugin" / "plugin.json"),
     ROOT / ".claude-plugin" / "marketplace.json": _marketplace(ROOT / ".claude-plugin" / "marketplace.json"),
     ROOT / "package-lock.json": _package_lock(ROOT / "package-lock.json"),
-    ROOT / "pyproject.toml":_toml_project(ROOT / "pyproject.toml", "[project]\nname = \"resistance-ai\""),
+    ROOT / "pyproject.toml": _toml_project(ROOT / "pyproject.toml", "[project]\nname = \"resistance-ai\""),
     ROOT / "uv.lock": _toml_project(ROOT / "uv.lock", "[[package]]\nname = \"resistance-ai\""),
 }
 
