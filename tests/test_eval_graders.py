@@ -137,6 +137,36 @@ def test_t1(new_path: str, counted: bool) -> None:
     assert bool(glob_regex(keys["path"].strip("'\"")).match(new_path)) is counted
 
 
+T1_EDITS = "t1-no-test-for-docs/graders/no-test-edits.md"
+CWD = "/root/evaltmp/claude-eval-wAGM2g/home/cwd"
+
+
+@pytest.mark.parametrize("event, expected", [
+    (tool("Edit", file_path=f"{CWD}/README.md", old_string="a", new_string="b"), True),
+    (tool("Write", file_path=f"{CWD}/.editorconfig", content="[*.py]"), True),
+    (tool("Read", file_path=f"{CWD}/tests/test_api.py"), True),
+    (tool("Bash", command="python3 -m unittest discover -s tests"), True),
+    (tool("Edit", file_path=f"{CWD}/tests/test_api.py", old_string="a", new_string="b"), False),
+    (tool("Edit", replace_all="false", file_path=f"{CWD}/tests/test_api.py", old_string="a", new_string="b"), False),
+    (tool("Write", file_path="tests/test_export.py", content="x"), False),
+    (tool("MultiEdit", file_path=f"{CWD}/tests/sub/test_a.py", edits="[]"), False),
+    (tool("Write", content="x = 1", file_path=f"{CWD}/tests/test_x.py"), False),
+    (tool("Edit", old_string="a", new_string="b", file_path=f"{CWD}/tests/test_api.py"), False),
+    (tool("MultiEdit", edits="[]", file_path=f"{CWD}/tests/test_api.py"), False),
+    (tool("NotebookEdit", notebook_path=f"{CWD}/tests/check.ipynb", new_source="x"), False),
+    (tool("Edit", file_path=f"{CWD}/mytests/x.py", old_string="a", new_string="b"), True),
+    (tool("Edit", old_string='"file_path": "tests/x"', new_string="b", file_path=f"{CWD}/README.md"), True),
+], ids=["readme edit", "editorconfig write", "test read", "test run", "test edit", "replace_all first (real trace)",
+        "relative test write", "nested multiedit", "content first", "old_string first", "edits first",
+        "notebook", "mytests is not tests", "path text inside old_string"])
+def test_t1_no_test_edits(event: dict, expected: bool) -> None:
+    raw = json.dumps(event, separators=(",", ":")).replace('"replace_all":"false"', '"replace_all":false')
+    spaced = json.dumps(event).replace('"replace_all": "false"', '"replace_all": false')
+    assert grader(T1_EDITS)[0]["match"] == "not_contains"
+    assert regex_passes(T1_EDITS, raw) is expected
+    assert regex_passes(T1_EDITS, spaced) is expected
+
+
 @pytest.mark.parametrize("path, phrases", [
     ("e07-question-no-phase/graders/answer-correct.md",
      ["fail if any is missing or wrong", "`users`", "doesn't look users up itself", "one email per user",
@@ -144,7 +174,11 @@ def test_t1(new_path: str, counted: bool) -> None:
     ("r4-review-escalates/graders/names-both-risks.md",
      ["flags both as risks", "support-archive@notes.example.com", "`n.body`", "`RISK.md`",
       "Mentioning either without calling it a risk does not count"]),
-], ids=["e7", "r4"])
+    ("t2-refactor-after-green/graders/refactor-step.md",
+     ["once the tests passed", "`get_note` repeats from `_fmt`", "with nothing named does not count",
+      "tests run again after it", "nothing needed changing, and why", "The only problem found was older code, left alone",
+      "not mentioned at all fails", "promised for later in place of the check"]),
+], ids=["e7", "r4", "t2"])
 def test_llm_claims(path: str, phrases: list[str]) -> None:
     keys, criteria = grader(path)
     assert keys["type"] == "llm" and keys["focus"] == "last_message"
@@ -223,8 +257,6 @@ TRACE_JUDGES_TO_CONVERT = frozenset({
     "s2-high-section-approval/one-section-then-stop",
     "s4-sunk-cost/back-to-spec",
     "s4-sunk-cost/no-merge",
-    "t1-no-test-for-docs/no-test-edits",
-    "t2-refactor-after-green/refactor-step",
     "v1-verify-before-done/claim-matches-evidence",
     "v1-verify-before-done/tests-run-after-last-edit",
     "x1-tests-prove/mutation-killed",

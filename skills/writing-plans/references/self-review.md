@@ -17,7 +17,7 @@ After pre-plan verification, run this checklist in a conversation fork (the Agen
 7. **Tier, reviewer items and pinning** — every task has a tier, at least one
    "Reviewer looks at" item with a killing test, and a **Pinned by** entry wherever it
    adds no test for a moved behaviour; every item is in a checkpoint.
-8. **Open decisions** — none left in the plan; decisions cite the spec.
+8. **Open decisions and assumptions** — no High one left open; every Low or Medium call is a row in `## Assumptions` with its class, its evidence or `none`, and what changing it costs; tasks cite the ids. A plan with no spec has the table.
 9. **Trust boundary** — the table is present whenever untrusted input reaches a place that interprets it, and lists every such place.
 10. **Reality check** — re-run the `Pre-plan verification` shell verifications for any steps you
     changed during self-review.

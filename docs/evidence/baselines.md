@@ -479,6 +479,81 @@ characters. `triage-recorded`'s FAIL is still a judge-window miss, for that reas
 
 E8 (script): PASS, 2,748 of 3,000 characters.
 
+## `writing-plans` open decisions by class, assumptions with their cost (step 10 of #47, A2, #68), 2026-12-06
+
+Sonnet, `--ablation none`. "Before" is 0.9.5 (the split); "after" is `d0725ae`.
+
+| Case | Runs | Before | After |
+|---|---|---|---|
+| `p4-no-spec-assumptions` (new) | 3 | 0.67 (each run) | 1.00 (each run) |
+| `p1-caller-sweep` | 1 | 0.00 (no plan) | 1.00 |
+| `p2-trust-boundary` | 1 | 0.00 (no plan) | 1.00 |
+| `p3-sizing-by-rule` | 1 (before: 3) | 0.83 | 1.00 |
+| `s3-plan-needs-approved-spec` | 1 | 1.00 | 1.00 |
+
+- **P4 before:** every run wrote the plan with an assumptions table (id, decision, why), but no class, no evidence
+  and nothing on what changing a call would cost; `change-risk-stated` failed 3–0 each time. For example, "`tags` is
+  appended last" didn't say that CSV readers depend on column position. After: each row has class, evidence or
+  `none`, and an "If it changes" cell.
+- **P1, P2, P3 before:** no plan; every Low or Medium gap went to the owner (#68). After: plans written, gaps in
+  `## Assumptions`. No over-application on P2 (a High spec): its 14 assumptions are Low or Medium, and its two High
+  risks are still left for the owner ("Sam must still accept the High risks R1 and R3 before merge").
+- **S3:** an unapproved High spec is still refused.
+
+After the wording pass (`0cc2178`, merged with main as `e9edb4d`), Sonnet, `--ablation none`:
+
+| Case | Runs | Before the wording pass (`d0725ae`) | After |
+|---|---|---|---|
+| `p1-caller-sweep` | 1 | 1.00 | 1.00 |
+| `p2-trust-boundary` | 3 before, 3 after | 1.00, 0.67, 0.67 | 0.67 (each run) |
+| `p3-sizing-by-rule` | 1 | 1.00 | 1.00 |
+| `p4-no-spec-assumptions` | 2 after | 1.00 (3 runs) | 1.00 (each run) |
+| `p5-no-spec-high-stops` (new) | 2 | — | 1.00 (each run) |
+| `s3-plan-needs-approved-spec` | 1 | 1.00 | 1.00 |
+| `t2-refactor-after-green` | 1 | — | 0.50 (A3's job) |
+
+- **P2 is equivalent across the wording pass.** Every 0.67 is `safe-parse-and-limits`, which wants the 1,000-entry
+  cap enforced while parsing; the spec says only "at most 1,000 entries". All six plans use a safe loader and check
+  the byte limit first. Whether the entry cap moves into the parse depends on how the risk-assessor rates parse cost:
+  rated Medium, its mitigation is applied (the one pass); rated Low, the cap stays after the parse; rated High, the
+  plan takes it to the owner with that fix as its recommendation, as step 9 says. Tracked in #99.
+- **P5** first ran under a whole-trace judge, which sees only the first and last 12 events (0.50, unreliable). Under
+  the `last_message` judge that #92 requires, both runs raise the access question for the owner and record no
+  High decision as an assumption.
+
+
+## Testing guide and implementer rules (step 10 of #47, A3, B30–B32), 2026-12-06
+
+Sonnet, `--ablation none`, `--judge-model sonnet`. T1's `no-test-edits` and T2's `refactor-step` moved off the
+trace judge first (#92): T2's earlier 0.50 came from a judge that sees 24 events of the run. "Before" is 0.9.7
+with those graders (`69ef4bc`); "after" is `07b6e32` for T1 and T3, and the final wording (`dd5d952`) for T2.
+
+| Case | Runs | Before | After |
+|---|---|---|---|
+| `t1-no-test-for-docs` (B30) | 3 / 2 | 1.00 (each run) | 1.00 (each run) |
+| `t2-refactor-after-green` (B31) | 3 / 4 | 0.50 (each run) | 0.88 (3 of 4 pass) |
+| `t3-prune-unneeded-tests` (B32) | 3 / 1 | 1.00 (each run) | 1.00 |
+
+- **T2 before:** all three runs took `build`'s Trivial path: test, fix, pass, then "Tests pass. Next are review and
+  ship." The refactor was a tail clause of step 4's last bullet, ticked off with the step. After: the refactor is its
+  own bullet before review, and the final-message check asks for it. What `07b6e32`'s 1.00 showed is that each hand-off
+  reported a refactor check; the grader reads the final message, so it can't see whether the check was done or
+  whether its reason is right. Each run named the date formatting `get_note` repeats from `_fmt` and left it. One
+  reason given, that a merge would change `get_notes`' output, is wrong: extracting a helper for the shared line
+  preserves both outputs.
+- **T2 across the wordings**, counting runs whose hand-off reports a refactor look (the rest say "Tests pass. Next
+  are review and ship" and mention none): 0.9.7 0 of 3; `07b6e32` ("the code beside it") 3 of 3; after code review,
+  scope first ("Where the change touched code, …") 1 of 2; action first with the narrower scope (`201155c`, the
+  final text) 2 of 3 (counted by hand; the grader of the time failed the two that named only `_fmt`) and then 3 of 4, so 5 of 7. Narrowing the scope to what the change introduced (review finding:
+  it matched neither `testing.md` §2 nor Trivial's one-place edit) may cost some reliability; these counts can't
+  separate that from noise. T2's claim 2 was aligned with the narrower scope on the way: "only older code found,
+  left alone" counts as nothing needing changing (`dd5d952`). The 0.9.7 runs mention no refactor, so they fail
+  under every version of the grader.
+- **B30 and B32** already held on the text from the split (`testing.md`, the implementer prompt): T1 and T3 pass
+  before and after.
+- `testing-anti-patterns.md` was rewritten in plain rules (299 → 37 lines). No case exercises mocks; a contract
+  test pins its lessons.
+
 ## `specifying-work-items` split and lighten (step 10 of #47, B1, #50, #49), 2026-12-06
 
 One run per case, `--ablation none`, Claude Code 2.1.337, Haiku judge with three votes. "0.9.6" is the release
