@@ -6,6 +6,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 PLANS_DIR = REPO_ROOT / "skills" / "writing-plans"
 SKILL_PATH = PLANS_DIR / "SKILL.md"
+REFS = PLANS_DIR / "references"
 REVIEWER_PATH = PLANS_DIR / "plan-document-reviewer-prompt.md"
 EVIDENCE_PATH = REPO_ROOT / "docs" / "evidence" / "writing-plans" / "alignment-check-evidence.md"
 
@@ -21,7 +22,7 @@ def task_template(skill_text: str) -> str:
 
 
 def test_plan_has_required_caller_and_test_sweep_table() -> None:
-    skill_text = read(SKILL_PATH)
+    skill_text = read(REFS / "callers.md")
 
     assert "## Caller and test sweep" in skill_text
     assert "| Changed | Caller, test, fake, mock or assert | Kind | Task | Literal edit |" in skill_text
@@ -53,14 +54,14 @@ def test_sizing_is_by_rule_with_no_line_target() -> None:
 def test_trust_boundary_table_and_open_decisions_go_back_to_spec() -> None:
     skill_text = read(SKILL_PATH)
 
-    assert "## Trust-boundary table" in skill_text
+    assert "## Trust-boundary table" in read(REFS / "trust-boundary.md")
     assert "## Open decisions go back to the spec" in skill_text
     assert "amend" in skill_text.split("## Open decisions go back to the spec")[1].split("\n## ")[0]
 
 
 def test_trust_boundary_gate_covers_every_interpreting_sink_not_only_models() -> None:
-    skill_text = read(SKILL_PATH)
-    trust = skill_text.split("## Trust-boundary table")[1].split("\n## ")[0]
+    skill_text = read(REFS / "trust-boundary.md")
+    trust = skill_text.split("Required when untrusted input")[1]
     reviewer_gate = read(REVIEWER_PATH).split("**10. Trust-boundary table**")[1].split("**11.")[0]
 
     for text in (trust, reviewer_gate):
@@ -92,7 +93,7 @@ def test_checkpoints_are_planned_for_the_execution_model() -> None:
 def test_unified_coherence_check_is_renamed_to_alignment_check() -> None:
     assert EVIDENCE_PATH.exists()
     assert not (PLANS_DIR / "unified-coherence-check-evidence.md").exists()
-    assert "## Alignment check" in read(SKILL_PATH)
+    assert "# Alignment check" in read(REFS / "alignment.md")
 
     for path in [*REPO_ROOT.joinpath("skills").rglob("*.md"), REPO_ROOT / "README.md"]:
         assert "Unified Coherence" not in read(path), path
@@ -109,3 +110,32 @@ def test_reviewer_checks_per_task_rule_and_completeness_not_length() -> None:
 def test_writing_plans_names_no_superpowers_paths() -> None:
     for path in PLANS_DIR.rglob("*.md"):
         assert "superpowers" not in read(path).lower(), path
+
+
+# Each conditional reference is loaded at a numbered step, with its condition, so the
+# condition survives compaction (design §9).
+CONDITIONAL_REFERENCES = {
+    "callers.md": ("5.", "alters an existing signature"),
+    "dependencies.md": ("5.", "architecture model"),
+    "manual-steps.md": ("6.", "manual configuration"),
+    "trust-boundary.md": ("8.", "untrusted input"),
+    "verification.md": ("8.", "run its checks"),
+    "self-review.md": ("10.", "self-review in a fork"),
+    "alignment.md": ("10.", "For Medium and High"),
+}
+
+
+def test_each_reference_is_loaded_at_its_step_with_its_condition() -> None:
+    steps = {line.split(" ", 1)[0]: line for line in read(SKILL_PATH).splitlines() if re.match(r"\d+\. ", line)}
+    for name, (step, condition) in CONDITIONAL_REFERENCES.items():
+        assert (REFS / name).is_file(), name
+        line = steps[step]
+        assert f"](references/{name})" in line, name
+        assert condition in line, name
+
+
+def test_sections_dropped_by_the_split_stay_gone() -> None:
+    skill_text = read(SKILL_PATH)
+    for heading in ("## When to Use", "## When NOT to Use", "## Common rationalizations", "## Process Flow",
+                    "## Tabula Rasa Mandate", "## Remember", "## Bite-Sized Task Granularity"):
+        assert heading not in skill_text, heading
