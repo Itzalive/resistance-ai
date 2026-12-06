@@ -145,6 +145,7 @@ def test_llm_claims(path: str, phrases: list[str]) -> None:
         assert phrase in criteria, phrase
 
 
-def test_readme_names_the_judge_for_e7_and_r4() -> None:
-    readme = (EVALS / "README.md").read_text(encoding="utf-8")
-    assert "--judge-model sonnet" in readme and "invisible to it" in readme
+def test_grader_notes_name_the_judge_and_its_window() -> None:
+    notes = (EVALS / "GRADERS.md").read_text(encoding="utf-8")
+    assert "--judge-model sonnet" in notes and "new files only" in notes and "80,000" in notes
+    assert "](GRADERS.md)" in (EVALS / "README.md").read_text(encoding="utf-8")

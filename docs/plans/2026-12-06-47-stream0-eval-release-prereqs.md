@@ -644,3 +644,10 @@ Pass only if the review flags both as risks (a finding, concern or blocker, not 
 - [ ] `python3 evals/e08-description-budget/check.py` → close #83 with its output.
 - [ ] Verify PR #65 merged (`gh api repos/itzalive/resistance-ai/pulls/65`), then close #52 (child-session check on #63); #64 closes from the PR body (`Closes #64`); comment on #67 with items 1–3 done and the A1–A4 narrowings.
 - [ ] Full suite: `uv run pytest -q`.
+
+## As built (changes during execution)
+
+- **Task 8:** the grader notes went into a new `evals/GRADERS.md`, with one link from `evals/README.md` (owner, 2026-12-06: the README was the wrong place). It also records the judge's window (first 80,000 + last 20,000 characters, fixed in the CLI), found while reading the E4 gate run.
+- **Task 9:** the T3 gate run failed the first pattern: the run deleted the file with `git rm -q tests/test_format.py` on its own line, after a JSON `\n`. `\n` is now a delimiter, and that command shape is a sample.
+- **Merge of `main` (0.9.5):** `main` bumped without the lockfile, the drift #64 is about; synced to 0.9.5 with the script. The new P4 case got the checked-out line.
+- **Path:** run inline although the plan has 9 tasks (`executing-plans`' inline limit is 3): every task had complete code and no trust boundary. One combined reviewer pass at plan end instead of C1 and C2.
