@@ -161,7 +161,7 @@ gh pr create --title "<title>" --body "$(cat <<'EOF'
 <2-3 bullets of what changed>
 
 ## Triage
-<the triage record line, and the Medium items applied unless the owner objects>
+<the triage record line, and the Medium items applied unless the owner objects: from the spec, and the Medium rows of the plan's `## Assumptions`>
 
 ## Architecture
 <known-gap entries removed in Step 1c, if any; otherwise omit this section>

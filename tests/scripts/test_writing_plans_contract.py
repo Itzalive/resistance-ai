@@ -55,8 +55,9 @@ def test_trust_boundary_table_and_open_decisions_go_back_to_spec() -> None:
     skill_text = read(SKILL_PATH)
 
     assert "## Trust-boundary table" in read(REFS / "trust-boundary.md")
-    assert "## Open decisions go back to the spec" in skill_text
-    assert "amend" in skill_text.split("## Open decisions go back to the spec")[1].split("\n## ")[0]
+    section = skill_text.split("## Open decisions and assumptions")[1].split("\n## Sizing")[0]
+    assert "amend the spec" in section.split("**High:**")[1].split("**Low or Medium:**")[0]
+    assert "| Id | Assumption | Class | Evidence | If it changes |" in section
 
 
 def test_trust_boundary_gate_covers_every_interpreting_sink_not_only_models() -> None:
@@ -140,7 +141,7 @@ def test_each_reference_is_loaded_at_its_step_with_its_condition() -> None:
 def test_spec_ingestion_proof_is_produced_and_handed_to_the_auditor() -> None:
     assert "keep that command and its output" in steps_line("1.")
     assert "spec-ingestion" in read(REFS / "alignment.md")
-    assert "spec-ingestion proof" in read(REVIEWER_PATH)
+    assert "spec-ingestion proof" in read(REVIEWER_PATH).lower()
 
 
 def steps_line(step: str) -> str:
@@ -152,3 +153,47 @@ def test_sections_dropped_by_the_split_stay_gone() -> None:
     for heading in ("## When to Use", "## When NOT to Use", "## Common rationalizations", "## Process Flow",
                     "## Tabula Rasa Mandate", "## Remember", "## Bite-Sized Task Granularity"):
         assert heading not in skill_text, heading
+
+
+def test_low_and_medium_decisions_are_assumptions_with_their_cost_of_change() -> None:
+    """#68 and the owner's rule of 2026-12-06: only High blocks; every other call is listed with what changing it costs."""
+    section = read(SKILL_PATH).split("## Open decisions and assumptions")[1].split("\n## Sizing")[0]
+    assert "Every plan with no spec has one" in section
+    assert "**If it changes**" in section
+    assert "## Assumptions" in read(REFS / "self-review.md")
+    rubric = read(REVIEWER_PATH).split("**4. Open decisions**")[1].split("**5.")[0]
+    assert "PLAN DRIFT" in rubric and "SPEC INCOMPLETE" in rubric
+    assert "Any decision made in the plan is a SPEC INCOMPLETE rejection" not in rubric
+
+
+# Rules the wording pass kept (A2 code review): pinned so a later edit can't drop them silently.
+KEPT_RULES = (
+    "test at least two of them, at least one a negative test",
+    "each test uses its own data or transaction",
+    "ask one specific question before writing steps",
+    "`[REJECTED - SPEC INCOMPLETE]`",
+    "Don't invent timeouts, retries, contracts or fallbacks",
+    "each threshold is tested at, below and above it",
+    "dependencies come before consumers",
+    "without weakening a test or gate",
+)
+
+
+def test_rules_kept_by_the_wording_pass_stay() -> None:
+    text = read(SKILL_PATH)
+    for rule in KEPT_RULES:
+        assert rule in text, rule
+
+
+def test_rubric_allows_classified_assumptions_and_plans_without_a_spec() -> None:
+    rubric = read(REVIEWER_PATH)
+    gate16 = rubric.split("**16. No invented behaviour**")[1].split("## Scratch work")[0]
+    assert "classified row in `## Assumptions`" in gate16
+    assert "With no spec" in rubric.split("**2. Spec-ingestion evidence**")[1].split("**3.")[0]
+
+
+def test_execution_classifies_a_missing_decision() -> None:
+    plans = (REPO_ROOT / "skills" / "executing-plans" / "SKILL.md").read_text(encoding="utf-8")
+    assert "a Low or Medium one becomes a new row in the plan's `## Assumptions`" in plans
+    ship = (REPO_ROOT / "skills" / "ship" / "SKILL.md").read_text(encoding="utf-8")
+    assert "Medium rows of the plan's `## Assumptions`" in ship

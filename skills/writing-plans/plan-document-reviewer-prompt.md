@@ -23,7 +23,7 @@ Agent tool (resistance-engine:auditor):
     **Spec for reference:** [SPEC_FILE_PATH]
     **Work item / issue:** [WORK_ITEM_DETAILS]
     **Verification evidence:** [SHELL_VERIFICATION_EVIDENCE]
-    **Tabula Rasa / spec-ingestion proof:** [TABULA_RASA_EVIDENCE]
+    **Spec-ingestion proof:** [SPEC_INGESTION_PROOF]
     **Phase 4 audit evidence:** [PHASE_4_AUDIT_EVIDENCE]
     **`.review_log.jsonl` chain:** [REVIEW_LOG_CHAIN]
     **Reviewer independence proof:** [REVIEWER_INDEPENDENCE_PROOF]
@@ -45,10 +45,12 @@ Agent tool (resistance-engine:auditor):
       **Risk** line match its highest class? Reject if it is missing, or if a High
       risk in it has no owner decision recorded.
 
-    **2. Tabula Rasa evidence**
-    - Does the plan body or the supplied `Tabula Rasa / spec-ingestion proof` field
+    **2. Spec-ingestion evidence**
+    - Does the plan body or the supplied `Spec-ingestion proof` field
       show shell-based spec ingestion (e.g., a `cat` or `ls` against the spec file)
       before the first task?
+    - With no spec, the same proof is for the request the plan was written from (the
+      issue or the work item).
     - If neither source shows this, it is a hard rejection.
 
     **3. Completeness against the spec**
@@ -57,11 +59,16 @@ Agent tool (resistance-engine:auditor):
     - Does the spec itself meet the work item? If not, reject as SPEC INCOMPLETE.
 
     **4. Open decisions**
-    - Does the plan make any behaviour decision the spec leaves open (a default, what
-      an empty value means, id composition, ordering, concurrency, a threshold)?
-    - Does every decision it applies cite the spec or its decision register?
-    - Any decision made in the plan is a SPEC INCOMPLETE rejection: it goes back to
+    - List every behaviour decision the plan makes that the spec (or, with no spec, the
+      request) leaves open: a default, what an empty value means, id composition,
+      ordering, concurrency, a threshold.
+    - Each one must be a row in `## Assumptions` with its class, its evidence or
+      `none`, and what changing it would cost; the tasks that rely on it cite its id.
+      A decision missing from the table is a PLAN DRIFT rejection.
+    - Check each row's class with `resistance-engine:assessing-risk`. A High decision
+      made in the plan is a SPEC INCOMPLETE rejection: it goes to the owner and back to
       the spec as an amendment.
+    - Does every decision it applies from the spec cite the spec or its decision register?
 
     **5. Caller and test sweep**
     - Is there a **Caller and test sweep** table with one row per site and a literal
@@ -110,7 +117,7 @@ Agent tool (resistance-engine:auditor):
       test and the assert, and does the evidence show that assert exists and would
       fail if the behaviour changed?
 
-    **9. Strict RED / GREEN / REFACTOR preserved**
+    **9. RED / GREEN / REFACTOR**
     - Are RED steps separate from and before GREEN steps?
     - Is every RED test written out in full? Are fast-tier tasks given complete code?
     - Are REFACTOR steps present for any existing tests broken by the changes?
@@ -120,7 +127,7 @@ Agent tool (resistance-engine:auditor):
       existence, call ordering) without a deliberate long-term contract?
     - Do tests assert specific data values, cover every threshold at, below and
       above, and test composed behaviour through the real entry point?
-    - Is there at least one negative test per task?
+    - Does every task that changes behaviour have at least one negative test?
 
     **10. Trust-boundary table**
     - Can untrusted input (from end users, external systems or a model, including
@@ -132,7 +139,7 @@ Agent tool (resistance-engine:auditor):
       into each such place and every reader of what comes out, with the task and
       the proving test? Search for the places yourself: is any one missing?
 
-    **11. Dependency ordering intact**
+    **11. Order and green commits**
     - Does data layer come before logic, logic before transport/API/tool, transport
       before UI/consumer?
 
@@ -148,8 +155,8 @@ Agent tool (resistance-engine:auditor):
       exists? Are new paths checked for collisions? Are new config values added to
       the template? Are MCP argument names verified against the schema?
 
-    **14. Unhappy-path-first planning**
-    - Does each significant task cover at least two failure modes (malformed input,
+    **14. Failure modes before the happy path**
+    - Does each task that changes behaviour cover at least two failure modes (malformed input,
       timeout, missing config, partial success) before the happy path?
 
     **15. Independent review proof and log chain**
@@ -158,9 +165,10 @@ Agent tool (resistance-engine:auditor):
     - Is this reviewer a fresh-context reviewer that did not write the plan? A
       same-family reviewer passes this gate.
 
-    **16. Fail-closed planning contract**
+    **16. No invented behaviour**
     - Does the plan avoid inventing timeouts, retry counts, data contracts, or
-      fallback behaviour without a traceable basis in the spec or repository?
+      fallback behaviour without a traceable basis: the spec, the repository, or a
+      classified row in `## Assumptions` (a High one goes to the owner, see gate 4)?
     - Does it ask or reject rather than guess when intent or architecture proof is
       missing?
 

@@ -34,7 +34,7 @@ The reviewer must confirm:
   item has a mutation and a killing test and sits in a checkpoint; every **Pinned by**
   names a real assert.
 - **Reality:** file paths, signatures and commands match the repository evidence.
-- **Decisions and trust:** no decision is made in the plan; the trust-boundary table
+- **Decisions and trust:** the plan makes no High decision; every Low or Medium one is in `## Assumptions` with its class, evidence and cost of change; the trust-boundary table
   is present and complete when it applies.
 - **Architecture** (where the repository has a model): the planned dependencies list
   matches what the tasks add, and the `check` output on the planned copy shows no breach

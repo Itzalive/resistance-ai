@@ -55,7 +55,7 @@ Executors report one of five statuses:
 2. Second failed attempt at the same step: escalate one tier.
 3. The task breaks the per-task rule: send it back to the plan.
 
-**PLAN_HOLE:** The plan contradicts itself, its tests, the spec or the code, or a decision is needed that the spec does not settle. Stop. A plan hole goes back to `writing-plans` (record it in the plan's change list); a missing decision goes back to the spec as an amendment. Never let an executor guess.
+**PLAN_HOLE:** The plan contradicts itself, its tests, the spec or the code, or a decision is needed that the spec does not settle. Stop. A plan hole goes back to `writing-plans` (record it in the plan's change list). Classify a missing decision with `resistance-engine:assessing-risk`: a High one goes to the owner and back to the spec as an amendment; a Low or Medium one becomes a new row in the plan's `## Assumptions` and an entry in its change list. Never let an executor guess.
 
 Don't ignore an escalation or make the same tier retry without changes.
 
