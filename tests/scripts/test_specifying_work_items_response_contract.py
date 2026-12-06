@@ -81,7 +81,7 @@ def test_specifying_work_items_hard_gate_includes_vendor_no_implementation_line(
     skill_text = Path("skills/specifying-work-items/SKILL.md").read_text(encoding="utf-8")
 
     assert (
-        "Do NOT invoke any implementation skill, write any code, scaffold any project, or take any implementation action until you have presented a design and its risk class's gate has passed."
+        "Don't invoke any implementation skill, write any code, scaffold any project, or take any implementation action until you have presented a design and its risk class's gate has passed."
         in skill_text
     )
 
@@ -177,7 +177,7 @@ def test_specifying_work_items_visual_companion_preserves_gates() -> None:
         in visual_companion
     )
     assert (
-        "This offer MUST be its own message."
+        "Send this offer as its own message"
         in visual_companion
     )
     assert (
@@ -268,5 +268,5 @@ def test_sections_dropped_by_the_split_stay_gone() -> None:
     skill_text = Path("skills/specifying-work-items/SKILL.md").read_text(encoding="utf-8")
     for heading in ("## When to Use", "## Quick Reference", "## Initial gate", "## Anti-Pattern", "## Process Flow",
                     "## Visual Companion", "## Checklist Retrospective", "## Red flags", "## Common Mistakes",
-                    "## Common rationalizations", "digraph"):
+                    "## Common rationalizations", "digraph", "<HARD-GATE>"):
         assert heading not in skill_text, heading

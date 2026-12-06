@@ -21,7 +21,7 @@ Browser-based visual brainstorming companion for showing mockups, diagrams, and 
 
 Some of what we're working on might be easier to explain if I can show it to you in a web browser. I can put together mockups, diagrams, comparisons, and other visuals as we go. This feature is still new and can be token-intensive. Want to try it? (Requires opening a local URL)
 
-This offer MUST be its own message. Do not combine it with clarifying questions, context summaries, or any other content.
+Send this offer as its own message, so the person can answer it on its own: don't combine it with clarifying questions, context summaries, or any other content.
 
 Accepting the companion does not waive repository inspection, blocker handling, or section-approval gates. Use it only for clearly visual questions, and then continue through the normal adversarial flow. Read the rest of this file before using the companion.
 

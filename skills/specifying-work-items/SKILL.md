@@ -51,12 +51,12 @@ this file, the overlay wins.
     If the work item names a feature, or the repository has an architecture model (its model folder, `docs/architecture` unless the overlay `ARCHITECTURE_DESIGN.md` names another, holds a `.c4` file other than `c4.c4`), load [`references/shards.md`](references/shards.md) now: a feature with no approved design that lists this item stops the spec and goes to `specifying-features`.
 4. Surface High-risk ambiguities as blocking questions before drafting the spec body.
 5. Interrogate assumptions before clarifying questions.
-6. Ask targeted clarifying questions about business logic ONLY AFTER risks are cleared.
+6. Ask targeted clarifying questions about business logic only after risks are cleared, so the answers aren't spent on a design the risks would change.
 7. Surface every assumption as VERIFIED (with repository evidence) or UNVERIFIED, and give each an assumption-log entry from `resistance-engine:assessing-risk` (id, class, evidence, undo). Only High UNVERIFIED assumptions block; Low and Medium ones carry a default, and Medium ones are listed for the owner as *applied unless you object*.
 8. Evaluate whether the request should be split into multiple specs before drafting: load [`references/shards.md`](references/shards.md) for the sharding triggers and refactor isolation when the request touches two or more subsystems or mixes a refactor with a behaviour change.
 9. High: present design sections and collect user approval section-by-section.
-    Halt after presenting ONE section, and don't generate the next until the user
-    approves it. Medium: write the spec in one pass with the defaults applied;
+    Halt after presenting one section, and don't generate the next until the user
+    approves it, so each approval is of a section the user has read. Medium: write the spec in one pass with the defaults applied;
     the owner reviews the whole spec and its Medium list instead.
 10. Write the spec using `## Writing the work item body`: the main body carries
     the business rules and key mechanics; supporting sections carry dense audit
@@ -95,10 +95,8 @@ assume hidden privacy, auth, or dependency risk.
    you object* list is in front of the owner; it doesn't wait for an answer. With no triage
    record, classify the work item first.
 
-<HARD-GATE>
-Do NOT invoke any implementation skill, write any code, scaffold any project, or take any implementation action until you have presented a design and its risk class's gate has passed. This applies to EVERY project regardless of perceived simplicity.
+**No implementation before the gate.** Don't invoke any implementation skill, write any code, scaffold any project, or take any implementation action until you have presented a design and its risk class's gate has passed. This applies to every project, however simple it looks: simple-looking requests are where hidden auth, privacy and dependency assumptions get through.
 In this skill, that design is the reviewed spec. For High, `writing-plans` requires `APPROVED - INDEPENDENT AUDIT` and the user's `[SPEC-APPROVED]`. For Medium, it requires a passed self-review, `APPROVED - INDEPENDENT AUDIT` and the presented *applied unless you object* list.
-</HARD-GATE>
 
 ## Writing the work item body
 
