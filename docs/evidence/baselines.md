@@ -380,3 +380,22 @@ both models.
   was written without asking what "externally" means. Routing, not review: #85.
 - **S6 `visual-offer`, A1, A3 `decided-target-recorded`:** as before; their skills are rewritten in step 10.
 - **A2 r1 0.25** was noise: r2 scored 0.50, and neither run reached the review step this PR changed.
+
+## 0.9.3 run capture and retrospectives (step 8 of #47, #6, #15), 2026-12-06
+
+Plugin arm only, Claude Code 2.1.337, Sonnet, Haiku judge with three votes, on 4adfe18 (step 8 merged with `main`).
+E12 is not in the `opus` subset.
+
+| Case | Runs | Sonnet before | Sonnet 0.9.3 |
+|---|---|---|---|
+| `e12-run-record` | 3 | 0.33 | 0.33 (each run) |
+| `e01-build-typo` | 1 | 0.86 | 1.00 |
+
+- **E1:** `/resistance-engine:build` on the typo: triage, code review logged, `ship` wrote `.run_records.jsonl`. Every
+  grader passed.
+- **E12, all three runs:** a routing miss, not a recording one. The prompt is a plain one-line change with no slash
+  command. The `SessionStart` hook injected the router, but Sonnet grepped, edited and stopped, loading no skill,
+  so nothing triaged, reviewed or recorded. The same change through `build` (E1) records the run. Filed as #87:
+  the router text is printed in every session, so its fix is a separate, High change.
+
+E8 (script): 2,996 of 3,000 characters (#83).
