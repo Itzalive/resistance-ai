@@ -11,6 +11,10 @@ execution_mode: "strict_critical_assessment"
 This document defines the standards applied when writing epic specs in the
 `specifying-epics` skill.
 
+Contents: 1. User-Centricity · 2. Scope Discipline · 3. Measurable Outcomes · 4. Assumption Transparency ·
+5. Business Rules Are Product Rules · 6. Future Work · 7. CIA at the Right Abstraction (Confidentiality,
+Integrity, Availability, Greenfield exception)
+
 ## 1. User-Centricity
 
 Every epic spec must be grounded in a real user with a real job-to-be-done:
