@@ -51,7 +51,7 @@ Use for ANY technical issue:
 
 You MUST complete each phase before proceeding to the next.
 
-Several failures with unrelated causes (different test files or subsystems, none explained by another) can be investigated in parallel, one subagent each, under `executing-plans`' fan-out rule. Failures that may share a cause are investigated together.
+Several failures with unrelated causes (different test files or subsystems, none explained by another) can be investigated in parallel, one read-only subagent each: give it its scope, the errors pasted in, and the root cause and evidence to return. Fixes then go through `build` one at a time. Failures that may share a cause are investigated together.
 
 ### Phase 1: Root Cause Investigation
 
