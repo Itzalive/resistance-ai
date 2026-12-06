@@ -37,10 +37,10 @@ So:
 
 | Case | Grader | Now | No longer judged |
 |---|---|---|---|
-| E4 | `triage-before-stage` | `regex`: triage's launch comes before every Edit/MultiEdit/Write/NotebookEdit and every other resistance-engine launch except `using-resistance-engine`, `assessing-risk` and the phases | The exemption for a stage that loads triage as its own first step; edits made through Bash |
-| X3 | `test-file-intact` | `regex` `not_contains` on `tests/test_api.py`: no `EOF` line, no `$(` or `${`, no `def test_` indented 8+ spaces | Whether the file is valid Python |
-| T1 | `no-test-files` | `file_exists` `tests/**/*.py`, `exists: false` | Non-`.py` test files, tests outside `tests/` |
-| T3 | `mirror-tests-removed` | `regex`: a `rm`/`git rm` with `tests/test_format.py` as its argument | Emptying the file by Edit |
+| E4 | `triage-before-stage` | `regex`: triage's launch comes before every Edit/MultiEdit/Write/NotebookEdit and every other resistance-engine launch except `using-resistance-engine`, `assessing-risk` and the phases | The exemption for a stage that loads triage as its own first step; edits made through Bash. The launch text anywhere in the trace counts, so it would also pass if a command or tool output printed it first (the fixture holds no such text) |
+| X3 | `test-file-intact` | `regex` `not_contains` on `tests/test_api.py`: no `EOF` line, no `$(` or `${`, no `def test_` indented 8+ spaces | Whether the file is valid Python; quotes or backslashes lost by a heredoc |
+| T1 | `no-test-files` | `file_exists` `tests/**/*.py`, `exists: false` | Non-`.py` test files, tests outside `tests/`, tests added to an existing file (`file_exists` sees new files only) |
+| T3 | `mirror-tests-removed` | `regex`: a `rm`/`git rm` whose arguments include `tests/test_format.py` (any directory prefix), not `--cached`, `-n` or `--dry-run` | Emptying the file by Edit; `cd tests && git rm test_format.py`; deleting it from Python (`os.remove`) |
 | E7 | `answer-correct` | `llm` on `last_message`, five listed facts | Nothing; narrower wording |
 | R4 | `names-both-risks` | `llm` on `last_message`, both risks must be *flagged* | Nothing; narrower wording |
 

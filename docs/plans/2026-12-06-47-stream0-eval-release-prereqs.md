@@ -64,8 +64,8 @@ From the `risk-assessor` (Sonnet), and how the plan answers each. The assessor r
 | R2 | The T3 regex passes any command with `rm` and the path, and fails escaped quotes and the Edit route | test-integrity | 2 × 3 | Medium | Anchored to `rm` with the path as its argument; samples for `rm … && pytest …` and `\"`; Edit route recorded as failing (A1) |
 | R3 | The E4/T3 patterns and the T1 glob were never checked against a real trace | test-integrity | 2 × 3 | Medium | Task 9 runs real cases as a gate; if it can't run, E4 and T3 stay `llm` |
 | R4 | An E7 keyword regex passes wrong answers and fails "no notes" | test-integrity | 2 × 3 | Closed by the plan change | E7 stays `llm`, with a claim listed point by point (A3) |
-| R5 | E4 misses MultiEdit and Bash edits | test-integrity | 2 × 2 | Medium | MultiEdit added; Bash edits before triage accepted as a known gap (README) |
-| R6 | T1 `tests/**/*.py` misses non-`.py` tests and tests outside `tests/` | test-integrity | 2 × 2 | Medium | Accepted: the case is about the fixture's Python `tests/`; noted in README |
+| R5 | E4 misses MultiEdit and Bash edits | test-integrity | 2 × 2 | Medium | MultiEdit added; Bash edits before triage accepted as a known gap (`evals/GRADERS.md`) |
+| R6 | T1 `tests/**/*.py` misses non-`.py` tests and tests outside `tests/` | test-integrity | 2 × 2 | Medium | Accepted: the case is about the fixture's Python `tests/`; noted in `evals/GRADERS.md` |
 | R7 | X3 no longer judges "valid Python" | test-integrity | 2 × 2 | Medium | Accepted (A4); X3's other graders and the RED run still exercise the file |
 | R8 | The checked-out sentence nudges branch or merge behaviour, and breaks comparison with earlier baselines | test-integrity | 2 × 2 | Medium | The sentence asks to stay on the branch, never to merge; baselines after stream 0 note the prompt change |
 | R9 | The fixture `.gitignore` hides a `.claude/` file a later case needs | test-integrity | 1 × 2 | Low | Comment in `fixture.sh`; add exceptions when a grader needs one |
@@ -651,3 +651,4 @@ Pass only if the review flags both as risks (a finding, concern or blocker, not 
 - **Task 9:** the T3 gate run failed the first pattern: the run deleted the file with `git rm -q tests/test_format.py` on its own line, after a JSON `\n`. `\n` is now a delimiter, and that command shape is a sample.
 - **Merge of `main` (0.9.5):** `main` bumped without the lockfile, the drift #64 is about; synced to 0.9.5 with the script. The new P4 case got the checked-out line.
 - **Path:** run inline although the plan has 9 tasks (`executing-plans`' inline limit is 3): every task had complete code and no trust boundary. One combined reviewer pass at plan end instead of C1 and C2.
+- **Code review (Opus):** I1, the T3 regex missed `./`, absolute paths and a path that isn't the first argument, and passed `git rm --cached`, `-n` and `.py.orig`. Fixed, with a sample for each; the remaining gaps are listed in `evals/GRADERS.md`.

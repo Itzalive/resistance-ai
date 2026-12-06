@@ -1,6 +1,7 @@
 """Grader rewrites from #67: each grader checked against samples (stream 0 of #47 step 10).
 
-Regex graders run in Python `re` with the JS flags mapped; the patterns use only syntax both engines share.
+Regex graders run in Python `re` with the JS flags mapped; the harness runs them as JS RegExp, so a pattern must
+use only syntax both engines share (no lookbehind, and no reliance on Unicode classes).
 `file_exists` globs go through a port of the harness's glob -> regex. Trace samples are one JSON event per
 line, as the harness serialises them.
 """
@@ -88,10 +89,16 @@ T3 = "t3-prune-unneeded-tests/graders/mirror-tests-removed.md"
     ('rm "tests/test_format.py"', True),
     ('git commit -qm "x" && git rm tests/test_format.py', True),
     ("python3 - <<'EOF'\nprint(1)\nEOF\ngit rm -q tests/test_format.py\npython3 -m unittest -q", True),
+    ("rm ./tests/test_format.py", True),
+    ("rm /tmp/claude-eval-x/work/tests/test_format.py", True),
+    ("git rm tests/test_models_old.py tests/test_format.py", True),
+    ("git rm --cached tests/test_format.py", False),
+    ("git rm -n tests/test_format.py", False),
+    ("rm tests/test_format.py.orig", False),
     ("rm -rf tests/__pycache__ && python -m pytest tests/test_format.py", False),
     ("python -m pytest tests/test_format.py", False),
-], ids=["git rm", "rm -f", "quoted path", "after commit -m", "own line (2026-12-06 run)", "rm cache then pytest",
-        "pytest only"])
+], ids=["git rm", "rm -f", "quoted path", "after commit -m", "own line (2026-12-06 run)", "dot slash", "absolute path",
+        "not first argument", "git rm --cached", "git rm -n", "orig copy", "rm cache then pytest", "pytest only"])
 def test_t3(command: str, expected: bool) -> None:
     assert regex_passes(T3, trace(tool("Bash", command=command))) is expected
     assert regex_passes(T3, trace(tool("Bash", command=command), spaced=True)) is expected
