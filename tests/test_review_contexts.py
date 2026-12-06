@@ -58,7 +58,10 @@ def test_old_prompt_files_are_folded_into_agents() -> None:
 
 @pytest.mark.parametrize("skill", REVIEW_WORKFLOWS)
 def test_each_workflow_self_reviews_in_a_fork_then_dispatches_the_auditor(skill: str) -> None:
-    workflow = text(f"skills/{skill}/review-workflow.md")
+    if skill == "specifying-work-items":  # split into the fork's and the auditor's halves (§9, step 10 B1)
+        workflow = text(f"skills/{skill}/references/self-review.md") + text(f"skills/{skill}/references/audit.md")
+    else:
+        workflow = text(f"skills/{skill}/review-workflow.md")
     fork = workflow.index("subagent_type: fork")
     audit = workflow.index("resistance-engine:auditor")
     assert fork < audit
@@ -86,5 +89,6 @@ def test_triage_names_the_model_for_each_class() -> None:
 
 
 def test_spec_grounding_runs_in_an_explore_subagent() -> None:
-    assert "subagent_type: Explore" in text("skills/specifying-work-items/SKILL.md")
-    assert "grounding report" in text("skills/specifying-work-items/review-workflow.md")
+    assert "subagent_type: Explore" in text("skills/specifying-work-items/references/grounding.md")
+    assert "Explore subagent" in text("skills/specifying-work-items/SKILL.md")
+    assert "grounding report" in text("skills/specifying-work-items/references/audit.md")

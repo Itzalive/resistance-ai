@@ -108,7 +108,7 @@ def test_specifying_work_items_blocks_only_on_high() -> None:
     assert "Only High UNVERIFIED assumptions block" in text
     assert "UNVERIFIED (blocking)" not in text
     assert "CIA is mandatory. Always." not in text
-    standards = _text("skills/specifying-work-items/SPEC_STANDARDS.md")
+    standards = _text("skills/specifying-work-items/references/standards.md")
     assert "Every list/retrieval operation must paginate" not in standards
     assert "resistance-engine:assessing-risk" in standards
 
@@ -160,7 +160,7 @@ def test_gates_table_rows() -> None:
 def test_stages_honour_the_recorded_class() -> None:
     spec = _text("skills/specifying-work-items/SKILL.md")
     assert "by the risk class recorded at triage" in spec
-    workflow = _text("skills/specifying-work-items/review-workflow.md")
+    workflow = _text("skills/specifying-work-items/references/audit.md")
     assert "`sonnet` for Medium, `opus` for High" in workflow
     assert "When the class rises to High" in workflow
     assert "Not when triage recorded the work as Low risk" in _text("skills/survivability/SKILL.md")

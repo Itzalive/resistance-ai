@@ -406,6 +406,16 @@ The mode is optional. Every phase works without it, and the phases name it only 
 | Quick Reference, Initial gate, Anti-pattern "too simple", Red flags, Common mistakes, Common rationalizations, Checklist Retrospective | dropped | The initial gate becomes triage. The retrospective becomes `recording-runs` and `running-retrospectives`. |
 | Three evidence files | `docs/evidence/specifying-work-items/` | |
 
+**As built (step 10, B1):** SKILL.md 529 → 239 lines (17 KB). References, each linked at a numbered step with its
+condition: `visual.md` (step 1, the offer and the companion guide), `standards.md` (step 2), `shards.md` (step 3 when
+the item names a feature or the repo has an architecture model; step 8 when a sharding trigger may fire),
+`grounding.md` (step 10, existing code), `self-review.md` and `audit.md` (step 11). The fork and the auditor grade the
+same checks, so `SPEC_REVIEW_MANIFEST.md` and `SPEC_RUBRIC.md` move unchanged to `references/` (their names match the
+repo-root overlays) rather than into either half (owner, 2026-12-06). `SPEC_STANDARDS.md` is read before drafting, not
+at review, so it becomes `references/standards.md`. The unique lines of the dropped Quick Reference and Initial gate
+moved to the step they govern (first reply, exploring, fail-closed); the two first-pass inspection limits stay in step
+3, since grounding loads later. The evidence files had already moved in 0.8.2.
+
 ### `specifying-epics` (23.6 KB now)
 
 | Section | Goes to | Condition |

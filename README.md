@@ -186,7 +186,7 @@ Hooks, phases and plugin agents are Claude Code features: the pi package still l
 ## Authoring defaults
 
 - `skills/specifying-work-items/SKILL.md` is self-sufficient by default
-- `skills/specifying-work-items/SPEC_REVIEW_MANIFEST.md` and `skills/specifying-work-items/SPEC_RUBRIC.md`
+- `skills/specifying-work-items/references/SPEC_REVIEW_MANIFEST.md` and `skills/specifying-work-items/references/SPEC_RUBRIC.md`
   ship the default spec review behavior
 - `skills/writing-plans/SKILL.md` is self-sufficient by default
 - the self-contained `specifying-work-items` default also carries sharding, source-of-truth
