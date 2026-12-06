@@ -22,7 +22,7 @@ Add to your Codex config (`~/.codex/config.toml`):
 multi_agent = true
 ```
 
-This enables `spawn_agent`, `wait`, and `close_agent` for skills like `dispatching-parallel-agents` and `executing-plans`.
+This enables `spawn_agent`, `wait`, and `close_agent` for `executing-plans`' subagent path and other subagent dispatch.
 
 ## Named agent dispatch
 

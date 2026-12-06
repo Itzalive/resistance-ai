@@ -157,14 +157,15 @@ The defaults file's keys, their defaults and the skills that read them are in
 An edit to `.claude/resistance-engine.json` is flagged High by the `RISK.md` hook, like an
 edit to `RISK.md`: moving the risk overlay changes which work is High.
 
-## Upgrading to 0.9.0
+## Upgrading to 0.9
 
-0.9.0 hides the stage skills from the `/` menu and merges, renames or drops seven skills.
+0.9.0 hides the stage skills from the `/` menu and merges, renames or drops seven skills;
+0.9.4 drops two more.
 Every stage that keeps its name still loads as `resistance-engine:<stage>` from your
 `AGENTS.md` or `CLAUDE.md`; it triages first if it has no triage record. Replace mentions of
 the skills below; `/resistance-engine:configure` lists them and proposes the edits:
 
-| Before 0.9.0 | From 0.9.0 |
+| Before | From 0.9.0 (0.9.4 where marked) |
 |---|---|
 | `/resistance-engine:specifying-work-items`, `:writing-plans` and the other stage commands | `/resistance-engine:design` or `/resistance-engine:build` |
 | `subagent-driven-development` | `executing-plans` (it picks inline or subagents) |
@@ -173,6 +174,8 @@ the skills below; `/resistance-engine:configure` lists them and proposes the edi
 | `systematic-debugging` | `debugging` |
 | `test-driven-development` | `writing-plans`' testing guide, and the rules in `executing-plans`' implementer prompt; `build` for a Trivial change |
 | `using-git-worktrees` | Claude Code's built-in worktrees |
+| `verification-before-completion` (0.9.4) | `build`'s verify step, or `executing-plans`' plan end for planned work |
+| `dispatching-parallel-agents` (0.9.4) | Nothing: current models fan out on their own; `executing-plans` keeps executors one at a time |
 | "invoke `using-resistance-engine`" | Not needed: a session hook prints the router |
 
 The overlays (`SPEC_DESIGN.md`, `PLAN_WRITING.md`, `ARCHITECTURE_DESIGN.md`, `RISK.md`) keep

@@ -51,6 +51,8 @@ Use for ANY technical issue:
 
 You MUST complete each phase before proceeding to the next.
 
+Investigate failures that may share a cause together, not in separate subagents: fixing one may fix the others.
+
 ### Phase 1: Root Cause Investigation
 
 **BEFORE attempting ANY fix:**
@@ -290,8 +292,7 @@ These techniques are part of this skill and available in this directory:
 - **[`condition-based-waiting.md`](condition-based-waiting.md)** - Replace arbitrary timeouts with condition polling
 
 **Related skills:**
-- **resistance-engine:build** - Triages and carries the fix (Phase 4)
-- **resistance-engine:verification-before-completion** - Verify fix worked before claiming success
+- **resistance-engine:build** - Triages and carries the fix (Phase 4); its verify step runs the checks before the fix is called done
 
 ## Real-World Impact
 

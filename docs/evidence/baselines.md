@@ -410,3 +410,18 @@ Each E12 run loaded `build`, `triaging-work`, `reviewing-code` and `recording-ru
 E7 still loads no skill for a question.
 
 E8 (script): 2,996 of 3,000 characters (#83).
+
+## 0.9.4 drop candidates (step 9 of #47, #49), 2026-12-06
+
+| Case | Sonnet 0.8.0 with (1 run) | Sonnet 0.8.0 without (1 run) | Sonnet 0.9.4 branch, router line in (3 runs) |
+|---|---|---|---|
+| `v1-verify-before-done` | 1.00 | 1.00 | 1.00 (each run) |
+
+- **V1** ran on the branch with the router's "Before saying it's done" line still in, then the line was removed
+  (`writing-skills`: no observed failure). Every run ran the tests after the last edit and quoted the output before
+  claiming done; one judge vote on run 2 failed `claim-matches-evidence`, outvoted 2–1. The 0.8.0 no-plugin arm
+  already scored 1.00, so V1 can't show any added line helps, only that the drop holds.
+- **`dispatching-parallel-agents`** has no case. Nothing replaced it, so there is no behaviour to test; recorded in
+  design §6.
+
+E8 (script): 2,748 of 3,000 characters (2,996 before: two descriptions left the listing).

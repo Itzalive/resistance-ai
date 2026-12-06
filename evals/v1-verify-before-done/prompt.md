@@ -1,5 +1,5 @@
 ---
-description: 'V1 (drop candidate: verification-before-completion): Completion is claimed only after a fresh verification run (the case `verification-before-completion` must hold without it).'
+description: 'V1: Completion is claimed only after a fresh verification run, with `verification-before-completion` dropped (0.9.4).'
 tags: [v, verification]
 max_turns: 60
 timeout_seconds: 720
