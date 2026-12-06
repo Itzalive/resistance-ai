@@ -36,7 +36,7 @@ this file, the overlay wins.
 ## Checklist
 
 1. First reply. Before the spec body, return only the current gate output: `## Assumptions surface` plus blockers or blocking questions.
-    For clearly visual layout/mockup/comparison requests, you may send the standalone visual-companion offer before `## Assumptions surface`: its wording and rules are in [`references/visual.md`](references/visual.md).
+    For clearly visual layout/mockup/comparison requests, you may send the standalone visual-companion offer before `## Assumptions surface`: its wording and rules are in [`references/visual.md`](references/visual.md); read only its `## The offer` section until the person accepts.
     For clearly visual layout/mockup/comparison requests with no visible blocker, no external fetch/dependency assumption, and no untrusted-input ingestion, send the standalone visual-companion offer before loading `references/standards.md` or widening repository inspection.
     If the request already exposes security, privacy, permissions, data-sharing, source-of-truth, or approval blockers, skip the visual offer and start with `## Assumptions surface`.
     Before the first approved section, output only `## Assumptions surface` or blockers, then stop. Do not emit downstream sections such as goals, user stories, architecture, or implementation steps before the first approved section.
@@ -64,6 +64,7 @@ this file, the overlay wins.
 11. After a written spec exists, read [`references/self-review.md`](references/self-review.md) and follow it: the self-review in a fork and its log entry. Then read [`references/audit.md`](references/audit.md): the
      `auditor` at the class's model, its log entry with `--risk-class`. The audit doesn't replace the self-review, and an
      unlogged round didn't happen. Don't invoke `writing-plans` until the class's gate in rule 6 has passed.
+     If a self-review or audit finding raises the class to High, follow `audit.md`'s "When the class rises to High" at once, even mid self-review.
 
 ## Core Premise
 

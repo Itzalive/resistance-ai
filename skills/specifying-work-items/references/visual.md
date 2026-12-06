@@ -2,6 +2,8 @@
 
 Browser-based visual brainstorming companion for showing mockups, diagrams, and options.
 
+Script paths below (`scripts/...`) are relative to the skill's directory, the parent of this file's `references/` folder.
+
 ## Contents
 
 - The offer

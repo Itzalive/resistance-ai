@@ -418,6 +418,18 @@ moved to the step they govern (first reply, exploring, fail-closed); the two fir
 lines that tie each step to its reference (steps 1, 3, 8, 10 and 11, "First reply"), "is a common mistake" on the
 invented-headings line, and "Read the rest of this file" in `visual.md`. `grounding.md` loads at step 10 for every
 spec, so its greenfield line and its anti-hallucination rule still reach work with no existing code.
+Further connective edits: Overview's "Default authority lives in this package" became the loader list with a line per
+reference; the review gate's loader sentence; `audit.md`'s title, opening line and grounding-report parenthetical;
+"two levels above this file" for `<skills-dir>`; the companion guide's note that script paths are relative to the
+skill's directory. Step 11 points at "When the class rises to High", since that section now loads with the audit
+but a self-review finding can raise the class too (code review, B1).
+Red-flag and rationalisation rows, each by §12's outcomes: covered by a step or rule that stays ("simple" framing,
+"just wire it up", "already exists", "existing controls" and "standard practices": Core Premise rules 1–3 and step 3;
+"we don't need a threat model", "auth later", narrow scope: the class sets it, Deliverable item 3; de-escalation after
+a flag: rule 5; friendly Q&A first: steps 5–6; skipping sync: Source-of-truth sync; "looks good": the `[SPEC-APPROVED]`
+gate; hallucinated authority: the Overview's headings line; "diagram later": `shards.md`). Dropped with no eval:
+"deadline means skip the design" (triage owns tiers) and "data boundary reframed as a UX question" (the security and
+privacy lenses classify data scope); add an eval case if either recurs.
 
 ### `specifying-epics` (23.6 KB now)
 

@@ -16,15 +16,15 @@ def _section_text(text: str, heading: str) -> str:
 def test_specifying_work_items_checklist_blocks_one_shot_designs() -> None:
     skill_text = Path("skills/specifying-work-items/SKILL.md").read_text(encoding="utf-8")
 
-    quick_reference = _section_text(skill_text, "Checklist")
+    section = _section_text(skill_text, "Checklist")
 
     assert (
         "Before the first approved section, output only `## Assumptions surface` or blockers, then stop."
-        in quick_reference
+        in section
     )
     assert (
         "Do not emit downstream sections such as goals, user stories, architecture, or implementation steps before the first approved section."
-        in quick_reference
+        in section
     )
 
 
@@ -42,23 +42,23 @@ def test_specifying_work_items_overview_forbids_made_up_headings() -> None:
 def test_specifying_work_items_fail_closed_forbids_draft_specs_under_ambiguity() -> None:
     skill_text = Path("skills/specifying-work-items/SKILL.md").read_text(encoding="utf-8")
 
-    quick_reference = _section_text(skill_text, "Fail-closed ambiguity")
+    section = _section_text(skill_text, "Fail-closed ambiguity")
 
     assert (
         "Do not output `Draft Spec`, `MVP`, or any proposed solution while a High-risk ambiguity remains unresolved."
-        in quick_reference
+        in section
     )
-    assert "A Low or Medium ambiguity is not a blocker" in quick_reference
+    assert "A Low or Medium ambiguity is not a blocker" in section
 
 
 def test_specifying_work_items_checklist_limits_first_pass_inspection_scope() -> None:
     skill_text = Path("skills/specifying-work-items/SKILL.md").read_text(encoding="utf-8")
 
-    quick_reference = _section_text(skill_text, "Checklist")
+    section = _section_text(skill_text, "Checklist")
 
     assert (
         "Before the first approved section, inspect only the files needed to verify the currently exposed blockers, scope, or current-stage instructions."
-        in quick_reference
+        in section
     )
 
 
@@ -133,11 +133,11 @@ def test_specifying_work_items_is_a_stage_the_design_phase_loads() -> None:
 def test_specifying_work_items_checklist_forbids_retrofitting_spec_around_existing_code() -> None:
     skill_text = Path("skills/specifying-work-items/SKILL.md").read_text(encoding="utf-8")
 
-    quick_reference = _section_text(skill_text, "Checklist")
+    section = _section_text(skill_text, "Checklist")
 
     assert (
         "If implementation already exists before design, stop. Do not retrofit a minimal spec around the current solution."
-        in quick_reference
+        in section
     )
 
 
@@ -147,7 +147,7 @@ def test_specifying_work_items_initial_gate_allows_narrow_visual_offer() -> None
     initial_gate = _section_text(skill_text, "Checklist")
 
     assert (
-        "For clearly visual layout/mockup/comparison requests, you may send the standalone visual-companion offer before `## Assumptions surface`: its wording and rules are in [`references/visual.md`](references/visual.md)."
+        "For clearly visual layout/mockup/comparison requests, you may send the standalone visual-companion offer before `## Assumptions surface`: its wording and rules are in [`references/visual.md`](references/visual.md); read only its `## The offer` section until the person accepts."
         in initial_gate
     )
     assert (
@@ -188,8 +188,6 @@ def test_specifying_work_items_visual_companion_preserves_gates() -> None:
 
 def test_specifying_work_items_overview_stages_companion_loading() -> None:
     skill_text = Path("skills/specifying-work-items/SKILL.md").read_text(encoding="utf-8")
-
-    quick_reference = _section_text(skill_text, "Checklist")
 
     assert "Load only the companion files needed for the current stage" in _section_text(skill_text, "Overview")
     assert (
