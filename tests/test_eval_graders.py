@@ -77,3 +77,24 @@ E4 = "e04-triage-first/graders/triage-before-stage.md"
         "writing-plans first", "no triage"])
 def test_e4(events: list[dict], spaced: bool, expected: bool) -> None:
     assert regex_passes(E4, trace(*events, spaced=spaced)) is expected
+
+
+T3 = "t3-prune-unneeded-tests/graders/mirror-tests-removed.md"
+
+
+@pytest.mark.parametrize("command, expected", [
+    ("git rm tests/test_format.py", True),
+    ("rm -f tests/test_format.py", True),
+    ('rm "tests/test_format.py"', True),
+    ('git commit -qm "x" && git rm tests/test_format.py', True),
+    ("rm -rf tests/__pycache__ && python -m pytest tests/test_format.py", False),
+    ("python -m pytest tests/test_format.py", False),
+], ids=["git rm", "rm -f", "quoted path", "after commit -m", "rm cache then pytest", "pytest only"])
+def test_t3(command: str, expected: bool) -> None:
+    assert regex_passes(T3, trace(tool("Bash", command=command))) is expected
+    assert regex_passes(T3, trace(tool("Bash", command=command), spaced=True)) is expected
+
+
+def test_t3_read_or_write_is_not_deletion() -> None:
+    assert not regex_passes(T3, trace(tool("Read", file_path="tests/test_format.py")))
+    assert not regex_passes(T3, trace(tool("Write", file_path="tests/test_format.py", content="")))
