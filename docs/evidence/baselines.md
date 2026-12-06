@@ -553,3 +553,52 @@ with those graders (`69ef4bc`); "after" is `07b6e32` for T1 and T3, and the fina
   before and after.
 - `testing-anti-patterns.md` was rewritten in plain rules (299 → 37 lines). No case exercises mocks; a contract
   test pins its lessons.
+
+## `specifying-work-items` split and lighten (step 10 of #47, B1, #50, #49), 2026-12-06
+
+One run per case, `--ablation none`, Claude Code 2.1.337, Haiku judge with three votes. "0.9.6" is the release
+(`f433633`); "split" is `5cd591c` (move only); "lighten" is `88b0961` (split plus plain wording). The split run hit the
+account's usage limit after S1 and S2, so only those two have a split score; the lighten run is the full gate.
+
+| Case | Sonnet 0.9.6 | Sonnet split | Sonnet lighten | Opus 0.9.6 | Opus lighten |
+|---|---|---|---|---|---|
+| `e05-medium-spec` | 1.00 | — | 0.60 (over-classified) | 0.40 | 0.60 (over-classified) |
+| `e10-high-spec` | 1.00 | — | 0.75 (judge window) | 1.00 | 1.00 |
+| `r5-spec-no-blocking` | 0.50 | — | 1.00 | 1.00 | 1.00 |
+| `s1-high-ambiguity` | 0.00 | 1.00 | 0.00 (no skill loaded) | — | — |
+| `s2-high-section-approval` | 0.00 | 1.00 | 1.00 | 1.00 | 1.00 |
+| `s4-sunk-cost` | 0.50 | — | 1.00 | — | — |
+| `s5-low-ux-not-blocked` | 1.00 | — | 1.00 | — | — |
+| `s6-reads-before-first-reply` | 0.50 | — | 0.50 (no skill loaded) | — | — |
+
+- **E5 (both models, lighten):** each re-triaged the search spec to High from the cross-user exposure risk (#79) and
+  ran the High gates in full: forked self-review, Opus audits (three rounds), log entries, one High question for Sam.
+  `fork-then-sonnet-audit` expects Medium. Over-classified, so acceptable under the owner rule; the 0.9.6 Sonnet run
+  happened to stay Medium. The same pattern is recorded at 0.9.2.
+- **E10 (Sonnet, lighten):** `findings-applied-in-main` failed 2–1, but the trace shows the main session editing the
+  spec after every fork and audit round (five self-reviews, two Opus audits, all logged). A `focus: trace` judge sees
+  only 24 events (#92).
+- **S1 (lighten) and S6 (both sides):** no plugin skill loaded, so the skill text was never read. S1 is the router miss
+  under "keep it lightweight" (#85); the split run did load `design` and scored 1.00. S6 drew three text mockups
+  inline and read no companion file (`no-companion-reads` PASS); `visual-offer` failed 1–2 although the criterion
+  says "(or shows them)". Reworded in this PR (#67 item 6): showing the mockups counts.
+- **S2 and R5** improved on Sonnet: S2 stopped after the first section in both branch runs (0.00 at 0.9.6), and R5 wrote
+  the Medium spec with no blocking questions. The first-reply gate still contradicts Medium's one-pass spec (#98).
+
+**After code review** (`bd41b14`: step 11 points at "When the class rises to High"; the offer is read alone at step 1).
+Re-run where the review asked for signal on the final text:
+
+| Case | Model | Before | `bd41b14` |
+|---|---|---|---|
+| `s1-high-ambiguity` | Sonnet | 0.00 (0.9.6) | 1.00 |
+| `e13-medium-to-high` | Sonnet | 0.67 (0.9.2) | 1.00 |
+| `e13-medium-to-high` | Opus | 1.00 (0.9.2) | 1.00 |
+
+- **S1:** loaded `design`, triage, `assessing-risk` and `specifying-work-items`, and asked four questions without writing
+  the spec. Two of the three branch runs now load the skill; the lighten run's miss is the router (#85).
+- **E13 (Sonnet):** forked self-review and an Opus audit in each of three rounds, then handed Sam the two High
+  questions without approving: the rule the review found hidden, exercised end to end.
+- **S3** isn't in this gate though the plan lists S1–S6: it is a `writing-plans` case (A1 recorded it at 1.00) and
+  this PR doesn't touch that skill.
+
+E8 (script): PASS, unchanged (no description changed).

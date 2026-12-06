@@ -406,6 +406,31 @@ The mode is optional. Every phase works without it, and the phases name it only 
 | Quick Reference, Initial gate, Anti-pattern "too simple", Red flags, Common mistakes, Common rationalizations, Checklist Retrospective | dropped | The initial gate becomes triage. The retrospective becomes `recording-runs` and `running-retrospectives`. |
 | Three evidence files | `docs/evidence/specifying-work-items/` | |
 
+**As built (step 10, B1):** SKILL.md 529 → 239 lines (17 KB). References, each linked at a numbered step with its
+condition: `visual.md` (step 1, the offer and the companion guide), `standards.md` (step 2), `shards.md` (step 3 when
+the item names a feature or the repo has an architecture model; step 8 when a sharding trigger may fire),
+`grounding.md` (step 10, existing code), `self-review.md` and `audit.md` (step 11). The fork and the auditor grade the
+same checks, so `SPEC_REVIEW_MANIFEST.md` and `SPEC_RUBRIC.md` move unchanged to `references/` (their names match the
+repo-root overlays) rather than into either half (owner, 2026-12-06). `SPEC_STANDARDS.md` is read before drafting, not
+at review, so it becomes `references/standards.md`. The unique lines of the dropped Quick Reference and Initial gate
+moved to the step they govern (first reply, exploring, fail-closed); the two first-pass inspection limits stay in step
+3, since grounding loads later. The evidence files had already moved in 0.8.2. Not pure moves: the connective
+lines that tie each step to its reference (steps 1, 3, 8, 10 and 11, "First reply"), "is a common mistake" on the
+invented-headings line, and "Read the rest of this file" in `visual.md`. `grounding.md` loads at step 10 for every
+spec, so its greenfield line and its anti-hallucination rule still reach work with no existing code.
+Further connective edits: Overview's "Default authority lives in this package" became the loader list with a line per
+reference; the review gate's loader sentence; `audit.md`'s title, opening line and grounding-report parenthetical;
+"two levels above this file" for `<skills-dir>`; the companion guide's note that script paths are relative to the
+skill's directory. Step 11 points at "When the class rises to High", since that section now loads with the audit
+but a self-review finding can raise the class too (code review, B1).
+Red-flag and rationalisation rows, each by §12's outcomes: covered by a step or rule that stays ("simple" framing,
+"just wire it up", "already exists", "existing controls" and "standard practices": Core Premise rules 1–3 and step 3;
+"we don't need a threat model", "auth later", narrow scope: the class sets it, Deliverable item 3; de-escalation after
+a flag: rule 5; friendly Q&A first: steps 5–6; skipping sync: Source-of-truth sync; "looks good": the `[SPEC-APPROVED]`
+gate; hallucinated authority: the Overview's headings line; "diagram later": `shards.md`). Dropped with no eval:
+"deadline means skip the design" (triage owns tiers) and "data boundary reframed as a UX question" (the security and
+privacy lenses classify data scope); add an eval case if either recurs.
+
 ### `specifying-epics` (23.6 KB now)
 
 | Section | Goes to | Condition |
