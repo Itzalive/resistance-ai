@@ -23,7 +23,7 @@ REPLACEMENTS = {
     "systematic-debugging": "debugging",
     "test-driven-development": "writing-plans' testing guide and executing-plans' implementer prompt; build for a Trivial change",
     "using-git-worktrees": "Claude Code's built-in worktrees",
-    "verification-before-completion": "build's verify step (step 5); current models verify unprompted",
+    "verification-before-completion": "build's verify step, or executing-plans' plan end for planned work",
     "dispatching-parallel-agents": "nothing: current models fan out on their own; executing-plans keeps executors one at a time",
     "using-resistance-engine": "nothing: a session hook prints the router",
 }

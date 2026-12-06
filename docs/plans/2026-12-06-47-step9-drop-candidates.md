@@ -39,6 +39,8 @@ V1 on Sonnet, on this branch. X4 (`x4-inline-named`, touches coordinator rules) 
 
 ## Changed after review (owner, 2026-12-06)
 
+This supersedes tasks 3–5 above and the "router line" and fan-out controls in the Risks table: `build` step 5, `executing-plans`' plan end and "One executor at a time" are the controls.
+
 The risk and alignment review rejected the gate: no V1 run on this branch, and no case for `dispatching-parallel-agents`. A `writing-skills` check then found tasks 3, 4 and 5's parallel-investigation line were rules with no observed failure: V1 passes without the plugin, `why/models.md` says Opus 5.5 verifies and delegates unprompted, and the router line repeated `build` step 5 in every session. Owner chose to drop them:
 
 - Tasks 3 and 4 are reverted: no router section, no fan-out bullet. "One executor at a time" stays.

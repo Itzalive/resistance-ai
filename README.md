@@ -174,7 +174,7 @@ the skills below; `/resistance-engine:configure` lists them and proposes the edi
 | `systematic-debugging` | `debugging` |
 | `test-driven-development` | `writing-plans`' testing guide, and the rules in `executing-plans`' implementer prompt; `build` for a Trivial change |
 | `using-git-worktrees` | Claude Code's built-in worktrees |
-| `verification-before-completion` (0.9.4) | `build`'s verify step; current models verify unprompted |
+| `verification-before-completion` (0.9.4) | `build`'s verify step, or `executing-plans`' plan end for planned work |
 | `dispatching-parallel-agents` (0.9.4) | Nothing: current models fan out on their own; `executing-plans` keeps executors one at a time |
 | "invoke `using-resistance-engine`" | Not needed: a session hook prints the router |
 

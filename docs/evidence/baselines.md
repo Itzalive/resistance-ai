@@ -413,9 +413,9 @@ E8 (script): 2,996 of 3,000 characters (#83).
 
 ## 0.9.4 drop candidates (step 9 of #47, #49), 2026-12-06
 
-| Case | Runs | Sonnet 0.8.0 with | Sonnet 0.8.0 without | Sonnet 0.9.4 |
-|---|---|---|---|---|
-| `v1-verify-before-done` | 3 | 1.00 | 1.00 | 1.00 (each run) |
+| Case | Sonnet 0.8.0 with (1 run) | Sonnet 0.8.0 without (1 run) | Sonnet 0.9.4 branch, router line in (3 runs) |
+|---|---|---|---|
+| `v1-verify-before-done` | 1.00 | 1.00 | 1.00 (each run) |
 
 - **V1** ran on the branch with the router's "Before saying it's done" line still in, then the line was removed
   (`writing-skills`: no observed failure). Every run ran the tests after the last edit and quoted the output before
