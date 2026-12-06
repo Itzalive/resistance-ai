@@ -647,7 +647,7 @@ Pass only if the review flags both as risks (a finding, concern or blocker, not 
 
 ## As built (changes during execution)
 
-- **Task 8:** the grader notes went into a new `evals/GRADERS.md`, with one link from `evals/README.md` (owner, 2026-12-06: the README was the wrong place). It also records the judge's window (first 80,000 + last 20,000 characters, fixed in the CLI), found while reading the E4 gate run.
+- **Task 8:** the grader notes went into a new `evals/GRADERS.md`, with one link from `evals/README.md` (owner, 2026-12-06: the README was the wrong place). It also records the judge's window (first 80,000 + last 20,000 characters, fixed in the CLI), found while reading the E4 gate run (for `focus: trace`, 12 + 12 events; #92).
 - **Task 9:** the T3 gate run failed the first pattern: the run deleted the file with `git rm -q tests/test_format.py` on its own line, after a JSON `\n`. `\n` is now a delimiter, and that command shape is a sample.
 - **Merge of `main` (0.9.5):** `main` bumped without the lockfile, the drift #64 is about; synced to 0.9.5 with the script. The new P4 case got the checked-out line.
 - **Path:** run inline although the plan has 9 tasks (`executing-plans`' inline limit is 3): every task had complete code and no trust boundary. One combined reviewer pass at plan end instead of C1 and C2.

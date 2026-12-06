@@ -474,4 +474,7 @@ branch (0.9.5 plus stream 0). Plan: `docs/plans/2026-12-06-47-stream0-eval-relea
   The first pattern missed it (no `\n` delimiter). The fixed pattern matches this trace in Node and Python.
   Read 0.9.4's and A1's T3 scores of 0.50 with that in mind: the old judge also failed a deletion (#67).
 
+Correction (#92): for `focus: trace` the judge sees the first 12 and last 12 events, not 80,000 + 20,000
+characters. `triage-recorded`'s FAIL is still a judge-window miss, for that reason.
+
 E8 (script): PASS, 2,748 of 3,000 characters.

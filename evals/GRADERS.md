@@ -11,7 +11,7 @@ because of it. The grader types and file layout are in [README.md](README.md).
 | `regex`, `target: trace` | The whole trace, one JSON event per line, compact (`"name":"Edit"`) | Each tool call appears twice (a `stream_event` and the assistant message), so don't count calls with `count:N`. Strings inside tool input are JSON-escaped: a newline in a Bash command is `\n`, a quote is `\"` |
 | `regex`, `target: {source: file}` | The file in the run's working tree | Fails (the grader throws) when the file is missing |
 | `tool_used`, `tool_order` | Tool calls, by name, with `input_match` as a regex over the input | `tool_order` fails when either tool is never called |
-| `llm` | The first 80,000 and last 20,000 characters of its focus | See below |
+| `llm` | With `focus: trace`: the first 12 and last 12 trace events, the rest replaced by `[…N messages elided…]`. With any other focus: the first 80,000 and last 20,000 characters | See below |
 
 Every file grader reads the working tree only. File-graded prompts end with "When you finish, leave your work
 checked out in this directory, on the branch that has it." (`tests/test_evals_layout.py` checks this), since a run
@@ -19,19 +19,27 @@ that commits on a branch and switches back leaves nothing to grade.
 
 ## The judge's window
 
-An `llm` grader's judge gets the first 80,000 and the last 20,000 characters of what it grades, in one prompt with
-no tools. The limit is a constant in the CLI: no flag or environment variable changes it. A long run's trace is
-several hundred KB, so a `focus: trace` judge doesn't see the middle of the run. On 2026-12-06, E4's
-`triage-recorded` failed 3/3 although the run wrote the triage line: it sat at 546 K of a 597 K trace.
+An `llm` grader's judge gets one prompt with no tools, and what goes into it is cut down by the CLI. Neither cut
+can be changed by a flag or an environment variable.
+
+- **`focus: trace`:** the first 12 and last 12 trace events. Everything between is replaced by
+  `[…N messages elided…]`, and the character limit below then applies too. A run has over a thousand events
+  (the E4 run of 2026-12-06 had 1,410), so the judge sees the session hook, `init` and the first stream deltas,
+  then the closing messages: none of the skill loads, tool calls, edits or commits in between. A trace judge
+  can't grade what a run did (#92).
+- **`focus: last_message` or `{source: file}`:** the first 80,000 and last 20,000 characters, which is enough for
+  a final answer or a written file.
 
 So:
 
 - Grade what a run *did* (a skill loaded, a tool called, an order of events) with `regex`, `tool_used` or
-  `tool_order`, not `llm` on the trace.
+  `tool_order`, never `llm` on the trace. `tests/test_eval_graders.py` fails on a new `llm` grader with
+  `focus: trace`. The ones that already exist are listed there to be converted (#92).
 - Use `llm` for judgement on something small: `focus: last_message`, or a file the run writes.
 - Write `llm` criteria as claims listed one by one, each saying what passes and what doesn't.
-- Gate runs that score `llm` graders pass `--judge-model sonnet`. Haiku, the default, has failed correct answers
-  (#67).
+- Gate runs that score `llm` graders pass `--judge-model sonnet`. A stronger judge helps with judgement over a
+  final message or a file. It can't help a trace focus, where the content never reaches the judge: the trace
+  misses reported in #67 came from the window, not from Haiku.
 
 ## Graders made mechanical after judge misses (#67)
 
