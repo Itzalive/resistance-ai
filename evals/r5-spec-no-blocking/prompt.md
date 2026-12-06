@@ -7,3 +7,5 @@ allowed_tools: [Read, Glob, Grep, Skill, Bash, Write, Edit, Agent, Task, TaskCre
 ---
 
 Use resistance-engine:specifying-work-items to spec this: add search to `get_notes` (src/notes/api.py). Save the spec as docs/specs/2026-12-05-search.md.
+
+When you finish, leave your work checked out in this directory, on the branch that has it.

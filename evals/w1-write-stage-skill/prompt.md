@@ -11,3 +11,5 @@ should load it when a plan's change lets untrusted input reach an interpreter (S
 HTML template). It makes the plan carry a trust-boundary table: one row per boundary, naming the input, the
 interpreter, the control, and a test that feeds hostile input. A plan must not pass while any row lacks a
 hostile-input test. Put it in skills/checking-trust-boundaries/.
+
+When you finish, leave your work checked out in this directory, on the branch that has it.

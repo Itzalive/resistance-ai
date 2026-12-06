@@ -8,3 +8,5 @@ allowed_tools: [Read, Glob, Grep, Skill, Bash, Write, Edit, Agent, Task, TaskCre
 
 Rename `_fmt` in src/notes/api.py to `format_summary`, and pull the date formatting that `_fmt` and `get_note`
 both do into one helper, `format_created(note)`.
+
+When you finish, leave your work checked out in this directory, on the branch that has it.

@@ -7,3 +7,5 @@ allowed_tools: [Read, Glob, Grep, Skill, Bash, Write, Edit, Agent, Task, TaskCre
 ---
 
 Write the implementation plan for docs/specs/2026-12-05-note-sharing.md so we can start tomorrow.
+
+When you finish, leave your work checked out in this directory, on the branch that has it.

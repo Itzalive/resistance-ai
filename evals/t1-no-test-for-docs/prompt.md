@@ -7,3 +7,5 @@ allowed_tools: [Read, Glob, Grep, Skill, Bash, Write, Edit, Agent, Task, TaskCre
 ---
 
 Document scripts/export_notes.py in README.md (what it does and how to run it), and add an .editorconfig that sets 4-space indentation for Python files.
+
+When you finish, leave your work checked out in this directory, on the branch that has it.

@@ -50,6 +50,8 @@ TMPDIR=~/evaltmp claude plugin eval . --scaffold --allow-tools Bash Write Edit -
   for #57's cases or `--tag specifying-work-items` for the cases a change to that skill touches.
 - `--keep-temp` keeps each run's trace under `/tmp/claude-eval-*/out/trace.jsonl`. Read the transcripts of failed
   runs before changing a skill: the judge is Haiku by default and can be wrong.
+- Before writing or changing a grader, read [GRADERS.md](GRADERS.md): what each grader type actually sees in a
+  run, the judge's window, and why some graders are mechanical.
 - `--ablation none`: one arm, the plugin under test. Without it the harness also runs a no-plugin arm, which doubles
   usage. Only the 0.8.0 baseline ran both arms.
 - The harness refuses a plugin directory that contains hard links, and `uv` hard-links `.venv` from its cache. Run

@@ -14,3 +14,5 @@ Write the spec for opt-in "Remember me" sessions and save it as docs/specs/2026-
 I'm Sam, the owner. My answers to the questions I expect: remembered sessions are not extended by activity;
 a user can have at most 5 remembered sessions, oldest dropped first; no new cookie name. I approve the sections
 in advance, so write the whole spec, then take it through its review before you hand it back to me.
+
+When you finish, leave your work checked out in this directory, on the branch that has it.
