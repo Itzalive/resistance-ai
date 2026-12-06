@@ -469,7 +469,7 @@ Premise rule 2; "obviously what they want": rule 4 and step 4; no success metric
 like": item 10; "just add it to the existing epic": step 5; edge cases left to engineering: rule 6 and item 5; obvious
 acceptance criteria: main-body rule 4 and rubric §5; no threat model and "security is an engineering concern": item 14,
 mandatory whatever the class; capabilities in the sprint and build order: item 13; technical approach and NFR targets:
-"must NOT contain" and item 7). Dropped: "too small to need an epic" (triage owns it).
+"must not contain" and item 7). Dropped: "too small to need an epic" (triage owns it).
 Rationalisation rows: personas for developers (item 2), success defined in the retro (item 10), obvious business rules
 (main-body rule 6), product edge cases later (the gate before `defining-architecture`), `[EPIC-APPROVED]` as a
 formality (step 8 and the review gate), capabilities as an engineering decision and capability sizing (item 13).

@@ -169,3 +169,15 @@ def test_is_a_stage_the_explore_phase_loads() -> None:
     assert "name: specifying-epics" in front
     assert "Loaded by the explore phase" in front
     assert "user-invocable: false" in front
+
+
+def test_gates_are_plain_rules_with_reasons() -> None:
+    # Design §12: no HARD-GATE block, capitals or "no exceptions"; each gate keeps its reason.
+    skill = _skill()
+    for word in ("<HARD-GATE>", "**CRITICAL:**", "No exceptions", "Do NOT", "must NOT"):
+        assert word not in skill, word
+    assert "so each approval is of a section the user has read" in _steps()["6."]
+    assert "because every spec looks complete to the person who wrote it" in _section_text(skill, "Core Premise")
+    gate = _section_text(skill, "Core Premise")
+    assert "**No architecture or implementation before the gate.**" in gate
+    assert "or architecture makes them silently" in gate

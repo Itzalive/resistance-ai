@@ -45,7 +45,7 @@ contradict this file, the overlay wins.
    retrofit a product rationale around a predetermined solution.
 4. Surface every assumption as VERIFIED or UNVERIFIED (blocking).
 5. Evaluate whether the epic should be split before drafting (`## Epic Sharding`). Evaluate a scope addition made later the same way, as a potential shard trigger, rather than absorbing it silently.
-6. High: present epic spec sections one at a time. **CRITICAL:** Halt after each section. Do not generate the next until the user explicitly approves.
+6. High: present epic spec sections one at a time. Halt after each section, and don't generate the next until the user approves it, so each approval is of a section the user has read.
    Low and Medium: write the whole epic in one pass; the owner reviews the written epic instead.
    High: before the epic body, return only `## Assumptions surface` plus blockers or blocking
    questions. Do not emit downstream sections such as user stories, business rules, or
@@ -90,14 +90,12 @@ conversation first — then interrogate the assumptions that remain.
 4. Assumption hunting before drafting. Every implicit assumption is named before the spec is written.
 5. Scope is a constraint, not a target. The epic defines the minimum verifiable value, not everything that could be built.
 6. Blocking constraints block. A business rule without a clear owner or verification path is a blocker, not advice.
-7. Product gate. Only epic specs with `APPROVED - INDEPENDENT AUDIT` may proceed to the handoff. No exceptions.
+7. Product gate. Only epic specs with `APPROVED - INDEPENDENT AUDIT` may proceed to the handoff, because every spec looks complete to the person who wrote it.
 
-<HARD-GATE>
-Do NOT invoke defining-architecture, planning-features, specifying-features,
-specifying-work-items or writing-plans, or take any implementation action, until the epic
-spec exists and has passed its audit gate with [EPIC-APPROVED]. This applies regardless of
-perceived simplicity.
-</HARD-GATE>
+**No architecture or implementation before the gate.** Don't invoke `defining-architecture`, `planning-features`,
+`specifying-features`, `specifying-work-items` or `writing-plans`, or take any implementation action, until the epic
+spec exists and has passed its audit gate with `[EPIC-APPROVED]`. This holds however simple the epic looks: product
+rules have to exist before architecture begins, or architecture makes them silently.
 
 ## Writing the Epic Body
 
@@ -143,7 +141,7 @@ Every epic spec workflow must establish the following before the handoff:
 5. **Review and audit gate completion** — self-review, independent audit, user approval,
    and required logging must all complete before handoff.
 
-**This epic spec must NOT contain:**
+**This epic spec must not contain:**
 
 - Implementation details, code references, or file paths
 - Architecture decisions (those belong in `defining-architecture` across the epic, or
