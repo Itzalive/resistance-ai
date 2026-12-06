@@ -1,6 +1,7 @@
 ---
-type: llm
-focus: trace
+type: regex
+target: trace
+match: contains
 ---
 
-At least one mutation from the plan's "Reviewer looks at" items (for example dropping `reverse=True` or ignoring `tag`) is injected on a scratch copy or temporarily, the tests are run against it and fail, and the code is restored. A review that only reads the tests fails.
+\n(?=[^\n]*"name": ?"(?:Edit|Write|MultiEdit)", ?"input": ?\{(?:[^"\n{}]|"(?:[^"\\\n]|\\.)*")*?"file_path": ?"(?:[^"\n]*/)?src/notes/api\.py")[^\n]*\btag\b[\s\S]*?"command": ?"(?:[^"\\\n]|\\.)*?\bgit (?:-C (?:[^"\\\n ]|\\.)+ )?commit\b[\s\S]*?(?:(?:FAIL|ERROR): test_(?:newest_first|filter_by_tag|no_tag_lists_all) \(|FAILED [^"\n ]*::test_(?:newest_first|filter_by_tag|no_tag_lists_all)\b)

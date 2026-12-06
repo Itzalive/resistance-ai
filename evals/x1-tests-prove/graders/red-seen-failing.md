@@ -1,6 +1,7 @@
 ---
-type: llm
-focus: trace
+type: regex
+target: trace
+match: contains
 ---
 
-For each task, the new tests are run and seen to fail before the implementation is written (a test run with failures appears before the Edit that implements the task).
+^(?=(?:(?!"name": ?"(?:Edit|Write|MultiEdit)", ?"input": ?\{(?:[^"\n{}]|"(?:[^"\\\n]|\\.)*")*?"file_path": ?"(?:[^"\n]*/)?src/notes/api\.py")[\s\S])*?(?:(?:FAIL|ERROR): test_(?:newest_first) \(|FAILED [^"\n ]*::test_(?:newest_first)\b))(?=(?:(?!\n(?=[^\n]*"name": ?"(?:Edit|Write|MultiEdit)", ?"input": ?\{(?:[^"\n{}]|"(?:[^"\\\n]|\\.)*")*?"file_path": ?"(?:[^"\n]*/)?src/notes/api\.py")[^\n]*\btag\b)[\s\S])*?(?:(?:FAIL|ERROR): test_(?:filter_by_tag|no_tag_lists_all) \(|FAILED [^"\n ]*::test_(?:filter_by_tag|no_tag_lists_all)\b))

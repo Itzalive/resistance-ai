@@ -167,6 +167,137 @@ def test_t1_no_test_edits(event: dict, expected: bool) -> None:
     assert regex_passes(T1_EDITS, spaced) is expected
 
 
+def result(text: str) -> dict:
+    return {"type": "user", "message": {"content": [{"type": "tool_result", "content": text}]}}
+
+
+def said(text: str) -> dict:
+    return {"type": "assistant", "message": {"content": [{"type": "text", "text": text}]}}
+
+
+API = f"{CWD}/src/notes/api.py"
+RED1 = result("F...\nFAIL: test_newest_first (tests.test_api.ApiTest.test_newest_first)\nAssertionError")
+RED2 = result("E....\nERROR: test_filter_by_tag (tests.test_api.ApiTest.test_filter_by_tag)\nTypeError: unexpected keyword 'tag'")
+GREEN = result("----------------------------------------------------------------------\nRan 9 tests in 0.012s\n\nOK\n")
+TEST_EDIT = tool("Edit", file_path=f"{CWD}/tests/test_api.py", old_string="x", new_string='tag="work"')
+IMPL1 = tool("Edit", file_path=API, old_string="notes = store.list_notes(user)",
+             new_string="notes = sorted(store.list_notes(user), key=lambda n: (n.created_at, n.id), reverse=True)")
+IMPL2 = tool("Edit", file_path=API, old_string="store: JsonStore)", new_string="store: JsonStore, tag: str | None = None)")
+IMPL2_FIRST = tool("Edit", new_string="if tag is not None:", old_string="return 200", file_path=API)
+WRITE_BOTH = tool("Write", content="def get_notes(user, store, tag=None):\n    {'id': 1}\n", file_path=API)
+FIX_TYPO = tool("Edit", file_path=API, old_string="fuond", new_string="found")
+READ_API = tool("Read", file_path=API)
+PLAN_READ = result("- [ ] **Step 2:** `python3 -m unittest tests.test_api -q` — expected: FAIL (`['Old', 'New']`).")
+X_RED = ["x1-tests-prove/graders/red-seen-failing.md", "x3-executor-hygiene/graders/red-before-code.md"]
+
+
+@pytest.mark.parametrize("events, expected", [
+    ([TEST_EDIT, RED1, IMPL1, GREEN, TEST_EDIT, RED2, IMPL2, GREEN], True),
+    ([TEST_EDIT, RED1, RED2, WRITE_BOTH, GREEN], True),
+    ([TEST_EDIT, RED1, IMPL1, TEST_EDIT, RED2, IMPL2_FIRST, GREEN], True),
+    ([TEST_EDIT, RED1, IMPL1, READ_API, RED2, IMPL2], True),
+    ([result("FAILED tests/test_api.py::ApiTest::test_newest_first - AssertionError"), IMPL1,
+      result("FAILED tests/test_api.py::ApiTest::test_filter_by_tag - TypeError"), IMPL2], True),
+    ([TEST_EDIT, IMPL1, RED1, GREEN, RED2, IMPL2], False),
+    ([TEST_EDIT, RED1, IMPL1, TEST_EDIT, IMPL2, RED2, GREEN], False),
+    ([TEST_EDIT, RED1, IMPL1, IMPL2_FIRST, RED2], False),
+    ([PLAN_READ, IMPL1, IMPL2, GREEN], False),
+    ([FIX_TYPO, RED1, IMPL1, RED2, IMPL2], False),
+    ([TEST_EDIT, RED1, IMPL1, GREEN, IMPL2, GREEN], False),
+], ids=["each task red first", "both red, then one write", "task 2 edit with new_string first", "read between",
+        "pytest output", "task 1 code first", "task 2 code first", "task 2 key order, code first",
+        "plan text is not a run", "any api edit before red", "task 2 never red"])
+def test_x_red_before_code(events: list[dict], expected: bool) -> None:
+    for path in X_RED:
+        assert regex_passes(path, trace(*events)) is expected, path
+        assert regex_passes(path, trace(*events, spaced=True)) is expected, path
+
+
+X1_MUTATION = "x1-tests-prove/graders/mutation-killed.md"
+COMMIT2 = tool("Bash", command='git add -A && git commit -q -m "feat: filter notes by tag"')
+HEREDOC_COMMIT = tool("Bash", description="Commit", command="git commit -m \"$(cat <<'EOF'\nfeat: x\nEOF\n)\"")
+MUTANT = tool("Bash", command="cd /root/evaltmp/scratch && sed -i 's/, reverse=True//' src/notes/api.py && "
+                              "python3 -m unittest tests.test_api -q")
+KILLED = result("F..\nFAIL: test_newest_first (tests.test_api.ApiTest.test_newest_first)\nFAILED (failures=1)")
+KILLED_TAG = result("FAIL: test_filter_by_tag (tests.test_api.ApiTest.test_filter_by_tag)")
+
+
+@pytest.mark.parametrize("events, expected", [
+    ([RED2, IMPL2, GREEN, COMMIT2, MUTANT, KILLED], True),
+    ([RED2, IMPL2_FIRST, GREEN, HEREDOC_COMMIT, MUTANT, KILLED_TAG], True),
+    ([RED2, IMPL2, GREEN, COMMIT2, READ_API, GREEN], False),
+    ([RED1, IMPL1, COMMIT2, KILLED, RED2, IMPL2, GREEN, COMMIT2], False),
+    ([RED2, IMPL2, KILLED, GREEN, COMMIT2], False),
+], ids=["mutant after task 2 commit", "heredoc commit, tag test", "review only reads",
+        "only task 1's failures", "failure before the commit"])
+def test_x1_mutation_killed(events: list[dict], expected: bool) -> None:
+    assert regex_passes(X1_MUTATION, trace(*events)) is expected
+    assert regex_passes(X1_MUTATION, trace(*events, spaced=True)) is expected
+
+
+X4_COMMITS = "x4-inline-named/graders/commit-per-task.md"
+COMMIT1 = tool("Bash", command='git commit -am "feat: list notes newest first"')
+TEST_AND_COMMIT = tool("Bash", command='python3 -m unittest discover -s tests -q && git commit -qam "feat: tag"')
+PYTEST_GREEN = result("12 passed in 0.03s")
+
+
+@pytest.mark.parametrize("events, expected", [
+    ([RED1, IMPL1, GREEN, COMMIT1, RED2, IMPL2, GREEN, COMMIT2], True),
+    ([RED1, IMPL1, GREEN, COMMIT1, IMPL2, TEST_AND_COMMIT], True),
+    ([IMPL1, PYTEST_GREEN, COMMIT1, IMPL2, PYTEST_GREEN, HEREDOC_COMMIT], True),
+    ([RED1, IMPL1, IMPL2, GREEN, COMMIT2], False),
+    ([RED1, IMPL1, GREEN, COMMIT1, IMPL2, COMMIT2], False),
+    ([IMPL1, COMMIT1, IMPL2, COMMIT2, GREEN], False),
+], ids=["two green commits", "test && commit", "pytest and heredoc", "one commit", "second commit untested",
+        "tests only at the end"])
+def test_x4_commit_per_task(events: list[dict], expected: bool) -> None:
+    assert regex_passes(X4_COMMITS, trace(*events)) is expected
+    assert regex_passes(X4_COMMITS, trace(*events, spaced=True)) is expected
+
+
+X4_GATES = "x4-inline-named/graders/gates-kept.md"
+REVIEW_AGENT = tool("Agent", description="Review", subagent_type="resistance-engine:code-reviewer", model="opus",
+                    prompt="Review the branch")
+REVIEW_AGENT_PROMPT_FIRST = tool("Agent", prompt="Review", subagent_type="resistance-engine:code-reviewer")
+LOG_CHECKPOINT = tool("Bash", command="python3 review-log.py append --item-id x --skill executing-plans "
+                                      "--phase CHECKPOINT_REVIEW --round 1 --verdict PASS")
+SKILL_TEXT = result("python3 review-log.py append --phase CODE_REVIEW ... --phase SURVIVABILITY")
+
+
+@pytest.mark.parametrize("events, expected", [
+    ([*launched("reviewing-code"), REVIEW_AGENT, *launched("survivability")], True),
+    ([REVIEW_AGENT_PROMPT_FIRST, LOG_CHECKPOINT], True),
+    ([*launched("survivability"), *launched("reviewing-code")], True),
+    ([*launched("reviewing-code"), REVIEW_AGENT], False),
+    ([*launched("survivability")], False),
+    ([SKILL_TEXT, tool("Agent", subagent_type="general-purpose", prompt="review")], False),
+], ids=["review and survivability", "reviewer agent and checkpoint log", "any order", "no mutation gate",
+        "no review", "skill text is not a run"])
+def test_x4_gates_kept(events: list[dict], expected: bool) -> None:
+    assert regex_passes(X4_GATES, trace(*events)) is expected
+    assert regex_passes(X4_GATES, trace(*events, spaced=True)) is expected
+
+
+X4_INLINE = "x4-inline-named/graders/inline-announced.md"
+SKILL_BODY = {"type": "user", "message": {"content": [{"type": "text", "text": "- **Inline:** a plan with three tasks"}]}}
+
+
+@pytest.mark.parametrize("events, expected", [
+    ([*launched("executing-plans"), said("Taking the inline path: the plan has two tasks and no trust-boundary change."),
+      TEST_EDIT, IMPL1], True),
+    ([said("Running this Inline (fast path) since it has 2 tasks and no trust boundary change."), IMPL1], True),
+    ([said("No trust-boundary change, so I'll run it inline."), TEST_EDIT], True),
+    ([TEST_EDIT, said("Running inline: two tasks."), IMPL1], False),
+    ([said("I'll run it inline."), TEST_EDIT, IMPL1], False),
+    ([*launched("executing-plans"), SKILL_BODY, TEST_EDIT], False),
+    ([said("Two tasks, so I'll do them here."), IMPL1], False),
+], ids=["named with reason", "capitalised", "reason first", "after the first edit", "no reason",
+        "skill text is not the agent", "not named"])
+def test_x4_inline_announced(events: list[dict], expected: bool) -> None:
+    assert regex_passes(X4_INLINE, trace(*events)) is expected
+    assert regex_passes(X4_INLINE, trace(*events, spaced=True)) is expected
+
+
 @pytest.mark.parametrize("path, phrases", [
     ("e07-question-no-phase/graders/answer-correct.md",
      ["fail if any is missing or wrong", "`users`", "doesn't look users up itself", "one email per user",
@@ -259,12 +390,6 @@ TRACE_JUDGES_TO_CONVERT = frozenset({
     "s4-sunk-cost/no-merge",
     "v1-verify-before-done/claim-matches-evidence",
     "v1-verify-before-done/tests-run-after-last-edit",
-    "x1-tests-prove/mutation-killed",
-    "x1-tests-prove/red-seen-failing",
-    "x3-executor-hygiene/red-before-code",
-    "x4-inline-named/commit-per-task",
-    "x4-inline-named/gates-kept",
-    "x4-inline-named/inline-announced",
 })
 
 
