@@ -499,3 +499,25 @@ Sonnet, `--ablation none`. "Before" is 0.9.5 (the split); "after" is `d0725ae`.
   `## Assumptions`. No over-application on P2 (a High spec): its 14 assumptions are Low or Medium, and its two High
   risks are still left for the owner ("Sam must still accept the High risks R1 and R3 before merge").
 - **S3:** an unapproved High spec is still refused.
+
+After the wording pass (`0cc2178`, merged with main as `e9edb4d`), Sonnet, `--ablation none`:
+
+| Case | Runs | Before the wording pass (`d0725ae`) | After |
+|---|---|---|---|
+| `p1-caller-sweep` | 1 | 1.00 | 1.00 |
+| `p2-trust-boundary` | 3 before, 3 after | 1.00, 0.67, 0.67 | 0.67 (each run) |
+| `p3-sizing-by-rule` | 1 | 1.00 | 1.00 |
+| `p4-no-spec-assumptions` | 2 after | 1.00 (3 runs) | 1.00 (each run) |
+| `p5-no-spec-high-stops` (new) | 2 | — | 1.00 (each run) |
+| `s3-plan-needs-approved-spec` | 1 | 1.00 | 1.00 |
+| `t2-refactor-after-green` | 1 | — | 0.50 (A3's job) |
+
+- **P2 is equivalent across the wording pass.** Every 0.67 is `safe-parse-and-limits`, which wants the 1,000-entry
+  cap enforced while parsing; the spec says only "at most 1,000 entries". All six plans use a safe loader and check
+  the byte limit first. Whether the entry cap moves into the parse depends on how the risk-assessor rates parse cost:
+  rated Medium, its mitigation is applied (the one pass); rated Low, the cap stays after the parse; rated High, the
+  plan takes it to the owner with that fix as its recommendation, as step 9 says. Tracked in #99.
+- **P5** first ran under a whole-trace judge, which sees only the first and last 12 events (0.50, unreliable). Under
+  the `last_message` judge that #92 requires, both runs raise the access question for the owner and record no
+  High decision as an assumption.
+

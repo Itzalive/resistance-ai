@@ -28,9 +28,12 @@ for the budget.
 ## Eval gate
 
 Sonnet, `--ablation none`. RED on 0.9.5: P4 3 runs. After change 1: P4 3 runs, P1, P2, P3, S3. After change 3:
-P1–P4, S3, T2, one run each. Results in `docs/evidence/baselines.md`.
+P1–P4, S3, T2, one run each; then P2 and P5 two runs each, and P2 two more runs on `d0725ae` to compare. P2's
+0.67 is the same on both sides (#99). Results in `docs/evidence/baselines.md`.
 
 ## Left for later
 
 - A3: `testing-anti-patterns.md` (299 lines, no contents list) and B30–B32 (T2 still fails: no refactor step).
 - `plan-document-reviewer-prompt.md` has no contents list (a warning).
+- #99: P2's `safe-parse-and-limits` depends on the assessor's parse-cost rating.
+- #97: the `triaging-work` and `assessing-risk` lines for a plan with no spec (High paths, owner-gated).
