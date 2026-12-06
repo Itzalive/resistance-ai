@@ -185,7 +185,7 @@ A large process is a small skill that loads others.
 
 ## Checklist
 
-Copy it into a task list for each skill you write or change, and finish one skill before starting the next: an untested batch hides which change caused a failure.
+Copy it into a task list for each skill you write or change; finish one skill before starting the next: an untested batch hides which change broke it.
 
 RED
 - [ ] Two or three scenarios, with pressures if the skill asks for discipline
@@ -206,10 +206,10 @@ REFACTOR
 
 Release
 - [ ] `uv run pytest -q` passes, including the contract tests that pin skill text
-- [ ] Committed and pushed; the version bumped per `AGENTS.md` when releasing
+- [ ] Committed and pushed; run record written (`resistance-engine:recording-runs`); version bumped per `AGENTS.md` if releasing
 
 ## Further reading
 
-- `why/`: the evidence behind these rules, one file per topic, each linked above from the section it explains. Load the one for a rule when a case isn't covered here, when the rule seems wrong for the skill in front of you, or when you need to explain it.
+- `why/`: the evidence behind these rules, one file per topic, each linked above from the section it explains. Load the one for a rule when a case isn't covered here, when the rule seems wrong for your skill, or when you need to explain it.
 - [testing-skills-with-subagents.md](testing-skills-with-subagents.md): load before running RED or GREEN scenarios, or when building a `claude plugin eval` suite.
-- [examples/CLAUDE_MD_TESTING.md](examples/CLAUDE_MD_TESTING.md): load when you are comparing several versions of the same instructions, for a worked campaign.
+- [examples/CLAUDE_MD_TESTING.md](examples/CLAUDE_MD_TESTING.md): load when comparing versions of one instruction set: a worked campaign.

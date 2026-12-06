@@ -12,6 +12,7 @@ Finish a branch: verify, record, then integrate it the way the owner chooses.
 - If the work has no triage record (the spec header, the plan's **Risk** line or the PR description), load `resistance-engine:triaging-work` first. If triage says the work isn't ready to ship, go where it says.
 - **Code review.** Every change is reviewed before it is merged or a PR opens, whatever its tier. If no code review covers the branch head (a `CODE_REVIEW` entry in `.review_log.jsonl` for this work item, or a review in this session after the last commit), load `resistance-engine:reviewing-code` and run it first.
 - **High risk.** Work triaged High merges only after the owner has answered its High questions and approved the spec. Until then offer only Options 2 to 4.
+- **If the run stops before Step 1b** (tests fail, or triage sends the work elsewhere and the run ends here), load `resistance-engine:recording-runs` and write the run record before your final message, with the failure as a friction note where it was one.
 
 ## Steps
 
@@ -41,20 +42,30 @@ Stop. Don't proceed to Step 2.
 
 ### Step 1b: Write the Run Record
 
-If this branch executed a plan, append one run record before presenting options, so
-later retrospectives can compare plans. Skip this step only when no plan was executed.
+`ship` ends the run, so it writes the run's one record, before presenting options: what
+happened is still in context now. Load `resistance-engine:recording-runs` for the fields.
 
-Build it from `.review_log.jsonl` entries for this item and your own tallies during
-execution: tasks, executor tiers, escalations, attempts per task, tokens per phase,
-findings per layer and kind, plan changes and slips. Field shapes are in
-the `resistance-engine:recording-runs` skill. Write the JSON to a temporary file, then:
+- `skill` is the skill the run started with (`debugging`, `design`, `build`, …; `ship`
+  when the owner ran it directly), and `triage` the class and size it ended with.
+- Take review rounds and findings from this run's `.review_log.jsonl` entries only: those
+  for this item written after its last run record (all of them when it has none). An
+  earlier run, such as the design run that stopped for spec approval, wrote its own.
+  `reviews` holds the highest round reached in each phase, not the number of entries.
+- Add a friction note for each rejection, re-triage, phase with more than two rounds,
+  owner override, hook flag or surviving mutant in this run; `[]` when there was none.
+- When a plan was executed, add the plan fields from your tallies during execution:
+  tasks, executor tiers, escalations, attempts per task, plan changes and slips.
+
+Write the JSON to a temporary file, then:
 
 ```bash
 python <skills-dir>/recording-runs/scripts/review-log.py run-record --from <run-record.json>
 ```
 
 If the CLI rejects the record (exit code 2), fix the field it names and rerun. Do not
-present options until the record is written.
+present options until the record is written. Anything that goes wrong after this step
+(a Step 1c breach, the owner's choice of option) goes in the retrospective's report and
+your final message, not in a second record.
 
 Continue to Step 1c.
 
@@ -136,7 +147,7 @@ git merge <feature-branch>
 git branch -d <feature-branch>
 ```
 
-Then: Cleanup worktree (Step 5)
+Then: Retrospective (Step 5) and cleanup (Step 6)
 
 #### Option 2: Push and Create PR
 
@@ -161,13 +172,13 @@ EOF
 )"
 ```
 
-Then: Cleanup worktree (Step 5)
+Then: Retrospective (Step 5) and cleanup (Step 6)
 
 #### Option 3: Keep As-Is
 
 Report: "Keeping branch <name>. Worktree preserved at <path>."
 
-**Don't cleanup worktree.**
+**Don't cleanup worktree.** Then: Retrospective (Step 5).
 
 #### Option 4: Discard
 
@@ -189,9 +200,18 @@ git checkout <base-branch>
 git branch -D <feature-branch>
 ```
 
-Then: Cleanup worktree (Step 5)
+Then: Retrospective (Step 5) and cleanup (Step 6)
 
-### Step 5: Cleanup Worktree
+### Step 5: Retrospective
+
+Before any cleanup, while the logs are still in this working tree (a worktree's logs go
+with it), load `resistance-engine:running-retrospectives` with this item's id as its argument.
+It runs in a fork, reads this item's records and returns what went wrong and what it proposes; show that to the owner. It applies nothing.
+
+Skip it when the run record from Step 1b has no friction and no findings beyond self-review:
+there is nothing to analyse. Say so in one line.
+
+### Step 6: Cleanup Worktree
 
 **For Options 1, 2, 4:**
 

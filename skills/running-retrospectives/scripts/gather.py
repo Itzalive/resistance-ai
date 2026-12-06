@@ -1,0 +1,287 @@
+#!/usr/bin/env python3
+"""Gather the run records and review entries a retrospective reads, and count them.
+
+  gather.py [--item ID | --all] [--runs PATH] [--log PATH]
+
+  --item ID  one work item's records, whenever they were written
+  (default)  every record since the last retrospective across items: the last run record
+             whose skill is running-retrospectives and whose item_id is "all"
+  --all      every record, ignoring that marker
+
+Prints one JSON object. Older entries are read under their current names (the rules are in
+the recording-runs skill, "Reading older entries"); lines that aren't JSON are skipped and
+counted. Reads only; writes nothing. Standard library only. Exit codes: 0 done, 2 bad input.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import sys
+from collections import Counter, defaultdict
+from pathlib import Path
+
+RETROSPECTIVE = "running-retrospectives"
+CLASSES = ("low", "medium", "high")
+OLD_SKILLS = {
+    "subagent-driven-development": "executing-plans",
+    "requesting-code-review": "reviewing-code",
+    "receiving-code-review": "reviewing-code",
+    "finishing-a-development-branch": "ship",
+    "systematic-debugging": "debugging",
+    "brainstorming": "specifying-work-items",
+}
+OLD_REVIEW_FIELDS = {
+    "timestamp": "ts",
+    "date": "ts",
+    "bead_id": "item_id",
+    "work_item": "item_id",
+    "bead": "item_id",
+    "stage": "skill",
+    "status": "verdict",
+    "result": "verdict",
+    "model": "reviewer_model",
+}
+OLD_PHASES = {"CROSS_MODEL_AUDIT": "INDEPENDENT_AUDIT"}
+
+
+def read_lines(path: Path) -> tuple[list[dict], int]:
+    if not path.exists():
+        return [], 0
+    rows, malformed = [], 0
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        try:
+            row = json.loads(line)
+        except json.JSONDecodeError:
+            malformed += 1
+            continue
+        if isinstance(row, dict):
+            rows.append(row)
+        else:
+            malformed += 1
+    return rows, malformed
+
+
+def normalise_run(record: dict) -> tuple[dict, bool]:
+    """A run record under the current schema; True when anything had to change."""
+    run = dict(record)
+    legacy = False
+    if "skill" not in run:  # a per-plan record from before 0.9.3
+        run["skill"] = "executing-plans"
+        legacy = True
+    if isinstance(run["skill"], str) and run["skill"] in OLD_SKILLS:
+        run["skill"] = OLD_SKILLS[run["skill"]]
+        legacy = True
+    for field, empty in (("triage", None), ("reviews", {}), ("friction", []), ("findings", {})):
+        if field not in run:
+            run[field] = empty
+            legacy = True
+    return run, legacy
+
+
+def normalise_review(entry: dict) -> tuple[dict, bool]:
+    review: dict = {}
+    legacy = False
+    for key, value in entry.items():
+        if key in OLD_REVIEW_FIELDS and OLD_REVIEW_FIELDS[key] not in entry:
+            review.setdefault(OLD_REVIEW_FIELDS[key], value)
+            legacy = True
+        elif key not in OLD_REVIEW_FIELDS:
+            review[key] = value
+    verdict = review.get("verdict")
+    if isinstance(verdict, str):
+        bare = re.sub(r"^\[|\]$", "", verdict.strip()).split(" - ", 1)[0].strip().upper()
+        if bare != verdict:
+            review["verdict"] = bare
+            legacy = True
+    if isinstance(review.get("phase"), str) and review["phase"] in OLD_PHASES:
+        review["phase"] = OLD_PHASES[review["phase"]]
+        legacy = True
+    if isinstance(review.get("skill"), str) and review["skill"] in OLD_SKILLS:
+        review["skill"] = OLD_SKILLS[review["skill"]]
+        legacy = True
+    return review, legacy
+
+
+def is_text(value: object, optional: bool = False) -> bool:
+    return isinstance(value, str) or (optional and value is None)
+
+
+def well_formed_run(run: dict) -> bool:
+    """A row the counts can read; anything else is counted as malformed, not guessed at."""
+    findings, friction = run.get("findings"), run.get("friction")
+    return (is_text(run.get("skill")) and is_text(run.get("item_id"), optional=True)
+            and isinstance(run.get("triage"), (dict, type(None))) and isinstance(run.get("reviews"), dict)
+            and isinstance(findings, dict) and all(isinstance(kinds, dict) for kinds in findings.values())
+            and isinstance(friction, list)
+            and all(isinstance(note, dict) and is_text(note.get("kind")) for note in friction))
+
+
+def well_formed_review(review: dict) -> bool:
+    findings = review.get("findings") or []
+    return (all(is_text(review.get(field), optional=True)
+                for field in ("item_id", "phase", "verdict", "reviewer_model", "risk_class", "skill"))
+            and isinstance(findings, list))
+
+
+def is_marker(run: dict) -> bool:
+    return run.get("skill") == RETROSPECTIVE and run.get("item_id") == "all"
+
+
+def review_in_scope(review: dict, item: str | None, since: str | None) -> bool:
+    if item is not None:
+        return review.get("item_id") == item
+    if since is None:
+        return True
+    ts = review.get("ts")
+    # Inclusive: a review in the marker's own second is kept rather than lost.
+    return isinstance(ts, str) and ts >= since
+
+
+def risk_calls(run: dict) -> tuple[str | None, str | None]:
+    """The class a run started with (its first re-triage's from, else its triage) and ended with."""
+    triage = run.get("triage")
+    final = triage.get("risk_class") if isinstance(triage, dict) else None
+    retriages = [n for n in run.get("friction", []) if n.get("kind") == "re-triage"]
+    start = retriages[0].get("from") if retriages else final
+    return (start if start in CLASSES else None), (final if final in CLASSES else None)
+
+
+def overturned(runs: list[dict]) -> dict[str, dict[str, int]]:
+    """Items by the class triage first gave them, and how many ended higher or lower.
+
+    Counted per item, not per run: an item that ran design and then build is one call."""
+    calls: dict[str, list[str | None]] = {}
+    for run in runs:
+        start, final = risk_calls(run)
+        if start is None or final is None:
+            continue
+        # A run with no item id is its own item, not one shared "None" item.
+        item = run["item_id"] if isinstance(run.get("item_id"), str) else f"#run-{len(calls)}"
+        if item not in calls:
+            calls[item] = [start, final]
+        else:
+            calls[item][1] = final
+    counts: dict[str, dict[str, int]] = {}
+    for start, final in calls.values():
+        row = counts.setdefault(start, {"items": 0, "raised": 0, "lowered": 0})
+        row["items"] += 1
+        if CLASSES.index(final) > CLASSES.index(start):
+            row["raised"] += 1
+        elif CLASSES.index(final) < CLASSES.index(start):
+            row["lowered"] += 1
+    return {cls: counts[cls] for cls in CLASSES if cls in counts}
+
+
+def count_reviews(reviews: list[dict]) -> tuple[dict, list[dict]]:
+    rounds: dict[str, dict[str, int]] = {}
+    by_reviewer: dict[tuple, dict] = {}
+    for entry in reviews:
+        phase = str(entry.get("phase", "unknown"))
+        rejected = entry.get("verdict") in ("REJECTED", "FAIL")
+        row = rounds.setdefault(phase, {"entries": 0, "rejected": 0})
+        row["entries"] += 1
+        row["rejected"] += rejected
+        key = (phase, str(entry.get("reviewer_model", "unknown")), entry.get("risk_class"))
+        group = by_reviewer.setdefault(key, {"phase": key[0], "reviewer_model": key[1], "risk_class": key[2],
+                                             "entries": 0, "rejected": 0, "findings": Counter()})
+        group["entries"] += 1
+        group["rejected"] += rejected
+        for finding in entry.get("findings") or []:
+            if isinstance(finding, dict):
+                group["findings"][str(finding.get("kind", "unknown"))] += 1
+    groups = [{**g, "findings": dict(g["findings"])} for g in by_reviewer.values()]
+    groups.sort(key=lambda g: (g["phase"], g["reviewer_model"], str(g["risk_class"])))
+    return rounds, groups
+
+
+def summarise(runs: list[dict], reviews: list[dict]) -> dict:
+    counted = [run for run in runs if run.get("skill") != RETROSPECTIVE]
+    friction = Counter()
+    findings: dict[str, Counter] = defaultdict(Counter)
+    for run in counted:
+        for note in run.get("friction") or []:
+            if isinstance(note, dict):
+                friction[str(note.get("kind", "unknown"))] += 1
+        for layer, kinds in (run.get("findings") or {}).items():
+            if isinstance(kinds, dict):
+                findings[layer].update({k: v for k, v in kinds.items() if isinstance(v, int)})
+    rounds, by_reviewer = count_reviews(reviews)
+    return {
+        "runs": len(counted),
+        "runs_with_friction": sum(1 for run in counted if run.get("friction")),
+        "friction": dict(friction),
+        "overturned": overturned(counted),
+        "findings": {layer: dict(kinds) for layer, kinds in findings.items()},
+        "rounds": rounds,
+        "by_reviewer": by_reviewer,
+    }
+
+
+def friction_notes(runs: list[dict]) -> list[dict]:
+    return [
+        {"item_id": run.get("item_id"), "skill": run.get("skill"), "ts": run.get("ts"), **note}
+        for run in runs
+        if run.get("skill") != RETROSPECTIVE
+        for note in run.get("friction") or []
+        if isinstance(note, dict)
+    ]
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    scope = parser.add_mutually_exclusive_group()
+    scope.add_argument("--item")
+    scope.add_argument("--all", action="store_true")
+    parser.add_argument("--runs", default=".run_records.jsonl")
+    parser.add_argument("--log", default=".review_log.jsonl")
+    args = parser.parse_args(argv)
+    if args.item is not None and not args.item.strip():
+        print("gather: --item must not be empty", file=sys.stderr)
+        return 2
+
+    raw_runs, bad_runs = read_lines(Path(args.runs))
+    raw_reviews, bad_reviews = read_lines(Path(args.log))
+    runs = [normalise_run(record) for record in raw_runs]
+    reviews = [normalise_review(entry) for entry in raw_reviews]
+    malformed = bad_runs + bad_reviews + sum(not well_formed_run(r) for r, _ in runs)
+    malformed += sum(not well_formed_review(r) for r, _ in reviews)
+    runs = [(r, legacy) for r, legacy in runs if well_formed_run(r)]
+    reviews = [(r, legacy) for r, legacy in reviews if well_formed_review(r)]
+
+    since = None
+    if args.item is not None:
+        runs = [(r, legacy) for r, legacy in runs if r.get("item_id") == args.item]
+    elif not args.all:
+        # Runs after the last marker's line: the order the file was written in, not the clock.
+        last = max((i for i, (r, _) in enumerate(runs) if is_marker(r)), default=None)
+        if last is not None:
+            ts = runs[last][0].get("ts")
+            since = ts if isinstance(ts, str) else None
+            runs = runs[last + 1:]
+    reviews = [(r, legacy) for r, legacy in reviews if review_in_scope(r, args.item, since)]
+    legacy_runs = sum(legacy for _, legacy in runs)
+    legacy_reviews = sum(legacy for _, legacy in reviews)
+    runs = [r for r, _ in runs]
+    reviews = [r for r, _ in reviews]
+
+    summary = {
+        "scope": f"item:{args.item}" if args.item is not None else "all",
+        "since": since,
+        "counts": summarise(runs, reviews),
+        "friction_notes": friction_notes(runs),
+        "legacy": {"runs": legacy_runs, "reviews": legacy_reviews},
+        "malformed": malformed,
+    }
+    if args.item is not None:  # one item's records are few enough to read whole
+        summary["runs"] = runs
+        summary["reviews"] = reviews
+    print(json.dumps(summary, ensure_ascii=False, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

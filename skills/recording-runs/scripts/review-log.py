@@ -11,6 +11,7 @@ The schema is documented in ../SKILL.md (the recording-runs skill). Standard lib
       SURVIVABILITY also takes --mutation-lane LANE [--first-slate K/N]
 
   review-log.py run-record --from FILE|- [--log PATH]
+      one record per run, written by the skill that ends it; plan fields only when a plan ran
 
 Exit codes: 0 written, 2 invalid input (nothing written).
 """
@@ -70,18 +71,39 @@ KINDS = (
 )
 MUTATION_LANES = ("full", "uncovered-only", "skipped")
 LAYERS = ("self-review", "spec-audit", "plan-review", "checkpoint", "code-review", "survivability")
-RUN_RECORD_FIELDS = (
-    "item_id",
-    "plan",
-    "tasks",
-    "tiers",
-    "escalations",
-    "attempts",
-    "tokens",
-    "findings",
-    "plan_changes",
-    "slips",
+# The review phases whose findings each layer counts: findings in a layer need a review of it.
+LAYER_PHASES = {
+    "self-review": SELF_PHASES,
+    "spec-audit": ("INDEPENDENT_AUDIT",),
+    "plan-review": ("PLAN_REVIEW",),
+    "checkpoint": ("CHECKPOINT_REVIEW",),
+    "code-review": ("CODE_REVIEW",),
+    "survivability": ("SURVIVABILITY",),
+}
+# Skills that can start a run, and so name it in a run record: the phases, the skills run
+# directly, and every skill that writes review entries (a stage loaded by its old name still runs).
+RUN_SKILLS = SKILLS + (
+    "explore",
+    "design",
+    "build",
+    "debugging",
+    "writing-skills",
+    "running-retrospectives",
+    "configure",
 )
+SIZES = ("epic-or-unclear", "feature", "work-item", "small", "trivial")
+FRICTION_KINDS = (
+    "rejection",
+    "re-triage",
+    "review-rounds",
+    "owner-override",
+    "hook-escalation",
+    "surviving-mutants",
+    "silent-child-session",
+)
+RUN_RECORD_FIELDS = ("item_id", "skill", "triage", "reviews", "findings", "tokens", "friction")
+# Present together, and only when the run executed a plan.
+PLAN_RUN_FIELDS = ("plan", "tasks", "tiers", "escalations", "attempts", "plan_changes", "slips")
 OPTIONAL_RUN_RECORD_FIELDS = ("feature",)
 
 
@@ -206,36 +228,95 @@ def string_list(name: str, value: object) -> list[str]:
     return value  # type: ignore[return-value]
 
 
-def validate_run_record(record: object) -> dict[str, object]:
-    require(isinstance(record, dict), "run record must be a JSON object")
-    missing = [field for field in RUN_RECORD_FIELDS if field not in record]  # type: ignore[operator]
-    require(missing == [], f"run record is missing: {', '.join(missing)}")
-    allowed = RUN_RECORD_FIELDS + OPTIONAL_RUN_RECORD_FIELDS
-    unknown = [field for field in record if field not in allowed]  # type: ignore[union-attr]
-    require(unknown == [], f"run record has unknown fields: {', '.join(unknown)}")
-    non_empty("item_id", record["item_id"])  # type: ignore[index]
-    non_empty("plan", record["plan"])  # type: ignore[index]
-    if "feature" in record:  # type: ignore[operator]
-        non_empty("feature", record["feature"])  # type: ignore[index]
-    count("tasks", record["tasks"])  # type: ignore[index]
-    counts_map("tiers", record["tiers"])  # type: ignore[index]
-    counts_map("attempts", record["attempts"])  # type: ignore[index]
-    counts_map("tokens", record["tokens"])  # type: ignore[index]
-    escalations = record["escalations"]  # type: ignore[index]
-    require(isinstance(escalations, list), "escalations must be a list")
-    for escalation in escalations:
-        require(isinstance(escalation, dict), "each escalation must be an object")
-        for field in ("task", "from", "to", "reason"):
-            non_empty(f"escalation {field}", escalation.get(field))
-    findings = record["findings"]  # type: ignore[index]
-    require(isinstance(findings, dict), "findings must be an object of layer -> kind -> count")
-    for layer, kinds in findings.items():
+def validate_triage(value: object) -> None:
+    if value is None:  # a run that triaged nothing, such as a retrospective
+        return
+    require(isinstance(value, dict), "triage must be an object {size, risk_class}, or null when the run triaged nothing")
+    one_of("triage size", value.get("size"), SIZES)  # type: ignore[union-attr, arg-type]
+    one_of("triage risk_class", value.get("risk_class"), RISK_CLASSES)  # type: ignore[union-attr, arg-type]
+    unknown = [key for key in value if key not in ("size", "risk_class")]  # type: ignore[union-attr]
+    require(unknown == [], f"triage has unknown fields: {', '.join(unknown)}")
+
+
+def validate_friction(value: object) -> set[str]:
+    require(isinstance(value, list), "friction must be a list; [] when nothing went wrong")
+    kinds = set()
+    for note in value:  # type: ignore[union-attr]
+        require(isinstance(note, dict), "each friction note must be an object {kind, note}")
+        kind = one_of("friction kind", note.get("kind"), FRICTION_KINDS)  # type: ignore[arg-type]
+        non_empty("friction note", note.get("note"))
+        if kind == "re-triage":
+            before = one_of("re-triage from", note.get("from"), RISK_CLASSES)  # type: ignore[arg-type]
+            after = one_of("re-triage to", note.get("to"), RISK_CLASSES)  # type: ignore[arg-type]
+            require(before != after, "re-triage from and to must differ")
+        else:
+            require("from" not in note and "to" not in note, "from and to are only for a re-triage")
+        unknown = [key for key in note if key not in ("kind", "note", "from", "to")]
+        require(unknown == [], f"friction note has unknown fields: {', '.join(unknown)}")
+        kinds.add(kind)
+    return kinds
+
+
+def validate_findings(value: object) -> dict[str, dict[str, int]]:
+    require(isinstance(value, dict), "findings must be an object of layer -> kind -> count")
+    for layer, kinds in value.items():  # type: ignore[union-attr]
         one_of("findings layer", layer, LAYERS)
         counts_map(f"findings[{layer}]", kinds)
         for kind in kinds:
             one_of("finding kind", kind, KINDS)
-    string_list("plan_changes", record["plan_changes"])  # type: ignore[index]
-    string_list("slips", record["slips"])  # type: ignore[index]
+    return value  # type: ignore[return-value]
+
+
+def validate_plan_fields(record: dict[str, object]) -> None:
+    present = [field for field in PLAN_RUN_FIELDS if field in record]
+    if not present:
+        return
+    missing = [field for field in PLAN_RUN_FIELDS if field not in record]
+    require(missing == [], f"a run that executed a plan needs every plan field; missing: {', '.join(missing)}")
+    non_empty("plan", record["plan"])
+    count("tasks", record["tasks"])
+    counts_map("tiers", record["tiers"])
+    counts_map("attempts", record["attempts"])
+    escalations = record["escalations"]
+    require(isinstance(escalations, list), "escalations must be a list")
+    for escalation in escalations:  # type: ignore[union-attr]
+        require(isinstance(escalation, dict), "each escalation must be an object")
+        for field in ("task", "from", "to", "reason"):
+            non_empty(f"escalation {field}", escalation.get(field))
+    string_list("plan_changes", record["plan_changes"])
+    string_list("slips", record["slips"])
+
+
+def validate_run_record(record: object) -> dict[str, object]:
+    require(isinstance(record, dict), "run record must be a JSON object")
+    missing = [field for field in RUN_RECORD_FIELDS if field not in record]  # type: ignore[operator]
+    require(missing == [], f"run record is missing: {', '.join(missing)}")
+    allowed = RUN_RECORD_FIELDS + PLAN_RUN_FIELDS + OPTIONAL_RUN_RECORD_FIELDS
+    unknown = [field for field in record if field not in allowed]  # type: ignore[union-attr]
+    require(unknown == [], f"run record has unknown fields: {', '.join(unknown)}")
+    non_empty("item_id", record["item_id"])  # type: ignore[index]
+    one_of("skill", record["skill"], RUN_SKILLS)  # type: ignore[index]
+    if "feature" in record:  # type: ignore[operator]
+        non_empty("feature", record["feature"])  # type: ignore[index]
+    validate_triage(record["triage"])  # type: ignore[index]
+    reviews = counts_map("reviews", record["reviews"])  # type: ignore[index]
+    for phase, rounds in reviews.items():
+        one_of("reviews phase", phase, PHASES)
+        count(f"reviews[{phase}]", rounds, minimum=1)
+    findings = validate_findings(record["findings"])  # type: ignore[index]
+    counts_map("tokens", record["tokens"])  # type: ignore[index]
+    friction = validate_friction(record["friction"])  # type: ignore[index]
+    busy = sorted(phase for phase, rounds in reviews.items() if rounds > 2)
+    require(not busy or "review-rounds" in friction,
+            f"more than two rounds of {', '.join(busy)} needs a review-rounds friction note")
+    for layer, kinds in findings.items():
+        if sum(kinds.values()) > 0:
+            require(any(phase in reviews for phase in LAYER_PHASES[layer]),
+                    f"findings in {layer} need a review of it in reviews ({', '.join(LAYER_PHASES[layer])})")
+    survivors = sum(findings.get("survivability", {}).values())
+    require(survivors == 0 or "surviving-mutants" in friction,
+            "survivability findings need a surviving-mutants friction note")
+    validate_plan_fields(record)  # type: ignore[arg-type]
     return {"ts": now(), **record}  # type: ignore[dict-item]
 
 
@@ -277,7 +358,7 @@ def parser() -> argparse.ArgumentParser:
     append.add_argument("--first-slate", metavar="K/N")
     append.add_argument("--log", default=".review_log.jsonl")
 
-    run_record = commands.add_parser("run-record", help="append one per-plan run record")
+    run_record = commands.add_parser("run-record", help="append one run record")
     run_record.add_argument("--from", dest="source", required=True, metavar="FILE|-")
     run_record.add_argument("--log", default=".run_records.jsonl")
     return root

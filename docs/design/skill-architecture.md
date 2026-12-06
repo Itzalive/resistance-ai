@@ -503,6 +503,12 @@ A full retrospective after every use isn't done. It would cost a review's worth 
 
 #15 narrows to `ship` writing the run record and starting the analysis. #6 is the analysis skill.
 
+**As built (0.9.3).**
+- `escalations` is a plan field, with `tasks`, `tiers` and the rest: it records executor escalations. A class raised mid-run is a `re-triage` friction note with `from` and `to`, which is what the retrospective counts.
+- `reviews` holds the highest round per phase, so the CLI can refuse more than two rounds with no friction note without refusing a plan with several clean checkpoints.
+- `running-retrospectives` forks whenever it runs (frontmatter can't fork only for `ship`). It needs nothing from the owner, so running it directly loses nothing.
+- Not yet done: the scheduled task (#80), `configure`'s record (#81, a `RISK.md` High path), and where the logs live when a run uses a worktree (#82).
+
 ## 12. Wording rules for the rewrite
 
 `skills/writing-skills/SKILL.md` is the standard. The rules that matter most here:

@@ -100,6 +100,8 @@ The audit uses `--phase INDEPENDENT_AUDIT`, `--independence fresh-context` and `
 
 An epic run hands off to `planning-features`, or straight to `specifying-features` for an epic the owner agrees ships as one feature. A later-stage run hands back to the stage that asked. A standalone baseline run (a repository with no model) ends after its decided-targets question and any first amendment. A nested baseline asks nothing: after its `[ARCH-APPROVED]` it hands back to the outer run at step 3, and the targets the epic or the request states go in the outer run's diff.
 
+A run the owner started here (a standalone baseline) ends here: load `resistance-engine:recording-runs` and write the run record before your final message. A run nested in another phase writes none; the skill that ends that run writes it.
+
 ## Red Flags — stop
 
 - Your first reply contains options or a design.

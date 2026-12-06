@@ -18,7 +18,7 @@ PHASES = ("explore", "design", "build", "ship")
 STAGES = ("specifying-epics", "planning-features", "specifying-features", "specifying-work-items",
           "writing-plans", "executing-plans", "survivability")
 SHARED = ("triaging-work", "assessing-risk", "reviewing-code", "recording-runs")
-RUN_DIRECTLY = ("debugging", "defining-architecture", "writing-skills")
+RUN_DIRECTLY = ("debugging", "defining-architecture", "writing-skills", "running-retrospectives")
 USER_ONLY = ("configure",)  # in the / menu only: a person decides to run it
 # Step 9 decides these (#49); until then they keep their 0.8 frontmatter.
 DROP_CANDIDATES = ("verification-before-completion", "dispatching-parallel-agents")
@@ -127,7 +127,8 @@ def test_every_named_skill_or_agent_exists() -> None:
 
 def test_old_names_survive_only_in_the_compatibility_notes() -> None:
     allowed = {SKILLS / "recording-runs" / "SKILL.md", SKILLS / "recording-runs" / "scripts" / "review-log.py",
-               SKILLS / "configure" / "SKILL.md", SKILLS / "configure" / "scripts" / "find-old-names.py"}
+               SKILLS / "configure" / "SKILL.md", SKILLS / "configure" / "scripts" / "find-old-names.py",
+               SKILLS / "running-retrospectives" / "scripts" / "gather.py"}
     hits = []
     for path in SKILLS.rglob("*"):
         if path.is_file() and path not in allowed and "__pycache__" not in path.parts:
