@@ -49,6 +49,8 @@ Agent tool (resistance-engine:auditor):
     - Does the plan body or the supplied `Spec-ingestion proof` field
       show shell-based spec ingestion (e.g., a `cat` or `ls` against the spec file)
       before the first task?
+    - With no spec, the same proof is for the request the plan was written from (the
+      issue or the work item).
     - If neither source shows this, it is a hard rejection.
 
     **3. Completeness against the spec**
@@ -115,7 +117,7 @@ Agent tool (resistance-engine:auditor):
       test and the assert, and does the evidence show that assert exists and would
       fail if the behaviour changed?
 
-    **9. Strict RED / GREEN / REFACTOR preserved**
+    **9. RED / GREEN / REFACTOR**
     - Are RED steps separate from and before GREEN steps?
     - Is every RED test written out in full? Are fast-tier tasks given complete code?
     - Are REFACTOR steps present for any existing tests broken by the changes?
@@ -125,7 +127,7 @@ Agent tool (resistance-engine:auditor):
       existence, call ordering) without a deliberate long-term contract?
     - Do tests assert specific data values, cover every threshold at, below and
       above, and test composed behaviour through the real entry point?
-    - Is there at least one negative test per task?
+    - Does every task that changes behaviour have at least one negative test?
 
     **10. Trust-boundary table**
     - Can untrusted input (from end users, external systems or a model, including
@@ -137,7 +139,7 @@ Agent tool (resistance-engine:auditor):
       into each such place and every reader of what comes out, with the task and
       the proving test? Search for the places yourself: is any one missing?
 
-    **11. Dependency ordering intact**
+    **11. Order and green commits**
     - Does data layer come before logic, logic before transport/API/tool, transport
       before UI/consumer?
 
@@ -153,8 +155,8 @@ Agent tool (resistance-engine:auditor):
       exists? Are new paths checked for collisions? Are new config values added to
       the template? Are MCP argument names verified against the schema?
 
-    **14. Unhappy-path-first planning**
-    - Does each significant task cover at least two failure modes (malformed input,
+    **14. Failure modes before the happy path**
+    - Does each task that changes behaviour cover at least two failure modes (malformed input,
       timeout, missing config, partial success) before the happy path?
 
     **15. Independent review proof and log chain**
@@ -163,9 +165,10 @@ Agent tool (resistance-engine:auditor):
     - Is this reviewer a fresh-context reviewer that did not write the plan? A
       same-family reviewer passes this gate.
 
-    **16. Fail-closed planning contract**
+    **16. No invented behaviour**
     - Does the plan avoid inventing timeouts, retry counts, data contracts, or
-      fallback behaviour without a traceable basis in the spec or repository?
+      fallback behaviour without a traceable basis: the spec, the repository, or a
+      classified row in `## Assumptions` (a High one goes to the owner, see gate 4)?
     - Does it ask or reject rather than guess when intent or architecture proof is
       missing?
 

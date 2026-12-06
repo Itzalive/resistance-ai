@@ -6,7 +6,7 @@ user-invocable: false
 
 # Writing Plans
 
-A plan is what a fresh executor, who knows little of this codebase, carries out task by task: the files, the callers that move with each change, the tests, the commands, and what the checkpoint reviewer must prove. Cheaper executors transcribe faithfully but don't notice what the plan left out, so the plan writer owns completeness. `executing-plans` reads the format: tier tags pick the executor, the caller rows keep each commit green, and the "Reviewer looks at" items brief the checkpoint reviewer.
+A plan is what a fresh executor, who knows little of this codebase, carries out task by task. Cheaper executors transcribe faithfully but don't notice what the plan left out, so the plan writer owns completeness. `executing-plans` reads the format: tier tags pick the executor, caller rows keep each commit green, "Reviewer looks at" items brief the checkpoint reviewer.
 
 **Before you start:** if the work has no triage record (the spec header, the work item or the PR description), load `resistance-engine:triaging-work` first. If triage says the work starts somewhere else, go there.
 
@@ -23,7 +23,7 @@ Load each reference at the step that names it, not before.
 3. List open decisions and classify each: a High one goes to the owner before tasks are written; decide a Low or Medium one and record it in the plan's `## Assumptions` table, with what changing it would cost. With no spec, every behaviour the request didn't state is one of these.
 4. Count entry paths and apply the sizing rule; propose a split before writing tasks if it fails.
 5. Run the caller and test sweep and fill in its table: when the change alters an existing signature, return shape, default, fixture, output or behaviour, load [references/callers.md](references/callers.md). Otherwise the table is one line saying so. Where the repository has an architecture model (its model folder, `docs/architecture` unless the overlay `ARCHITECTURE_DESIGN.md` names another, holds a `.c4` file other than `c4.c4`), also load [references/dependencies.md](references/dependencies.md) and list the planned dependencies.
-6. Map the files to create or modify, one responsibility each and following the codebase's patterns; then write tasks in dependency order, each with its tier, the callers that move with it, its "Reviewer looks at" items and, where it adds no tests, what pins it. When the spec requires manual configuration, infrastructure provisioning or third-party credentials, load [references/manual-steps.md](references/manual-steps.md).
+6. Map the files to create or modify: one responsibility each, files that change together kept together, split by responsibility rather than layer, and the codebase's own patterns followed (split a file the plan touches only when it has grown unwieldy, never restructure beyond the change). Then write tasks in dependency order, each with its tier, the callers that move with it, its "Reviewer looks at" items and, where it adds no tests, what pins it. When the spec requires manual configuration, infrastructure provisioning or third-party credentials, load [references/manual-steps.md](references/manual-steps.md).
 7. Decide each task's tests with [references/testing.md](references/testing.md): the RED test code or "no test" with its reason, a REFACTOR step, and the tests the task makes redundant. When a task's tests need mocks, test-only methods or partial fakes, also load [references/testing-anti-patterns.md](references/testing-anti-patterns.md).
 8. Place checkpoints. When untrusted input can reach a place that interprets it or acts on it (a model prompt, a query, a shell, a template, a deserialiser, a file path, a regex, including input stored earlier and read back), or a lens of `resistance-engine:assessing-risk` found that it does, load [references/trust-boundary.md](references/trust-boundary.md), add the table and set the header's **Trust boundary** to changed. Then load [references/verification.md](references/verification.md) and run its checks.
 9. For Medium and High, assess the written plan's risk before any review: dispatch the `resistance-engine:risk-assessor` agent (`model`: `sonnet` for Medium, `opus` for High, per `resistance-engine:triaging-work`'s "Reviewer models") with the plan's path, the spec's path or "none", the triage line and the repository path. Put its register under `## Risk register`, set **Risk**, and apply its Medium and Low mitigations. If the class is higher than triage recorded, stop for the owner on the High risks before review. A Low plan's **Risk** line is the triage class.
@@ -31,7 +31,7 @@ Load each reference at the step that names it, not before.
 
 ## Scope: one plan or several
 
-Keep changes in one plan only when they share an acceptance surface, a verification path and a dependency chain; otherwise split them before writing tasks. If the spec needs workarounds or mock setups it doesn't define, ask the owner whether a simpler spec would do, rather than absorbing the complexity.
+Keep changes in one plan only when they share an acceptance surface, a verification path and a dependency chain; otherwise split them before writing tasks. If the spec needs workarounds, data-model hacks or mock setups it doesn't define, ask the owner whether a simpler spec would do, rather than absorbing the complexity.
 
 ## Open decisions and assumptions
 
@@ -52,7 +52,7 @@ Don't invent timeouts, retries, contracts or fallbacks: each is a decision, so i
 
 | Id | Assumption | Class | Evidence | If it changes |
 |---|---|---|---|---|
-| A1 | `tags` is appended as the last CSV column | Medium | none | Task 2 and its header test change; after release, anyone reading the CSV by position breaks, so moving it is a breaking change |
+| A1 | `tags` is appended as the last CSV column | Medium | none | Task 2 and its header test change. Appending is additive; moving the column after release breaks anyone reading the CSV by position, so that would be a High change of its own |
 | A2 | Tag matching is exact and case-sensitive | Low | `store.py:31` stores tags as entered | Task 1's filter and two tests change; revert |
 ```
 
@@ -93,7 +93,7 @@ Every plan starts with this header, because `executing-plans` and the reviewers 
 
 **Trust boundary:** [changed — see Trust-boundary table | unchanged]
 
-**Risk:** [Low | Medium | High] — lenses: [names, or "none"]; assumptions: [ids from `## Assumptions`, or "none"]
+**Risk:** [Low | Medium | High] — lenses: [names, or "none"]
 
 ### Risk & Confidence Assessment
 
@@ -169,7 +169,7 @@ def function(input):
 Run: `pytest tests/path/test.py tests/path/test_caller.py -v`
 Expected: PASS
 
-- [ ] **Step 5: REFACTOR, regenerate artifacts, and rerun the exact verification commands**
+- [ ] **Step 5: REFACTOR without weakening a test or gate, regenerate artifacts, and rerun the exact verification commands**
 
 - [ ] **Step 6: commit the finished slice**
 
@@ -190,7 +190,7 @@ Drop one tier where the plan gives complete code (strong → standard, except fo
 
 **Pinned by.** "Existing tests pin it" is a claim to verify. When a task adds no test for a behaviour it moves or changes, name per behaviour the test and assert that pin it, and confirm the assert would fail if the behaviour changed. Behaviour-preserving refactors are where pinning is weakest; if nothing pins a behaviour, write a test in the RED step.
 
-**Code detail by tier (experiment).** Every RED test, every literal caller edit and every command is written in full. Fast tasks get complete code for every step. Standard and strong tasks may describe GREEN against the interfaces (signatures, types, return shapes) the RED tests fix. Record which tasks got interface-only detail; if executor-attributable checkpoint findings rise, give those tiers full code again.
+**Code detail by tier (experiment).** Every RED test, every literal caller edit and every command is written in full. Fast tasks get complete code for every step. Standard and strong tasks may describe GREEN against the interfaces (signatures, types, return shapes) the RED tests fix. Record which tasks got interface-only detail, and judge it at plan end on executor-attributable checkpoint findings and plan tokens; if those findings rise, give those tiers full code again.
 
 ## RED / GREEN / REFACTOR
 
@@ -203,7 +203,7 @@ Drop one tier where the plan gives complete code (strong → standard, except fo
 
 What the tests prove:
 - assertions check specific values, not "not null" or "status 200";
-- before the happy-path steps, list the task's failure modes (malformed input, a timeout or 5xx, missing config, partial success) and test at least two of them; every plan has at least one negative test;
+- before the happy-path steps of each task that changes behaviour, list its failure modes (malformed input, a timeout or 5xx, missing config, partial success) and test at least two of them, at least one a negative test; docs and config tasks follow the docs-only rule above;
 - each threshold is tested at, below and above it;
 - composed behaviour is tested through the real entry point, not only through helpers;
 - each test uses its own data or transaction, so runs don't pollute each other.
@@ -242,4 +242,4 @@ Each step holds the content the executor needs, because an executor fills a gap 
 - a step that says what to do without showing how (RED tests, literal edits and fast-tier code are code blocks);
 - a type, function or method no task defines.
 
-If the plan can't establish the user's intent or scope, ask one specific question before writing steps. If the spec lacks the architecture the plan needs, reject it as `[REJECTED - SPEC INCOMPLETE]` rather than guessing.
+If the plan can't establish the user's intent or scope, ask one specific question before writing steps. If neither the spec nor the verified repository shows the architecture the plan needs, reject the work as `[REJECTED - SPEC INCOMPLETE]` rather than guessing.

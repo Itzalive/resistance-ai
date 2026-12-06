@@ -164,3 +164,36 @@ def test_low_and_medium_decisions_are_assumptions_with_their_cost_of_change() ->
     rubric = read(REVIEWER_PATH).split("**4. Open decisions**")[1].split("**5.")[0]
     assert "PLAN DRIFT" in rubric and "SPEC INCOMPLETE" in rubric
     assert "Any decision made in the plan is a SPEC INCOMPLETE rejection" not in rubric
+
+
+# Rules the wording pass kept (A2 code review): pinned so a later edit can't drop them silently.
+KEPT_RULES = (
+    "test at least two of them, at least one a negative test",
+    "each test uses its own data or transaction",
+    "ask one specific question before writing steps",
+    "`[REJECTED - SPEC INCOMPLETE]`",
+    "Don't invent timeouts, retries, contracts or fallbacks",
+    "each threshold is tested at, below and above it",
+    "dependencies come before consumers",
+    "without weakening a test or gate",
+)
+
+
+def test_rules_kept_by_the_wording_pass_stay() -> None:
+    text = read(SKILL_PATH)
+    for rule in KEPT_RULES:
+        assert rule in text, rule
+
+
+def test_rubric_allows_classified_assumptions_and_plans_without_a_spec() -> None:
+    rubric = read(REVIEWER_PATH)
+    gate16 = rubric.split("**16. No invented behaviour**")[1].split("## Scratch work")[0]
+    assert "classified row in `## Assumptions`" in gate16
+    assert "With no spec" in rubric.split("**2. Spec-ingestion evidence**")[1].split("**3.")[0]
+
+
+def test_execution_classifies_a_missing_decision() -> None:
+    plans = (REPO_ROOT / "skills" / "executing-plans" / "SKILL.md").read_text(encoding="utf-8")
+    assert "a Low or Medium one becomes a new row in the plan's `## Assumptions`" in plans
+    ship = (REPO_ROOT / "skills" / "ship" / "SKILL.md").read_text(encoding="utf-8")
+    assert "Medium rows of the plan's `## Assumptions`" in ship
