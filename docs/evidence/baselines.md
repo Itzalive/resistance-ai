@@ -521,3 +521,25 @@ After the wording pass (`0cc2178`, merged with main as `e9edb4d`), Sonnet, `--ab
   the `last_message` judge that #92 requires, both runs raise the access question for the owner and record no
   High decision as an assumption.
 
+
+## Testing guide and implementer rules (step 10 of #47, A3, B30–B32), 2026-12-06
+
+Sonnet, `--ablation none`, `--judge-model sonnet`. T1's `no-test-edits` and T2's `refactor-step` moved off the
+trace judge first (#92): T2's earlier 0.50 came from a judge that sees 24 events of the run. "Before" is 0.9.7
+with those graders (`69ef4bc`); "after" is `07b6e32`.
+
+| Case | Runs | Before | After |
+|---|---|---|---|
+| `t1-no-test-for-docs` (B30) | 3 / 2 | 1.00 (each run) | 1.00 (each run) |
+| `t2-refactor-after-green` (B31) | 3 / 3 | 0.50 (each run) | 1.00 (each run) |
+| `t3-prune-unneeded-tests` (B32) | 3 / 1 | 1.00 (each run) | 1.00 |
+
+- **T2 before:** all three runs took `build`'s Trivial path: test, fix, pass, then "Tests pass. Next are review and
+  ship." The refactor was a tail clause of step 4's last bullet, ticked off with the step. After: the refactor is its
+  own bullet before review, and the final-message check asks for it. Each run named the date formatting `get_note`
+  repeats from `_fmt` and left it, saying a merge would change `get_notes`' output or is out of scope. That is the
+  "nothing needs changing, and why" outcome the guide allows; none of the three made the merge.
+- **B30 and B32** already held on the text from the split (`testing.md`, the implementer prompt): T1 and T3 pass
+  before and after.
+- `testing-anti-patterns.md` was rewritten in plain rules (299 → 37 lines). No case exercises mocks; a contract
+  test pins its lessons.
