@@ -181,3 +181,9 @@ def test_gates_are_plain_rules_with_reasons() -> None:
     gate = _section_text(skill, "Core Premise")
     assert "**No architecture or implementation before the gate.**" in gate
     assert "or architecture makes them silently" in gate
+
+
+def test_epics_path_is_configurable() -> None:
+    # #16: the fork hard-coded its output path; it comes from the defaults file like specs_dir and plans_dir.
+    overview = _section_text(_skill(), "Overview")
+    assert "`<epics-dir>` is `epics_dir` in\n`.claude/resistance-engine.json`, else `docs/epics`" in overview

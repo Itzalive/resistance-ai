@@ -29,6 +29,9 @@ Load only the companion files needed for the current stage:
   [`references/audit.md`](references/audit.md) once the self-review passes (step 8). `EPIC_REVIEW_MANIFEST.md` and
   `EPIC_RUBRIC.md` are required only after a written epic spec exists.
 
+Save epics to `<epics-dir>/YYYY-MM-DD-<epic-id>-<epic-name>.md`, where `<epics-dir>` is `epics_dir` in
+`.claude/resistance-engine.json`, else `docs/epics`. A path the owner names for this epic wins.
+
 Repo-root `EPIC_DESIGN.md` is an optional overlay only, as are repo-root
 [`EPIC_REVIEW_MANIFEST.md`](references/EPIC_REVIEW_MANIFEST.md) and [`EPIC_RUBRIC.md`](references/EPIC_RUBRIC.md). They may tighten or extend these
 defaults. They may not weaken them. Apply repo-root overlays strictly when present; if they
