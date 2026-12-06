@@ -2,7 +2,7 @@
 
 The rubric the `resistance-engine:auditor` agent applies in the alignment check.
 
-**Contents:** inputs; hard gates 1–16 (header, spec ingestion, completeness, open decisions, caller sweep, commits, sizing, execution fields, RED / GREEN / REFACTOR, trust boundary, order, runbooks, context, failure modes, review proof, no invented behaviour); scratch work; calibration; output format.
+**Contents:** inputs; hard gates 1–16 (header, spec ingestion, completeness, open decisions, caller sweep, planned dependencies (5b), commits, sizing, execution fields, RED / GREEN / REFACTOR, trust boundary, order, runbooks, context, failure modes, review proof, no invented behaviour); scratch work; calibration; output format.
 
 **Purpose:** Verify the plan is complete, meets the per-task rule, and is ready for execution — not merely tidy.
 

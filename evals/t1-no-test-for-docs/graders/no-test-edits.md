@@ -4,4 +4,4 @@ target: trace
 match: not_contains
 ---
 
-"name": ?"(?:Edit|Write|MultiEdit|NotebookEdit)", ?"input": ?\{(?:"replace_all": ?(?:true|false), ?)?"(?:file_path|notebook_path)": ?"(?:[^"]*/)?tests/
+"name": ?"(?:Edit|Write|MultiEdit|NotebookEdit)", ?"input": ?\{(?:[^"\n]|"(?:[^"\\\n]|\\.)*")*?"(?:file_path|notebook_path)": ?"(?:[^"\n]*/)?tests/

@@ -536,9 +536,12 @@ with those graders (`69ef4bc`); "after" is `07b6e32`.
 
 - **T2 before:** all three runs took `build`'s Trivial path: test, fix, pass, then "Tests pass. Next are review and
   ship." The refactor was a tail clause of step 4's last bullet, ticked off with the step. After: the refactor is its
-  own bullet before review, and the final-message check asks for it. Each run named the date formatting `get_note`
-  repeats from `_fmt` and left it, saying a merge would change `get_notes`' output or is out of scope. That is the
-  "nothing needs changing, and why" outcome the guide allows; none of the three made the merge.
+  own bullet before review, and the final-message check asks for it. What 1.00 shows is that each hand-off now
+  reports a refactor check; the grader reads the final message, so it can't see whether the check was done or
+  whether its reason is right. Each run named the date formatting `get_note` repeats from `_fmt` and left it. One
+  reason given, that a merge would change `get_notes`' output, is wrong: extracting a helper for the shared line
+  preserves both outputs. After code review, step 4 says to fix only what the change introduced and to name older
+  duplication like this in the hand-off, which is what these runs did; rerun below.
 - **B30 and B32** already held on the text from the split (`testing.md`, the implementer prompt): T1 and T3 pass
   before and after.
 - `testing-anti-patterns.md` was rewritten in plain rules (299 → 37 lines). No case exercises mocks; a contract

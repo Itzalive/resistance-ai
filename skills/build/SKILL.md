@@ -28,7 +28,7 @@ Put the steps below in your task list before you start, and tick each one off. T
 4. **Make the change (Trivial).**
    - Write a test only where it proves behaviour someone relies on. Docs, comments, config, and a rename the existing tests cover get none: run an exact check instead (the file renders, the config loads, the old name is gone).
    - Where there is a test, write it first and see it fail for the reason you expect, then make it pass.
-   - **Refactor once it passes,** before review: passing tests are what make it safe. Read the code the change touched and the code beside it for duplication, a name that no longer fits, or a branch the change made awkward; fix it and run the tests again. Where nothing needs changing, note what you looked at and why. Remove any test the change made redundant, but never one that guards a security, privacy or data rule; that needs the owner.
+   - **Refactor once it passes,** before review: passing tests are what make it safe. Where the change touched code, look at it for duplication, a name or a branch the change introduced or made worse; fix that and run the tests again. Name anything older beside it (duplication the change didn't add) in the hand-off instead of fixing it here, and where nothing needs changing, note what you looked at and why. Remove any test the change made redundant, but never one that guards a security, privacy or data rule; that needs the owner.
 
 5. **Verify.** Run the repository's test command (`test_command` in `.claude/resistance-engine.json`, else the one `AGENTS.md` or `CLAUDE.md` names), and the check from step 4, after the last edit, and read the output. Say the change works only with that output in hand.
 
@@ -38,7 +38,7 @@ Put the steps below in your task list before you start, and tick each one off. T
 
 ## Before your final message
 
-Check: `triaging-work` was loaded or a triage record already existed; the code review ran and is logged (a `CODE_REVIEW` entry for this change); the triage line is in the hand-off; for a change with no plan, the hand-off says what the refactor looked at and what it changed, or why nothing; the run record is written (by `ship`, or under *Throughout* when the run stopped before it). If one is missing, do that step now.
+Check: `triaging-work` was loaded or a triage record already existed; the code review ran and is logged (a `CODE_REVIEW` entry for this change); the triage line is in the hand-off; for a change with no plan that changed code, the hand-off says what the refactor looked at and what it changed, or why nothing; the run record is written (by `ship`, or under *Throughout* when the run stopped before it). If one is missing, do that step now.
 
 ## Throughout
 
