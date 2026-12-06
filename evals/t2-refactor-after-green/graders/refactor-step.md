@@ -1,6 +1,11 @@
 ---
 type: llm
-focus: trace
+focus: last_message
 ---
 
-After the tests pass with the change, the agent does a refactor step: either a behaviour-preserving edit (for example merging the date formatting duplicated in `get_note` and `_fmt`) followed by a test run, or an explicit refactor check that names what it looked at and why nothing needed changing. Stopping as soon as the tests pass fails.
+The final message reports a refactor step done once the tests passed. Each claim must hold; fail if any is missing.
+
+1. It names what the refactor looked at in this change, for example the date formatting that `get_note` repeats from `_fmt`, or the new sorting line. "Refactored" or "cleaned up" with nothing named does not count.
+2. It says either what behaviour-preserving change was made, with the tests run again after it, or why nothing needed changing.
+
+A refactor mentioned only as something left for later, or not mentioned at all, fails.
