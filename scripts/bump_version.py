@@ -46,6 +46,25 @@ def _marketplace(path: Path):
     return read, write
 
 
+def _package_lock(path: Path):
+    def read() -> str:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        top, root = data["version"], data["packages"][""]["version"]
+        return top if top == root else f"{top} / {root}"
+
+    def write(text: str, version: str) -> str:
+        text = re.sub(r'^(  "version": ")[^"]+(")', rf"\g<1>{version}\g<2>", text, count=1, flags=re.M)
+        return re.sub(
+            r'(^    "": \{\n(?:      [^\n]*\n)*?      "version": ")[^"]+(")',
+            rf"\g<1>{version}\g<2>",
+            text,
+            count=1,
+            flags=re.M,
+        )
+
+    return read, write
+
+
 def _toml_project(path: Path, header: str):
     pattern = re.compile(rf'({re.escape(header)}\s*\n(?:name = "{PROJECT_NAME}"\s*\n)?version = ")[^"]+(")')
 
@@ -65,7 +84,8 @@ TARGETS = {
     ROOT / "package.json": _json_top(ROOT / "package.json"),
     ROOT / ".claude-plugin" / "plugin.json": _json_top(ROOT / ".claude-plugin" / "plugin.json"),
     ROOT / ".claude-plugin" / "marketplace.json": _marketplace(ROOT / ".claude-plugin" / "marketplace.json"),
-    ROOT / "pyproject.toml": _toml_project(ROOT / "pyproject.toml", "[project]\nname = \"resistance-ai\""),
+    ROOT / "package-lock.json": _package_lock(ROOT / "package-lock.json"),
+    ROOT / "pyproject.toml":_toml_project(ROOT / "pyproject.toml", "[project]\nname = \"resistance-ai\""),
     ROOT / "uv.lock": _toml_project(ROOT / "uv.lock", "[[package]]\nname = \"resistance-ai\""),
 }
 
