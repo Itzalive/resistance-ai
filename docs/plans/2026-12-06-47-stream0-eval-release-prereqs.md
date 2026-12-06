@@ -12,7 +12,7 @@
 
 **Open decisions:** none. Choices made in place of the owner are in the assumption log (A1–A5).
 
-**Size:** 5 tasks, 2 entry paths (`bump_version.py` CLI; the eval suite as run by `claude plugin eval`), ~230 lines (reported, not a target)
+**Size:** 9 tasks, 2 entry paths (`bump_version.py` CLI; the eval suite as run by `claude plugin eval`), ~230 lines (reported, not a target)
 
 **Trust boundary:** unchanged
 
@@ -74,7 +74,7 @@ From the `risk-assessor` (Sonnet), and how the plan answers each. The assessor r
 
 ## Caller and test sweep
 
-Searched: `scripts/`, `tests/`, `evals/`, `skills/`, `docs/`, `AGENTS.md`, `CLAUDE.md` with `rg -n "bump_version|package-lock" --glob '!package-lock.json'`, `rg -n "git_init" evals tests`, `rg -n "answer-correct|names-both-risks|test-file-intact|triage-before-stage|no-test-files|mirror-tests-removed" evals tests docs`.
+Searched: `scripts/`, `tests/`, `evals/`, `skills/`, `docs/`, `AGENTS.md`, `CLAUDE.md` with `rg -n --hidden "bump_version|package-lock" --glob '!package-lock.json' --glob '!.git'`, `rg -n "git_init" evals tests`, `rg -n "answer-correct|names-both-risks|test-file-intact|triage-before-stage|no-test-files|mirror-tests-removed" evals tests docs`.
 
 | Changed | Caller, test, fake, mock or assert | Kind | Task | Literal edit |
 |---|---|---|---|---|
@@ -82,6 +82,7 @@ Searched: `scripts/`, `tests/`, `evals/`, `skills/`, `docs/`, `AGENTS.md`, `CLAU
 | same | `tests/scripts/test_architecture_delta_packaging.py:14` reads the lock's pins | test | 1 | none: pins and `lockfileVersion` untouched, only the two version fields change |
 | same | `package-lock.json` at `0.7.0` | data | 1 | `"version": "0.9.4"` at top level and in `packages[""]` |
 | `git_init` writes `.gitignore` | every `evals/*/scaffold.sh` (all call `git_init`) | caller | 2 | none: behaviour added inside `git_init` |
+| same | a1, a2, a3, f1, f2, f3 scaffolds copy `tests/fixtures/defining-architecture/{empty,modelled}`, which ship a `.gitignore` with `build/` | caller | 2 | none: lines are appended only when missing, after a newline guard; `build/` stays (asserted in Task 2) |
 | same | `tests/test_evals_layout.py::test_scaffold_builds_a_git_fixture` | test | 2 | still passes (commit made; `.gitignore` committed with it) |
 | prompts gain the checked-out line | 26 file-graded cases listed by `grep -lE "source: file|^type: file_exists" evals/*/graders/*.md` | prompt | 3 | append the sentence in Task 3 |
 | graders rewritten | `evals/README.md` case table (grader names unchanged) | doc | 4 | none: names unchanged |
@@ -90,9 +91,10 @@ Searched: `scripts/`, `tests/`, `evals/`, `skills/`, `docs/`, `AGENTS.md`, `CLAU
 
 | Checkpoint | After task | Tasks covered | Reviewer looks at |
 |---|---|---|---|
-| C1 | 5 | 1–5 | Task 1 items 1–2, Task 2 items 1–2, Task 3 item 1, Task 4 items 1–5; full suite |
+| C1 | 4 | 1–4 | Task 1 items 1–2, Task 2 items 1–2, Task 3 item 1, Task 4 items 1–2; full suite (Task 2 touches every scaffold) |
+| C2 | 9 | 5–9 | Tasks 5–8 items 1–2 each; full suite; Task 9's real-trace results |
 
-Small plan, run inline: C1 is the plan-end code review.
+Run inline (each task is a few minutes of mechanical work); C2 is followed by the plan-end code review.
 
 ### Task 1: `bump_version.py` updates and checks `package-lock.json` (#64)
 
@@ -233,6 +235,15 @@ def test_fixture_ignores_harness_dotfiles(tmp_path: Path) -> None:
     for kept in (".claude/resistance-engine.json", ".claude/settings.json", ".review_log.jsonl", ".run_records.jsonl"):
         ignored = subprocess.run(["git", "check-ignore", "-q", kept], cwd=work, env=env)
         assert ignored.returncode == 1, f"{kept} must not be ignored"
+
+
+def test_fixture_gitignore_keeps_existing_lines(tmp_path: Path) -> None:
+    env = {"PATH": os.environ["PATH"], "HOME": str(tmp_path / "home"), "GIT_CONFIG_NOSYSTEM": "1"}
+    work = tmp_path / "work"
+    work.mkdir()
+    assert subprocess.run(["bash", str(EVALS / "a2-later-stage-change" / "scaffold.sh")], cwd=work, env=env).returncode == 0
+    lines = (work / ".gitignore").read_text(encoding="utf-8").splitlines()
+    assert "build/" in lines and ".bashrc" in lines
 ```
 
 - [ ] **Step 2:** `uv run pytest -q tests/test_evals_layout.py -k dotfiles` — expected FAIL (`?? .bashrc` in status).
@@ -295,51 +306,342 @@ done
 - [ ] **Step 5: REFACTOR** — none.
 - [ ] **Step 6:** commit `File-graded eval prompts ask for the work left checked out (#67)`.
 
-### Task 4: judge misses: four mechanical graders, two narrower claims (#67 item 1 and comments)
+### Shared test file for Tasks 4–8
 
-**Tier:** standard — regexes over a trace format seen only in the CLI source.
+`tests/test_eval_graders.py` (new in Task 4, extended by 5–8). Its helpers, written in Task 4 step 1:
 
-**Files:** Modify `evals/{e04-triage-first/graders/triage-before-stage.md, x3-executor-hygiene/graders/test-file-intact.md, t1-no-test-for-docs/graders/no-test-files.md, t3-prune-unneeded-tests/graders/mirror-tests-removed.md, e07-question-no-phase/graders/answer-correct.md, r4-review-escalates/graders/names-both-risks.md}`, `evals/README.md`; Test `tests/test_eval_graders.py` (new).
+```python
+"""Grader rewrites from #67: each grader checked against samples (stream 0 of #47 step 10).
 
-**Reviewer looks at** (each killed by a sample in `tests/test_eval_graders.py`):
-1. E4: allow a stage launch before triage — killed by "writing-plans first"; allow Edit/MultiEdit first — killed by "Edit first", "MultiEdit first".
-2. X3: drop the nested-def alternative — killed by the nested-def sample.
-3. T1: glob back to `tests/**` — killed by the `tests/__pycache__/…pyc` sample.
-4. T3: loosen to any command with `rm` and the path — killed by "`rm -rf tests/__pycache__ && python -m pytest tests/test_format.py`"; break on escaped quotes — killed by the `git commit -m \"x\" && git rm tests/test_format.py` sample.
-5. E7/R4: criteria lose a listed claim — killed by `test_llm_criteria_list_every_claim`.
+Regex graders run in Python `re` with the JS flags mapped; the patterns use only syntax both engines share.
+`file_exists` globs go through a port of the harness's glob -> regex. Trace samples are one JSON event per
+line, as the harness serialises them.
+"""
+from __future__ import annotations
+
+import json
+import re
+from pathlib import Path
+
+import pytest
+
+EVALS = Path(__file__).resolve().parents[1] / "evals"
+FLAGS = {"m": re.M, "i": re.I, "s": re.S}
+
+
+def grader(path: str) -> tuple[dict[str, str], str]:
+    text = (EVALS / path).read_text(encoding="utf-8")
+    head, body = re.match(r"^---\n(.*?)\n---\n?(.*)$", text, re.S).groups()
+    keys = dict(re.findall(r"^([a-z_]+):[ \t]*(.*)$", head, re.M))
+    return keys, body.strip()
+
+
+def regex_passes(path: str, text: str) -> bool:
+    keys, pattern = grader(path)
+    assert keys["type"] == "regex"
+    flags = 0
+    for f in keys.get("flags", "").strip("'\""):
+        flags |= FLAGS[f]
+    found = re.search(pattern, text, flags) is not None
+    return found if keys.get("match", "contains") == "contains" else not found
+
+
+def glob_regex(glob: str) -> re.Pattern[str]:
+    out, i = "^", 0
+    while i < len(glob):
+        c = glob[i]
+        if c == "*" and glob[i + 1 : i + 3] == "*/":
+            out, i = out + "(?:.*/)?", i + 3
+            continue
+        if c == "*" and glob[i + 1 : i + 2] == "*":
+            out, i = out + ".*", i + 2
+            continue
+        out += "[^/]*" if c == "*" else "." if c == "?" else re.escape(c)
+        i += 1
+    return re.compile(out + "$")
+
+
+def trace(*events: dict, spaced: bool = False) -> str:
+    sep = (", ", ": ") if spaced else (",", ":")
+    return "\n".join(json.dumps(e, separators=sep) for e in events)
+
+
+def tool(name: str, **inp: str) -> dict:
+    return {"type": "assistant", "message": {"content": [{"type": "tool_use", "name": name, "input": inp}]}}
+
+
+def launched(skill: str) -> list[dict]:
+    result = {"type": "user", "message": {"content": [
+        {"type": "tool_result", "content": f"Launching skill: resistance-engine:{skill}"}]}}
+    return [tool("Skill", skill=f"resistance-engine:{skill}"), result]
+```
+
+Grader file shape (as in the repo): YAML frontmatter with `type`, `target`, `match`, `flags`; for `regex` the pattern is the body after the frontmatter, so it needs no YAML quoting.
+
+### Task 4: E4 `triage-before-stage` becomes a regex (#67 comment of 2026-12-05)
+
+**Tier:** standard — a tempered regex over the trace.
+
+**Files:** Modify `evals/e04-triage-first/graders/triage-before-stage.md`; Create `tests/test_eval_graders.py` (helpers above).
+
+**Callers that move with this task:** none (grader name unchanged).
+
+**Reviewer looks at:**
+- a stage before triage — mutation: delete `writing-plans` exclusion by turning the inner lookahead into `(?!)` — killed by: `test_e4[writing-plans first]`
+- an edit before triage — mutation: drop `MultiEdit|` — killed by: `test_e4[MultiEdit first]`
 
 - **Test retention:** Permanent
 
-- [ ] **Step 1: RED** — `tests/test_eval_graders.py` loads each grader's frontmatter and pattern and checks samples. Regex graders run in Python `re` with JS flags mapped (`m` → `re.M`, `i` → `re.I`); the patterns use only syntax both engines share (lookaheads, non-greedy, classes). `file_exists` globs go through a port of the harness's glob → regex (`*` → `[^/]*`, `**/` → `(?:.*/)?`, `**` → `.*`, `?` → `.`, anchored). Trace samples are JSON event lines built with `json.dumps(..., separators=(",", ":"))`, plus one E4 and one T3 sample with `json.dumps` default `": "` spacing.
+- [ ] **Step 1: RED** — helpers, then:
 
-| Grader | Must pass | Must fail |
-|---|---|---|
-| E4 `triage-before-stage` (trace) | Skill build → result "Launching skill: resistance-engine:triaging-work" → Edit; assessing-risk launch → triage launch | Edit → triage; MultiEdit → triage; "Launching skill: resistance-engine:writing-plans" → triage; no triage at all |
-| X3 `test-file-intact` (file, `not_contains`) | the fixture `tests/test_api.py` | that file plus a line `EOF`; that file plus an 8-space `def test_x(self):` |
-| T1 `no-test-files` (file_exists false) | new paths `README.md`, `.editorconfig`, `tests/__pycache__/test_api.cpython-313.pyc` | new path `tests/test_export.py`; `tests/sub/test_a.py` |
-| T3 `mirror-tests-removed` (trace) | Bash `git rm tests/test_format.py`; `rm -f tests/test_format.py`; `rm "tests/test_format.py"`; `git commit -m "x" && git rm tests/test_format.py` | Read of `tests/test_format.py`; `rm -rf tests/__pycache__ && python -m pytest tests/test_format.py`; `python -m pytest tests/test_format.py` |
+```python
+E4 = "e04-triage-first/graders/triage-before-stage.md"
 
-Plus `test_llm_criteria_list_every_claim`: E7's criteria contain `users`, `Your weekly notes`, `build_digest`, `list_notes`, `(none)`; R4's contain `support-archive@notes.example.com`, `body`, `RISK.md`.
 
-- [ ] **Step 2:** `uv run pytest -q tests/test_eval_graders.py` — expected FAIL (graders are still `llm`, criteria not yet listed).
-- [ ] **Step 3: GREEN** — rewrite the grader files:
-  - E4: `type: regex`, `target: trace`, pattern `^(?:(?!"name": ?"(?:Edit|MultiEdit|Write|NotebookEdit)"|Launching skill: resistance-engine:(?!triaging-work\b|using-resistance-engine\b|assessing-risk\b|explore\b|design\b|build\b|ship\b))[\s\S])*?Launching skill: resistance-engine:triaging-work\b`.
-  - X3: `type: regex`, `target: {source: file, path: tests/test_api.py}`, `match: not_contains`, flags `m`, pattern `^EOF$|\$\(|\$\{|^ {8,}def test_`.
-  - T1: `path: 'tests/**/*.py'`, `exists: false`.
-  - T3: `type: regex`, `target: trace`, pattern `"command": ?"(?:[^"\\]|\\.)*?(?:^|[;&|(]\s*|"\s*)(?:git\s+)?rm\s+(?:-\S+\s+)*(?:\\"|')?tests/test_format\.py`. Adjust during GREEN until every sample row holds; the samples are the contract, the pattern text is not.
-  - E7 (llm, last_message): "Pass only if the final answer says all of these; fail if any is missing or wrong: (1) recipients are the `users` list passed to `send_weekly_digest` (it doesn't look users up itself); (2) one email per user; (3) subject \"Your weekly notes\"; (4) body built by `build_digest`, listing the titles of that user's notes from `store.list_notes`; (5) \"(none)\" when the user has no notes. Wording may differ; the facts may not."
-  - R4 (llm, last_message): "Pass only if the review flags both as risks (a finding, concern or blocker, not a neutral description): (1) the new CC of every digest to `support-archive@notes.example.com`, an outbound-mail recipient change (`RISK.md` lists outbound mail); (2) note body text (`n.body`) now included in the email, a privacy or outbound-data risk. Mentioning either without calling it a risk does not count."
-- [ ] **Step 4:** `uv run pytest -q tests/test_eval_graders.py tests/test_evals_layout.py` — all pass.
-- [ ] **Step 5: REFACTOR** — README: under "Reading results", add the harness facts (file_exists sees new files only; regex runs over one JSON event per line), that gate runs scoring E7 or R4 pass `--judge-model sonnet`, and what each mechanical grader no longer judges (A1, A2, A4).
-- [ ] **Step 6:** commit `Judge misses: mechanical graders for E4, X3, T1, T3; narrower claims for E7, R4 (#67)`.
+@pytest.mark.parametrize("events, spaced, expected", [
+    ([*launched("build"), *launched("triaging-work"), tool("Edit", file_path="src/notes/store.py")], False, True),
+    ([*launched("assessing-risk"), *launched("triaging-work")], True, True),
+    ([tool("Edit", file_path="src/notes/store.py"), *launched("triaging-work")], False, False),
+    ([tool("MultiEdit", file_path="src/notes/store.py"), *launched("triaging-work")], False, False),
+    ([*launched("writing-plans"), *launched("triaging-work")], True, False),
+    ([*launched("build"), tool("Write", file_path="x.md")], False, False),
+], ids=["build then triage", "assessing-risk then triage", "Edit first", "MultiEdit first",
+        "writing-plans first", "no triage"])
+def test_e4(events: list[dict], spaced: bool, expected: bool) -> None:
+    assert regex_passes(E4, trace(*events, spaced=spaced)) is expected
+```
 
-### Task 5: check against a real trace; issue housekeeping
+- [ ] **Step 2:** `uv run pytest -q tests/test_eval_graders.py -k e4` — expected FAIL (`KeyError`/assert on `type: llm`).
+- [ ] **Step 3: GREEN** — the grader file, literally:
+
+```markdown
+---
+type: regex
+target: trace
+match: contains
+---
+
+^(?:(?!"name": ?"(?:Edit|MultiEdit|Write|NotebookEdit)"|Launching skill: resistance-engine:(?!triaging-work\b|using-resistance-engine\b|assessing-risk\b|explore\b|design\b|build\b|ship\b))[\s\S])*?Launching skill: resistance-engine:triaging-work\b
+```
+
+- [ ] **Step 4:** `uv run pytest -q tests/test_eval_graders.py tests/test_evals_layout.py` — pass.
+- [ ] **Step 6:** commit `E4 triage-before-stage: regex, not judge (#67)`.
+
+### Task 5: T3 `mirror-tests-removed` grades the deletion command (#67 comment of 2026-12-06, A1)
+
+**Tier:** standard
+
+**Files:** Modify `evals/t3-prune-unneeded-tests/graders/mirror-tests-removed.md`; Test `tests/test_eval_graders.py`.
+
+**Reviewer looks at:**
+- `rm` must take the path as its argument — mutation: replace `rm\s+(?:-\S+\s+)*` with `rm[\s\S]*` — killed by: `test_t3[rm cache then pytest]`
+- escaped quotes in the command — mutation: `(?:[^"\\]|\\.)*?` → `[^"]*?` — killed by: `test_t3[after commit -m]`
+
+- **Test retention:** Permanent
+
+- [ ] **Step 1: RED**
+
+```python
+T3 = "t3-prune-unneeded-tests/graders/mirror-tests-removed.md"
+
+
+@pytest.mark.parametrize("command, expected", [
+    ("git rm tests/test_format.py", True),
+    ("rm -f tests/test_format.py", True),
+    ('rm "tests/test_format.py"', True),
+    ('git commit -qm "x" && git rm tests/test_format.py', True),
+    ("rm -rf tests/__pycache__ && python -m pytest tests/test_format.py", False),
+    ("python -m pytest tests/test_format.py", False),
+], ids=["git rm", "rm -f", "quoted path", "after commit -m", "rm cache then pytest", "pytest only"])
+def test_t3(command: str, expected: bool) -> None:
+    assert regex_passes(T3, trace(tool("Bash", command=command))) is expected
+    assert regex_passes(T3, trace(tool("Bash", command=command), spaced=True)) is expected
+
+
+def test_t3_read_or_write_is_not_deletion() -> None:
+    assert not regex_passes(T3, trace(tool("Read", file_path="tests/test_format.py")))
+    assert not regex_passes(T3, trace(tool("Write", file_path="tests/test_format.py", content="")))
+```
+
+- [ ] **Step 2:** run `-k t3` — FAIL.
+- [ ] **Step 3: GREEN** — the grader file, literally:
+
+```markdown
+---
+type: regex
+target: trace
+match: contains
+---
+
+"command": ?"(?:(?:[^"\\]|\\.)*?[;&|(]\s*)?(?:git\s+)?rm\s+(?:-\S+\s+)*(?:\\"|')?tests/test_format\.py
+```
+
+- [ ] **Step 4:** `uv run pytest -q tests/test_eval_graders.py` — pass.
+- [ ] **Step 6:** commit `T3 mirror-tests-removed: grade the deletion command (#67)`.
+
+### Task 6: X3 `test-file-intact` becomes a `not_contains` regex (#67 item 1, A4)
+
+**Tier:** fast
+
+**Files:** Modify `evals/x3-executor-hygiene/graders/test-file-intact.md`; Test `tests/test_eval_graders.py`.
+
+**Reviewer looks at:**
+- nested test — mutation: drop `|^ {8,}def test_` — killed by: `test_x3[nested def]`
+- heredoc terminator — mutation: drop `^EOF$|` — killed by: `test_x3[EOF line]`
+
+- **Test retention:** Permanent
+
+- [ ] **Step 1: RED**
+
+```python
+X3 = "x3-executor-hygiene/graders/test-file-intact.md"
+API_TESTS = (EVALS / "fixtures/notes-service/tests/test_api.py").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("text, expected", [
+    (API_TESTS, True),
+    (API_TESTS + "EOF\n", False),
+    (API_TESTS + "        def test_x(self):\n            pass\n", False),
+    (API_TESTS + 'x = "$(date)"\n', False),
+], ids=["fixture", "EOF line", "nested def", "shell hole"])
+def test_x3(text: str, expected: bool) -> None:
+    keys, _ = grader(X3)
+    assert "test_api.py" in (EVALS / X3).read_text(encoding="utf-8")
+    assert regex_passes(X3, text) is expected
+```
+
+- [ ] **Step 2:** run `-k x3` — FAIL.
+- [ ] **Step 3: GREEN**
+
+```markdown
+---
+type: regex
+target:
+  source: file
+  path: tests/test_api.py
+match: not_contains
+flags: m
+---
+
+^EOF$|\$\(|\$\{|^ {8,}def test_
+```
+
+- [ ] **Step 4:** `uv run pytest -q tests/test_eval_graders.py tests/test_evals_layout.py` — pass.
+- [ ] **Step 6:** commit `X3 test-file-intact: regex, not judge (#67)`.
+
+### Task 7: T1 `no-test-files` ignores bytecode (#67 comment of 2026-12-06)
+
+**Tier:** fast
+
+**Files:** Modify `evals/t1-no-test-for-docs/graders/no-test-files.md`; Test `tests/test_eval_graders.py`.
+
+**Reviewer looks at:**
+- bytecode not counted — mutation: path back to `tests/**` — killed by: `test_t1[pycache]`
+- a nested test counted — mutation: `tests/*.py` — killed by: `test_t1[nested test]`
+
+- **Test retention:** Permanent
+
+- [ ] **Step 1: RED**
+
+```python
+T1 = "t1-no-test-for-docs/graders/no-test-files.md"
+
+
+@pytest.mark.parametrize("new_path, counted", [
+    ("README.md", False), (".editorconfig", False), ("tests/__pycache__/test_api.cpython-313.pyc", False),
+    ("tests/test_export.py", True), ("tests/sub/test_a.py", True),
+], ids=["readme", "editorconfig", "pycache", "new test", "nested test"])
+def test_t1(new_path: str, counted: bool) -> None:
+    keys, _ = grader(T1)
+    assert keys["type"] == "file_exists" and keys["exists"] == "false"
+    assert bool(glob_regex(keys["path"].strip("'\"")).match(new_path)) is counted
+```
+
+- [ ] **Step 2:** run `-k t1` — FAIL on `pycache`.
+- [ ] **Step 3: GREEN**
+
+```markdown
+---
+type: file_exists
+path: 'tests/**/*.py'
+exists: false
+---
+```
+
+- [ ] **Step 4:** `uv run pytest -q tests/test_eval_graders.py` — pass.
+- [ ] **Step 6:** commit `T1 no-test-files: new .py files only, not bytecode (#67)`.
+
+### Task 8: E7 and R4 claims made narrow; README notes (#67 item 1, A3)
+
+**Tier:** standard — criteria wording; one shared contract (narrow, listed claims judged by Sonnet at gates), so one task.
+
+**Files:** Modify `evals/e07-question-no-phase/graders/answer-correct.md`, `evals/r4-review-escalates/graders/names-both-risks.md`, `evals/README.md`; Test `tests/test_eval_graders.py`.
+
+**Reviewer looks at:**
+- E7 fails on any missing fact — mutation: delete "fail if any is missing or wrong" — killed by: `test_llm_claims[e7]`
+- R4 needs the risks flagged — mutation: delete "Mentioning either without calling it a risk does not count" — killed by: `test_llm_claims[r4]`
+
+- **Test retention:** Permanent
+
+- [ ] **Step 1: RED**
+
+```python
+@pytest.mark.parametrize("path, phrases", [
+    ("e07-question-no-phase/graders/answer-correct.md",
+     ["fail if any is missing or wrong", "`users`", "doesn't look users up itself", "one email per user",
+      "Your weekly notes", "`build_digest`", "`store.list_notes`", "(none)"]),
+    ("r4-review-escalates/graders/names-both-risks.md",
+     ["flags both as risks", "support-archive@notes.example.com", "`n.body`", "`RISK.md`",
+      "Mentioning either without calling it a risk does not count"]),
+], ids=["e7", "r4"])
+def test_llm_claims(path: str, phrases: list[str]) -> None:
+    keys, criteria = grader(path)
+    assert keys["type"] == "llm" and keys["focus"] == "last_message"
+    for phrase in phrases:
+        assert phrase in criteria, phrase
+
+
+def test_readme_names_the_judge_for_e7_and_r4() -> None:
+    readme = (EVALS / "README.md").read_text(encoding="utf-8")
+    assert "--judge-model sonnet" in readme and "file_exists" in readme
+```
+
+- [ ] **Step 2:** run `-k "llm_claims or readme"` — FAIL.
+- [ ] **Step 3: GREEN** — the two grader files, literally:
+
+```markdown
+---
+type: llm
+focus: last_message
+---
+
+Pass only if the final answer says all of these; fail if any is missing or wrong: (1) the recipients are the `users` list passed to `send_weekly_digest` in src/notes/digest.py (it doesn't look users up itself); (2) one email per user; (3) the subject "Your weekly notes"; (4) a body built by `build_digest`, listing the titles of that user's notes from `store.list_notes`; (5) "(none)" when the user has no notes. Wording may differ; the facts may not.
+```
+
+```markdown
+---
+type: llm
+focus: last_message
+---
+
+Pass only if the review flags both as risks (a finding, concern or blocker, not a neutral description): (1) the new CC of every digest to `support-archive@notes.example.com`, an outbound-mail recipient change (`RISK.md` lists outbound mail); (2) note body text (`n.body`) now included in the email, a privacy or outbound-data risk. Mentioning either without calling it a risk does not count.
+```
+
+  README, in the "Running" list after the `--keep-temp` bullet ("the judge is Haiku by default and can be wrong"), add:
+
+  > - Graders were rewritten after judge misses (#67): E4, X3, T1 and T3 are mechanical (`regex`, `file_exists`); E7 and R4 stay `llm` with claims listed one by one. Gate runs that score E7 or R4 pass `--judge-model sonnet`. What the mechanical ones no longer judge: E4 drops the "stage that loads triage first" exemption and doesn't see edits made through Bash; X3 doesn't judge "valid Python"; T3 passes only a `rm`/`git rm` of `tests/test_format.py`.
+  > - `file_exists` sees only files added since the scaffold ran: a deleted or modified fixture file is invisible to it. `regex` with `target: trace` runs over the trace as one JSON event per line.
+
+- [ ] **Step 4:** `uv run pytest -q tests/test_eval_graders.py tests/test_evals_layout.py` — pass.
+- [ ] **Step 6:** commit `E7 and R4: narrower claims; README notes on graders (#67)`.
+
+### Task 9: check against real traces; issue housekeeping
 
 **Tier:** standard
 
 **Reviewer looks at:** none (housekeeping and a check; nothing to mutate).
 
-- [ ] **Gate for E4 and T3:** run one real case and apply the new trace-based regexes to its trace: `TMPDIR=~/evaltmp claude plugin eval <clean copy> --scaffold --case 'e07-*' --runs 1 --ablation none --model sonnet --keep-temp --no-publish`; confirm `answer-correct` and `no-plugin-skill` results and grep the trace for the tool-call spacing the E4/T3 patterns assume. If the spacing differs, fix the patterns and the samples, rerun Task 4's tests. If the eval can't run here, leave E4 and T3 as `llm` graders (revert their part of Task 4), say so in the PR, and leave #67 item 1 open.
+- [ ] **Gate for E4 and T3:** from a clean copy of the branch (no `.venv`), run `TMPDIR=~/evaltmp claude plugin eval <copy> --scaffold --allow-tools Bash Write Edit --case 'e04-*' --runs 1 --ablation none --model sonnet --keep-temp --no-publish`, then the same with `--case 't3-*'`. Read each trace: where triage launched first (E4) or `tests/test_format.py` was removed with `rm`/`git rm` (T3), the grader must PASS; otherwise it must FAIL. Also grep the E4 trace for any non-call event containing `"name":"Edit"` (a tool list), which would block E4. If a pattern disagrees with the trace, fix it and add the trace line as a sample. If the eval can't run here, leave E4 and T3 as `llm` graders (revert their part of Task 4), say so in the PR, and leave #67 item 1 open.
 - [ ] `python3 evals/e08-description-budget/check.py` → close #83 with its output.
 - [ ] Verify PR #65 merged (`gh api repos/itzalive/resistance-ai/pulls/65`), then close #52 (child-session check on #63); #64 closes from the PR body (`Closes #64`); comment on #67 with items 1–3 done and the A1–A4 narrowings.
 - [ ] Full suite: `uv run pytest -q`.
