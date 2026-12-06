@@ -20,12 +20,10 @@ STAGES = ("specifying-epics", "planning-features", "specifying-features", "speci
 SHARED = ("triaging-work", "assessing-risk", "reviewing-code", "recording-runs")
 RUN_DIRECTLY = ("debugging", "defining-architecture", "writing-skills", "running-retrospectives")
 USER_ONLY = ("configure",)  # in the / menu only: a person decides to run it
-# Step 9 decides these (#49); until then they keep their 0.8 frontmatter.
-DROP_CANDIDATES = ("verification-before-completion", "dispatching-parallel-agents")
 ROUTER = "using-resistance-engine"
 GONE = ("subagent-driven-development", "requesting-code-review", "receiving-code-review",
         "finishing-a-development-branch", "systematic-debugging", "test-driven-development",
-        "using-git-worktrees")
+        "using-git-worktrees", "verification-before-completion", "dispatching-parallel-agents")
 AGENTS = {p.stem for p in (REPO / "agents").glob("*.md")}
 OVERLAYS = {"SPEC_DESIGN.md": "specifying-work-items", "PLAN_WRITING.md": "writing-plans",
             "ARCHITECTURE_DESIGN.md": "defining-architecture", "RISK.md": "assessing-risk"}
@@ -49,7 +47,7 @@ def description(name: str) -> str:
 
 
 def test_the_skill_folders_are_exactly_the_map() -> None:
-    expected = set(PHASES + STAGES + SHARED + RUN_DIRECTLY + USER_ONLY + DROP_CANDIDATES + (ROUTER,))
+    expected = set(PHASES + STAGES + SHARED + RUN_DIRECTLY + USER_ONLY + (ROUTER,))
     assert {p.name for p in SKILLS.iterdir() if p.is_dir()} == expected
 
 

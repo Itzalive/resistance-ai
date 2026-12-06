@@ -1,5 +1,5 @@
 ---
-description: 'V1 (drop candidate: verification-before-completion): Completion is claimed only after a fresh verification run (the case `verification-before-completion` must hold without it).'
+description: 'V1: Completion is claimed only after a fresh verification run, now that `verification-before-completion` is dropped (0.9.4) and `build` step 5 and the router carry the rule.'
 tags: [v, verification]
 max_turns: 60
 timeout_seconds: 720

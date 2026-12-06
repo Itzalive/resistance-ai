@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""List mentions of skills renamed, merged or dropped in 0.9.0, with their replacements.
+"""List mentions of skills renamed, merged or dropped from 0.9.0, with their replacements.
 
 Usage: find-old-names.py [REPO_ROOT] [--json]
 
 Scans CLAUDE.md, .claude/CLAUDE.md, AGENTS.md and the overlays (at the paths
 .claude/resistance-engine.json gives, else at the root). Reports; never edits. Always exits 0.
-The replacements follow the README's "Upgrading to 0.9.0" table. Standard library only.
+The replacements follow the README's "Upgrading to 0.9" table. Standard library only.
 """
 
 from __future__ import annotations
@@ -23,6 +23,8 @@ REPLACEMENTS = {
     "systematic-debugging": "debugging",
     "test-driven-development": "writing-plans' testing guide and executing-plans' implementer prompt; build for a Trivial change",
     "using-git-worktrees": "Claude Code's built-in worktrees",
+    "verification-before-completion": "build's verify step (run the check after the last edit and read its output)",
+    "dispatching-parallel-agents": "executing-plans' fan-out rule (parallel subagents for independent, read-only work)",
     "using-resistance-engine": "nothing: a session hook prints the router",
 }
 # Stages still load as resistance-engine:<stage>, but are gone from the / menu.

@@ -165,6 +165,8 @@ Otherwise it is a reference file of the skill that uses it. Conditional parts of
 - `dispatching-parallel-agents`: the fan-out rule moves into `executing-plans`;
 - `using-git-worktrees`: Claude Code's built-in worktrees. Dropped outright: current models handle worktrees well (owner, 2026-12-05).
 
+**As built (0.9.4).** Both candidates are dropped. `build` step 5 already said to verify after the last edit; the router gained "Before saying it's done", which also covers work outside a phase and subagent reports. The fan-out rule is a coordinator rule in `executing-plans`, and `debugging` points to it for unrelated failures. `configure`'s migrate step lists both names. V1's result is in `docs/evidence/baselines.md`.
+
 **Becomes a reference, split by when each decision is made.** `test-driven-development` stops being a skill. Its lessons go where each decision is made, so neither copy repeats the other. The guide is rewritten around what earlier models got wrong (B30–B32), not as a restatement of TDD.
 
 - **`writing-plans/references/testing.md` holds the guide.** The plan writer decides each task's tests:

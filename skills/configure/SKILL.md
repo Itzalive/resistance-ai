@@ -35,7 +35,7 @@ Put the steps in your task list and tick each off.
    python3 "${CLAUDE_SKILL_DIR}/scripts/find-old-names.py" .
    ```
 
-   It lists every mention of a skill renamed, merged or dropped in 0.9.0 in `CLAUDE.md`, `AGENTS.md` and the overlays, with its replacement. Read each mention in context and edit it to the replacement in a way that keeps the sentence's meaning: for example, "execute with `subagent-driven-development`" becomes "execute with `executing-plans`". Read the files yourself too: the script finds names, not workflows that the phases now cover (a hand-written lifecycle that `build` or `design` replaces is worth pointing out, not deleting).
+   It lists every mention of a skill renamed, merged or dropped from 0.9.0 in `CLAUDE.md`, `AGENTS.md` and the overlays, with its replacement. Read each mention in context and edit it to the replacement in a way that keeps the sentence's meaning: for example, "execute with `subagent-driven-development`" becomes "execute with `executing-plans`". Read the files yourself too: the script finds names, not workflows that the phases now cover (a hand-written lifecycle that `build` or `design` replaces is worth pointing out, not deleting).
 
 4. **Defaults file.** Write `.claude/resistance-engine.json` with **only the values that differ from the defaults** in [schema.json](schema.json). Read the schema for each key's type, default and readers. In short:
 
