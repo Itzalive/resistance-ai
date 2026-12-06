@@ -21,14 +21,13 @@ so neither file changed.
 
 T1–T3 on 0.9.7 with the new graders (3 runs each), then on the change (T2 3, T1 2, T3 1). After code review
 (round 1 rejected: T1 regex key order, refactor scope, T2 evidence), T2 on each revision: 2, 3 and 4 runs, T1 2.
-T2 holds in 5 of 7 runs on the final text. Results in `docs/evidence/baselines.md`.
+On the final text 5 of 7 runs report a refactor look (the first 3 counted by hand; the last 4 graded by `dd5d952`: 3 pass). Results in `docs/evidence/baselines.md`.
 
 ## Left for later
 
 - X1 and X3's trace judges (`red-seen-failing`, `mutation-killed`, `red-before-code`) stay on #92's list; A4 changes
   `executing-plans` and converts them first.
-- T2's remaining skips (2 of 7) say "Tests pass. Next are review and ship". A hook or the code reviewer asking for
-  the refactor line would make it mechanical (`writing-skills`' cause 4); not done without a run showing the text
-  can't get there.
-- In T2 every run left the duplicated date formatting, calling the merge out of scope. If the owner wants a
-  behaviour-preserving extraction made in such a case, that is a new rule with its own RED run.
+- #101: T2's remaining skips (2 of 7) say "Tests pass. Next are review and ship". A hook or the code reviewer
+  asking for the refactor line would make it mechanical (`writing-skills`' cause 4).
+- In T2 every run left the duplicated date formatting in `get_note`: by design since the review's scope fix, which has
+  older problems named in the hand-off rather than fixed.

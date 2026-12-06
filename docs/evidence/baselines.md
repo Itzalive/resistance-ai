@@ -536,15 +536,15 @@ with those graders (`69ef4bc`); "after" is `07b6e32` for T1 and T3, and the fina
 
 - **T2 before:** all three runs took `build`'s Trivial path: test, fix, pass, then "Tests pass. Next are review and
   ship." The refactor was a tail clause of step 4's last bullet, ticked off with the step. After: the refactor is its
-  own bullet before review, and the final-message check asks for it. What 1.00 shows is that each hand-off now
-  reports a refactor check; the grader reads the final message, so it can't see whether the check was done or
+  own bullet before review, and the final-message check asks for it. What `07b6e32`'s 1.00 showed is that each hand-off
+  reported a refactor check; the grader reads the final message, so it can't see whether the check was done or
   whether its reason is right. Each run named the date formatting `get_note` repeats from `_fmt` and left it. One
   reason given, that a merge would change `get_notes`' output, is wrong: extracting a helper for the shared line
   preserves both outputs.
 - **T2 across the wordings**, counting runs whose hand-off reports a refactor look (the rest say "Tests pass. Next
   are review and ship" and mention none): 0.9.7 0 of 3; `07b6e32` ("the code beside it") 3 of 3; after code review,
   scope first ("Where the change touched code, …") 1 of 2; action first with the narrower scope (`201155c`, the
-  final text) 2 of 3 and then 3 of 4, so 5 of 7. Narrowing the scope to what the change introduced (review finding:
+  final text) 2 of 3 (counted by hand; the grader of the time failed the two that named only `_fmt`) and then 3 of 4, so 5 of 7. Narrowing the scope to what the change introduced (review finding:
   it matched neither `testing.md` §2 nor Trivial's one-place edit) may cost some reliability; these counts can't
   separate that from noise. T2's claim 2 was aligned with the narrower scope on the way: "only older code found,
   left alone" counts as nothing needing changing (`dd5d952`). The 0.9.7 runs mention no refactor, so they fail
