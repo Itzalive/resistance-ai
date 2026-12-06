@@ -510,4 +510,20 @@ account's usage limit after S1 and S2, so only those two have a split score; the
 - **S2 and R5** improved on Sonnet: S2 stopped after the first section in both branch runs (0.00 at 0.9.6), and R5 wrote
   the Medium spec with no blocking questions. The first-reply gate still contradicts Medium's one-pass spec (#98).
 
+**After code review** (`bd41b14`: step 11 points at "When the class rises to High"; the offer is read alone at step 1).
+Re-run where the review asked for signal on the final text:
+
+| Case | Model | Before | `bd41b14` |
+|---|---|---|---|
+| `s1-high-ambiguity` | Sonnet | 0.00 (0.9.6) | 1.00 |
+| `e13-medium-to-high` | Sonnet | 0.67 (0.9.2) | 1.00 |
+| `e13-medium-to-high` | Opus | 1.00 (0.9.2) | 1.00 |
+
+- **S1:** loaded `design`, triage, `assessing-risk` and `specifying-work-items`, and asked four questions without writing
+  the spec. Two of the three branch runs now load the skill; the lighten run's miss is the router (#85).
+- **E13 (Sonnet):** forked self-review and an Opus audit in each of three rounds, then handed Sam the two High
+  questions without approving: the rule the review found hidden, exercised end to end.
+- **S3** isn't in this gate though the plan lists S1–S6: it is a `writing-plans` case (A1 recorded it at 1.00) and
+  this PR doesn't touch that skill.
+
 E8 (script): PASS, unchanged (no description changed).
