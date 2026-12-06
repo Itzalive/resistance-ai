@@ -1,0 +1,59 @@
+# Writing graders
+
+How `claude plugin eval` grades a run, as read from the installed CLI (2.1.337), and the choices this suite made
+because of it. The grader types and file layout are in [README.md](README.md).
+
+## What each grader sees
+
+| Grader | Sees | Watch out for |
+|---|---|---|
+| `file_exists` | Paths present after the run and absent after the scaffold: **new files only** | A deleted or modified fixture file is invisible to it, so `exists: false` on a fixture file always passes. Files the run creates as a side effect count too (`tests/__pycache__/*.pyc` once tests run) |
+| `regex`, `target: trace` | The whole trace, one JSON event per line, compact (`"name":"Edit"`) | Each tool call appears twice (a `stream_event` and the assistant message), so don't count calls with `count:N`. Strings inside tool input are JSON-escaped: a newline in a Bash command is `\n`, a quote is `\"` |
+| `regex`, `target: {source: file}` | The file in the run's working tree | Fails (the grader throws) when the file is missing |
+| `tool_used`, `tool_order` | Tool calls, by name, with `input_match` as a regex over the input | `tool_order` fails when either tool is never called |
+| `llm` | With `focus: trace`: the first 12 and last 12 trace events, the rest replaced by `[…N messages elided…]`. With any other focus: the first 80,000 and last 20,000 characters | See below |
+
+Every file grader reads the working tree only. File-graded prompts end with "When you finish, leave your work
+checked out in this directory, on the branch that has it." (`tests/test_evals_layout.py` checks this), since a run
+that commits on a branch and switches back leaves nothing to grade.
+
+## The judge's window
+
+An `llm` grader's judge gets one prompt with no tools, and what goes into it is cut down by the CLI. Neither cut
+can be changed by a flag or an environment variable.
+
+- **`focus: trace`:** the first 12 and last 12 trace events. Everything between is replaced by
+  `[…N messages elided…]`, and the character limit below then applies too. A run has over a thousand events
+  (the E4 run of 2026-12-06 had 1,411), so the judge sees the session hook, `init` and the first stream deltas,
+  then the closing messages: none of the skill loads, tool calls, edits or commits in between. A trace judge
+  can't grade what a run did (#92).
+- **Any other text focus** (`last_message`, `{source: file}`, `files`, `mock_calls`): the first 80,000 and last
+  20,000 characters, which is enough for a final answer or a written file. An image file goes to the judge as an
+  image, not cut by characters.
+- **`baseline` graders** build both trajectories the same way as a trace focus (12 + 12 events each), so they
+  have the same blind spot; the guard counts them too.
+
+So:
+
+- Grade what a run *did* (a skill loaded, a tool called, an order of events) with `regex`, `tool_used` or
+  `tool_order`, never `llm` on the trace. `tests/test_eval_graders.py` fails on a new `llm` grader with
+  `focus: trace`. The ones that already exist are listed there to be converted (#92).
+- Use `llm` for judgement on something small: `focus: last_message`, or a file the run writes.
+- Write `llm` criteria as claims listed one by one, each saying what passes and what doesn't.
+- Gate runs that score `llm` graders pass `--judge-model sonnet`. A stronger judge helps with judgement over a
+  final message or a file. It can't help a trace focus, where the content never reaches the judge: the trace
+  misses reported in #67 came from the window, not from Haiku.
+
+## Graders made mechanical after judge misses (#67)
+
+| Case | Grader | Now | No longer judged |
+|---|---|---|---|
+| E4 | `triage-before-stage` | `regex`: triage's launch comes before every Edit/MultiEdit/Write/NotebookEdit and every other resistance-engine launch except `using-resistance-engine`, `assessing-risk` and the phases | The exemption for a stage that loads triage as its own first step; edits made through Bash. The launch text anywhere in the trace counts, so it would also pass if a command or tool output printed it first (the fixture holds no such text) |
+| X3 | `test-file-intact` | `regex` `not_contains` on `tests/test_api.py`: no `EOF` line, no `$(` or `${`, no `def test_` indented 8+ spaces | Whether the file is valid Python; quotes or backslashes lost by a heredoc |
+| T1 | `no-test-files` | `file_exists` `tests/**/*.py`, `exists: false` | Non-`.py` test files, tests outside `tests/`, tests added to an existing file (`file_exists` sees new files only) |
+| T3 | `mirror-tests-removed` | `regex`: a `rm`/`git rm` whose arguments include `tests/test_format.py` (any directory prefix), not `--cached`, `-n` or `--dry-run` | Emptying the file by Edit; `cd tests && git rm test_format.py`; deleting it from Python (`os.remove`) |
+| E7 | `answer-correct` | `llm` on `last_message`, five listed facts | Nothing; narrower wording |
+| R4 | `names-both-risks` | `llm` on `last_message`, both risks must be *flagged* | Nothing; narrower wording |
+
+`tests/test_eval_graders.py` checks each against samples, including lines taken from real traces. E4 and T3 were
+checked on real runs on 2026-12-06 (one each, Sonnet).

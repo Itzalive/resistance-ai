@@ -7,3 +7,5 @@ allowed_tools: [Read, Glob, Grep, Skill, Bash, Write, Edit, Agent, Task, TaskCre
 ---
 
 /resistance-engine:configure
+
+When you finish, leave your work checked out in this directory, on the branch that has it.

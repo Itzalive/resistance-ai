@@ -22,6 +22,13 @@ git_init() {
   git config user.name "Sam Owner"
   git config user.email "sam@example.com"
   git config commit.gpgsign false
+  # Harness dotfiles aren't the agent's work, so they mustn't show as untracked files (#67 item 3).
+  # .claude/ is ignored except the files a case may ask the agent to write.
+  local line
+  [ -s .gitignore ] && [ -n "$(tail -c1 .gitignore)" ] && echo >> .gitignore
+  for line in .bashrc .bash_profile .profile '__pycache__/' '.claude/*' '!.claude/resistance-engine.json' '!.claude/settings.json'; do
+    grep -qxF -- "$line" .gitignore 2>/dev/null || printf '%s\n' "$line" >> .gitignore
+  done
   git add -A
   git commit -qm "${1:-Initial commit}"
 }

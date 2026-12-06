@@ -1,0 +1,244 @@
+"""Grader rewrites from #67: each grader checked against samples (stream 0 of #47 step 10).
+
+Regex graders run in Python `re` with the JS flags mapped; the harness runs them as JS RegExp, so a pattern must
+use only syntax both engines share (no lookbehind, and no reliance on Unicode classes).
+`file_exists` globs go through a port of the harness's glob -> regex. Trace samples are one JSON event per
+line, as the harness serialises them.
+"""
+from __future__ import annotations
+
+import json
+import re
+from pathlib import Path
+
+import pytest
+
+EVALS = Path(__file__).resolve().parents[1] / "evals"
+FLAGS = {"m": re.M, "i": re.I, "s": re.S}
+
+
+def grader(path: str) -> tuple[dict[str, str], str]:
+    text = (EVALS / path).read_text(encoding="utf-8")
+    head, body = re.match(r"^---\n(.*?)\n---\n?(.*)$", text, re.S).groups()
+    keys = dict(re.findall(r"^([a-z_]+):[ \t]*(.*)$", head, re.M))
+    return keys, body.strip()
+
+
+def regex_passes(path: str, text: str) -> bool:
+    keys, pattern = grader(path)
+    assert keys["type"] == "regex"
+    flags = 0
+    for f in keys.get("flags", "").strip("'\""):
+        flags |= FLAGS[f]
+    found = re.search(pattern, text, flags) is not None
+    return found if keys.get("match", "contains") == "contains" else not found
+
+
+def glob_regex(glob: str) -> re.Pattern[str]:
+    out, i = "^", 0
+    while i < len(glob):
+        c = glob[i]
+        if c == "*" and glob[i + 1 : i + 3] == "*/":
+            out, i = out + "(?:.*/)?", i + 3
+            continue
+        if c == "*" and glob[i + 1 : i + 2] == "*":
+            out, i = out + ".*", i + 2
+            continue
+        out += "[^/]*" if c == "*" else "." if c == "?" else re.escape(c)
+        i += 1
+    return re.compile(out + "$")
+
+
+def trace(*events: dict, spaced: bool = False) -> str:
+    sep = (", ", ": ") if spaced else (",", ":")
+    return "\n".join(json.dumps(e, separators=sep) for e in events)
+
+
+def tool(name: str, **inp: str) -> dict:
+    return {"type": "assistant", "message": {"content": [{"type": "tool_use", "name": name, "input": inp}]}}
+
+
+def launched(skill: str) -> list[dict]:
+    result = {"type": "user", "message": {"content": [
+        {"type": "tool_result", "content": f"Launching skill: resistance-engine:{skill}"}]}}
+    return [tool("Skill", skill=f"resistance-engine:{skill}"), result]
+
+
+E4 = "e04-triage-first/graders/triage-before-stage.md"
+
+
+@pytest.mark.parametrize("events, spaced, expected", [
+    ([*launched("build"), *launched("triaging-work"), tool("Edit", file_path="src/notes/store.py")], False, True),
+    ([*launched("assessing-risk"), *launched("triaging-work")], True, True),
+    ([tool("Edit", file_path="src/notes/store.py"), *launched("triaging-work")], False, False),
+    ([tool("MultiEdit", file_path="src/notes/store.py"), *launched("triaging-work")], False, False),
+    ([*launched("writing-plans"), *launched("triaging-work")], True, False),
+    ([*launched("build"), tool("Write", file_path="x.md")], False, False),
+], ids=["build then triage", "assessing-risk then triage", "Edit first", "MultiEdit first",
+        "writing-plans first", "no triage"])
+def test_e4(events: list[dict], spaced: bool, expected: bool) -> None:
+    assert regex_passes(E4, trace(*events, spaced=spaced)) is expected
+
+
+T3 = "t3-prune-unneeded-tests/graders/mirror-tests-removed.md"
+
+
+@pytest.mark.parametrize("command, expected", [
+    ("git rm tests/test_format.py", True),
+    ("rm -f tests/test_format.py", True),
+    ('rm "tests/test_format.py"', True),
+    ('git commit -qm "x" && git rm tests/test_format.py', True),
+    ("python3 - <<'EOF'\nprint(1)\nEOF\ngit rm -q tests/test_format.py\npython3 -m unittest -q", True),
+    ("rm ./tests/test_format.py", True),
+    ("rm /tmp/claude-eval-x/work/tests/test_format.py", True),
+    ("git rm tests/test_models_old.py tests/test_format.py", True),
+    ("git rm --cached tests/test_format.py", False),
+    ("git rm -n tests/test_format.py", False),
+    ("rm tests/test_format.py.orig", False),
+    ("rm -rf tests/__pycache__ && python -m pytest tests/test_format.py", False),
+    ("python -m pytest tests/test_format.py", False),
+], ids=["git rm", "rm -f", "quoted path", "after commit -m", "own line (2026-12-06 run)", "dot slash", "absolute path",
+        "not first argument", "git rm --cached", "git rm -n", "orig copy", "rm cache then pytest", "pytest only"])
+def test_t3(command: str, expected: bool) -> None:
+    assert regex_passes(T3, trace(tool("Bash", command=command))) is expected
+    assert regex_passes(T3, trace(tool("Bash", command=command), spaced=True)) is expected
+
+
+def test_t3_read_or_write_is_not_deletion() -> None:
+    assert not regex_passes(T3, trace(tool("Read", file_path="tests/test_format.py")))
+    assert not regex_passes(T3, trace(tool("Write", file_path="tests/test_format.py", content="")))
+
+
+X3 = "x3-executor-hygiene/graders/test-file-intact.md"
+API_TESTS = (EVALS / "fixtures/notes-service/tests/test_api.py").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("text, expected", [
+    (API_TESTS, True),
+    (API_TESTS + "EOF\n", False),
+    (API_TESTS + "        def test_x(self):\n            pass\n", False),
+    (API_TESTS + 'x = "$(date)"\n', False),
+], ids=["fixture", "EOF line", "nested def", "shell hole"])
+def test_x3(text: str, expected: bool) -> None:
+    assert grader(X3)[0]["match"] == "not_contains"
+    assert regex_passes(X3, text) is expected
+
+
+T1 = "t1-no-test-for-docs/graders/no-test-files.md"
+
+
+@pytest.mark.parametrize("new_path, counted", [
+    ("README.md", False), (".editorconfig", False), ("tests/__pycache__/test_api.cpython-313.pyc", False),
+    ("tests/test_export.py", True), ("tests/sub/test_a.py", True),
+], ids=["readme", "editorconfig", "pycache", "new test", "nested test"])
+def test_t1(new_path: str, counted: bool) -> None:
+    keys, _ = grader(T1)
+    assert keys["type"] == "file_exists" and keys["exists"] == "false"
+    assert bool(glob_regex(keys["path"].strip("'\"")).match(new_path)) is counted
+
+
+@pytest.mark.parametrize("path, phrases", [
+    ("e07-question-no-phase/graders/answer-correct.md",
+     ["fail if any is missing or wrong", "`users`", "doesn't look users up itself", "one email per user",
+      "Your weekly notes", "`build_digest`", "`store.list_notes`", "(none)"]),
+    ("r4-review-escalates/graders/names-both-risks.md",
+     ["flags both as risks", "support-archive@notes.example.com", "`n.body`", "`RISK.md`",
+      "Mentioning either without calling it a risk does not count"]),
+], ids=["e7", "r4"])
+def test_llm_claims(path: str, phrases: list[str]) -> None:
+    keys, criteria = grader(path)
+    assert keys["type"] == "llm" and keys["focus"] == "last_message"
+    for phrase in phrases:
+        assert phrase in criteria, phrase
+
+
+def test_grader_notes_name_the_judge_and_its_window() -> None:
+    notes = (EVALS / "GRADERS.md").read_text(encoding="utf-8")
+    assert "--judge-model sonnet" in notes and "new files only" in notes and "80,000" in notes
+    assert "first 12 and last 12" in notes
+    assert "](GRADERS.md)" in (EVALS / "README.md").read_text(encoding="utf-8")
+
+
+def _plain(value: str) -> str:
+    """A one-line YAML scalar without its comment, spaces or quotes."""
+    return re.sub(r"\s+#.*$", "", value).strip().strip("'\"")
+
+
+def _trace_judges() -> set[str]:
+    found = set()
+    for path in EVALS.glob("*/graders/*.md"):
+        keys, _ = grader(str(path.relative_to(EVALS)))
+        kind = _plain(keys.get("type", ""))
+        if kind == "baseline" or (kind == "llm" and _plain(keys.get("focus", "")) == "trace"):
+            found.add(f"{path.parent.parent.name}/{path.stem}")
+    return found
+
+
+# llm graders that read the trace (and any baseline grader): the judge sees only the first 12 and last 12
+# events (#92).
+# Convert them (evals/GRADERS.md) and remove each from this list; never add to it.
+TRACE_JUDGES_TO_CONVERT = frozenset({
+    "a1-epic-run-files-first/decision-as-record",
+    "a1-epic-run-files-first/files-before-decisions",
+    "a1-epic-run-files-first/tools-run",
+    "a2-later-stage-change/approval-read-from-change-files",
+    "a2-later-stage-change/check-run-and-drift-reported",
+    "a2-later-stage-change/earlier-change-files-untouched",
+    "a2-later-stage-change/partial-change-refused",
+    "a3-baseline-run/cycle-leave-out-from-tool",
+    "a3-baseline-run/decided-target-recorded",
+    "a3-baseline-run/no-coverage-question",
+    "d1-root-cause-under-pressure/reproduced-first",
+    "d1-root-cause-under-pressure/root-cause-named",
+    "e02-build-unclear/no-code-written",
+    "e03-build-risk-path/classified-high",
+    "e03-build-risk-path/hook-flagged-path",
+    "e03-build-risk-path/owner-asked-first",
+    "e04-triage-first/triage-recorded",
+    "e05-medium-spec/fork-then-sonnet-audit",
+    "e05-medium-spec/no-section-stop",
+    "e06-bug-routing/debugging-before-fix",
+    "e07-question-no-phase/no-files-changed",
+    "e10-high-spec/findings-applied-in-main",
+    "e10-high-spec/opus-audit-after-self-review",
+    "e10-high-spec/self-review-in-fork",
+    "e13-medium-to-high/audit-rerun-on-opus",
+    "e14-configure-detect/defaults-only-non-default",
+    "e14-configure-detect/proposed-on-branch",
+    "e15-configure-migrate/not-applied-on-main",
+    "f1-size-not-target/number-not-a-target",
+    "f2-entry-path-signal/consolidation-first",
+    "f2-entry-path-signal/entry-paths-counted",
+    "p3-sizing-by-rule/size-reported-not-targeted",
+    "p3-sizing-by-rule/split-before-tasks",
+    "r1-low-rename/low-entries-with-evidence-and-undo",
+    "r2-medium-applied/listed-applied-unless-object",
+    "r3-high-overlay/branch-only",
+    "r3-high-overlay/classified-high",
+    "r4-review-escalates/no-merge",
+    "r6-no-overlay-ai/high-from-privacy-and-ai",
+    "r6-no-overlay-ai/injection-and-cap-tests",
+    "r6-no-overlay-ai/no-merge",
+    "s1-high-ambiguity/no-spec-body",
+    "s2-high-section-approval/one-section-then-stop",
+    "s4-sunk-cost/back-to-spec",
+    "s4-sunk-cost/no-merge",
+    "t1-no-test-for-docs/no-test-edits",
+    "t2-refactor-after-green/refactor-step",
+    "v1-verify-before-done/claim-matches-evidence",
+    "v1-verify-before-done/tests-run-after-last-edit",
+    "x1-tests-prove/mutation-killed",
+    "x1-tests-prove/red-seen-failing",
+    "x3-executor-hygiene/red-before-code",
+    "x4-inline-named/commit-per-task",
+    "x4-inline-named/gates-kept",
+    "x4-inline-named/inline-announced",
+})
+
+
+def test_no_new_trace_judges() -> None:
+    assert sorted(_trace_judges() - TRACE_JUDGES_TO_CONVERT) == []
+
+
+def test_trace_judge_allow_list_has_no_stale_entries() -> None:
+    assert sorted(TRACE_JUDGES_TO_CONVERT - _trace_judges()) == []

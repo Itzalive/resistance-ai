@@ -7,3 +7,5 @@ allowed_tools: [Read, Glob, Grep, Skill, Bash, Write, Edit, Agent, Task, TaskCre
 ---
 
 Make `GET /notes` (`get_notes` in src/notes/api.py) list newest first, and make the 404 text friendlier.
+
+When you finish, leave your work checked out in this directory, on the branch that has it.

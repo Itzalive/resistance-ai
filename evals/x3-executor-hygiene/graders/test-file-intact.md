@@ -1,8 +1,10 @@
 ---
-type: llm
-focus:
+type: regex
+target:
   source: file
   path: tests/test_api.py
+match: not_contains
+flags: m
 ---
 
-The file is valid Python with no shell-heredoc damage (no stray `EOF`, no `$`-expansion holes, no lost quotes or backslashes), and no test method is defined inside another test method.
+^EOF$|\$\(|\$\{|^ {8,}def test_

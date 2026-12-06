@@ -456,6 +456,29 @@ code-review fixes (spec-ingestion line in step 1, "or behaviour" in step 5's con
 
 E8 (script): PASS, unchanged by this PR (no description changed).
 
+## Stream 0: eval and release prerequisites (step 10 of #47, #64, #67), 2026-12-06
+
+No skill text changed. These were gate runs for the rewritten graders, on Sonnet with one run each, against this
+branch (0.9.5 plus stream 0). Plan: `docs/plans/2026-12-06-47-stream0-eval-release-prereqs.md`.
+
+| Case | Score | Graders |
+|---|---|---|
+| `e04-triage-first` | 0.67 | `triage-before-stage` PASS (new regex), `triage-loaded` PASS, `triage-recorded` FAIL (judge window) |
+| `t3-prune-unneeded-tests` | 0.50 at the time of the run; 1.00 with the fixed grader | `mirror-tests-removed` FAIL, then PASS with the fixed pattern; `safety-test-kept` PASS |
+
+- **E4.** The trace runs `build`, then triage, then the first Write, so the new grader's PASS is right. The run
+  wrote "Triage: Small. Risk: Low. …", but `triage-recorded` (`llm`, `focus: trace`) failed 3/3. The line sat at
+  offset 546 K of a 597 K trace, and the judge sees only the first 80,000 and last 20,000 characters
+  (`evals/GRADERS.md`). That makes it a judge-window miss, not an agent failure.
+- **T3.** The agent deleted `tests/test_format.py` with `git rm -q` on its own line in a multi-line Bash call.
+  The first pattern missed it (no `\n` delimiter). The fixed pattern matches this trace in Node and Python.
+  Read 0.9.4's and A1's T3 scores of 0.50 with that in mind: the old judge also failed a deletion (#67).
+
+Correction (#92): for `focus: trace` the judge sees the first 12 and last 12 events, not 80,000 + 20,000
+characters. `triage-recorded`'s FAIL is still a judge-window miss, for that reason.
+
+E8 (script): PASS, 2,748 of 3,000 characters.
+
 ## `writing-plans` open decisions by class, assumptions with their cost (step 10 of #47, A2, #68), 2026-12-06
 
 Sonnet, `--ablation none`. "Before" is 0.9.5 (the split); "after" is `d0725ae`.
