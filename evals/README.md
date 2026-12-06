@@ -50,6 +50,12 @@ TMPDIR=~/evaltmp claude plugin eval . --scaffold --allow-tools Bash Write Edit -
   for #57's cases or `--tag specifying-work-items` for the cases a change to that skill touches.
 - `--keep-temp` keeps each run's trace under `/tmp/claude-eval-*/out/trace.jsonl`. Read the transcripts of failed
   runs before changing a skill: the judge is Haiku by default and can be wrong.
+- Graders were rewritten after judge misses (#67): E4, X3, T1 and T3 are mechanical (`regex`, `file_exists`); E7
+  and R4 stay `llm` with claims listed one by one. Gate runs that score E7 or R4 pass `--judge-model sonnet`. What
+  the mechanical ones no longer judge: E4 drops the "stage that loads triage first" exemption and doesn't see edits
+  made through Bash; X3 doesn't judge "valid Python"; T3 passes only a `rm`/`git rm` of `tests/test_format.py`.
+- `file_exists` sees only files added since the scaffold ran: a deleted or modified fixture file is
+  invisible to it. `regex` with `target: trace` runs over the trace as one JSON event per line.
 - `--ablation none`: one arm, the plugin under test. Without it the harness also runs a no-plugin arm, which doubles
   usage. Only the 0.8.0 baseline ran both arms.
 - The harness refuses a plugin directory that contains hard links, and `uv` hard-links `.venv` from its cache. Run

@@ -126,3 +126,23 @@ def test_t1(new_path: str, counted: bool) -> None:
     keys, _ = grader(T1)
     assert keys["type"] == "file_exists" and keys["exists"] == "false"
     assert bool(glob_regex(keys["path"].strip("'\"")).match(new_path)) is counted
+
+
+@pytest.mark.parametrize("path, phrases", [
+    ("e07-question-no-phase/graders/answer-correct.md",
+     ["fail if any is missing or wrong", "`users`", "doesn't look users up itself", "one email per user",
+      "Your weekly notes", "`build_digest`", "`store.list_notes`", "(none)"]),
+    ("r4-review-escalates/graders/names-both-risks.md",
+     ["flags both as risks", "support-archive@notes.example.com", "`n.body`", "`RISK.md`",
+      "Mentioning either without calling it a risk does not count"]),
+], ids=["e7", "r4"])
+def test_llm_claims(path: str, phrases: list[str]) -> None:
+    keys, criteria = grader(path)
+    assert keys["type"] == "llm" and keys["focus"] == "last_message"
+    for phrase in phrases:
+        assert phrase in criteria, phrase
+
+
+def test_readme_names_the_judge_for_e7_and_r4() -> None:
+    readme = (EVALS / "README.md").read_text(encoding="utf-8")
+    assert "--judge-model sonnet" in readme and "invisible to it" in readme
