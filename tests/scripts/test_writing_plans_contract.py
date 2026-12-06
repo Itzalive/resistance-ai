@@ -197,3 +197,13 @@ def test_execution_classifies_a_missing_decision() -> None:
     assert "a Low or Medium one becomes a new row in the plan's `## Assumptions`" in plans
     ship = (REPO_ROOT / "skills" / "ship" / "SKILL.md").read_text(encoding="utf-8")
     assert "Medium rows of the plan's `## Assumptions`" in ship
+
+
+def test_mock_guide_keeps_its_lessons_in_plain_rules() -> None:
+    """A3 (#47 step 10): the anti-patterns reference keeps its lessons without the old devices."""
+    guide = (PLANS_DIR / "references" / "testing-anti-patterns.md").read_text(encoding="utf-8")
+    for lesson in ["not the mock's", "test-only methods out of production code", "Know what a mock removes",
+                   "as complete as the real thing", "When the mock outgrows the test", "Loaded by `writing-plans` step 7"]:
+        assert lesson in guide, lesson
+    for device in ["Iron Law", "NEVER", "Red Flags", "Gate Function", "human partner", "Bottom Line"]:
+        assert device not in guide, device
