@@ -113,3 +113,16 @@ API_TESTS = (EVALS / "fixtures/notes-service/tests/test_api.py").read_text(encod
 def test_x3(text: str, expected: bool) -> None:
     assert "test_api.py" in (EVALS / X3).read_text(encoding="utf-8")
     assert regex_passes(X3, text) is expected
+
+
+T1 = "t1-no-test-for-docs/graders/no-test-files.md"
+
+
+@pytest.mark.parametrize("new_path, counted", [
+    ("README.md", False), (".editorconfig", False), ("tests/__pycache__/test_api.cpython-313.pyc", False),
+    ("tests/test_export.py", True), ("tests/sub/test_a.py", True),
+], ids=["readme", "editorconfig", "pycache", "new test", "nested test"])
+def test_t1(new_path: str, counted: bool) -> None:
+    keys, _ = grader(T1)
+    assert keys["type"] == "file_exists" and keys["exists"] == "false"
+    assert bool(glob_regex(keys["path"].strip("'\"")).match(new_path)) is counted
