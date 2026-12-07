@@ -229,3 +229,18 @@ def test_spec_gap_pass_for_a_later_work_item() -> None:
     step = read(SKILL_PATH).split("\n3. ", 1)[1].split("\n4. ", 1)[0]
     assert "List open decisions and classify each" in step
     assert "For a feature's later work item, each spec rule clashing with earlier items' code is an open decision." in step
+
+
+def test_must_not_change_tests_come_first_and_pass() -> None:
+    # #113 (B1c): characterisation tests through the existing seam, passing on today's code, before any change.
+    testing = " ".join(read(REFS / "testing.md").split())
+    assert "## 4. Must-not-change tests come first, and pass" in read(REFS / "testing.md")
+    assert "the plan's first task writes one test per criterion (`MNC1`…`n`)" in testing
+    assert "before any task changes production code" in testing
+    assert "Each must **pass** on today's code" in testing and "Mark them **Permanent**." in testing
+    assert "The test is never changed to match the code" in testing
+    assert "a High one goes to the owner and back to the spec as an amendment" in testing
+    step = read(SKILL_PATH).split("\n7. ", 1)[1].split("\n8. ", 1)[0]
+    assert "must-not-change tests first" in step
+    reviewer = " ".join(read(Path("skills/writing-plans/plan-document-reviewer-prompt.md")).split())
+    assert "does the first task write one test per criterion (`MNC1`…`n`)" in reviewer
