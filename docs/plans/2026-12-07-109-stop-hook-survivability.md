@@ -277,9 +277,8 @@ def test_no_event_name_keeps_the_pr_path(repo: Path) -> None:
     assert "no `SURVIVABILITY` entry" in run(repo, raw=json.dumps({**base, "tool_input": {"command": PR}}))
 
 
-def test_stop_fails_open(tmp_path: Path, repo: Path) -> None:
-    outside = tmp_path / "outside"
-    outside.mkdir()
+def test_stop_fails_open(tmp_path_factory: pytest.TempPathFactory, repo: Path) -> None:
+    outside = tmp_path_factory.mktemp("outside")  # not under `repo`, which is the test's own tmp_path
     (outside / ".review_log.jsonl").write_text(json.dumps(review(risk="high")) + "\n", encoding="utf-8")
     assert stop(outside) is None  # no git repository
     assert stop(repo) is None  # no log
