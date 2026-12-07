@@ -23,7 +23,7 @@ Process exists to manage risk, so risk decides how much of it a change gets: whe
 
    High work goes to `design` whatever its size, since it needs a spec. A bug goes to `resistance-engine:debugging` first, then takes the row its fix fits. If you were loaded from a phase or stage that isn't the one named, load the named phase (`resistance-engine:explore`, `resistance-engine:design` or `resistance-engine:build`).
 
-   **Decisions found while planning.** When `writing-plans` finds a behaviour decision in a change with no spec, its *Open decisions and assumptions* rule decides where it goes: only a High one sends the work back to `design`. A Medium one stays in the plan's `## Assumptions` and the work stays in `build`. A Low plan with a Medium assumption becomes Medium: record the new class and apply the Medium gates from there (the `risk-assessor`, the alignment check and survivability), without moving to `design`.
+   **Decisions found while planning.** A behaviour decision that `writing-plans` finds in a change with no spec is handled by its *Open decisions and assumptions* rule, and the work stays in `build` unless that rule sends it back to `design`. A Low plan with a Medium assumption becomes Medium: record the new class and apply the Medium gates from there (the `risk-assessor`, the alignment check and survivability), without moving to `design`.
 3. **Apply the class's gates** from the table below. Where the class and the size disagree, the class wins: a Trivial change that is High still gets a spec, a threat model where its lens asks for one, and the owner's answer before anything irreversible.
 4. **Record the triage** before loading the next skill, as one line:
 

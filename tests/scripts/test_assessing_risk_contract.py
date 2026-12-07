@@ -173,9 +173,9 @@ def test_stages_honour_the_recorded_class() -> None:
 def test_triage_keeps_a_medium_planning_decision_in_the_plan() -> None:
     text = _text(TRIAGE)
     rule = text.split("**Decisions found while planning.**", 1)[1].split("\n3. ", 1)[0]
-    assert "*Open decisions and assumptions* rule" in rule  # writing-plans' rule, not a second copy
-    assert "only a High one sends the work back to `design`" in rule
-    assert "A Medium one stays in the plan's `## Assumptions` and the work stays in `build`" in rule
+    assert "handled by its *Open decisions and assumptions* rule" in rule  # writing-plans' rule, not a second copy
+    assert "the work stays in `build` unless that rule sends it back to `design`" in rule
+    assert "Medium one" not in rule and "High one" not in rule  # the split itself lives in writing-plans only
     assert "A Low plan with a Medium assumption becomes Medium" in rule and "without moving to `design`" in rule
     assert "the exception in step 2: the plan's `## Assumptions` carries it" in text.split("## Re-triage", 1)[1]
     owner = next(line for line in text.splitlines() if line.startswith("| Owner |"))
