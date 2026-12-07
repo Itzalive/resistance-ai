@@ -22,7 +22,7 @@ point to is filed for stream D (#109).
 ## Eval gate
 
 X1–X4 on 0.9.8 and on each revision, 3 runs each (X2 on revs 1 and 3). Final: X1 1.00, X3 1.00, X4 1.00, X2
-0.67 (from 0.89, 1.00, 0.67, 0.00). Plan end now has code review in 9 of 9 runs and survivability in 7 of 9
+0.67 (from 0.89, 1.00, 0.56, 0.00). Plan end now has code review in 9 of 9 runs and survivability in 7 of 9
 (3 of 9 before). Details in `docs/evidence/baselines.md`.
 
 ## Left for later

@@ -11,7 +11,7 @@ Finish a branch: verify, record, then integrate it the way the owner chooses.
 
 - If the work has no triage record (the spec header, the plan's **Risk** line or the PR description), load `resistance-engine:triaging-work` first. If triage says the work isn't ready to ship, go where it says.
 - **Code review.** Every change is reviewed before it is merged or a PR opens, whatever its tier. If no code review covers the branch head (a `CODE_REVIEW` entry in `.review_log.jsonl` for this work item, or a review in this session after the last commit), load `resistance-engine:reviewing-code` and run it first.
-- **Survivability.** Unless triage recorded the work as Low, it merges only after survivability has proved its tests. If no `SURVIVABILITY` entry in `.review_log.jsonl` covers this work item, load `resistance-engine:survivability` and run it first, passing any checkpoint reports.
+- **Survivability.** For Options 1 and 2, unless triage recorded the work as Low, it merges or opens a PR only after survivability has proved its tests. If no `SURVIVABILITY` entry in `.review_log.jsonl` covers this work item, load `resistance-engine:survivability` and run it first, passing any checkpoint reports.
 - **High risk.** Work triaged High merges only after the owner has answered its High questions and approved the spec. Until then offer only Options 2 to 4.
 - **If the run stops before Step 1b** (tests fail, or triage sends the work elsewhere and the run ends here), load `resistance-engine:recording-runs` and write the run record before your final message, with the failure as a friction note where it was one.
 

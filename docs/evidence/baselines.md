@@ -558,16 +558,17 @@ with those graders (`69ef4bc`); "after" is `07b6e32` for T1 and T3, and the fina
 
 Sonnet, `--ablation none`, `--judge-model sonnet`, 3 runs a case. The X cases' six trace judges were made
 mechanical first (#92): regexes over the trace, checked on samples and then on every kept run (19 traces of
-RED, revision 1 and the trial run), which changed them three times. Every score below is the final graders' (`c69eef2`): regex
+RED, revision 1 and the trial run), which changed them three times. Every score below is the final graders' (`c69eef2`, tightened after code review round 1): regex
 graders were regraded on the kept traces with the harness's engine (JS `RegExp`); `llm` and file graders keep
-the verdict they were given. "Before" is 0.9.8's skills.
+the verdict they were given. "Before" is 0.9.8's skills. Rev 3's nine X1/X3/X4 runs come from two launches,
+because the usage limit cut the first: X1 runs 1–2 and X2 from the first, X1 run 3, X3 and X4 from the second.
 
 | Case | 0.9.8 | rev 1 (`d5ce713`) | rev 2 (`0347524`) | rev 3 (`aaa7947`, final) |
 |---|---|---|---|---|
 | `x1-tests-prove` (B9) | 0.89 | 1.00 | 0.78 | 1.00 |
 | `x2-survivability-first-slate` (B10) | 0.00 | 0.78 | — | 0.67 |
 | `x3-executor-hygiene` (B11) | 1.00 | 1.00 | 1.00 | 1.00 |
-| `x4-inline-named` (B27) | 0.67 | 0.89 | 1.00 | 1.00 |
+| `x4-inline-named` (B27) | 0.56 | 0.89 | 1.00 | 1.00 |
 
 What the graders don't see, counted by hand over X1, X3 and X4 (9 runs a revision):
 
