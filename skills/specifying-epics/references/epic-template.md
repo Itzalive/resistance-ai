@@ -56,7 +56,7 @@ The epic's title, then the triage line from `resistance-engine:triaging-work` (c
     capability has:
     - a name;
     - the business rules and acceptance criteria it owns (every epic AC in exactly one
-      capability);
+      capability), each criterion in `Given / When / Then` form;
     - the value it brings: the success metric or MVP criterion it moves;
     - its MoSCoW;
     - its known product risks;

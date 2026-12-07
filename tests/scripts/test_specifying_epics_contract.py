@@ -214,3 +214,19 @@ def test_only_high_unverified_assumptions_block() -> None:
     assert "A High business rule without a clear owner" in _section_text(skill, "Core Premise")
     for name in ("epic-template.md", "standards.md", "EPIC_RUBRIC.md"):
         assert "UNVERIFIED (blocking)" not in (REFS / name).read_text(encoding="utf-8"), name
+
+
+def test_review_checks_match_the_template() -> None:
+    # #105: no check for a section the template doesn't have; CIA depth by class; item 11 and the decision log checked.
+    manifest = (REFS / "EPIC_REVIEW_MANIFEST.md").read_text(encoding="utf-8")
+    rubric = (REFS / "EPIC_RUBRIC.md").read_text(encoding="utf-8")
+    for text in (manifest, rubric):
+        assert "out-of-scope section" not in text
+        assert "Won't Have" in text
+        assert "At Low and Medium" in text
+        assert "At High, does Confidentiality" in text or "At High, verify Confidentiality" in text
+        assert "decision log" in text.lower() and "supersedes" in text
+        assert "class and lenses from the triage line" in text
+    assert "`Given / When / Then` form" in rubric
+    assert "each criterion in `Given / When / Then` form" in (REFS / "epic-template.md").read_text(encoding="utf-8")
+    assert "implementation-level threat models" in _section_text(_skill(), "Overview")

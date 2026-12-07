@@ -484,6 +484,10 @@ silent scope additions, which moved to step 5. No row needed an eval case beyond
 #104, assumptions by class: steps 3 and 4, Core Premise rule 6, workflow item 1, template item 6, standards §1 and §4
 and rubric §4 follow `assessing-risk`'s assumption log, so only High UNVERIFIED assumptions and High ambiguities
 block, as in `specifying-work-items` step 7.
+#105, review checks match the template: the manifest and rubric check MoSCoW's Won't Have instead of an out-of-scope
+section, ask for the full CIA pillars only at High (one line each at Low and Medium), and check item 11's opening and
+the decision log; template item 13 asks for `Given / When / Then` criteria, which rubric §5 grades; the Overview says
+"implementation-level threat models".
 
 ### `executing-plans` (absorbs `subagent-driven-development`, 16.3 KB)
 

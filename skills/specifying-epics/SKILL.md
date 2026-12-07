@@ -11,7 +11,7 @@ user-invocable: false
 ## Overview
 
 This skill surfaces the product problem space at the epic level before architecture begins.
-It does not produce implementation decisions, threat models, or code references. It
+It does not produce implementation decisions, implementation-level threat models, or code references. It
 produces a product artifact that a product manager, designer, or engineer can read to
 understand exactly who is affected, what they need, what success looks like, and which
 capabilities the epic is made of.
