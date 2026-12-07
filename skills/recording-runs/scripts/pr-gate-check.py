@@ -17,7 +17,7 @@ Advisory only: it never blocks and always exits 0. Silent for any other command,
 repository, with no log, and when the class is unknown. A command is matched where one starts (a line,
 or after `;`, `&`, `|`, `(` or a backtick), so the words inside a commit message or an `echo` don't
 count; a heredoc line that starts with `gh pr create` does, and so does a `;` inside a quoted string
-followed by it. Wrappers (`sudo`, `bash -c`, `xargs`) aren't looked through. `gh pr create --help`
+followed by it. Wrappers other than `env`, `time` and `command` (`sudo`, `bash -c`, `xargs`) aren't looked through. `gh pr create --help`
 warns too: a stray warning costs less than missing a PR whose title mentions `--help`. The log's schema is in ../SKILL.md (the
 recording-runs skill). Standard library only.
 """
@@ -35,10 +35,14 @@ LOG = ".review_log.jsonl"
 LOGS = (LOG, ".run_records.jsonl")
 GATED = ("medium", "high")
 
-START = r"(?:^|[;&|(`])[ \t]*(?:[A-Za-z_][A-Za-z0-9_]*=\S*[ \t]+)*"  # where a command begins
-PR_CREATE = re.compile(START + r"gh[ \t]+pr[ \t]+create\b", re.M)
-GH_API = re.compile(START + r"gh[ \t]+api\b([^;&|\n]*)", re.M)
-GRAPHQL_CREATE = re.compile(r"""^\s*['"]?graphql['"]?\s.*\bcreatePullRequest\b""")
+# Where a command begins: a line or a separator, then any VAR=value, `env`, `time` or `command`, and gh by any path.
+START = (r"(?:^|[;&|(`])[ \t]*(?:[A-Za-z_][A-Za-z0-9_]*=\S*[ \t]+|(?:env|time|command)[ \t]+)*"
+         r"(?:[^\s;&|()`'\"]*/)?gh[ \t]+")
+PR_CREATE = re.compile(START + r"pr[ \t]+(?:create|new)\b", re.M)
+GH_API = re.compile(START + r"api\b([^;&|\n]*)", re.M)
+# A GraphQL mutation's query often spans lines, so it is read to the end of the command text.
+GRAPHQL_CREATE = re.compile(START + r"""api[ \t]+['"]?graphql\b[\s\S]*?\bcreatePullRequest\b""", re.M)
+ITEM = re.compile(r"[\w.#/-]{1,80}")  # an item id quoted back to the model; anything else is left out
 PULLS = re.compile(r"""(?:^|\s)['"]?/?repos/[^\s'"]+/pulls/?['"]?(?=\s|$)""")
 METHOD = re.compile(r"""(?:-X[ \t=]*|--method(?:[ \t]+|=))['"]?([A-Za-z]+)""")
 FIELDS = re.compile(r"(?:^|\s)(?:-[fF]|--field|--raw-field|--input)(?=\s|=)")
@@ -54,12 +58,10 @@ def opens_pr(payload: dict) -> bool:
     command = (payload.get("tool_input") or {}).get("command")
     if not isinstance(command, str):
         return False
-    if PR_CREATE.search(command):
+    if PR_CREATE.search(command) or GRAPHQL_CREATE.search(command):
         return True
     for match in GH_API.finditer(command):
         args = match.group(1)
-        if GRAPHQL_CREATE.search(args):
-            return True
         if not PULLS.search(args):
             continue
         method = METHOD.search(args)
@@ -120,7 +122,8 @@ def warnings(cwd: str) -> list[str]:
         return []
     if any(e.get("phase") == "SURVIVABILITY" and e.get("item_id") == item for e in log):
         return []
-    return [f"resistance-engine: `{LOG}` records `{item}` as {risk.title()} risk in its last `CODE_REVIEW` "
+    named = f"`{item}`" if ITEM.fullmatch(item) else "this item"  # the log is repository text, not ours
+    return [f"resistance-engine: `{LOG}` records {named} as {risk.title()} risk in its last `CODE_REVIEW` "
             "entry, and has no `SURVIVABILITY` entry for it. Medium and High work runs "
             "`resistance-engine:survivability` before it ships: run and log it, or say in the PR why it "
             "didn't run."]
