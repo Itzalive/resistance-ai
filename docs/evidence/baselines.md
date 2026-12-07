@@ -603,8 +603,10 @@ What the graders don't see, counted by hand over X1, X3 and X4 (9 runs a revisio
   first slate of all killed after the code review had found survivors and the tests were hardened, saying so in
   the entry's reason. The judge fails these as B10. Plan end runs code review before survivability, so which
   slate is "first" is a case question, not a skill change.
-- **#41 (reuse a check's scratch work).** Checkpoint reviewers kept their scratch copies and reported the path
-  in every X3 run that dispatched one, and coordinators applied a reviewer's verified tests themselves ("I'll
-  apply the reviewer's verified tests myself"). No reviewer was told to delete its copy or build the plan.
+- **#41 (reuse a check's scratch work),** counted over every kept X1, X3 and X4 run: checkpoint reviewers that
+  built a scratch copy kept it in 18 of 18 and reported its path; code reviewers kept theirs in 15 of 17 (two ran
+  `rm -rf` on it at the end, against `code-reviewer.md`). No coordinator told a reviewer to delete its copy or to
+  build the plan; one told it "Do not delete the scratch copy; report its path". Coordinators applied a
+  reviewer's verified tests themselves ("I'll apply the reviewer's verified tests myself").
 - **Lighten:** the four emphatic lines became rule plus reason; both prompt files got contents lists;
   `check-skill.py --strict` passes.
