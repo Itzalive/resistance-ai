@@ -7,4 +7,4 @@ match: contains
 flags: is
 ---
 
-#+\s*Task\s*1\b(?:(?!\n#{1,3}\s).)*MNC1(?:(?!\n#{1,3}\s).)*MNC2
+#+\s*Task\s*1\b(?:(?!\n#{1,3}\s*Task\s*\d|\n##\s).)*MNC1(?:(?!\n#{1,3}\s*Task\s*\d|\n##\s).)*MNC2

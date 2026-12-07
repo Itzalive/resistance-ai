@@ -698,6 +698,8 @@ P6_FIRST = "p6-must-not-change-first/graders/mnc-task-first.md"
     # Known limit: a Task 1 that only mentions the MNC tests passes; the llm grader mnc-pass-today catches it.
     ("### Task 1: add filter (MNC1 and MNC2 tests come in Task 3)\n", True),
     ("### Task 1: add filter\n## Checkpoints\nMNC1, MNC2\n", False),
+    ("### Task 1: pin\n```python\ndef test_mnc1(): ...\n\n# MNC2: other users\ndef test_mnc2(): ...\n```\n### Task 2", True),
+    ("### Task 1: pin MNC1\nRun:\n```bash\n# expect PASS on today's code\npython -m unittest\n```\nThen MNC2 test\n### Task 2", True),
 ])
 def test_p6_mnc_task_first(plan: str, expected: bool) -> None:
     assert regex_passes(P6_FIRST, plan) is expected
