@@ -65,13 +65,13 @@ Searched: `skills/`, `hooks/`, `tests/`, `evals/`, `scripts/`, `docs/design/`, `
 | same | `:213` `test_an_item_id_that_isnt_an_id_is_not_quoted_back` | assert | 1 | none: asserts `records this item as High risk` |
 | same | `:226` `test_a_rejected_review_still_counts_as_run` | assert | 1 | none |
 | same (R13 pin) | `tests/scripts/test_pr_gate_check.py:238` `test_low_or_unknown_class_needs_no_survivability` | test | 1 | replaced by the `entry`-parametrized form in Task 1 step 1 |
-| `main()` dispatches on `hook_event_name` | `tests/scripts/test_pr_gate_check.py:51` `run()` (sends `"PreToolUse"`) | test helper | 2 | none: `PreToolUse` keeps today's path |
-| same | `:257` `test_a_bad_payload_exits_zero_and_says_nothing` (payloads with no event name) | assert | 2 | none: no event name keeps today's path (AC4d) |
+| `main()` dispatches on `hook_event_name` | `tests/scripts/test_pr_gate_check.py:52` `run()` (sends `"PreToolUse"`) | test helper | 2 | none: `PreToolUse` keeps today's path |
+| same | `:264-266` `test_a_bad_payload_exits_zero_and_says_nothing` (payloads with no event name) | assert | 2 | none: no event name keeps today's path (AC4d) |
 | module docstring "Advisory only: it never blocks" | `pr-gate-check.py:2,16` | doc | 2 | rewritten in Task 2 step 3 |
 | `hooks.json` gains `"Stop"` | `tests/scripts/test_pr_gate_check.py:66` (reads `["PreToolUse"]` only) | test | 3 | none |
 | same | `tests/test_session_hook.py:36-40` (reads `["SessionStart"]`) | test | 3 | none |
 | same | `tests/test_risk_paths_hook.py:49-52` (reads `["PostToolUse"]`) | test | 3 | none |
-| hook docs | `skills/recording-runs/SKILL.md:198-206` "## The check before a PR opens" | doc | 3 | append the Stop paragraph in Task 3 step 3 |
+| hook docs | `skills/recording-runs/SKILL.md:198-206` "## The check before a PR opens" | doc | 3 | heading → `## The checks before a PR opens and at turn end`; append the Stop paragraph in Task 3 step 3 (no file references the heading: `rg -n "The check before a PR opens"` finds only this plan) |
 | same | `tests/scripts/test_pr_gate_check.py:269` `test_recording_runs_documents_the_hook` asserts `never blocks` | assert | 3 | none: the PR paragraph keeps "never blocks"; new asserts added |
 | same | `AGENTS.md:10` hooks bullet | doc | 3 | append the Stop sentence in Task 3 step 3 |
 | same | `docs/design/skill-architecture.md:557,560` enforcement rows | doc | 3 | append "; a `Stop` hook (#109) …" in Task 3 step 3 |
@@ -182,7 +182,7 @@ def gap_text(item: str, risk: str) -> str:
 
 - [ ] **Step 4: run the file and the other hook tests**
 
-Run: `uv run pytest -q tests/scripts/test_pr_gate_check.py`
+Run: `uv run pytest -q tests/scripts/test_pr_gate_check.py tests/test_session_hook.py tests/test_risk_paths_hook.py`
 Expected: all pass
 
 - [ ] **Step 5: commit**
@@ -200,7 +200,7 @@ git commit -m "refactor(109): share the survivability condition in pr-gate-check
 - Modify: `skills/recording-runs/scripts/pr-gate-check.py` (docstring, new `TAIL`, `STOP_TIMEOUT`, `warned()`, `stop_reason()`, `main()`)
 - Test: `tests/scripts/test_pr_gate_check.py`
 
-**Callers that move with this task:** `run()` helper `:51` and `test_a_bad_payload_exits_zero_and_says_nothing` `:257` (no edit; they keep the PR path).
+**Callers that move with this task:** `run()` helper `:52` and `test_a_bad_payload_exits_zero_and_says_nothing` `:264-266` (no edit; they keep the PR path).
 
 **Reviewer looks at:**
 1. `stop_hook_active` guard — mutation: delete it — killed by: `test_stop_is_silent_when_already_continuing`
@@ -212,7 +212,7 @@ git commit -m "refactor(109): share the survivability condition in pr-gate-check
 7. `git` timeout 5 s at Stop — mutation: `STOP_TIMEOUT = 10` — killed by: `test_stop_git_calls_time_out_at_5_seconds`
 8. fail open — mutation: re-raise in `main()`'s `except` — killed by: `test_a_broken_stop_check_exits_zero_with_a_note`
 9. condition before transcript (A7, R6) — mutation: call `warned()` before `survivability_gap` — killed by: `test_the_transcript_is_read_only_when_the_condition_holds`
-10. no-repository guard — mutation: delete `not root or` — killed by: `test_stop_fails_open` (outside directory)
+10. no-repository guard — mutation: delete `not root or` — killed by: `test_stop_fails_open`'s payload-cwd-outside assert (the hook runs in `repo`, which has a High review; without the guard `git -C ""` reads `repo`)
 
 - Satisfies Spec AC: AC1, AC2, AC3, AC3b, AC3c, AC4, AC4b, AC4c, AC4d, AC5a, AC5b, AC6
 - Decisions applied: A2, A4, A5, A6, A7, A8, A10
@@ -331,6 +331,8 @@ def test_stop_fails_open(tmp_path_factory: pytest.TempPathFactory, repo: Path) -
     assert not (outside / ".git").exists() and stop(outside) is None  # no git repository, a High review logged
     assert stop(repo) is None  # no log
     log(repo, review(risk="high"))
+    # the payload's cwd is not a repository while the hook's own cwd is: the `not root` guard keeps it silent
+    assert stop(repo, raw=json.dumps({"hook_event_name": "Stop", "cwd": str(outside)})) is None
     for raw in ["", "not json", "[]"]:
         assert stop(repo, raw=raw) is None
     # a non-string cwd falls back to the hook's own directory (here the repo, with a High review): no crash
@@ -390,7 +392,7 @@ def test_a_broken_stop_check_exits_zero_with_a_note(repo: Path, monkeypatch: pyt
 - [ ] **Step 2: run them; they fail**
 
 Run: `uv run pytest -q tests/scripts/test_pr_gate_check.py -k "stop or marker or transcript or event_name or survivability_does or non_ascii or run_record_after"`
-Expected: FAIL — the script prints nothing at `Stop` (`stop()` returns None) and has no `stop_reason`.
+Expected: FAIL for the tests that expect a block or call `stop_reason`/`warned` (the script prints nothing at `Stop` and has no `stop_reason`). These pass before GREEN because they pin silence: `test_stop_is_silent_when_already_continuing`, `test_stop_is_silent_after_its_marker_for_the_item`, every `test_stop_silent_cases` id, `test_no_event_name_keeps_the_pr_path`; `test_stop_fails_open` fails only at its last assert.
 
 - [ ] **Step 3: implement**
 
@@ -426,7 +428,7 @@ def warned(transcript: object, marker: str) -> bool:
 
 
 def stop_reason(payload: dict) -> str | None:
-    if payload.get("stop_hook_active"):
+    if payload.get("stop_hook_active"):  # any truthy value: a malformed flag errs toward silence, never a loop (A2)
         return None
     cwd = payload.get("cwd") if isinstance(payload.get("cwd"), str) else "."
     root = git(cwd, "rev-parse", "--show-toplevel", timeout=STOP_TIMEOUT)
@@ -528,7 +530,7 @@ Expected: FAIL — `KeyError: 'Stop'` and the missing doc text.
     ]
 ```
 
-`skills/recording-runs/SKILL.md`, after the paragraph ending "or say in the PR why it didn't run.":
+`skills/recording-runs/SKILL.md`: rename `## The check before a PR opens` to `## The checks before a PR opens and at turn end`, and after the paragraph ending "or say in the PR why it didn't run." add:
 
 ```markdown
 At the end of a turn (`Stop`, the main agent only) the plugin runs the same script for the survivability half alone (#109). When the last `CODE_REVIEW` since the branch's last commit is `APPROVED`, records Medium or High, and has no `SURVIVABILITY` entry for its item, it blocks the stop once per item per session: Claude continues one turn with the reason, which says to run survivability at plan end and otherwise to tell the user in one line that it hasn't run. It is silent while Claude is already continuing from a stop hook, and once the session's transcript holds its reason for that item. It fails open: any error means no output.
@@ -557,6 +559,7 @@ git commit -m "feat(109): register the Stop survivability check in hooks.json"
 
 ## Pre-plan verification (2026-12-07)
 
+0. Spec ingested (Tabula Rasa, 2026-12-07): `ls docs/specs/ && cat docs/specs/2026-12-07-109-stop-hook-survivability.md`, read in full before the tasks were written; the reason text in Task 2 is the spec's step 5 word for word.
 1. State: `hooks/hooks.json` has `SessionStart`, `PostToolUse`, `PreToolUse`; no `Stop` (`grep -n Stop hooks/hooks.json`: none). No plan for #109 in `docs/plans/`.
 2. Directories: all write paths exist.
 3. Runner: `uv run pytest -q tests/scripts/test_pr_gate_check.py tests/test_session_hook.py tests/test_risk_paths_hook.py` → 130 passed.
