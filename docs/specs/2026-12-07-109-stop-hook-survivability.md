@@ -2,7 +2,7 @@
 
 Triage: Small. Risk: High (`RISK.md`: `hooks/**`). Lenses: ai-and-model, agent-actions. Starts at: specifying-work-items.
 
-**Status:** section 1 approved by the owner (2026-12-07); section 2 (main body) for approval. The owner delegated the decision on
+**Status:** sections 1 and 2 approved by the owner (2026-12-07); section 3 (Risk, future work) written; awaiting the self-review, the Opus audit and `[SPEC-APPROVED]`. The owner delegated the decision on
 #109's open trigger ("you make a recommendation and apply it", 2026-12-07); this spec is that recommendation.
 
 ## Assumptions surface
@@ -90,4 +90,44 @@ for Low work, for a branch with no code review since its last commit, or after s
   the plan replaces step 4's transcript check with a marker line under `.git/` keyed by `session_id`, and this spec
   is amended.
 
-<!-- Section 3 (Risk with the CIA threat model, future work) follows after section 2 is approved. -->
+## Risk
+
+**Class:** High (floor: `RISK.md` names `hooks/**`). Lenses: ai-and-model, agent-actions. The script itself is under
+`skills/recording-runs/scripts/`, which `RISK.md` doesn't name, but the `hooks.json` entry that runs it at every turn
+end is High.
+
+| id | Risk | Lens | Impact × likelihood | Class | Mitigation |
+|---|---|---|---|---|---|
+| R1 | The hook holds every turn open, or loops, in every session of every plugin user | ai-and-model, availability | 3 × 2 = 6 | High (floor) | `stop_hook_active` (A2); once per item per session (A5); Claude Code's own cap of eight continuations; AC2, AC3 |
+| R2 | Repository text (an `item_id` in the log) is quoted into the `reason`, which Claude reads as an instruction to continue | ai-and-model | 3 × 1 = 3 | High (impact 3) | Only an id matching `ITEM` (`[\w.#/-]{1,80}`) is quoted, else "this item" (A8, AC6); the rest of the text is fixed |
+| R3 | A bug or a slow `git` blocks every turn end or adds latency to it | availability | 2 × 2 = 4 | Medium | Fails open: every exception means exit 0 and no stdout (A6, AC5); `git` calls time out at 10 s; the hook at 15 s; the condition is checked before the transcript is read |
+| R4 | A false positive holds a turn that legitimately stops (the owner is asked something in the window) | correctness | 2 × 2 = 4 | Medium | Accepted by the owner (section 1, question 1): one extra turn, once per item per session |
+| R5 | A false negative: the transcript check silences a session that never saw the warning | correctness | 2 × 1 = 2 | Low | The marker names the item; a marker for another item doesn't silence (AC3); AC8's probe confirms the transcript holds the reason |
+| R6 | A large transcript is read at every qualifying stop | availability | 1 × 2 = 2 | Low | Read only when the condition holds, and only the last 2 MB |
+
+### Threat model (CIA)
+
+- **Confidentiality.** The hook reads `.review_log.jsonl`, git metadata and the session transcript, all local to the
+  user's machine, and sends nothing anywhere. Its `reason` holds an item id and a class from the repository's own
+  log. No network call, no new file written (A5's fallback, if AC8 needs it, writes one line under `.git/` with the
+  session id and item id, nothing else). Evidence: `pr-gate-check.py` imports only `json`, `re`, `subprocess`, `sys`,
+  `datetime`, `pathlib`.
+- **Integrity.** Untrusted input is the review log (anyone who can commit to the repository writes it) and the
+  transcript (which holds tool output and web content). Neither is executed or interpreted: the log is parsed as JSON
+  and compared by fixed field names; the transcript is searched for a fixed marker string. The only text passed to
+  the model is fixed wording plus an `ITEM`-filtered id (R2). A forged transcript line containing the marker can only
+  silence the hook, which is the fail-open direction already accepted. `git` runs with fixed arguments, no shell.
+- **Availability.** The hook runs at every turn end. It fails open (A6), is bounded by timeouts (A7), can hold a turn
+  at most once per item per session (A5) and never when Claude is already continuing (A2). Removing the `Stop` entry
+  from `hooks.json` undoes it entirely.
+- **Least privilege.** Reads only; the one possible write is A5's fallback marker under `.git/`. No new tool, no
+  permission, no network.
+- **Supply chain.** Standard library only; no new dependency.
+
+## Future work
+
+- If the Stop check proves noisy (R4), make it opt-out in `.claude/resistance-engine.json` (`configure`, a High path):
+  small, low priority.
+- #121 (a content-anchored cut-off) and this hook both read the logs by position or time; if the logs gain an
+  item-to-branch link, the condition could use it instead of "since the last commit": medium effort, later.
+- Copilot CLI and pi `Stop` equivalents (A9), when their hook formats support one: small.
