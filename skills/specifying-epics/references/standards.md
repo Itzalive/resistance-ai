@@ -32,7 +32,7 @@ Every epic spec must be grounded in a real user with a real job-to-be-done:
   actually solving.
 
 Abstract user descriptions ("all users", "the platform", "internal teams") hide missing
-audience analysis. Surface them as unverified assumptions and block until resolved.
+audience analysis. Surface them as unverified assumptions; block until resolved when the gap is High.
 
 ## 2. Scope Discipline (Product YAGNI)
 Product epics suffer from the same over-engineering risk as code:
@@ -63,8 +63,9 @@ Product assumptions are the most dangerous kind because they are invisible to th
 who hold them:
 
 - **Explicit**: Every assumption is named in the spec, not held in the author's head.
-- **Verified or blocking**: An assumption is either supported by evidence (user research,
-  existing data, prior behavior) or it is a blocker that must be resolved before drafting.
+- **Verified, defaulted or blocking**: An assumption is either supported by evidence (user research,
+  existing data, prior behavior), or carries a logged default when it is Low or Medium, or is a blocker
+  that must be resolved before drafting when it is High.
 - **No silent defaults**: "Presumably they already have an account" is an unverified
   assumption. State it. Mark it. Resolve it.
 

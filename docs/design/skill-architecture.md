@@ -480,6 +480,10 @@ Rationalisation rows: personas for developers (item 2), success defined in the r
 formality (step 8 and the review gate), capabilities as an engineering decision and capability sizing (item 13).
 Common Mistakes: each is covered by main-body rules 4–5, item 10 with standards §3, item 13, or the gate, except
 silent scope additions, which moved to step 5. No row needed an eval case beyond G1 and G2.
+**Fixed in the same PR, not moves (owner, 2026-12-07: fix in the PR what it touches and its cases cover):**
+#104, assumptions by class: steps 3 and 4, Core Premise rule 6, workflow item 1, template item 6, standards §1 and §4
+and rubric §4 follow `assessing-risk`'s assumption log, so only High UNVERIFIED assumptions and High ambiguities
+block, as in `specifying-work-items` step 7.
 
 ### `executing-plans` (absorbs `subagent-driven-development`, 16.3 KB)
 

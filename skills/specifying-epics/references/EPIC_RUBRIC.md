@@ -39,7 +39,8 @@ Every epic spec must pass every item below before the handoff to
 ## 4. Assumptions Surface
 
 - [ ] Is every assumption in the spec explicitly named?
-- [ ] Is every assumption marked VERIFIED (with evidence) or UNVERIFIED (blocking)?
+- [ ] Is every assumption marked VERIFIED (with evidence) or UNVERIFIED, with its class? Does every High
+      UNVERIFIED assumption block, and every Low or Medium one carry a default?
 - [ ] Are there no silent assumptions embedded in user stories or acceptance criteria?
 
 ## 5. Acceptance Criteria

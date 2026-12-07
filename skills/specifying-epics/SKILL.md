@@ -43,11 +43,12 @@ contradict this file, the overlay wins.
 1. Run `## Discovery` — invite the brain dump, read source material, calibrate to stakes.
 2. Load [`references/standards.md`](references/standards.md) when scope, user-identity, business-rule, or CIA ambiguity is exposed.
 3. Surface blocking product ambiguities. Ask only what is genuinely missing.
-   If ambiguity is unresolved, output blocking questions only. Do not draft the epic spec
-   while users, problems, or success criteria remain unverified.
+   If a High ambiguity is unresolved, output blocking questions only. Do not draft the epic spec
+   while High questions about users, problems, or success criteria remain unanswered. Classify each with
+   `resistance-engine:assessing-risk`; a Low or Medium ambiguity gets a default (step 4).
    If a decision to build already exists before the problem is understood, stop. Do not
    retrofit a product rationale around a predetermined solution.
-4. Surface every assumption as VERIFIED or UNVERIFIED (blocking).
+4. Surface every assumption as VERIFIED (with evidence) or UNVERIFIED, and give each an assumption-log entry from `resistance-engine:assessing-risk` (id, class, evidence, undo). Only High UNVERIFIED assumptions block: a Low or Medium default is cheap to change at review, and stopping on one blocks the owner on a reversible call. Low and Medium ones carry a default, and Medium ones are listed for the owner as *applied unless you object*.
 5. Evaluate whether the epic should be split before drafting (`## Epic Sharding`). Evaluate a scope addition made later the same way, as a potential shard trigger, rather than absorbing it silently.
 6. High: present epic spec sections one at a time. Halt after each section, and don't generate the next until the user explicitly approves it, so each approval is of a section the user has read.
    Low and Medium: write the whole epic in one pass; the owner reviews the written epic instead.
@@ -94,7 +95,7 @@ conversation first — then interrogate the assumptions that remain.
 3. Problem before solution. Every epic implies a solution. Surface the underlying problem first.
 4. Assumption hunting before drafting. Every implicit assumption is named before the spec is written.
 5. Scope is a constraint, not a target. The epic defines the minimum verifiable value, not everything that could be built.
-6. Blocking constraints block. A business rule without a clear owner or verification path is a blocker, not advice.
+6. Blocking constraints block. A High business rule without a clear owner or verification path is a blocker, not advice; a Low or Medium one gets a default owner, logged as an assumption.
 7. Product gate. Only epic specs with `APPROVED - INDEPENDENT AUDIT` may proceed to the handoff, because every spec looks complete to the person who wrote it.
 
 **No architecture or implementation before the gate.** Don't invoke `defining-architecture`, `planning-features`,
@@ -133,8 +134,8 @@ Every epic spec workflow must establish the following before the handoff:
 
 **Workflow must record / enforce:**
 
-1. **Blocking constraints** — explicit, not advisory. Any business rule without a verified
-   owner or an assumption without evidence is a blocker.
+1. **Blocking constraints** — explicit, not advisory. A High business rule without a verified
+   owner, or a High assumption without evidence, is a blocker; Low and Medium ones carry a logged default.
 2. **Shard evaluation result** — whether this epic should itself be split into multiple
    epics.
 3. **Decision log** — append-only record of significant product decisions made during

@@ -121,7 +121,7 @@ def test_section_halt_is_high_only() -> None:
 
 def test_moved_quick_reference_rules_are_in_step_3() -> None:
     step = _steps()["3."]
-    assert "If ambiguity is unresolved, output blocking questions only." in step
+    assert "If a High ambiguity is unresolved, output blocking questions only." in step
     assert "Do not retrofit a product rationale around a predetermined solution." in step
 
 
@@ -200,3 +200,17 @@ def test_epics_path_is_configurable() -> None:
     # #16: the fork hard-coded its output path; it comes from the defaults file like specs_dir and plans_dir.
     overview = _section_text(_skill(), "Overview")
     assert "`<epics-dir>` is `epics_dir` in\n`.claude/resistance-engine.json`, else `docs/epics`" in overview
+
+
+def test_only_high_unverified_assumptions_block() -> None:
+    # #104: assumptions follow assessing-risk's log, like specifying-work-items step 7; Low and Medium carry a default.
+    step = _steps()["4."]
+    assert "assumption-log entry from `resistance-engine:assessing-risk`" in step
+    assert "Only High UNVERIFIED assumptions block" in step
+    assert "*applied unless you object*" in step
+    assert "a Low or Medium ambiguity gets a default (step 4)" in _steps()["3."]
+    skill = _skill()
+    assert "UNVERIFIED (blocking)" not in skill
+    assert "A High business rule without a clear owner" in _section_text(skill, "Core Premise")
+    for name in ("epic-template.md", "standards.md", "EPIC_RUBRIC.md"):
+        assert "UNVERIFIED (blocking)" not in (REFS / name).read_text(encoding="utf-8"), name

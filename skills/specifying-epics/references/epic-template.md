@@ -27,7 +27,8 @@ The epic's title, then the triage line from `resistance-engine:triaging-work` (c
 5. **Business rules** — product-level constraints and behaviors. Named, unambiguous, and
    owned. No implementation mechanics.
 6. **Assumptions surface** — every assumption the spec makes, each marked VERIFIED or
-   UNVERIFIED (blocking).
+   UNVERIFIED, with its assumption-log entry (id, class, evidence, undo). Only High UNVERIFIED entries
+   block; Medium ones are grouped under *Applied unless you object*.
 7. **Constraints** — known hard limits on what the solution can be: regulatory
    obligations, contractual commitments, budget, existing platform boundaries. Constraints
    differ from assumptions: they are not things we believe — they are things we must
