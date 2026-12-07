@@ -4,8 +4,8 @@ Load this file at step 10, when you write the spec body, and for High at step 9,
 approved. The spec uses these sections, in this order; the text under each heading says what the section holds. A
 section's guidance is not copied into the spec.
 
-Contents: Header · 1. Main body · 2. Assumptions surface · 3. Risk · 4. Acceptance criteria · 5. Future work ·
-Supporting sections · Decision log
+Contents: Header · 1. Main body · 2. Assumptions surface · 3. Risk · 4. Acceptance criteria · 5. Must not change ·
+6. Future work · Supporting sections · Decision log
 
 ## Header
 
@@ -39,7 +39,13 @@ After an amendment, the status names it and its sign-off (SKILL.md, "Amending an
      rather than permanently blocking.
 4. **Acceptance criteria in `Given / When / Then` form** — binary, reviewable,
    and limited to verifying rules and mechanics already stated in the main body.
-5. **Future work (Downstream Cost)** — an explicit list of anticipated follow-on tasks,
+5. **`## Must not change`** — what the work item's code does today and must still do after the change: `MNC1`…`n`,
+   in the acceptance criteria's `Given / When / Then` form, one current behaviour each, with concrete values (the
+   users, records and fields a test would use). Pick the behaviours a careless change would break: the default path the
+   change sits beside, the callers it shares a function with, the access rules it must keep. Each becomes a test that
+   passes on today's code before anything changes (`writing-plans`), so a wrong description of today's code shows up
+   before the change, not after it. Work with no existing code to keep writes "None".
+6. **Future work (Downstream Cost)** — an explicit list of anticipated follow-on tasks,
    bugs, or enhancements this architecture will inevitably generate, with rough
    priority and effort estimates.
 

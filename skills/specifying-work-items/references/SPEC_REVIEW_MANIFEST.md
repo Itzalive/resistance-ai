@@ -61,6 +61,9 @@ should block planning.
   and append-only work item updates when scope shifts. Do not require standalone
   workflow headings in the spec body unless an overlay explicitly makes them
   implementation-relevant.
+- Verify the spec includes `## Must not change`: for work on existing code, criteria `MNC1`…`n` in
+  `Given / When / Then`, each one behaviour of today's code with concrete values, confirmed by the grounding report
+  (a criterion that today's code doesn't satisfy is a rejection); for work with no existing code, "None".
 - Verify the spec includes a future work section.
 - Verify the spec describes empirical verification against the real codebase rather
   than relying on memory.
