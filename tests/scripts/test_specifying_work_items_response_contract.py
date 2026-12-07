@@ -18,14 +18,17 @@ def test_specifying_work_items_checklist_blocks_one_shot_designs() -> None:
 
     section = _section_text(skill_text, "Checklist")
 
+    # #98: the first-reply stop is High only; it lives in step 9 with High's section approvals.
+    step = _steps(skill_text)["9."]
     assert (
-        "Before the first approved section, output only `## Assumptions surface` or blockers, then stop."
-        in section
+        "High: before the first approved section, output only `## Assumptions surface` or blockers, then stop."
+        in step
     )
     assert (
         "Do not emit downstream sections such as goals, user stories, architecture, or implementation steps before the first approved section."
-        in section
+        in step
     )
+    assert "Medium: write the spec in one pass with the defaults applied, with no first-reply stop and no section approvals;" in step
 
 
 def test_specifying_work_items_overview_forbids_made_up_headings() -> None:
@@ -57,7 +60,7 @@ def test_specifying_work_items_checklist_limits_first_pass_inspection_scope() ->
     section = _section_text(skill_text, "Checklist")
 
     assert (
-        "Before the first approved section, inspect only the files needed to verify the currently exposed blockers, scope, or current-stage instructions."
+        "Before the first approved section (Medium: before the spec body, whose grounding subagent does the wide reading), inspect only the files needed to verify the currently exposed blockers, scope, or current-stage instructions."
         in section
     )
 
@@ -65,16 +68,15 @@ def test_specifying_work_items_checklist_limits_first_pass_inspection_scope() ->
 def test_specifying_work_items_initial_gate_blocks_full_outline() -> None:
     skill_text = Path("skills/specifying-work-items/SKILL.md").read_text(encoding="utf-8")
 
-    first_response = _section_text(skill_text, "Checklist")
+    first_response = _steps(skill_text)["1."]
 
+    # #98: the gate is by class, as in specifying-epics step 6 (#104's pattern).
     assert (
-        "Before the spec body, return only the current gate output: `## Assumptions surface` plus blockers or blocking questions."
+        "High: before the spec body, return only the current gate output: `## Assumptions surface` plus blockers or blocking questions (step 9)."
         in first_response
     )
-    assert (
-        "Do not emit downstream sections such as goals, user stories, architecture, or implementation steps before the first approved section."
-        in first_response
-    )
+    assert "Medium: with no High blocker, write the whole spec in one pass with its defaults (step 9)" in first_response
+    assert "Do not emit downstream sections" not in first_response
 
 
 def test_specifying_work_items_hard_gate_includes_vendor_no_implementation_line() -> None:

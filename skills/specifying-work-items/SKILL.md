@@ -36,16 +36,15 @@ this file, the overlay wins.
 
 ## Checklist
 
-1. First reply. Before the spec body, return only the current gate output: `## Assumptions surface` plus blockers or blocking questions.
+1. First reply, by class. High: before the spec body, return only the current gate output: `## Assumptions surface` plus blockers or blocking questions (step 9). Medium: with no High blocker, write the whole spec in one pass with its defaults (step 9); stopping after the assumptions surface would ask the owner to approve calls that Medium decides and lists.
     For clearly visual layout/mockup/comparison requests, you may send the standalone visual-companion offer before `## Assumptions surface`: its wording and rules are in [`references/visual.md`](references/visual.md); read only its `## The offer` section until the person accepts.
     For clearly visual layout/mockup/comparison requests with no visible blocker, no external fetch/dependency assumption, and no untrusted-input ingestion, send the standalone visual-companion offer before loading `references/standards.md` or widening repository inspection.
     If the request already exposes security, privacy, permissions, data-sharing, source-of-truth, or approval blockers, skip the visual offer and start with `## Assumptions surface`.
-    Before the first approved section, output only `## Assumptions surface` or blockers, then stop. Do not emit downstream sections such as goals, user stories, architecture, or implementation steps before the first approved section.
 2. Ingest Standards: Load [`references/standards.md`](references/standards.md) during `## Assumptions surface`
     when the request already exposes auth, privacy, data-sharing, external
     fetches, new dependency assumptions, untrusted-input ingestion, or
     retention/storage concerns; otherwise load it before drafting a spec body.
-3. Explore repository context before trusting the request. Before the first approved section, inspect only the files needed to verify the currently exposed blockers, scope, or current-stage instructions.
+3. Explore repository context before trusting the request. Before the first approved section (Medium: before the spec body, whose grounding subagent does the wide reading), inspect only the files needed to verify the currently exposed blockers, scope, or current-stage instructions.
     Before the first approved section, do not widen inspection to tests, scripts, repo guides, or historical design docs unless one is the direct source of truth for the claim being checked.
     Do not treat experiment reports, round logs, or investigation writeups as first-pass grounding unless the user explicitly asks for that history or a benchmark claim cannot be verified from live source.
     If implementation already exists before design, stop. Do not retrofit a minimal spec around the current solution.
@@ -58,8 +57,9 @@ this file, the overlay wins.
 9. High: present design sections and collect user approval section-by-section.
     Halt after presenting one section, and don't generate the next until the user
     approves it, so each approval is of a section the user has read.
+    High: before the first approved section, output only `## Assumptions surface` or blockers, then stop. Do not emit downstream sections such as goals, user stories, architecture, or implementation steps before the first approved section.
     High: after the assumptions surface is approved, read [`references/spec-template.md`](references/spec-template.md) and present its sections in its order.
-    Medium: write the spec in one pass with the defaults applied;
+    Medium: write the spec in one pass with the defaults applied, with no first-reply stop and no section approvals;
     the owner reviews the whole spec and its Medium list instead.
 10. Write the spec using `## Writing the work item body` and [`references/spec-template.md`](references/spec-template.md), its sections and their contents: the main body carries
     the business rules and key mechanics; supporting sections carry dense audit
