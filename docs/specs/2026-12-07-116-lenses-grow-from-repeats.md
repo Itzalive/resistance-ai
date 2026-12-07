@@ -1,8 +1,9 @@
 # Lenses grow only from repeats (#116)
 
 Triage: Work item. Risk: High (`RISK.md`: `skills/assessing-risk/**`). Lenses: test-integrity.
-Status: draft. Sections 1–5 approved by the owner one at a time, 2026-12-07; awaiting self-review, audit and
-`[SPEC-APPROVED]`.
+Status: draft. Sections 1–5 approved by the owner one at a time, 2026-12-07. Rules 1, 3 and 5, AC1, AC2, A3 and D3
+were tightened after section approval, from the grounding report and the self-review; shown to the owner at
+`[SPEC-APPROVED]`. Awaiting audit and `[SPEC-APPROVED]`.
 
 ## 1. Main body
 
@@ -12,15 +13,22 @@ Status: draft. Sections 1–5 approved by the owner one at a time, 2026-12-07; a
 **Rules.**
 
 1. A shipped lens gains a question only when the same kind of gap has been found in two or more work items (D1).
+   A work item is a distinct issue or `item_id`: several runs of one item count once, and synthetic checks and eval
+   runs don't count. Two gaps are the same kind when one general question, in rule 4's form and written in one line,
+   would have raised both.
 2. A gap seen in only one item stays where it was found (the review finding, the run record or `docs/evidence/`),
    not in a lens.
-3. Exception: a gap whose harm can't be undone (impact 3) may be added after one item, with the owner's decision
-   recorded (D3), so a serious new kind of failure doesn't wait for a second item.
-4. Questions stay general: a kind of failure ("can reference data be out of date?"), not a domain case ("the dial's
-   maximum").
+3. Exception: a gap whose harm can't be undone (impact 3 on `assessing-risk`'s scale) may be added after one item,
+   with the owner's decision recorded (D3), so a serious new kind of failure doesn't wait for a second item. The
+   issue or PR that adds the question records the decision: the item, its impact-3 score and the owner's words.
+4. Questions stay general: a kind of failure ("can reference data be out of date?"), not a domain case ("the
+   invoice date's time zone").
 5. `running-retrospectives` proposes a lens question only on that evidence, naming the items and the kind of gap
-   they share; the owner decides. It goes in its step 5, which already holds that a pattern needs two or more runs.
-   Records carry no lens field, so the retrospective matches gap kinds from the findings' text.
+   they share; the owner decides. It goes in its step 5, which already holds that a pattern needs two or more runs;
+   for a lens question, two runs of one item are not enough. A repeat is found by a retrospective across items
+   (item id `all`) or by the owner citing both items. A single item's gap is written where that retrospective reads
+   it: the review finding's text, or `docs/evidence/assessing-risk/` for gaps found outside a review. Records carry no
+   lens field, so the retrospective matches gap kinds from that text.
 6. This item changes no lens wording (D2). The check found today's lenses raise all four of the field comparison's
    gaps.
 7. The check's report is saved as `docs/evidence/assessing-risk/2026-12-07-lens-check.md` with its caveats (A3): one
@@ -36,7 +44,7 @@ lenses.
 
 | id | Assumption | Status | Class | Evidence | Undo |
 |---|---|---|---|---|---|
-| A3 | The check's report is saved under `docs/evidence/assessing-risk/` as the baseline the rule is measured against, following the per-skill evidence folders | VERIFIED | Low | Grounding report, C8 | revert |
+| A3 | The check's report is saved under `docs/evidence/assessing-risk/` as the baseline the rule is measured against, following the per-skill evidence folders | VERIFIED (folder convention); the file is created in build | Low | Grounding report, C8 | revert |
 
 **Applied unless you object** (approved by the owner with this section, 2026-12-07):
 
@@ -60,11 +68,12 @@ privacy or AI lens applies, so there is no threat model.
 ## 4. Acceptance criteria
 
 - **AC1.** **Given** `assessing-risk/SKILL.md`, **when** it is read, **then** its Lenses section states that a
-  shipped lens gains a question only when the same kind of gap is found in two or more work items; the impact-3
-  exception with the owner's recorded decision; that questions stay general; and that the rule doesn't cover a
-  repo's own `RISK.md` lenses.
+  shipped lens gains a question only when the same kind of gap is found in two or more work items, with rule 1's
+  meaning of a work item and of the same kind; the impact-3 exception and where its decision is recorded; that
+  questions stay general; and that the rule doesn't cover a repo's own `RISK.md` lenses.
 - **AC2.** **Given** `running-retrospectives`, **when** it proposes a lens question, **then** it names the two or more
-  items and the kind of gap they share, and leaves the decision to the owner.
+  items and the kind of gap they share, and leaves the decision to the owner. This is checked by AC5's contract test
+  on the retrospective's wording; no eval covers it.
 - **AC3.** **Given** the lens files under `assessing-risk/lenses/`, **when** the change is applied, **then** none of
   their questions change.
 - **AC4.** **Given** `docs/evidence/assessing-risk/2026-12-07-lens-check.md`, **when** it is read, **then** it holds
@@ -84,21 +93,20 @@ privacy or AI lens applies, so there is no threat model.
 ## Evidence
 
 **The lens check (2026-12-07).** A fresh Opus agent, given only `assessing-risk/SKILL.md` and the lens files,
-assessed a synthetic change: devices with fixed-digit rolling counters send batches of register readings; a drop is
-accepted as a rollover within three times the expected advance, with a Warning logged per register in a loop, else
-rejected; the batch is stored only if every register passes; a nightly job recomputes expected usage from stored
-readings and an editable digit-count config; two integration tests wait 5 s and assert no new usage estimate. It was
-not told what to look for.
+assessed a synthetic batch-ingestion change, written for the check: incoming values are validated against a range set
+in an operator-editable config; each item in a batch is checked in a loop, with a warning logged per item; the batch
+is stored only if every item passes; a nightly job recomputes a derived figure from stored values and the config; two
+integration tests wait a fixed time and assert that no derived record appears. It was not told what to look for.
 
 | The comparison's gap | Raised as | Lens |
 |---|---|---|
-| Input outside its valid range | R11, Q19 (reading ≥ 10^digits) | correctness, Boundaries |
-| Stale or foreign reference data | R7, Q23–24 (config edited between readings; nightly job uses today's value for history) | data-integrity; correctness, Assumed state |
-| Side effect before a later item fails | R16, Q31 (warnings logged for registers of a batch later rejected) | correctness |
+| Input outside its valid range | R11, Q19 (a value above the configured range) | correctness, Boundaries |
+| Stale or foreign reference data | R7, Q23–24 (config edited between batches; the nightly job applies today's value to history) | data-integrity; correctness, Assumed state |
+| Side effect before a later item fails | R16, Q31 (warnings logged for items of a batch later rejected) | correctness |
 | A "nothing happened" test with no positive control | R4 (integration tests pass even if the bad batch is stored) | test-integrity |
 
 Caveats: one run; the case was written by someone who knew the gaps, and it stated the config edits and the per-register
-logging, which made two gaps easier to see; the lenses over-produced (19 risks, 63 questions, class High).
+logging, which made two gaps easier to see; the case here is summarised, not quoted; the lenses over-produced (19 risks, 63 questions, class High).
 
 **Grounding report (Explore subagent, 2026-12-07), claims C6–C9:**
 
@@ -120,4 +128,4 @@ logging, which made two gaps easier to see; the lenses over-produced (19 risks, 
 |---|---|---|---|---|---|
 | D1 | A shipped lens gains a question only when the same kind of gap is found in two or more work items | A question per item's gap: the lenses grow without bound and drift toward domain cases | Owner, 2026-12-07 | A proposal with one item's evidence is recorded, not added | — |
 | D2 | This item changes no lens wording | The three tweaks #116 listed: the lens check found no miss, and adding them would break D1 | Owner (Q1), 2026-12-07 | — | #116's "Change if still missed" column |
-| D3 | An impact-3 gap may be added after one item, with the owner's decision recorded | No exception: a serious new kind of failure would wait for a second item | default, Medium (approved with section 1, 2026-12-07) | Impact 3 (harm a revert can't undo) is the threshold | — |
+| D3 | An impact-3 gap may be added after one item, with the owner's decision recorded | No exception: a serious new kind of failure would wait for a second item | Owner, 2026-12-07 (proposed as a Medium default, approved with section 1) | Impact 3 (harm a revert can't undo) is the threshold | — |
