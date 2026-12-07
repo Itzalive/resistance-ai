@@ -296,7 +296,7 @@ def test_cutoff_counts_blank_and_malformed_lines(tmp_path: Path) -> None:
     assert gather(tmp_path)["cutoff"]["runs"] == 3
 
 
-def test_a_partial_last_line_is_left_for_next_time(tmp_path: Path) -> None:
+def test_cutoff_excludes_a_partial_last_line(tmp_path: Path) -> None:
     path = tmp_path / ".run_records.jsonl"
     path.write_text(json.dumps(run_record("a", "2026-12-01T00:00:00Z")) + "\n" + '{"ts": "2026-12-01', encoding="utf-8")
     assert gather(tmp_path)["cutoff"]["runs"] == 1

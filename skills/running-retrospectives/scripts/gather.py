@@ -8,11 +8,12 @@
              whose skill is running-retrospectives and whose item_id is "all"
   --all      every record, ignoring that marker
 
-Across items (the default and --all), the output's `cutoff` is the number of complete lines in each log
-when they were read. The marker copies it, and the next retrospective starts each log after those lines, so
-records written while the analysis ran are counted next time and none is counted twice. A marker without a
-cutoff (or with a malformed one) falls back to its own line and time; so does a log now shorter than its
-cutoff, which is named under `cutoff_ignored`.
+The output's `cutoff` (printed except under --item) is the number of complete lines in each log when they
+were read. The marker copies it, and in the default scope the next retrospective starts each log after those
+lines, so records written while the analysis ran are counted next time and none is counted twice; a last line
+still being written is left for then too. A marker without a cutoff (or with a malformed one) falls back to its
+own line, and to its time (`since`) for reviews; so does a log now shorter than its cutoff, which is named under
+`cutoff_ignored`. `since` is always the marker's time; with a usable cutoff it no longer scopes reviews.
 
 Prints one JSON object. Older entries are read under their current names (the rules are in
 the recording-runs skill, "Reading older entries"); lines that aren't JSON are skipped and
