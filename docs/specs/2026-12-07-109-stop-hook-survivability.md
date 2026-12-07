@@ -21,7 +21,7 @@ code-review half stays on the PR trigger, because a turn ending before code revi
 | A1 | A `Stop` hook can make Claude continue with text Claude sees: `{"decision": "block", "reason": ...}` on stdout, exit 0 | VERIFIED (docs) | — | code.claude.com/docs/en/hooks, Stop decision control: "`decision` `"block"` prevents Claude from stopping"; "`reason` ... Tells Claude why it should continue" | Remove the hook entry |
 | A2 | `stop_hook_active` is true when Claude is already continuing because of a stop hook, so checking it stops a loop | VERIFIED (docs) | — | Same page: "`stop_hook_active` field is `true` when Claude Code is already continuing as a result of a stop hook". Claude Code also ends the turn after eight consecutive continuations | — |
 | A3 | `Stop` fires for the main agent only; a subagent's end is `SubagentStop`, which this hook doesn't register | VERIFIED (docs) | Low | "Runs when the main Claude Code agent has finished responding" | — |
-| A4 | The condition is the PR trigger's, unchanged: the last `CODE_REVIEW` entry logged since the branch head's last commit that changes anything but the two logs records the item as `medium` or `high`, and the log has no `SURVIVABILITY` entry with that `item_id`. Unknown or Low class: silent | VERIFIED | Medium | `pr-gate-check.py` `warnings()`; `tests/scripts/test_pr_gate_check.py` | Revert |
+| A4 | The condition is the PR trigger's, unchanged: the last `CODE_REVIEW` entry logged since the branch head's last commit that changes anything but the two logs records the item as `medium` or `high`, and the log has no `SURVIVABILITY` entry with that `item_id`. Unknown or Low class: silent | VERIFIED | Medium | `pr-gate-check.py` `warnings()`, inline at `:131-138` today (moved into a shared function by this item); `tests/scripts/test_pr_gate_check.py:206,223,247` | Revert |
 | A5 | **Once per item per session.** Silent when the session's transcript (`transcript_path`) already holds this hook's warning for the item, or when `last_assistant_message` names survivability (the run already said why). Without this, every turn end in the window between code review and survivability, including unrelated chat, would be held | UNVERIFIED: whether the transcript records a Stop hook's `reason` is not documented; a probe run decides it in the plan. If it doesn't, the fallback is a marker line under `.git/` keyed by session id | Medium | Docs: "process the transcript to avoid blocking on a condition that will never resolve" | Revert |
 | A6 | Fails open: any error, a missing `python3`, no git repository or no log means no output and exit 0. The hook never blocks on its own failure | VERIFIED pattern | High if wrong | `hooks.json`'s existing `command -v python3 ... \|\| exit 0`; `pr-gate-check.py` `main()` catches every exception | Revert |
 | A7 | Cost at every turn end in every session: two `git` calls (10 s timeout each) and a read of the log, only inside a git repository that has `.review_log.jsonl`; the transcript is read only when the condition already holds. Command-hook timeout is set to 15 s, not the 600 s default | VERIFIED (docs for the default) | Medium | Docs: "Defaults: 600 for `command`" | Change the timeout |
@@ -52,14 +52,14 @@ does today. For `Stop`:
 
 1. If `stop_hook_active` is true, exit 0 with no output (A2).
 2. Find the git root from `cwd`. No repository or no `.review_log.jsonl`: exit 0, no output.
-3. Apply the survivability condition (A4), the same function the PR check uses: the last `CODE_REVIEW` entry logged
-   since the branch head's last commit outside the two logs records its item as `medium` or `high`, and no
+3. Apply the survivability condition (A4): the survivability half of `warnings()` (`pr-gate-check.py:131-138`), moved into a function that both the PR check and the Stop check call. At `Stop`, a missing `CODE_REVIEW` gives no output, not the code-review warning. The condition: the last `CODE_REVIEW` entry logged
+   since the branch head's last commit outside `.review_log.jsonl` and `.run_records.jsonl` (`LOGS`, `pr-gate-check.py:39`) records its item as `medium` or `high`, and no
    `SURVIVABILITY` entry has that `item_id`. If no `CODE_REVIEW` qualifies, or the class is Low or unknown: no output.
    The code-review half of the PR check does not run at `Stop`.
 4. Once per item per session (A5). Stay silent if `last_assistant_message` contains "survivability"
    (case-insensitive), or if the transcript at `transcript_path` already contains this hook's marker for the item.
    The marker is the `reason`'s first line, `resistance-engine: survivability check (<item>)`. Read at most the last
-   2 MB of the transcript. An unreadable transcript counts as not warned.
+   2 MB of the transcript. An unreadable transcript counts as not warned. The plan's first task is a `claude -p` probe: if the transcript doesn't hold the `reason`, this transcript check is replaced by a marker line under `.git/` keyed by `session_id`, and this spec is amended.
 5. Otherwise print `{"decision": "block", "reason": "<text>"}` and exit 0. The text: the marker line, then "`.review_log.jsonl`
    records <item> as <Class> risk in its last `CODE_REVIEW` entry, and has no `SURVIVABILITY` entry for it. Medium
    and High work runs `resistance-engine:survivability` before it ships: run and log it now, or say in your final
@@ -68,7 +68,7 @@ does today. For `Stop`:
 Any exception: no stdout, a one-line note on stderr, exit 0 (A6). A non-zero exit or exit 2 is never used, because
 exit 2 at `Stop` blocks.
 
-**What doesn't happen.** No file is written. No turn is held twice for the same item in a session. No turn is held
+**What doesn't happen.** No file is written. No turn is held twice for the same item in a session, unless the session's transcript has grown by more than 2 MB since the warning; then it can be held once more. No turn is held
 for Low work, for a branch with no code review since its last commit, or after survivability is logged.
 
 ## Acceptance criteria
@@ -81,14 +81,10 @@ for Low work, for a branch with no code review since its last commit, or after s
   marker for that item, then there is no output. A marker for a different item does not silence it.
 - AC4: Given a `SURVIVABILITY` entry for the item, or a Low or classless `CODE_REVIEW`, or no `CODE_REVIEW` since the
   last non-log commit, then there is no output.
-- AC5: Given no git repository, no log, an unreadable transcript, or a malformed payload, then exit 0, and stdout is
-  empty or (unreadable transcript only) the block decision.
+- AC5a: Given no git repository, no log, or a malformed payload, when `Stop` fires, then exit 0 and stdout is empty.
+- AC5b: Given the AC1 log and a `transcript_path` that can't be read, when `Stop` fires, then stdout is the block
+  decision and exit 0.
 - AC6: Given an item id that doesn't match `ITEM`, then the reason says "this item", not the id.
-- AC7: `hooks/hooks.json` has one `Stop` entry running the script with `"timeout": 15` behind the `python3` guard.
-  Every `PreToolUse` test still passes unchanged.
-- AC8 (probe, in the plan): one real `claude -p` run shows whether the transcript holds the `reason`. If it doesn't,
-  the plan replaces step 4's transcript check with a marker line under `.git/` keyed by `session_id`, and this spec
-  is amended.
 
 ## Risk
 
@@ -101,7 +97,7 @@ end is High.
 | R1 | The hook holds every turn open, or loops, in every session of every plugin user | ai-and-model, availability | 3 × 2 = 6 | High (floor) | `stop_hook_active` (A2); once per item per session (A5); Claude Code's own cap of eight continuations; AC2, AC3 |
 | R2 | Repository text (an `item_id` in the log) is quoted into the `reason`, which Claude reads as an instruction to continue | ai-and-model | 3 × 1 = 3 | High (impact 3) | Only an id matching `ITEM` (`[\w.#/-]{1,80}`) is quoted, else "this item" (A8, AC6); the rest of the text is fixed |
 | R3 | A bug or a slow `git` blocks every turn end or adds latency to it | availability | 2 × 2 = 4 | Medium | Fails open: every exception means exit 0 and no stdout (A6, AC5); `git` calls time out at 10 s; the hook at 15 s; the condition is checked before the transcript is read |
-| R4 | A false positive holds a turn that legitimately stops (the owner is asked something in the window) | correctness | 2 × 2 = 4 | Medium | Accepted by the owner (section 1, question 1): one extra turn, once per item per session |
+| R4 | A false positive holds a turn that legitimately stops (the owner is asked something in the window) | correctness | 2 × 2 = 4 | Medium | Accepted by the owner (section 1, question 1): one extra turn, once per item per session (once more after the transcript grows 2 MB past the warning) |
 | R5 | A false negative: the transcript check silences a session that never saw the warning | correctness | 2 × 1 = 2 | Low | The marker names the item; a marker for another item doesn't silence (AC3); AC8's probe confirms the transcript holds the reason |
 | R6 | A large transcript is read at every qualifying stop | availability | 1 × 2 = 2 | Low | Read only when the condition holds, and only the last 2 MB |
 
@@ -131,3 +127,21 @@ end is High.
 - #121 (a content-anchored cut-off) and this hook both read the logs by position or time; if the logs gain an
   item-to-branch link, the condition could use it instead of "since the last commit": medium effort, later.
 - Copilot CLI and pi `Stop` equivalents (A9), when their hook formats support one: small.
+
+## Evidence (grounding, 2026-12-07)
+
+| Claim | Result | Evidence |
+|---|---|---|
+| `pr-gate-check.py` imports only the standard library | confirmed | lines 29–36: `json`, `re`, `subprocess`, `sys`, `datetime`, `pathlib` |
+| `ITEM` is `[\w.#/-]{1,80}` and filters the quoted id | confirmed | `:55`; used at `:135` |
+| `git` runs with an argument list, no shell, 10 s timeout | confirmed | `:85` |
+| Two `git` calls per check | confirmed | `:112` `rev-parse --show-toplevel`, `:115` `log -1` |
+| The survivability condition is a shared function | refuted, so step 3 moves it into one | inline in `warnings()` at `:131–138`, after the code-review check (`:125–129`) |
+| The condition as A4 states it | confirmed | `:115` excludes `LOGS`; `:123` `logged >= since`; `:130` `reviews[-1]`; `:131` `GATED`; `:133` `SURVIVABILITY` by `item_id` |
+| `main()` fails open | confirmed | `:152–154` catches `Exception`, notes it on stderr, returns 0 |
+| `main()` handles only `PreToolUse` today | confirmed | `:145` `opens_pr`, `:150` `hookEventName: "PreToolUse"` |
+| `hooks.json` guards Python hooks with `command -v python3 … \|\| exit 0`; no `Stop` entry or `timeout` today | confirmed | `hooks/hooks.json:20,31`; `grep '"timeout"\|"Stop"'` finds nothing |
+| A test pins the `PreToolUse` entry; the survivability warning is tested | confirmed | `tests/scripts/test_pr_gate_check.py:66`; `:206`, `:223`, `:247` |
+| `RISK.md` makes `hooks/**` High; the script's folder isn't named | confirmed | `RISK.md:7` |
+| `ship`'s Survivability bullet is the fallback | confirmed | `skills/ship/SKILL.md:14` |
+| `Stop` semantics (A1–A3, the 600 s default) | docs only | code.claude.com/docs/en/hooks; A5's transcript question is settled by the plan's probe |
