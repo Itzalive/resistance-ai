@@ -2,7 +2,7 @@
 
 Triage: Small. Risk: High (`RISK.md`: `hooks/**`). Lenses: ai-and-model, agent-actions. Starts at: specifying-work-items.
 
-**Status:** sections 1 and 2 approved by the owner (2026-12-07); section 3 (Risk, future work) written; awaiting the self-review, the Opus audit and `[SPEC-APPROVED]`. The owner delegated the decision on
+**Status:** `[SPEC-APPROVED]` by the owner on 2026-12-07, after the Opus audit (`APPROVED - INDEPENDENT AUDIT`, round 3). The owner re-accepted question 1 at its restated cost.
 #109's open trigger ("you make a recommendation and apply it", 2026-12-07); this spec is that recommendation.
 
 ## Assumptions surface
