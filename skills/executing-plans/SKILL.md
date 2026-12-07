@@ -10,6 +10,8 @@ Execute a plan by dispatching a fresh executor per task at the tier the plan tag
 
 Cheap executors can transcribe a complete plan; a strong reviewer running real mutations shows whether the tests catch faults. The plan writer answers for completeness, the checkpoint reviewer for the tests, and the coordinator for both being done.
 
+A request to execute a plan covers plan end, however it is worded ("just do it here", "with executor subagents"): after the last task, run plan end straight through, without stopping to ask. Stop only for a failing test, a plan hole or a High decision. The checkpoints don't stand in for plan end: code review reads the whole branch for bugs, which checkpoint reviewers don't look for, and survivability skips the mutations a checkpoint already killed but always runs its chaos lane.
+
 ## Before you start
 
 If the work has no triage record (the plan's **Risk** line, the spec header or the PR description), load `resistance-engine:triaging-work` first. If triage says the work starts somewhere else, go there.
@@ -31,7 +33,7 @@ Plans written with `writing-plans`' testing guide also give, per task, "no test"
 
 ## Choose the path
 
-Say which path you are taking, and why the plan qualifies, before starting.
+Before the first task, say which path you are taking and why the plan qualifies (its task count and trust boundary), so the owner can object before work starts.
 
 - **Inline:** a plan with **three tasks or fewer** (`inline_max_tasks` in `.claude/resistance-engine.json` changes the three) and **no trust-boundary change**, or a harness with no subagents. Load [references/inline.md](references/inline.md).
 - **Subagents:** every other plan. Load [references/subagents.md](references/subagents.md): the process, tiered executors and checkpoint reviews. Dispatch each executor with [references/implementer-prompt.md](references/implementer-prompt.md) and each checkpoint reviewer with [references/checkpoint-reviewer-prompt.md](references/checkpoint-reviewer-prompt.md). The inline path uses both prompts too.

@@ -8,7 +8,7 @@ A plan with **three tasks or fewer** and **no trust-boundary change** may run in
 
 Then, before plan end, one review covers all the tasks: dispatch the checkpoint reviewer with every task's "Reviewer looks at" items, including a **mutation** per item on a scratch copy, and handle its findings as `references/subagents.md` describes under "Handling findings". Log it as `CHECKPOINT_REVIEW`. Plan end runs in full, and survivability runs its mutation lane in full because no checkpoint ran during execution.
 
-Say that you are taking the inline fast path, and why the plan qualifies, before starting. A plan that grows past three tasks or touches a trust boundary during execution leaves the fast path.
+Inline changes who writes the code, not the gates: the end review, code review and survivability all run as on the subagent path. A plan that grows past three tasks or touches a trust boundary during execution leaves the fast path.
 
 ## Without subagents
 
