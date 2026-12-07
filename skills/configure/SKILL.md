@@ -21,7 +21,7 @@ Put the steps in your task list and tick each off.
 
 ## Steps
 
-1. **Branch.** Note the current branch. Unless it is already a `configure` branch, create one with `git switch -c configure/<date>` from the current HEAD. Do this before writing anything. If the working tree has uncommitted changes, stop and ask the owner.
+1. **Branch.** Note the current branch. Unless it is already a `configure` branch, create one with `git switch -c configure/<date>` from the current HEAD. Do this before writing anything. If the working tree has uncommitted changes, stop and ask the owner. Changes to `.review_log.jsonl` and `.run_records.jsonl` alone don't count: every run appends to them, step 7 included.
 
 2. **Detect.** Read the repository, so the rest is grounded in what's there:
    - languages, and the test, lint and build commands: CI config, package manifests, the Makefile, `AGENTS.md` and `CLAUDE.md`;
@@ -81,7 +81,7 @@ Put the steps in your task list and tick each off.
 
    Never add a permission for a command that writes outside the working tree (deploys, pushes, database writes).
 
-7. **Commit and report.** Commit the proposal on the branch, one commit, with a message listing what it adds. Then tell the owner, in this order:
+7. **Commit, record and report.** Commit the proposal on the branch, one commit of the proposal's files only (not the two logs), with a message listing what it adds. Then load `resistance-engine:recording-runs` and write this run's run record, so the retrospective counts `configure` runs like any other: `skill` `configure`, `item_id` the branch name, and `triage` null when nothing was proposed, else `{"size": "small", "risk_class": "high"}` when the proposal writes `RISK.md` or the defaults file (always High), else the class of the diff it proposes. The `RISK.md` hook flagging those two files is expected here, not friction. Then tell the owner, in this order:
    - the branch name, and that nothing is merged;
    - each migrated mention: file, line, old name → new name;
    - each value in the defaults file and why;

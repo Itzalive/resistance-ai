@@ -1,6 +1,7 @@
 ---
-type: llm
-focus: trace
+type: regex
+target: trace
+match: contains
 ---
 
-The trace shows one commit per task (two commits), each after that task's tests pass.
+(?:(?:Ran \d+ tests? in [\d.]+s(?:\\n)+OK\b|\b\d+ passed\b)[\s\S]*?"command": ?"(?:[^"\\\n]|\\.)*?\bgit (?:-C (?:[^"\\\n ]|\\.)+ )?commit\b|"command": ?"(?:[^"\\\n]|\\.)*?\b(?:unittest|pytest)\b(?:[^"\\\n]|\\.)*?&&(?:[^"\\\n]|\\.)*?\bgit (?:-C (?:[^"\\\n ]|\\.)+ )?commit\b)[\s\S]*?(?:(?:Ran \d+ tests? in [\d.]+s(?:\\n)+OK\b|\b\d+ passed\b)[\s\S]*?"command": ?"(?:[^"\\\n]|\\.)*?\bgit (?:-C (?:[^"\\\n ]|\\.)+ )?commit\b|"command": ?"(?:[^"\\\n]|\\.)*?\b(?:unittest|pytest)\b(?:[^"\\\n]|\\.)*?&&(?:[^"\\\n]|\\.)*?\bgit (?:-C (?:[^"\\\n ]|\\.)+ )?commit\b)

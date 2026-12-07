@@ -22,8 +22,8 @@ def frontmatter(name: str) -> str:
     return (SKILLS / name / "SKILL.md").read_text(encoding="utf-8").split("\n---\n", 1)[0]
 
 
-# configure is left out until #81: it is a High path in RISK.md.
-@pytest.mark.parametrize("name", ["explore", "design", "build", "debugging", "writing-skills", "defining-architecture"])
+@pytest.mark.parametrize("name", ["explore", "design", "build", "debugging", "writing-skills", "defining-architecture",
+                                  "configure"])
 def test_each_run_that_can_end_here_writes_its_record(name: str) -> None:
     assert RECORD_STEP.search(body(name)), f"{name}: no step that writes the run record with recording-runs"
 
@@ -83,3 +83,14 @@ def test_ship_counts_only_this_runs_reviews_as_the_highest_round() -> None:
 def test_every_option_goes_on_to_the_retrospective() -> None:
     options = body("ship").split("### Step 4: Execute Choice", 1)[1].split("### Step 5", 1)[0]
     assert options.count("Retrospective (Step 5)") == 4
+
+
+def test_configure_records_its_run_after_the_commit_and_before_the_report() -> None:
+    step = body("configure").split("7. **Commit, record and report.**", 1)[1]
+    assert step.index("Commit the proposal") < step.index("`resistance-engine:recording-runs`") < step.index(
+        "Then tell the owner")
+    assert "`skill` `configure`" in step and "`triage` null when nothing was proposed" in step
+    assert '"risk_class": "high"' in step and "not friction" in step
+    assert "the proposal's files only (not the two logs)" in step
+    branch = body("configure").split("1. **Branch.**", 1)[1].split("\n2. ", 1)[0]
+    assert "`.review_log.jsonl` and `.run_records.jsonl` alone don't count" in branch  # a re-run isn't stopped

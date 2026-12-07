@@ -210,3 +210,43 @@ def test_runs_with_no_item_id_are_each_their_own_item(tmp_path: Path) -> None:
          if k != "item_id"}
     write(tmp_path / ".run_records.jsonl", [a, b])
     assert gather(tmp_path)["counts"]["overturned"] == {"low": {"items": 2, "raised": 1, "lowered": 0}}
+
+
+# --- #106: a change's self-check counts as self-review, not as a plan's ----------------------------
+
+def self_check(item: str, ts: str, phase: str = "CODE_SELF_REVIEW", skill: str = "reviewing-code") -> dict:
+    return {"ts": ts, "item_id": item, "skill": skill, "phase": phase, "round": 1, "verdict": "PASS",
+            "orchestrator": "opus", "reviewer_model": "claude-opus-5-5", "independence": "self", "findings": []}
+
+
+def test_self_checks_count_in_the_self_review_layer(tmp_path: Path) -> None:
+    write(tmp_path / ".review_log.jsonl", [self_check("a", "2026-12-01T00:00:00Z"), review("a", "2026-12-01T00:01:00Z"),
+                                           self_check("a", "2026-12-01T00:02:00Z", phase="PLAN_SELF_REVIEW",
+                                                      skill="writing-plans")])
+    counts = gather(tmp_path, "--all")["counts"]
+    assert counts["rounds"]["CODE_SELF_REVIEW"] == {"entries": 1, "rejected": 0}
+    assert counts["layers"] == {"self-review": {"entries": 2, "rejected": 0},
+                                "code-review": {"entries": 1, "rejected": 0}}
+
+
+def test_an_old_self_check_logged_as_a_plan_self_review_is_read_as_one(tmp_path: Path) -> None:
+    write(tmp_path / ".review_log.jsonl", [self_check("b2", "2026-12-07T00:00:00Z", phase="PLAN_SELF_REVIEW")])
+    summary = gather(tmp_path, "--item", "b2")
+    assert summary["reviews"][0]["phase"] == "CODE_SELF_REVIEW"
+    assert summary["counts"]["rounds"] == {"CODE_SELF_REVIEW": {"entries": 1, "rejected": 0}}
+    assert summary["legacy"]["reviews"] == 1
+
+
+def test_gathers_layers_match_the_logging_cli() -> None:
+    import importlib.util
+
+    def load(path: str, name: str):
+        spec = importlib.util.spec_from_file_location(name, Path(path).resolve())
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module
+
+    cli = load("skills/recording-runs/scripts/review-log.py", "review_log_cli")
+    layers = load(str(GATHER), "gather").LAYER_OF
+    assert set(layers) == set(cli.PHASES)
+    assert {phase: layer for layer, phases in cli.LAYER_PHASES.items() for phase in phases} == layers

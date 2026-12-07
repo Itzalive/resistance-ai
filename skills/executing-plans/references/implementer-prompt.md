@@ -3,6 +3,10 @@
 Use this template when dispatching an executor for one task. Dispatch it at the
 task's **Tier** from the plan (or one tier up after an escalation).
 
+Contents of the prompt: task description, callers, context, before you begin, your job (RED, GREEN,
+REFACTOR, commit), hygiene rules, deviations and plan holes, when you're in over your head, before reporting
+back, report format.
+
 ```
 Task tool (general-purpose):
   description: "Implement Task N: [task name]"
@@ -59,8 +63,9 @@ Task tool (general-purpose):
     - **Never write or edit code through shell heredocs** (`cat <<EOF > file`, `sed`
       rewrites of code). They mangle backslash escapes, especially on Windows shells.
       Use the edit and write tools.
-    - **RED before GREEN.** Write the failing tests and run them before writing any
-      implementation. Never write both together.
+    - **RED before GREEN.** Write the failing tests and run them in a command of their own,
+      then read the failure before writing any implementation. Never write both
+      together: a command that also writes the code runs on before you see it fail.
     - **Insert new tests between existing test functions**, never inside one. Check
       the surrounding lines before inserting.
     - **Run repository-state tests only after committing.** Tests that check the

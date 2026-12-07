@@ -35,6 +35,7 @@ SKILLS = (
     "defining-architecture",
     "planning-features",
     "specifying-features",
+    "writing-skills",
     # Names used before 0.9.0, still accepted so older callers keep working.
     "subagent-driven-development",
     "requesting-code-review",
@@ -47,6 +48,7 @@ SELF_PHASES = (
     "ARCH_REVIEW",
     "FEATURES_PLAN_REVIEW",
     "FEATURE_REVIEW",
+    "CODE_SELF_REVIEW",
 )
 REVIEWER_PHASES = ("INDEPENDENT_AUDIT", "PLAN_REVIEW", "CHECKPOINT_REVIEW", "CODE_REVIEW")
 PHASES = SELF_PHASES + REVIEWER_PHASES + ("SURVIVABILITY",)
@@ -87,7 +89,6 @@ RUN_SKILLS = SKILLS + (
     "design",
     "build",
     "debugging",
-    "writing-skills",
     "running-retrospectives",
     "configure",
 )

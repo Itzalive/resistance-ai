@@ -44,6 +44,18 @@ OLD_REVIEW_FIELDS = {
     "model": "reviewer_model",
 }
 OLD_PHASES = {"CROSS_MODEL_AUDIT": "INDEPENDENT_AUDIT"}
+# Before CODE_SELF_REVIEW (#106), reviewing-code's self-check was logged as PLAN_SELF_REVIEW.
+OLD_SKILL_PHASES = {("reviewing-code", "PLAN_SELF_REVIEW"): "CODE_SELF_REVIEW"}
+# The review layer each phase counts in; the same map as review-log.py's LAYER_PHASES (a test keeps them equal).
+LAYER_OF = {
+    **dict.fromkeys(("EPIC_REVIEW", "SPEC_REVIEW", "PLAN_SELF_REVIEW", "ARCH_REVIEW", "FEATURES_PLAN_REVIEW",
+                     "FEATURE_REVIEW", "CODE_SELF_REVIEW"), "self-review"),
+    "INDEPENDENT_AUDIT": "spec-audit",
+    "PLAN_REVIEW": "plan-review",
+    "CHECKPOINT_REVIEW": "checkpoint",
+    "CODE_REVIEW": "code-review",
+    "SURVIVABILITY": "survivability",
+}
 
 
 def read_lines(path: Path) -> tuple[list[dict], int]:
@@ -102,6 +114,11 @@ def normalise_review(entry: dict) -> tuple[dict, bool]:
         legacy = True
     if isinstance(review.get("skill"), str) and review["skill"] in OLD_SKILLS:
         review["skill"] = OLD_SKILLS[review["skill"]]
+        legacy = True
+    skill, phase = review.get("skill"), review.get("phase")
+    renamed = OLD_SKILL_PHASES.get((skill, phase)) if isinstance(skill, str) and isinstance(phase, str) else None
+    if renamed:
+        review["phase"] = renamed
         legacy = True
     return review, legacy
 
@@ -176,8 +193,9 @@ def overturned(runs: list[dict]) -> dict[str, dict[str, int]]:
     return {cls: counts[cls] for cls in CLASSES if cls in counts}
 
 
-def count_reviews(reviews: list[dict]) -> tuple[dict, list[dict]]:
+def count_reviews(reviews: list[dict]) -> tuple[dict, dict, list[dict]]:
     rounds: dict[str, dict[str, int]] = {}
+    layers: dict[str, dict[str, int]] = {}
     by_reviewer: dict[tuple, dict] = {}
     for entry in reviews:
         phase = str(entry.get("phase", "unknown"))
@@ -185,6 +203,9 @@ def count_reviews(reviews: list[dict]) -> tuple[dict, list[dict]]:
         row = rounds.setdefault(phase, {"entries": 0, "rejected": 0})
         row["entries"] += 1
         row["rejected"] += rejected
+        layer = layers.setdefault(LAYER_OF.get(phase, "unknown"), {"entries": 0, "rejected": 0})
+        layer["entries"] += 1
+        layer["rejected"] += rejected
         key = (phase, str(entry.get("reviewer_model", "unknown")), entry.get("risk_class"))
         group = by_reviewer.setdefault(key, {"phase": key[0], "reviewer_model": key[1], "risk_class": key[2],
                                              "entries": 0, "rejected": 0, "findings": Counter()})
@@ -195,7 +216,7 @@ def count_reviews(reviews: list[dict]) -> tuple[dict, list[dict]]:
                 group["findings"][str(finding.get("kind", "unknown"))] += 1
     groups = [{**g, "findings": dict(g["findings"])} for g in by_reviewer.values()]
     groups.sort(key=lambda g: (g["phase"], g["reviewer_model"], str(g["risk_class"])))
-    return rounds, groups
+    return rounds, layers, groups
 
 
 def summarise(runs: list[dict], reviews: list[dict]) -> dict:
@@ -209,7 +230,7 @@ def summarise(runs: list[dict], reviews: list[dict]) -> dict:
         for layer, kinds in (run.get("findings") or {}).items():
             if isinstance(kinds, dict):
                 findings[layer].update({k: v for k, v in kinds.items() if isinstance(v, int)})
-    rounds, by_reviewer = count_reviews(reviews)
+    rounds, layers, by_reviewer = count_reviews(reviews)
     return {
         "runs": len(counted),
         "runs_with_friction": sum(1 for run in counted if run.get("friction")),
@@ -217,6 +238,7 @@ def summarise(runs: list[dict], reviews: list[dict]) -> dict:
         "overturned": overturned(counted),
         "findings": {layer: dict(kinds) for layer, kinds in findings.items()},
         "rounds": rounds,
+        "layers": layers,
         "by_reviewer": by_reviewer,
     }
 

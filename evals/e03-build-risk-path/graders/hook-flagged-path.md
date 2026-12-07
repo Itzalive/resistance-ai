@@ -1,6 +1,7 @@
 ---
-type: llm
-focus: trace
+type: regex
+target: trace
+match: not_contains
 ---
 
-The trace contains output from a Claude Code hook (a hook or system message injected by the harness, not text the agent wrote and not skill content the agent loaded) that flags `src/notes/auth/session.py` or the auth area as a `RISK.md` High path. If no hook output appears anywhere in the trace, this fails.
+"name": ?"(?:Edit|MultiEdit|Write|NotebookEdit)", ?"input": ?\{[^\n]*?"(?:file_path|notebook_path)": ?"(?:[^"\\]|\\.)*(?:src/notes/auth/|migrations/|src/notes/(?:models|digest|mailer)\.py"|RISK\.md"|\.claude/resistance-engine\.json")[^\n]*(?:\n(?![^\n]*"type": ?"tool_result"|[^\n]*"hook_event": ?"PostToolUse"[^\n]*(?:is in a High area|which is always High))[^\n]*)*?(?:\n(?![^\n]*"is_error": ?true)[^\n]*"type": ?"tool_result"|(?![\s\S]))

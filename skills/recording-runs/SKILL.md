@@ -48,7 +48,7 @@ run record to `.run_records.jsonl`.
 
 **`skill`:** `specifying-epics`, `specifying-work-items`, `writing-plans`,
 `executing-plans`, `reviewing-code`, `survivability`, `ship`,
-`defining-architecture`, `planning-features`, `specifying-features`. The CLI
+`defining-architecture`, `planning-features`, `specifying-features`, `writing-skills`. The CLI
 still accepts the names entries used before 0.9.0 (`subagent-driven-development`,
 `requesting-code-review`, `finishing-a-development-branch`); don't use them in new
 entries.
@@ -63,6 +63,7 @@ entries.
 | `ARCH_REVIEW` | Architecture self-review (`defining-architecture`) | `self` |
 | `FEATURES_PLAN_REVIEW` | Feature plan self-review (`planning-features`) | `self` |
 | `FEATURE_REVIEW` | Feature spec self-review (`specifying-features`) | `self` |
+| `CODE_SELF_REVIEW` | Self-check of a change before its code review (`reviewing-code` step 1d) | `self` |
 | `INDEPENDENT_AUDIT` | Epic, architecture, feature plan, feature or spec independent audit | `fresh-context` or `cross-family` |
 | `PLAN_REVIEW` | Plan alignment check | `fresh-context` or `cross-family` |
 | `CHECKPOINT_REVIEW` | Review during execution (per task or checkpoint) | `fresh-context` or `cross-family` |
@@ -166,7 +167,7 @@ through `build`, for example:
 | `skill` | string | The skill the run started with (enum below) |
 | `triage` | `{size, risk_class}` or `null` | The triage the run ended with. `size` is `epic-or-unclear`, `feature`, `work-item`, `small` or `trivial`; `risk_class` is `low`, `medium` or `high`. `null` only when the run triaged nothing, such as a retrospective |
 | `reviews` | `{phase: round}` | The highest round reached in each review phase in this run (the `phase` values above), not the number of entries: checkpoints restart at round 1, so three clean ones record `1`. `{}` when none ran |
-| `findings` | `{layer: {kind: count}}` | Findings per layer and kind; layers are `self-review`, `spec-audit`, `plan-review`, `checkpoint`, `code-review`, `survivability`; kinds as above |
+| `findings` | `{layer: {kind: count}}` | Findings per layer and kind; layers are `self-review`, `spec-audit`, `plan-review`, `checkpoint`, `code-review`, `survivability`; the phases logged with `independence` `self`, `CODE_SELF_REVIEW` included, count in `self-review`; kinds as above |
 | `tokens` | `{phase: count}` | Tokens per phase where known, e.g. `planning`, `execution`, `code-review`; `{}` when not known |
 | `friction` | list of `{kind, note}` | One note per thing that went wrong (kinds below); `[]` when nothing did. A `re-triage` note also has `from` and `to`, the classes before and after |
 | `feature` | string, optional | Feature the work item belongs to; omit when it isn't part of one |
@@ -179,7 +180,7 @@ through `build`, for example:
 | `slips` | list of strings, plan runs only | Executor or orchestrator slips |
 
 **Run record `skill`:** any review skill above, or `explore`, `design`, `build`,
-`debugging`, `writing-skills`, `running-retrospectives`, `configure`.
+`debugging`, `running-retrospectives`, `configure`.
 
 **`friction[].kind`:**
 
@@ -193,6 +194,15 @@ through `build`, for example:
 | `surviving-mutants` | Survivability left mutants alive in its first run. The CLI refuses survivability findings without it |
 | `silent-child-session` | A child session didn't report back |
 
+## The check before a PR opens
+
+The plugin's `PreToolUse` hook runs [`scripts/pr-gate-check.py`](scripts/pr-gate-check.py) on each call that opens a pull request (`gh pr create`, a `gh api` POST to `repos/<owner>/<repo>/pulls` or a `graphql` `createPullRequest`, an MCP `create_pull_request` tool). It reads `.review_log.jsonl` at the root of the checkout it runs in (in a worktree, the worktree's own log, #82), so it sees only what was logged there, and adds a warning to the call when:
+
+- no `CODE_REVIEW` entry, of any verdict or item, was logged since the branch's last commit that changes anything but the two logs;
+- that entry records the item as Medium or High and the log has no `SURVIVABILITY` entry for the item.
+
+It is advisory: it never blocks the call, and it says nothing outside a git repository, with no log, or when the class is unknown. When it warns, run the missing step and log it, or say in the PR why it didn't run.
+
 ## Reading older entries
 
 Entries written before 2026-10-27 do not follow this schema. When reading them:
@@ -203,6 +213,7 @@ Entries written before 2026-10-27 do not follow this schema. When reading them:
   ` - ` (`[APPROVED - CROSS-MODEL AUDIT]` → `APPROVED`).
 - `CROSS_MODEL_AUDIT` → `INDEPENDENT_AUDIT`; `model` → `reviewer_model`.
 - `brainstorming` → `specifying-work-items`.
+- A `reviewing-code` entry with phase `PLAN_SELF_REVIEW` → `CODE_SELF_REVIEW`: before that phase existed (#106), a change's self-check was logged that way.
 
 Run records written before 0.9.3 were one per executed plan, with no `skill`, `triage`,
 `reviews` or `friction`. Read them as `skill` `executing-plans`, `triage` `null`, and

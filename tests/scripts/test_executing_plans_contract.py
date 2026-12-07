@@ -128,3 +128,46 @@ def test_plan_writer_decides_tests_per_task() -> None:
     plans = read(REPO_ROOT / "skills" / "writing-plans" / "SKILL.md")
     assert "](references/testing.md)" in plans
     assert "](references/testing-anti-patterns.md)" in plans
+
+
+def test_executing_a_plan_covers_plan_end_without_asking() -> None:
+    # X1, X3, X4 on 0.9.8: 8 of 10 runs stopped before plan end or skipped survivability, citing the request's
+    # scope or the checkpoint's mutations (#47 step 10 A4, B27).
+    skill_text = read(SKILL_PATH)
+    intro = skill_text.split("## Before you start", 1)[0]
+    assert "covers plan end" in intro
+    assert "without stopping to ask" in intro
+    assert "chaos lane" in intro and "whole branch" in intro
+    assert "by a reviewer or by hand" in intro and "at least one probe" in intro
+    plan_end = section(skill_text, "## Plan end")
+    assert "survivability" in plan_end
+    # GREEN on d5ce713: 3 of 9 runs still skipped survivability and 6 of 9 skipped ship (#47 step 10 A4).
+    assert "`CODE_REVIEW` entry" in plan_end and "`SURVIVABILITY` entry" in plan_end
+    assert "even when the owner merges" in plan_end
+
+
+def test_inline_path_is_named_before_the_first_task_and_keeps_the_gates() -> None:
+    choose = section(read(SKILL_PATH), "## Choose the path")
+    assert "Before the first task, say which path" in choose
+    fast_path = section(read(INLINE_PATH), "## Inline fast path")
+    assert "not the gates" in fast_path
+    assert "Say that you are taking the inline fast path" not in fast_path
+
+
+def test_ship_runs_survivability_when_no_entry_covers_the_branch() -> None:
+    # X2 on 0.9.8: 3 of 3 runs loaded ship directly and never ran survivability.
+    ship = read(REPO_ROOT / "skills" / "ship" / "SKILL.md")
+    before = section(ship, "## Before you start")
+    assert "**Survivability.**" in before
+    assert "`SURVIVABILITY` entry" in before
+    assert "resistance-engine:survivability" in before
+    assert "Low" in before
+
+
+def test_red_is_run_on_its_own_before_code_inline_and_in_executors() -> None:
+    # GREEN on 0347524: 2 of 3 inline X1 runs wrote task 2's test, ran it and wrote the code in one Bash
+    # heredoc, so the failure was not seen before the code (#47 step 10 A4).
+    fast_path = section(read(INLINE_PATH), "## Inline fast path")
+    assert "a command of their own" in fast_path and "edit and write tools" in fast_path
+    hygiene = section(read(IMPLEMENTER_PATH), "## Hygiene rules")
+    assert "a command of their own" in hygiene

@@ -447,3 +447,46 @@ def test_schema_doc_kinds_match_cli() -> None:
     doc = (CLI.parent.parent / "SKILL.md").read_text(encoding="utf-8")
     kind_text = doc.split("**`findings[].kind`:**", 1)[1].split("**Gate strings:**", 1)[0]
     assert set(re.findall(r"^\| `([^`]+)` \|", kind_text, re.M)) == set(cli.KINDS)
+
+
+# --- #106: the self-check before code review has its own phase ---------------------------------
+
+def test_code_self_review_is_a_self_phase(tmp_path: Path) -> None:
+    args = append_args(**{"--skill": "reviewing-code", "--phase": "CODE_SELF_REVIEW", "--independence": "self",
+                          "--verdict": "FAIL", "--risk-class": None,
+                          "--reviewer-model": "claude-opus-5-5"}) + ["--finding", "minor:slip:debug print left in"]
+    result = run(tmp_path, *args)
+    assert result.returncode == 0, result.stderr
+    [entry] = read_log(tmp_path)
+    assert entry["phase"] == "CODE_SELF_REVIEW" and entry["independence"] == "self" and "risk_class" not in entry
+    cli = load_cli()
+    assert "CODE_SELF_REVIEW" in cli.SELF_PHASES and "CODE_SELF_REVIEW" in cli.LAYER_PHASES["self-review"]
+    assert "CODE_SELF_REVIEW" not in cli.CLASSED_PHASES
+
+
+def test_code_self_review_refuses_a_fresh_context_reviewer(tmp_path: Path) -> None:
+    result = run(tmp_path, *append_args(**{"--skill": "reviewing-code", "--phase": "CODE_SELF_REVIEW"}))
+    assert result.returncode == 2
+    assert "independence must be 'self' for CODE_SELF_REVIEW" in result.stderr
+    assert not (tmp_path / ".review_log.jsonl").exists()
+
+
+def test_writing_skills_can_log_a_review(tmp_path: Path) -> None:
+    result = run(tmp_path, *append_args(**{"--skill": "writing-skills", "--phase": "CODE_SELF_REVIEW",
+                                           "--independence": "self", "--verdict": "PASS"}))
+    assert result.returncode == 0, result.stderr
+    assert read_log(tmp_path)[0]["skill"] == "writing-skills"
+
+
+def test_a_self_check_finding_counts_in_the_self_review_layer(tmp_path: Path) -> None:
+    record = {**RUN_RECORD, "reviews": {"CODE_SELF_REVIEW": 1, "CODE_REVIEW": 1},
+              "findings": {"self-review": {"slip": 1}, "code-review": {"real-bug": 1}}}
+    result = run(tmp_path, "run-record", "--from", "-", stdin=json.dumps(record))
+    assert result.returncode == 0, result.stderr
+
+
+def test_reviewing_code_logs_its_self_check_with_the_phase() -> None:
+    text = Path("skills/reviewing-code/SKILL.md").read_text(encoding="utf-8")
+    step = text.split("**1d. Self-check in a fork.**", 1)[1].split("**2.", 1)[0]
+    assert "`resistance-engine:recording-runs`" in step
+    assert "--phase CODE_SELF_REVIEW" in step and "--independence self" in step

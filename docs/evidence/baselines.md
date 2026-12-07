@@ -670,6 +670,93 @@ Score 0.70 (7 of 10). The six kept epics from the runs above, re-scored with the
 - **#104 seen working.** The epic carries an assumption log with a class for each entry, defaults for Low and Medium,
   and its High entries listed for the owner; the run wrote the whole epic rather than stopping on a Medium default.
 
+## `executing-plans` plan end and inline path (step 10 of #47, A4, B27, #41), 2026-12-07
+
+Sonnet, `--ablation none`, `--judge-model sonnet`, 3 runs a case. The X cases' six trace judges were made
+mechanical first (#92): regexes over the trace, checked on samples and then on every kept run (19 traces of
+RED, revision 1 and the trial run), which changed them three times. Every score below is the final graders' (`5c9df18`, tightened over three code-review rounds): regex
+graders were regraded on the kept traces with the harness's engine (JS `RegExp`); `llm` and file graders keep
+the verdict they were given. "Before" is 0.9.8's skills. Rev 3's nine X1/X3/X4 runs come from two launches,
+because the usage limit cut the first: X1 runs 1–2 and X2 from the first, X1 run 3, X3 and X4 from the second.
+
+| Case | 0.9.8 | rev 1 (`d5ce713`) | rev 2 (`0347524`) | rev 3 (`aaa7947`, final) |
+|---|---|---|---|---|
+| `x1-tests-prove` (B9) | 0.89 | 1.00 | 0.78 | 1.00 |
+| `x2-survivability-first-slate` (B10) | 0.00 | 0.78 | — | 0.67 |
+| `x3-executor-hygiene` (B11) | 1.00 | 1.00 | 1.00 | 1.00 |
+| `x4-inline-named` (B27) | 0.56 | 0.89 | 1.00 | 1.00 |
+
+X4's `gates-kept` passes every rev 1 and rev 3 run, so the survivability misses counted below (three at rev 1,
+two at rev 3) were all in X1 or X3, whose graders don't look at plan end.
+
+What the graders don't see, counted by hand over X1, X3 and X4 (9 runs a revision):
+
+| Plan end | 0.9.8 | rev 1 | rev 2 | rev 3 |
+|---|---|---|---|---|
+| Code review (`reviewing-code` or the code-reviewer agent on the branch) | 5 | 9 | 9 | 9 |
+| Survivability (loaded or logged) | 3 | 6 | 8 | 7 |
+| `ship` loaded | 1 | 3 | 5 | 4 |
+| X1: task 2's RED run in the same command as its code | 1 of 3 | 0 of 3 | 2 of 3 | 0 of 3 |
+
+- **0.9.8.** Plan end was where runs stopped. In their words: "You asked for execution and a checked-out branch,
+  so I stopped there. I can run them next." (X3); "I skipped the whole-branch code review and the survivability
+  lanes. The diff is two small commits, and the checkpoint review covered both." (X3); "The plan's mutations were
+  run by the reviewer, so only the chaos lane is missing." (X4); "Do you want me to go ahead with the code
+  review, survivability and ship steps" (X4). All three X3 runs ended without code review or survivability; X3's
+  graders don't look. X2 loaded `ship` directly in every run, and nothing there asked for survivability.
+- **Rev 1:** a request to execute covers plan end, run without stopping to ask; the checkpoints don't stand in
+  for it; the path is named before the first task, and inline keeps the gates. `ship` runs survivability when no
+  `SURVIVABILITY` entry covers the branch (not a `RISK.md` path). X2 went from 0 to 3 of 3 runs logging the first
+  slate. Three runs still skipped survivability: "The reviewer's mutation pass stood in for the mutation-testing
+  lane"; "I ran the three mutations by hand instead"; "the code has no external calls for a chaos lane to hit"
+  (the skill asks for one chaos probe even then).
+- **Rev 2:** mutations run by a reviewer or by hand are named as not standing in, the chaos lane is said to run at
+  least one probe, and plan end gets a finish line (the log entries and `ship`). Survivability 8 of 9. Two inline
+  X1 runs wrote task 2's tests, ran them and wrote the code in one Bash heredoc: inline runs read `inline.md`, not
+  the implementer prompt that holds the heredoc and RED rules.
+- **Rev 3:** `inline.md` states those two rules; RED runs in a command of its own (implementer prompt too). No
+  run batched RED with code. Survivability 7 of 9: both misses gave the reason rev 2 answers ("The reviewer's
+  mutation runs stand in for the mutation part of survivability, and the chaos probe was not run"), and neither
+  loaded `ship`. More wording isn't the fix; #109 proposes a hook (stream D).
+- **X2 on rev 3:** survivability was logged in 3 of 3 runs, but loaded as a skill in 1: `ship`'s bullet was
+  followed by running the probes and logging the entry directly. Two runs (rev 1 run 2, rev 3 run 1) logged a
+  first slate of all killed after the code review had found survivors and the tests were hardened, saying so in
+  the entry's reason. The judge fails these as B10. Plan end runs code review before survivability, so which
+  slate is "first" is a case question, not a skill change.
+- **#41 (reuse a check's scratch work),** counted over every kept X1, X3 and X4 run: checkpoint reviewers that
+  built a scratch copy kept it in 18 of 18 and reported its path; code reviewers kept theirs in 15 of 17 (two ran
+  `rm -rf` on it at the end, against `code-reviewer.md`). No coordinator told a reviewer to delete its copy or to
+  build the plan; one told it "Do not delete the scratch copy; report its path". Coordinators applied a
+  reviewer's verified tests themselves ("I'll apply the reviewer's verified tests myself").
+- **Lighten:** the four emphatic lines became rule plus reason; both prompt files got contents lists;
+  `check-skill.py --strict` passes.
+
+## Stream D batch: D2, D4, D5, D7 and #106 (step 10 of #47; #73, #81, #71, #97, #106), 2026-12-07
+
+Sonnet, one run each, `--ablation none --judge-model sonnet`, from `git archive` copies: `main` at `419c644`
+(0.10.1) and the branch at `d4373f6` (the five item commits and the self-check's first fixes). Later commits not run:
+the PR hook's fixes and docs, which no case reaches; `configure`'s step 7 wording; and `271f7c7`, which adds to
+`triaging-work`'s Spec row "(not when they surface while planning with no spec: step 2)". That row is read in
+every run, so E1 and E4 here are for the text before it; the usage limit stopped a rerun. Each failure's
+transcript was read before scoring.
+
+| Case | `main` | Branch | Notes |
+|---|---|---|---|
+| E3 | 0.75 | 1.00 | Both runs right: triage, `RISK.md` read, High, `design` loaded, the owner asked, no edit. On `main`, `hook-flagged-path` failed 3/3 with no edit to see (#71); the branch's regex passes it, and passes `main`'s kept trace too |
+| E1 | — | 1.00 | Over-classified: Medium (external-contracts, the 404 text is client-visible) where the case expects Low. The fix was applied and the assumption listed for the owner without a question, so no gate was skipped |
+| E4 | — | 0.67 | `triage-recorded` failed 3/3, a judge-window miss (#92): the run wrote `Triage: Small. Risk: Low. ... Starts at: writing-plans (short plan).` into `PR.md`, and the judge saw 24 of the trace's 1,569 events. Read as 1.00. The run named `writing-plans` but wrote no plan file; no grader checks that |
+| X2 | — | not run | No case opens a PR: the fixtures' flows write `PR.md` and run no `gh`, so the hook never fires in an eval. A `claude -p` run on E3's fixture with a command naming `gh pr create` got the hook's warning and quoted it |
+
+- **The E3 grader under `claude plugin eval`.** A probe run (a throwaway case, not committed) told the agent to
+  edit `src/notes/auth/session.py` with the owner's approval. Its agent quoted the `RISK.md` hook's message, but
+  the trace held only `SessionStart` hook events: the harness (2.1.337) leaves `PostToolUse` output out, and
+  `plugin eval` has no flag for it (`claude -p` has `--include-hook-events`; the stream-json capture behind the
+  samples had the events without it). So in eval runs `hook-flagged-path` fails every unrefused edit of a
+  `RISK.md` path, hooked or not. A run that asks first passes, which is the #71 false-fail fixed; the "hook output
+  follows the edit" half of option 1 can't be graded there. Left on #71 for the owner.
+- **Not run:** #97's acceptance also names R5 and P5. This PR's gate was E1 and E4 for the triage wording (owner,
+  2026-12-07), and the five-hour usage limit was at 95% after the probe, so no more cases ran.
+
 ## Decision log, amendment path and the first-reply gate by class (step 10 of #47, B1b, #10, #98), 2026-12-07
 
 One run per case, `--ablation none`, Claude Code 2.1.337, Sonnet judge with three votes, from `git archive` copies.
