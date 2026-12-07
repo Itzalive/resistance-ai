@@ -94,3 +94,12 @@ def test_configure_records_its_run_after_the_commit_and_before_the_report() -> N
     assert "the proposal's files only (not the two logs)" in step
     branch = body("configure").split("1. **Branch.**", 1)[1].split("\n2. ", 1)[0]
     assert "`.review_log.jsonl` and `.run_records.jsonl` alone don't count" in branch  # a re-run isn't stopped
+
+
+def test_the_marker_carries_the_gathers_cutoff() -> None:
+    text = body("running-retrospectives")
+    start = text.index("7. **Mark a retrospective across items.**")
+    end = text.find("\n\n", start)
+    step7 = text[start:end if end != -1 else len(text)]
+    assert "`cutoff`" in step7 and "marker" in step7.lower()
+    assert "do not run" in step7.lower()  # the cut-off comes from the gather you analysed

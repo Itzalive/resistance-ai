@@ -26,7 +26,7 @@ It **proposes and never applies**: no edit to an overlay, a skill or a setting, 
    python3 "${CLAUDE_SKILL_DIR}/scripts/gather.py"               # since the last retrospective
    ```
 
-   `--all` ignores the last retrospective. The script reads `.run_records.jsonl` and `.review_log.jsonl`, reads older entries under their current names, and prints counts (friction by kind, overturned risk calls by class, review rounds and rejections by phase and by layer (a change's self-check, `CODE_SELF_REVIEW`, counts as self-review), findings by layer, reviewer findings by model and class) and every friction note. For one item it also prints its records whole. With nothing in scope, say so in one line and stop.
+   `--all` ignores the last retrospective. The script reads `.run_records.jsonl` and `.review_log.jsonl`, reads older entries under their current names, and prints counts (friction by kind, overturned risk calls by class, review rounds and rejections by phase and by layer (a change's self-check, `CODE_SELF_REVIEW`, counts as self-review), findings by layer, reviewer findings by model and class) and every friction note. For one item it also prints its records whole; across items it prints the `cutoff` the marker records (step 7). With nothing in scope, say so in one line and stop.
 
 2. **Read the friction notes, then the evidence behind them.** For a note that isn't clear on its own, read the review entries, the spec or plan, and the commits it names. Count from the script's output; don't recount by hand.
 
@@ -48,4 +48,4 @@ It **proposes and never applies**: no edit to an overlay, a skill or a setting, 
 
 6. **Report** in this order: scope and counts in a few lines, friction by class, the proposals, and anything you couldn't classify. With no friction and no finding beyond self-review, the report is one line saying so.
 
-7. **Mark a retrospective across items.** When the scope was every item since the last one (no argument), load `resistance-engine:recording-runs` and write a run record with `item_id` `all`, `skill` `running-retrospectives`, `triage` `null`, and `{}` or `[]` elsewhere. The next retrospective starts after it. A retrospective of one item writes none: it is part of the run that started it.
+7. **Mark a retrospective across items.** When the scope was every item since the last one (no argument), load `resistance-engine:recording-runs` and write a run record with `item_id` `all`, `skill` `running-retrospectives`, `triage` `null`, and `{}` or `[]` elsewhere. Add `cutoff`, copied from step 1's output, so records written while you analysed are counted next time. Do not run `gather.py` again before writing the marker: a later cut-off skips what was written in between. The next retrospective starts after the cut-off. A retrospective of one item writes none: it is part of the run that started it.
