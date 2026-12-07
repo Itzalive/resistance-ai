@@ -1,8 +1,8 @@
 # Reviewer models: Opus for the Medium spec audit and plan review (#119)
 
 Triage: Work item. Risk: High (`RISK.md`: `skills/triaging-work/**`). Lenses: test-integrity, ai-and-model.
-Status: draft. Sections 1–5 approved by the owner one at a time, 2026-12-07. A3, A7, rule 4, AC6 and AC7 were
-corrected after section approval, from the grounding report and the self-review; shown to the owner at
+Status: draft. Sections 1–5 approved by the owner one at a time, 2026-12-07. A2, A3, A7, rule 4, AC6, AC7 and D1
+were corrected after section approval, from the grounding report and the self-review; shown to the owner at
 `[SPEC-APPROVED]`. Awaiting audit and `[SPEC-APPROVED]`.
 
 ## 1. Main body
@@ -36,8 +36,8 @@ the alignment `auditor`). The skill takes the model from `triaging-work`'s "Revi
 doesn't touch #111's looser audit, which lands after this so that trial runs on one setup.
 
 **Main risks.** Higher review cost on every Medium item (accepted under D1). A missed place would leave skills
-disagreeing about the model, so a test checks that no skill file names `sonnet` for the Medium spec audit or plan
-review.
+disagreeing about the model, so a test checks that the files in AC6 name `opus`, not `sonnet`, for the Medium spec
+audit and plan review.
 
 ## 2. Assumptions surface
 
@@ -83,14 +83,16 @@ reaches a prompt, no new data goes to a provider, and no agent gains tools.
 - **AC5.** **Given** `.claude/resistance-engine.json` sets `reviewer_models.medium: sonnet`, **when** a Medium spec
   audit or plan review is dispatched, **then** Sonnet is used.
 - **AC6.** **Given** the repository after the change, **when** the contract tests run, **then** a test fails if, in
-  any of these files, `sonnet` appears other than on a line naming the epic, architecture or feature audits or the
-  `reviewer_models` override: `triaging-work/SKILL.md` (its spec-review, plan-review, spec-audit and plan rows only),
+  any of these files, `sonnet` appears other than as an override value (`reviewer_models.medium: sonnet`) or on a
+  line naming the epic, architecture or feature audits: `triaging-work/SKILL.md` (its spec-review, plan-review, spec-audit and plan rows only),
   `design/SKILL.md`, `specifying-work-items/SKILL.md`, `specifying-work-items/references/audit.md`,
   `writing-plans/SKILL.md`, `writing-plans/references/alignment.md` and `plan-document-reviewer-prompt.md`. The
   files that keep Sonnet (C3: `specifying-epics`, `defining-architecture`, `planning-features`,
-  `specifying-features`, and `triaging-work`'s epic row) are outside its scope. The changed assertions pin `opus` for
-  Medium, and `uv run pytest -q` passes.
-- **AC7.** **Given** design §1, §7, §10 and Q1, `configure/SKILL.md` and the README, **when** the contract tests run,
+  `specifying-features`, and `triaging-work`'s epic row) are outside its scope. A positive check also fails unless
+  each dispatch site in rule 4 contains "`opus` for Medium" or defers to `triaging-work`'s table. The changed
+  assertions pin `opus` for Medium, and `uv run pytest -q` passes.
+- **AC7.** **Given** design §1, §7, §10, §15 (the E5 row) and Q1, `configure/SKILL.md`, `configure/schema.json`'s
+  `reviewer_models` description and the README, **when** the contract tests run,
   **then** a test asserts that each names `opus` for the Medium spec audit and plan review, that each dispatch site in
   rule 4 names the `reviewer_models` override or defers to `triaging-work`, and that §7 still holds the rule that the
   review log measures findings by model and class.
