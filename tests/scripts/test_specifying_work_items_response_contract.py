@@ -328,6 +328,11 @@ def test_amendment_path() -> None:
     assert "The owner having decided the change isn't the sign-off" in section
     assert "Record the sign-off in the header's status" in section
     assert "Planning on the amended sections waits for it." in section
+    assert "set the header's status to say the spec is amended and waits for sign-off" in section
+    assert "check the amended sections and every section that cites a superseded id" in section
+    assert "for High, with a new `[SPEC-APPROVED]` on the amended spec" in section
+    assert "This holds at every class, unlike rule 6's Medium gate" in section
+    assert "If the spec has no `## Decision log` (it predates the template), add one" in section
     for raiser in ("the owner", "a High open decision from `writing-plans`", "an executor's spec hole", "code review"):
         assert raiser in section, raiser
     # Low and Medium plan-time gaps stay in the plan (writing-plans "Open decisions and assumptions").

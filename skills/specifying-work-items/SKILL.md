@@ -58,7 +58,7 @@ this file, the overlay wins.
     Halt after presenting one section, and don't generate the next until the user
     approves it, so each approval is of a section the user has read.
     High: before the first approved section, output only `## Assumptions surface` or blockers, then stop. Do not emit downstream sections such as goals, user stories, architecture, or implementation steps before the first approved section.
-    High: after the assumptions surface is approved, read [`references/spec-template.md`](references/spec-template.md) and present its sections in its order.
+    High: after the assumptions surface is approved, read [`references/spec-template.md`](references/spec-template.md) and present its remaining sections in its order.
     Medium: write the spec in one pass with the defaults applied, with no first-reply stop and no section approvals;
     the owner reviews the whole spec and its Medium list instead.
 10. Write the spec using `## Writing the work item body` and [`references/spec-template.md`](references/spec-template.md), its sections and their contents: the main body carries
@@ -160,8 +160,8 @@ Every spec workflow must establish the following before planning:
    append-only procedure before planning begins (see Source-of-truth sync section).
 4. **Decision log** — every owner decision, and every default that changes a gate or threshold, is a row in the
    spec's `## Decision log`, in the template's format, so plans, issues and logs cite its id instead of restating it.
-5. **Review and audit gate completion** — self-review, independent audit, user
-   approval, and required logging must all complete before handoff to planning.
+5. **Review and audit gate completion** — self-review, independent audit, the
+   class's approval (rule 6), and required logging must all complete before handoff to planning.
 
 If a section can be deleted without changing what an implementer builds, tests, or
 verifies, it does not belong in the work item body.
@@ -210,13 +210,17 @@ all keep reading one spec:
 
 1. Add a row to `## Decision log` for the change. A change to an earlier decision is a new row that names the old one
    under **Supersedes**; the old row stays as it was. Then edit the sections the change touches to match, citing the
-   new id, and set the header's status to say the spec is amended and waits for sign-off.
+   new id, and set the header's status to say the spec is amended and waits for sign-off. If the spec has no
+   `## Decision log` (it predates the template), add one from [`references/spec-template.md`](references/spec-template.md)
+   first, with the decisions the spec already states as rows (owner and date as recorded), then the change.
 2. Audit the amendment, not the whole spec: the self-review fork ([`references/self-review.md`](references/self-review.md))
    and then the `auditor` at the class's model ([`references/audit.md`](references/audit.md), "Auditing an amendment")
    check the amended sections and every section that cites a superseded id.
    Log each round as usual, with `--reason "amendment D<n>"`. If the amendment raises the class, follow `audit.md`'s
    "When the class rises to High".
-3. Ask the owner to sign off the amended spec, with the new rows and the audit verdict. The owner having decided the
+3. Ask the owner to sign off the amended spec, with the new rows and the audit verdict: for High, with a new
+   `[SPEC-APPROVED]` on the amended spec. This holds at every class, unlike rule 6's Medium gate, which doesn't wait:
+   the owner reviewed the spec before it changed, and an amendment changes what they saw. The owner having decided the
    change isn't the sign-off: what a plan follows is the written amendment. Record the sign-off in the header's status
    (`Amended: D4, signed off by Sam, 2026-12-08`) and in the work item's append-only note. Planning on the amended
    sections waits for it.

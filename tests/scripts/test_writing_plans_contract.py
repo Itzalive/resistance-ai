@@ -220,10 +220,12 @@ def test_plan_wording_matches_the_spec_decision_log_and_amendment_path() -> None
     for path in (SKILL_PATH, REFS / "alignment.md", Path("skills/writing-plans/plan-document-reviewer-prompt.md")):
         assert "decision register" not in read(path), path
     assert "take it back to the spec as an amendment" in read(REFS / "trust-boundary.md")
+    high = section.split("**High:**")[1].split("**Low or Medium:**")[0]
+    assert "Write tasks after the amendment's sign-off." in high
 
 
-def test_spec_gap_pass_for_a_later_item_of_a_release() -> None:
+def test_spec_gap_pass_for_a_later_work_item() -> None:
     # #10 Part A item 4: before planning a later item, its rules are checked against what earlier items built.
     step = read(SKILL_PATH).split("\n3. ", 1)[1].split("\n4. ", 1)[0]
     assert "List open decisions and classify each" in step
-    assert "For a later item of a release, each clash of its spec with earlier items' code is one too." in step
+    assert "For a later work item of a feature, each spec rule clashing with code earlier items built is one." in step

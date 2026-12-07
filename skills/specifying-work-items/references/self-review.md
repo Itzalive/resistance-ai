@@ -30,7 +30,7 @@ python <skills-dir>/recording-runs/scripts/review-log.py append --item-id <id> -
 - Commit the updated spec before the next round.
   `git commit -m "spec(<work_item_id>): r<N> fixes..."`
 - If every finding was `minor`, apply them and go on to the audit: the round counts as passed once they're fixed. Log it as `APPROVED` with the minor findings.
-- Otherwise re-run the self-review in a new fork. Round 1 checks the whole spec (an amendment's round 1 checks the scope above); round 2 and later check the previous round's findings and the sections the fixes touched, not the whole spec again. The independent audit reads it all.
+- Otherwise re-run the self-review in a new fork. Round 1 checks the whole spec (an amendment's round 1 checks the scope above); round 2 and later check the previous round's findings and the sections the fixes touched, not the whole spec again. The independent audit reads it all (for an amendment, the scope in `audit.md`'s "Auditing an amendment").
 - **Circuit breaker:** after five consecutive failed self-reviews, stop. Output the
   exact rubric failure and ask the owner for guidance and whether to continue.
 - A rejected spec does not go on to plan writing.

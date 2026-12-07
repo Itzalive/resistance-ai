@@ -37,6 +37,10 @@ Risk: High. Lenses: security, privacy.
 |---|---|---|---|---|
 | A1 | Shared reads aren't counted or logged per viewer | Medium | none | add a counter later |
 
+## Future work
+
+- Per-viewer access log (A1), if owners ask who read a note.
+
 ## Decision log
 
 | id | Decision | Alternatives rejected, and why | Decided by | Gates or thresholds it crosses, and what happens at each | Supersedes |
@@ -44,7 +48,3 @@ Risk: High. Lenses: security, privacy.
 | D1 | The token is 128 random bits from `secrets.token_hex(16)` | Note id plus HMAC: a key leak exposes every note | Sam (owner), 2026-12-04 | none | — |
 | D2 | A link lasts until the owner revokes it | Expiry: Sam wanted links in old emails to keep working | Sam (owner), 2026-12-04 | none: no expiry check | — |
 | D3 | Attachments stay out of shared notes | Include them: no storage for them yet | Sam (owner), 2026-12-04 | none | — |
-
-## Future work
-
-- Per-viewer access log (A1), if owners ask who read a note.

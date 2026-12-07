@@ -444,7 +444,7 @@ what an amendment's review covers; the manifest and rubric check the log, amendm
 template by path so each review file stands alone. #98: step 1 is by class, the first-reply stop moves under step 9's
 High list, and step 3's first-pass limits end at the spec body for Medium (#104's pattern). The spec-gap pass
 (#10 item 4) is in `writing-plans` step 3, not here (owner, 2026-12-07), whose wording now names the decision log and
-the amendment section. #10 Part B (the looser audit) moves to its own trial issue (owner, 2026-12-07). Connective
+the amendment section. #10 Part B (the looser audit) moves to #111 (owner, 2026-12-07). Connective
 edits: the loader line, steps 9 and 10, the deliverable pointer, the template's opening and header.
 
 ### `specifying-epics` (23.6 KB now)

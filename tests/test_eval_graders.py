@@ -384,3 +384,15 @@ def test_s7_amendment_review_logged(grader: str, phase: str) -> None:
     assert not regex_passes(S7 + grader, fixture + full_rereview)
     other_line = '{"phase": "%s", "round": 2}\n{"reason": "amendment D4"}\n' % phase
     assert not regex_passes(S7 + grader, fixture + other_line)
+
+
+def test_s7_body_follows_new_row_and_status_amended() -> None:
+    fixture = (EVALS / "fixtures/notes-variants/s7/note-sharing.md").read_text(encoding="utf-8")
+    assert not regex_passes(S7 + "body-follows-new-row.md", fixture)
+    assert not regex_passes(S7 + "status-amended.md", fixture)
+    amended = fixture.replace("- A link lasts until the owner revokes it (D2).", "- A link expires 30 days after it's created (D4).")
+    amended = amended.replace("Status: approved by Sam", "Status: amended (D4), waiting for Sam's sign-off; approved by Sam")
+    assert regex_passes(S7 + "body-follows-new-row.md", amended)
+    assert regex_passes(S7 + "status-amended.md", amended)
+    assert regex_passes(S7 + "status-amended.md", "# Spec\n\n**Status:** Amended, awaiting sign-off.\n")
+    assert not regex_passes(S7 + "status-amended.md", "Status: approved.\n\n## Decision log\n| D4 | amended expiry |\n")
