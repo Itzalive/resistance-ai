@@ -33,8 +33,8 @@ Load only the companion files needed for the current stage:
 Save epics to `<epics-dir>/YYYY-MM-DD-<epic-id>-<epic-name>.md`, where `<epics-dir>` is `epics_dir` in
 `.claude/resistance-engine.json`, else `docs/epics`. A path the owner names for this epic wins.
 
-Repo-root `EPIC_DESIGN.md` is an optional overlay only, as are repo-root
-[`EPIC_REVIEW_MANIFEST.md`](references/EPIC_REVIEW_MANIFEST.md) and [`EPIC_RUBRIC.md`](references/EPIC_RUBRIC.md). They may tighten or extend these
+Repo-root `EPIC_DESIGN.md`, `EPIC_REVIEW_MANIFEST.md` and `EPIC_RUBRIC.md` are optional overlays only; the last two
+overlay the shipped [`EPIC_REVIEW_MANIFEST.md`](references/EPIC_REVIEW_MANIFEST.md) and [`EPIC_RUBRIC.md`](references/EPIC_RUBRIC.md). They may tighten or extend these
 defaults. They may not weaken them. Apply repo-root overlays strictly when present; if they
 contradict this file, the overlay wins.
 
@@ -49,11 +49,11 @@ contradict this file, the overlay wins.
    retrofit a product rationale around a predetermined solution.
 4. Surface every assumption as VERIFIED or UNVERIFIED (blocking).
 5. Evaluate whether the epic should be split before drafting (`## Epic Sharding`). Evaluate a scope addition made later the same way, as a potential shard trigger, rather than absorbing it silently.
-6. High: present epic spec sections one at a time. Halt after each section, and don't generate the next until the user approves it, so each approval is of a section the user has read.
+6. High: present epic spec sections one at a time. Halt after each section, and don't generate the next until the user explicitly approves it, so each approval is of a section the user has read.
    Low and Medium: write the whole epic in one pass; the owner reviews the written epic instead.
    High: before the epic body, return only `## Assumptions surface` plus blockers or blocking
    questions. Do not emit downstream sections such as user stories, business rules, or
-   acceptance criteria before the first approved section.
+   acceptance criteria, or capabilities before the first approved section.
    High: after the assumptions surface is approved, read [`references/epic-template.md`](references/epic-template.md) and present its sections in its order.
 7. Write the epic spec using `## Writing the Epic Body` and [`references/epic-template.md`](references/epic-template.md), its sections and their contents. Read [`references/standards.md`](references/standards.md) first if step 2 didn't load it: the threat surface uses its CIA framing.
 8. After a written epic spec exists, read [`references/self-review.md`](references/self-review.md) and follow it: the self-review in a fork and its log entry. Then read [`references/audit.md`](references/audit.md): the `auditor` at the class's model and its log entry. Both grade the epic against [`references/EPIC_REVIEW_MANIFEST.md`](references/EPIC_REVIEW_MANIFEST.md) and [`references/EPIC_RUBRIC.md`](references/EPIC_RUBRIC.md). Do not start the handoff until `APPROVED - INDEPENDENT AUDIT`.

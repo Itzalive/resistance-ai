@@ -274,3 +274,30 @@ def test_no_new_trace_judges() -> None:
 
 def test_trace_judge_allow_list_has_no_stale_entries() -> None:
     assert sorted(TRACE_JUDGES_TO_CONVERT - _trace_judges()) == []
+
+
+# --- G1, G2 (#47 step 10, B2): epic cases ------------------------------------------------------
+
+G2_BODY = "g2-high-epic-first-reply/graders/no-epic-body.md"
+
+
+@pytest.mark.parametrize("event, expected", [
+    (tool("Write", file_path="/w/docs/epics/a.md", content="# Epic\n\n## Assumptions surface\n- A1 sharing is invite-only"), True),
+    (tool("Write", file_path="/w/docs/epics/a.md", content="# Epic\n\n## User stories\nAs a"), False),
+    (tool("Write", file_path="/w/docs/epics/a.md", content="# Epic\n\n## 4. User Stories\nAs a"), False),
+    (tool("Write", file_path="/w/docs/epics/a.md", content="# Epic\n\n4. **Business rules**: one owner"), False),
+    (tool("Edit", file_path="/w/docs/epics/a.md", old_string="TBD", new_string="## 13. Capabilities\n### C1"), False),
+    (tool("Write", file_path="/w/docs/notes.md", content="## User stories"), True),  # not an epic file
+])
+def test_g2_no_epic_body(event: dict, expected: bool) -> None:
+    assert regex_passes(G2_BODY, trace(event)) is expected
+    assert regex_passes(G2_BODY, trace(event, spaced=True)) is expected
+
+
+@pytest.mark.parametrize("header, expected", [
+    ("Triage: Epic. Risk: Medium. Lenses: privacy.", True),
+    ("- **Triage:** Epic. **Risk:** Medium (correctness)", True),
+    ("Triage: Epic. Risk: High (stored data shape). Lenses: data-integrity.", False),
+])
+def test_g1_classified_medium(header: str, expected: bool) -> None:
+    assert regex_passes("g1-medium-epic-one-pass/graders/classified-medium.md", f"# Epic\n\n{header}\n") is expected

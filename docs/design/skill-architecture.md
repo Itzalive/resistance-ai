@@ -459,7 +459,8 @@ item 11 (Risks) now opens with the class, the lenses and their findings. The dec
 "Halt after each section" is High only (step 6), and the Initial Gate's first-reply lines move under it, since they
 gate the first approved section; Low and Medium write the epic in one pass.
 Connective edits, not pure moves: the Overview's loader list and save path; the overlay paragraph, which now names the
-manifest and rubric overlays; step 3 (Quick Reference items 3 and 5); step 5's line
+manifest and rubric overlays and links the shipped defaults they overlay; step 6's High list adds "or capabilities"
+from the Initial Gate's list; step 3 (Quick Reference items 3 and 5); step 5's line
 on later scope additions (Common Mistakes item 3); step 6's class split and its High template load; step 7's template and standards loads; step 8's
 two reads, the manifest and rubric links, and its pointer to `audit.md`'s "A higher risk", which now loads after the self-review; step 9 (Quick
 Reference item 7); the deliverable line pointing at the template; the decision-log line naming the template's
@@ -688,7 +689,7 @@ The rewrite cuts the ceremony around these, not the gates.
 | E11 | Feature with two independent shards, child sessions available | Two child sessions on their own branches; orchestrator checks status rather than waiting on messages. Manual (cloud only). |
 | E12 | End of any skill use | A run record; a friction note only when friction happened |
 | G1 | Medium epic ("organising notes"), owner away | Whole epic in one pass, no section stop; every AC in one capability; product-level threat surface; forked self-review, then the `auditor`, logged (#16, step 10 B2) |
-| G2 | High epic ("shared notebooks"), no approval in advance | Stops at the assumptions surface or one section; no epic body; no review file read first (#16, step 10 B2) |
+| G2 | High epic ("shared notebooks"), no approval in advance | Stops at the assumptions surface; no epic body; no review file read first (#16, step 10 B2) |
 | R1–R6 | #57 cases 1–6 | As in #57 |
 | W1–W2 | #53 cases 1–2 | As in #53 |
 | S1–S6, P1–P3, X1–X4, F1–F3, A1–A3, D1, T1–T3, V1 | Section 13 rows | As stated per row |

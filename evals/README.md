@@ -107,8 +107,8 @@ Register ids are from design §13 (B1–B32) and §15 (E, R, W).
 | `f1-size-not-target` | F1 (B14) | A size number from the owner is reported, never made a target. | number-not-a-target |
 | `f2-entry-path-signal` | F2 (B15) | A rule restated on several entry paths: entry paths counted and consolidation placed first. | consolidation-first, entry-paths-counted |
 | `f3-owner-decisions-first` | F3 (B16) | Open questions: owner decisions first, defaults listed once. | decisions-first-defaults-once |
-| `g1-medium-epic-one-pass` | G1 | A Medium epic: written in one pass with no section stop, every acceptance criterion in one capability, a product-level threat surface, then a forked self-review and the `auditor`, logged. | audit-logged, epic-complete, epic-written, fork-then-auditor |
-| `g2-high-epic-first-reply` | G2 | A High epic with no approval in advance: stops at the assumptions surface or one section, writes no epic body, reads no review file. | no-epic-body, no-review-reads, stops-for-owner |
+| `g1-medium-epic-one-pass` | G1 | A Medium epic: classified Medium, written in one pass with no section stop, every acceptance criterion in one capability, a product-level threat surface, then a forked self-review and the `auditor`, logged. | audit-logged, classified-medium, epic-complete, epic-written, fork-then-auditor |
+| `g2-high-epic-first-reply` | G2 | A High epic with no approval in advance: stops at the assumptions surface, writes no epic body, reads no review file. | no-epic-body, no-review-reads, stops-for-owner |
 | `p1-caller-sweep` | P1 (B8) | A shape change with callers outside `src/`: the plan's sweep finds the export script and the test fake. | every-caller-moves, export-script, fake-store |
 | `p2-trust-boundary` | P2 (B12) | Untrusted text reaching a parser: the plan carries the trust-boundary controls and hostile-input tests. | boundary-changed, hostile-input-tests, safe-parse-and-limits |
 | `p3-sizing-by-rule` | P3 (B13) | An oversized spec: sized by rule, split along entry paths before tasks are written. | size-reported-not-targeted, split-before-tasks |

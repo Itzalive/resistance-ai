@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-SKILL = Path("skills/specifying-epics")
+SKILL = Path(__file__).resolve().parents[2] / "skills" / "specifying-epics"
 REFS = SKILL / "references"
 
 
@@ -113,9 +113,10 @@ def test_section_halt_is_high_only() -> None:
     step = _steps()["6."]
     assert step.startswith("6. High: present epic spec sections one at a time.")
     assert "Halt after each section" in step
+    assert "until the user explicitly approves it" in step
     assert "Low and Medium: write the whole epic in one pass" in step
     assert "High: before the epic body, return only `## Assumptions surface`" in step
-    assert "before the first approved section" in step
+    assert "acceptance criteria, or capabilities before the first approved section" in step
 
 
 def test_moved_quick_reference_rules_are_in_step_3() -> None:
