@@ -91,5 +91,6 @@ def test_configure_records_its_run_after_the_commit_and_before_the_report() -> N
         "Then tell the owner")
     assert "`skill` `configure`" in step and "`triage` null when nothing was proposed" in step
     assert '"risk_class": "high"' in step and "not friction" in step
+    assert "the proposal's files only (not the two logs)" in step
     branch = body("configure").split("1. **Branch.**", 1)[1].split("\n2. ", 1)[0]
     assert "`.review_log.jsonl` and `.run_records.jsonl` alone don't count" in branch  # a re-run isn't stopped
