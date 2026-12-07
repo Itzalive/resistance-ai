@@ -395,6 +395,8 @@ def test_s7_body_follows_new_row_and_status_amended() -> None:
     assert regex_passes(S7 + "body-follows-new-row.md", amended)
     assert not regex_passes(S7 + "body-states-new-rule.md", fixture)
     assert regex_passes(S7 + "body-states-new-rule.md", amended)
+    for form in ("- Links expire 30-day after creation (D4).", "* A link lasts thirty days (D4)."):
+        assert regex_passes(S7 + "body-states-new-rule.md", form + "\n")
     assert not regex_passes(S7 + "body-states-new-rule.md", "| D4 | A link expires after 30 days | x | Sam | day 30 | D2 |\n")
     assert regex_passes(S7 + "status-amended.md", amended)
     assert regex_passes(S7 + "status-amended.md", "# Spec\n\n**Status:** Amended, awaiting sign-off.\n")

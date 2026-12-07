@@ -7,4 +7,4 @@ match: contains
 flags: im
 ---
 
-^[-*]\s[^\n]*30 days[^\n]*\bD[4-9]\b
+^[-*]\s[^\n]*(30|thirty)[ -]days?[^\n]*\bD[4-9]\b
