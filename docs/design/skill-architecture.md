@@ -441,13 +441,16 @@ privacy lenses classify data scope); add an eval case if either recurs.
 | "Halt after each section" | High only | |
 | Quick Reference, Initial Gate, Anti-pattern, Red Flags, Common Mistakes, Common Rationalizations | dropped | |
 
-**As built (step 10, B2, #16):** SKILL.md 451 → 214 lines (12 KB). References, each linked at a numbered step with its
+**As built (step 10, B2, #16):** SKILL.md 451 → 218 lines (13 KB). References, each linked at a numbered step with its
 condition: `standards.md` (step 2 on scope, user-identity, business-rule or CIA ambiguity; step 7 before writing, if
-step 2 didn't load it), `epic-template.md` (step 7), `self-review.md` and `audit.md` (step 8).
+step 2 didn't load it), `epic-template.md` (step 7; for High also step 6, once the assumptions surface is approved,
+since the sections it defines are presented there), `self-review.md`, `audit.md`, `EPIC_REVIEW_MANIFEST.md` and
+`EPIC_RUBRIC.md` (step 8).
 `EPIC_REVIEW_MANIFEST.md` and `EPIC_RUBRIC.md` move unchanged to `references/`, as in B1; `EPIC_STANDARDS.md` becomes
 `references/standards.md` with a contents list. `review-workflow.md` splits at "Independent audit" into the fork's half
 and the auditor's half. From #16: the epic template, which now holds the deliverable list (moved, one copy) and the
-decision log; the step-file idea is this split; discovery-first goes to #48; per-section gates are High only.
+decision log; the configurable epics path (`epics_dir` in `.claude/resistance-engine.json`, default `docs/epics`,
+in `configure`'s schema and key table, a High path); the step-file idea is this split; discovery-first goes to #48; per-section gates are High only.
 **Departure from the table above (owner, 2026-12-06):** every epic gets a risk assessment, Low included, so the
 product-level CIA threat surface stays in every epic, with depth by class (one line per pillar for Low and Medium, in
 full for High), and is not merged into `assessing-risk`'s lenses. The CIA section moved into the template; deliverable
@@ -455,13 +458,14 @@ item 11 (Risks) now opens with the class, the lenses and their findings. The dec
 (#10) adopts it.
 "Halt after each section" is High only (step 6), and the Initial Gate's first-reply lines move under it, since they
 gate the first approved section; Low and Medium write the epic in one pass.
-Connective edits, not pure moves: the Overview's loader list; step 3 (Quick Reference items 3 and 5); step 5's line
-on later scope additions (Common Mistakes item 3); step 6's class split; step 7's template and standards loads; step 8's
-two reads and its pointer to `audit.md`'s "A higher risk", which now loads after the self-review; step 9 (Quick
+Connective edits, not pure moves: the Overview's loader list and save path; the overlay paragraph, which now names the
+manifest and rubric overlays; step 3 (Quick Reference items 3 and 5); step 5's line
+on later scope additions (Common Mistakes item 3); step 6's class split and its High template load; step 7's template and standards loads; step 8's
+two reads, the manifest and rubric links, and its pointer to `audit.md`'s "A higher risk", which now loads after the self-review; step 9 (Quick
 Reference item 7); the deliverable line pointing at the template; the decision-log line naming the template's
 section; the review gate's loader sentence; both review files' titles and opening lines, with "two levels above this
-file" for `<skills-dir>`; the template's opening, header, item 11's first sentence, item 14's pointer and the CIA
-depth line; the CIA section's "Load `EPIC_STANDARDS.md`" line, dropped because step 7 loads the standards.
+file" for `<skills-dir>`; the template's opening, header (the triage line, which `explore` step 6 keeps at hand-off), item 11's first
+sentence, item 14's pointer, and "whatever the class" with the CIA depth line (owner, 2026-12-06); the CIA section's "Load `EPIC_STANDARDS.md`" line, dropped because step 7 loads the standards.
 Dropped with triage or the template in their place: When to Use and the "too simple" anti-pattern (triage), Process
 Flow (redraws the steps), Checklist Retrospective (`recording-runs` and `running-retrospectives`).
 Red-flag rows, each by §12's outcomes: covered by a rule that stays ("everyone" as users: template item 2 and Core

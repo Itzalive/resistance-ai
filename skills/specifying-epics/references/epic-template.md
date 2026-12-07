@@ -1,6 +1,6 @@
 # Epic template
 
-Load this file at step 7, when you write the epic. The epic uses these sections, in this order; the text under each
+Load this file at step 7, when you write the epic, and for High at step 6, once the assumptions surface is approved. The epic uses these sections, in this order; the text under each
 heading says what the section holds. A section's guidance is not copied into the epic.
 
 Contents: Header · 1. Problem statement · 2. User personas · 3. Value proposition · 4. User stories · 5. Business
@@ -9,8 +9,8 @@ rules · 6. Assumptions surface · 7. Constraints · 8. MoSCoW scope · 9. Depen
 
 ## Header
 
-The epic's title, then the triage line from `resistance-engine:triaging-work` (class and lenses loaded), as
-`resistance-engine:explore` step 6 puts it in the header.
+The epic's title, then the triage line from `resistance-engine:triaging-work` (class and lenses loaded);
+`resistance-engine:explore` step 6 keeps it there at hand-off.
 
 ## The sections
 

@@ -54,6 +54,18 @@ def test_each_reference_is_loaded_at_its_step_with_its_condition() -> None:
         assert condition in steps[step], name
 
 
+def test_high_reads_the_template_once_the_assumptions_surface_is_approved() -> None:
+    # The sections presented one at a time at High are the template's, so it loads at step 6 too (self-check).
+    step = _steps()["6."]
+    assert "after the assumptions surface is approved, read [`references/epic-template.md`]" in step
+
+
+def test_review_halves_name_the_manifest_and_rubric_at_step_8() -> None:
+    step = _steps()["8."]
+    for name in ("EPIC_REVIEW_MANIFEST.md", "EPIC_RUBRIC.md"):
+        assert f"](references/{name})" in step, name
+
+
 def test_standards_also_load_before_the_epic_is_written() -> None:
     step = _steps()["7."]
     assert "](references/standards.md)" in step and "if step 2 didn't load it" in step

@@ -24,7 +24,8 @@ Load only the companion files needed for the current stage:
 - always load this `SKILL.md`
 - load [`references/standards.md`](references/standards.md) when the request exposes scope, user-identity, business-rule,
   or CIA ambiguity (step 2), and before writing the epic (step 7)
-- load [`references/epic-template.md`](references/epic-template.md) when you write the epic (step 7)
+- load [`references/epic-template.md`](references/epic-template.md) when you write the epic (step 7), and for High once the
+  assumptions surface is approved (step 6)
 - load [`references/self-review.md`](references/self-review.md) only after a written epic spec exists, and
   [`references/audit.md`](references/audit.md) once the self-review passes (step 8). `EPIC_REVIEW_MANIFEST.md` and
   `EPIC_RUBRIC.md` are required only after a written epic spec exists.
@@ -53,8 +54,9 @@ contradict this file, the overlay wins.
    High: before the epic body, return only `## Assumptions surface` plus blockers or blocking
    questions. Do not emit downstream sections such as user stories, business rules, or
    acceptance criteria before the first approved section.
+   High: after the assumptions surface is approved, read [`references/epic-template.md`](references/epic-template.md) and present its sections in its order.
 7. Write the epic spec using `## Writing the Epic Body` and [`references/epic-template.md`](references/epic-template.md), its sections and their contents. Read [`references/standards.md`](references/standards.md) first if step 2 didn't load it: the threat surface uses its CIA framing.
-8. After a written epic spec exists, read [`references/self-review.md`](references/self-review.md) and follow it: the self-review in a fork and its log entry. Then read [`references/audit.md`](references/audit.md): the `auditor` at the class's model and its log entry. Do not start the handoff until `APPROVED - INDEPENDENT AUDIT`.
+8. After a written epic spec exists, read [`references/self-review.md`](references/self-review.md) and follow it: the self-review in a fork and its log entry. Then read [`references/audit.md`](references/audit.md): the `auditor` at the class's model and its log entry. Both grade the epic against [`references/EPIC_REVIEW_MANIFEST.md`](references/EPIC_REVIEW_MANIFEST.md) and [`references/EPIC_RUBRIC.md`](references/EPIC_RUBRIC.md). Do not start the handoff until `APPROVED - INDEPENDENT AUDIT`.
    If a self-review finding or your own check shows a risk above the recorded class, follow `audit.md`'s "A higher risk" at once.
 9. Sync the source-of-truth epic (`## Source-of-Truth Sync`), then hand off (`## Handoff`).
 
