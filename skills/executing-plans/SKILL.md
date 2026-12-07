@@ -10,7 +10,7 @@ Execute a plan by dispatching a fresh executor per task at the tier the plan tag
 
 Cheap executors can transcribe a complete plan; a strong reviewer running real mutations shows whether the tests catch faults. The plan writer answers for completeness, the checkpoint reviewer for the tests, and the coordinator for both being done.
 
-A request to execute a plan covers plan end, however it is worded ("just do it here", "with executor subagents"): after the last task, run plan end straight through, without stopping to ask. Stop only for a failing test, a plan hole or a High decision. The checkpoints don't stand in for plan end: code review reads the whole branch for bugs, which checkpoint reviewers don't look for, and survivability skips the mutations a checkpoint already killed but always runs its chaos lane.
+A request to execute a plan covers plan end, however it is worded ("just do it here", "with executor subagents"): after the last task, run plan end straight through, without stopping to ask. Stop only for a failing test, a plan hole or a High decision. Mutations already run, at a checkpoint, by a reviewer or by hand, don't stand in for plan end: code review reads the whole branch for bugs, which checkpoint reviewers don't look for, and survivability skips the mutations already killed (pass it their results) but always runs its chaos lane, at least one probe even for code with no external calls.
 
 ## Before you start
 
@@ -78,4 +78,6 @@ After the last task and its checkpoint:
 1. Run the full suites — `test_command` in `.claude/resistance-engine.json` and every other test command the repository has, not only the plan's focused ones. Fix failures before review.
 2. Load `resistance-engine:reviewing-code` for the whole branch diff. It sees across tasks, which checkpoint reviews don't, and finds real bugs on almost every plan.
 3. Use resistance-engine:survivability, unless triage recorded the work as Low risk. Pass it every checkpoint report: it skips mutating decision points the checkpoints already killed, mutates the rest, and always runs its chaos lane.
-4. Use resistance-engine:ship, which writes the run record and integrates the branch.
+4. Use resistance-engine:ship, which writes the run record and integrates the branch, even when the owner merges: keeping the branch or opening a PR are its options too.
+
+Plan end is done when `.review_log.jsonl` holds a `CODE_REVIEW` entry for the branch head and, unless the work is Low, a `SURVIVABILITY` entry, and `ship` has written the run record.

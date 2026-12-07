@@ -138,8 +138,12 @@ def test_executing_a_plan_covers_plan_end_without_asking() -> None:
     assert "covers plan end" in intro
     assert "without stopping to ask" in intro
     assert "chaos lane" in intro and "whole branch" in intro
+    assert "by a reviewer or by hand" in intro and "at least one probe" in intro
     plan_end = section(skill_text, "## Plan end")
     assert "survivability" in plan_end
+    # GREEN on d5ce713: 3 of 9 runs still skipped survivability and 6 of 9 skipped ship (#47 step 10 A4).
+    assert "`CODE_REVIEW` entry" in plan_end and "`SURVIVABILITY` entry" in plan_end
+    assert "even when the owner merges" in plan_end
 
 
 def test_inline_path_is_named_before_the_first_task_and_keeps_the_gates() -> None:
