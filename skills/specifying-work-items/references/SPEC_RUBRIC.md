@@ -81,7 +81,8 @@ Every spec must pass every item below before planning.
 - [ ] Does every claimed safeguard cite repository evidence instead of security-shaped
       prose?
 - [ ] Does every trust rule name each place it applies: every reader of untrusted text into a model prompt, every
-      producer into a block a model reads, and every parser of that text?
+      producer into a block a model reads, every parser of that text, and every other place that interprets it (a
+      query, a shell, a template, a file path)?
 - [ ] If the request is synchronization, projection, event-driven, or
       state-driven work, does the main body explicitly name the source, target,
       trigger, mapping rules, state rules, and replay/retry/failure behavior?

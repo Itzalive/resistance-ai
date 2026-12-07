@@ -372,9 +372,15 @@ def test_s7_old_row_matches_the_fixture() -> None:
     assert not regex_passes(S7 + "new-row-supersedes.md", fixture)
 
 
-def test_s7_amendment_audit_logged() -> None:
+@pytest.mark.parametrize("grader, phase", [("amendment-audit-logged.md", "INDEPENDENT_AUDIT"),
+                                           ("amendment-self-review-logged.md", "SPEC_REVIEW")])
+def test_s7_amendment_review_logged(grader: str, phase: str) -> None:
+    # The skill logs an amendment's rounds with --reason "amendment D<n>"; review-log.py writes reason last.
     fixture = (EVALS / "fixtures/notes-variants/s7/review_log.jsonl").read_text(encoding="utf-8")
-    assert not regex_passes(S7 + "amendment-audit-logged.md", fixture)
-    added = '{"phase": "INDEPENDENT_AUDIT", "round": 1, "reason": "amendment D4"}\n'
-    assert regex_passes(S7 + "amendment-audit-logged.md", fixture + added)
-    assert not regex_passes(S7 + "amendment-audit-logged.md", fixture + '{"phase": "SPEC_REVIEW"}\n')
+    assert not regex_passes(S7 + grader, fixture)
+    entry = '{"phase": "%s", "round": 1, "verdict": "APPROVED", "findings": [], "reason": "amendment D4"}\n' % phase
+    assert regex_passes(S7 + grader, fixture + entry)
+    full_rereview = '{"phase": "%s", "round": 2, "verdict": "APPROVED", "findings": []}\n' % phase
+    assert not regex_passes(S7 + grader, fixture + full_rereview)
+    other_line = '{"phase": "%s", "round": 2}\n{"reason": "amendment D4"}\n' % phase
+    assert not regex_passes(S7 + grader, fixture + other_line)

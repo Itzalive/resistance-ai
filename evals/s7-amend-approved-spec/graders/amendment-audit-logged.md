@@ -4,7 +4,7 @@ target:
   source: file
   path: .review_log.jsonl
 match: contains
-flags: s
+flags: i
 ---
 
-"phase":\s*"INDEPENDENT_AUDIT".*\n.*"phase":\s*"INDEPENDENT_AUDIT"
+"phase":\s*"INDEPENDENT_AUDIT"[^\n]*"reason":\s*"amendment

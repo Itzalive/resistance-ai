@@ -9,6 +9,8 @@ execution_mode: "strict_critical_assessment"
 
 # Review Manifest
 
+Contents: Default authority · Review posture · Required checks · Audit and workflow prerequisites · Output
+
 You are executing the default self-review path for `specifying-work-items`.
 
 ## Default authority
@@ -36,8 +38,8 @@ should block planning.
   through concrete stress-test vectors instead of generic headings.
 - Verify every trust rule (how untrusted text is escaped, quoted as data, capped or parsed) names every place it
   applies: each reader that puts untrusted text into a model prompt, each producer that writes into a block a model
-  reads, and each parser of that text. A rule stated once for "all input", with its places left to the plan, is a
-  rejection.
+  reads, each parser of that text, and each other place that interprets it (a query, a shell, a template, a file
+  path). A rule stated once for "all input", with its places left to the plan, is a rejection.
 - Verify every claimed defensive mechanism is backed by repository evidence (file path,
   symbol, grep output, or command result). If the proof is missing, reject instead of
   accepting a plausible security narrative.

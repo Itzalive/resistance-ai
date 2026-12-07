@@ -45,7 +45,7 @@ this file, the overlay wins.
     fetches, new dependency assumptions, untrusted-input ingestion, or
     retention/storage concerns; otherwise load it before drafting a spec body.
 3. Explore repository context before trusting the request. Before the first approved section (Medium: before the spec body, whose grounding subagent does the wide reading), inspect only the files needed to verify the currently exposed blockers, scope, or current-stage instructions.
-    Before the first approved section, do not widen inspection to tests, scripts, repo guides, or historical design docs unless one is the direct source of truth for the claim being checked.
+    Until then, do not widen inspection to tests, scripts, repo guides, or historical design docs unless one is the direct source of truth for the claim being checked.
     Do not treat experiment reports, round logs, or investigation writeups as first-pass grounding unless the user explicitly asks for that history or a benchmark claim cannot be verified from live source.
     If implementation already exists before design, stop. Do not retrofit a minimal spec around the current solution.
     If the work item names a feature, or the repository has an architecture model (its model folder, `docs/architecture` unless the overlay `ARCHITECTURE_DESIGN.md` names another, holds a `.c4` file other than `c4.c4`), load [`references/shards.md`](references/shards.md) now: a feature with no approved design that lists this item stops the spec and goes to `specifying-features`.
@@ -203,8 +203,9 @@ affected, or the acceptance criteria.
 ## Amending an approved spec
 
 A spec is approved once its class's gate has passed (rule 6). After that, a change to its rules, decisions,
-acceptance criteria or risk is an amendment, whoever raises it: the owner, `writing-plans`' open decisions, an
-executor's spec hole, or code review. An amendment changes the spec only this way, so the plan, the audit and the owner
+acceptance criteria or risk is an amendment, whoever raises it: the owner, a High open decision from `writing-plans`
+or from an executor's spec hole, or code review. A Low or Medium gap found while planning stays in the plan's
+`## Assumptions`, as `writing-plans` says. An amendment changes the spec only this way, so the plan, the audit and the owner
 all keep reading one spec:
 
 1. Add a row to `## Decision log` for the change. A change to an earlier decision is a new row that names the old one

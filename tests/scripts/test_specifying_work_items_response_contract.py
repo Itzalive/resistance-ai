@@ -94,7 +94,7 @@ def test_specifying_work_items_checklist_forbids_broad_first_pass_reads() -> Non
     verification = _section_text(skill_text, "Checklist")
 
     assert (
-        "Before the first approved section, do not widen inspection to tests, scripts, repo guides, or historical design docs unless one is the direct source of truth for the claim being checked."
+        "Until then, do not widen inspection to tests, scripts, repo guides, or historical design docs unless one is the direct source of truth for the claim being checked."
         in verification
     )
 
@@ -328,8 +328,10 @@ def test_amendment_path() -> None:
     assert "The owner having decided the change isn't the sign-off" in section
     assert "Record the sign-off in the header's status" in section
     assert "Planning on the amended sections waits for it." in section
-    for raiser in ("the owner", "`writing-plans`' open decisions", "an executor's spec hole", "code review"):
+    for raiser in ("the owner", "a High open decision from `writing-plans`", "an executor's spec hole", "code review"):
         assert raiser in section, raiser
+    # Low and Medium plan-time gaps stay in the plan (writing-plans "Open decisions and assumptions").
+    assert "A Low or Medium gap found while planning stays in the plan's `## Assumptions`" in section
 
 
 def test_trust_rules_name_every_place_they_apply() -> None:
@@ -342,3 +344,4 @@ def test_trust_rules_name_every_place_they_apply() -> None:
         assert "untrusted text into a model prompt" in text, name
         assert "into a block a model reads" in text, name
         assert "parser of that text" in text, name
+        assert "place that interprets it (a query, a shell, a template, a file path)" in text, name
