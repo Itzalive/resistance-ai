@@ -34,6 +34,25 @@
 
 ---
 
+## Risk register
+
+Opus risk assessor, 2026-12-07. Class High (H1, the `hooks/**` floor) — same as triage, so no gate change.
+
+| id | Risk | Class | Mitigation | Where |
+|---|---|---|---|---|
+| H1 | A blocking `Stop` entry ships to every plugin user; a fault is spec R1/R2, and a revert reaches users only when they update | High (floor) | Spec approved by the owner with question 1 accepted; guards tested (`stop_hook_active`, per-item marker, `ITEM`); the owner sees H1 again in the PR before merge | Task 2 items 1–3; Task 3 |
+| R8 | Copilot CLI reads the same `hooks.json`; how it handles an unknown `Stop` key is unverified (spec A9) | Medium | No Copilot CLI in this environment, so it can't be checked here. Named in the PR as an accepted unknown, and filed with R11 as a follow-up | PR; follow-up issue |
+| R9 | Task 3's doc assert didn't match the doc text | Medium | Fixed in the plan (assert on ``At the end of a turn (`Stop` ``) | Task 3 |
+| R10 | The no-repository case sat inside the fixture repo | Medium | Fixed in the plan (`tmp_path_factory`; asserts no `.git`) | Task 2 |
+| R11 | No eval of how the model responds to the reason (R7: unrequested survivability) | Medium | Follow-up issue for an eval case (an approved Medium review, no survivability, an unrelated request; graded: no survivability started, one-line note); listed in the PR | follow-up issue |
+| R12 | Event dispatch before the dict check would raise on a list payload | Low | Dispatch after the dict check; `run()` and `stop()` assert empty stderr | Tasks 1, 2 |
+| R13 | A non-string `item_id` must stay silent without an exception | Low | `item_id: 3` cases on both paths | Tasks 1, 2 |
+| R14 | Nothing pinned "transcript read only when the condition holds" | Low | `test_the_transcript_is_read_only_when_the_condition_holds` | Task 2 |
+| R15 | Working-tree evals ending with an approved Medium review and no survivability get one extra turn | Low | Not run here (model cost); named in the PR | PR |
+| R16 | Python and `git` at every turn end | Low | 5 s per call, 15 s hook timeout, fail-open (tested) | Tasks 2, 3 |
+| R17 | Process-wide patches in two tests | Closed | `monkeypatch` restores; the module isn't registered in `sys.modules` | — |
+| P1 | The marker could be JSON-escaped in some transcript record | Low | Assumption: the probe saw raw UTF-8 in all three record types; a mismatch only warns once more | — |
+
 ## Caller and test sweep
 
 Searched: `skills/`, `hooks/`, `tests/`, `evals/`, `scripts/`, `docs/design/`, `AGENTS.md` with `rg -n "pr-gate-check|pr_gate_check|warnings\(|hooks\.json|\"Stop\"|PreToolUse" --glob '!*.jsonl' --glob '!docs/plans/*' --glob '!docs/specs/*'`.
@@ -71,7 +90,7 @@ Searched: `skills/`, `hooks/`, `tests/`, `evals/`, `scripts/`, `docs/design/`, `
 
 | Checkpoint | After task | Tasks covered | Reviewer looks at |
 |---|---|---|---|
-| C1 | 3 | 1–3 | Task 1 items 1–3; Task 2 items 1–8 (strong); Task 3 items 1–3; trust-boundary rows 1–3; full suite (Task 3 touches `hooks/`) |
+| C1 | 3 | 1–3 | Task 1 items 1–3; Task 2 items 1–10 (strong); Task 3 items 1–3; trust-boundary rows 1–3; full suite (Task 3 touches `hooks/`) |
 
 Inline path: three tasks, one checkpoint at plan end.
 
@@ -106,10 +125,12 @@ def test_a_rejected_medium_review_still_gets_the_survivability_warning(repo: Pat
     assert "no `SURVIVABILITY` entry" in run(repo)
 ```
 
+and add `{**review(risk="high"), "item_id": 3}` to `test_low_or_unknown_class_needs_no_survivability`'s cases (id `item not a string`; change its parameter to `entry: dict` and call `log(repo, entry)`), and assert empty stderr in `run()` (`assert result.stderr == "", result.stderr` after the returncode assert): a non-string id stays silent without an exception (R13), and a bad payload is handled, not caught (R12).
+
 - [ ] **Step 2: run it; it passes today (it pins, it is not RED)**
 
-Run: `uv run pytest -q tests/scripts/test_pr_gate_check.py -k rejected_medium`
-Expected: 1 passed
+Run: `uv run pytest -q tests/scripts/test_pr_gate_check.py -k "rejected_medium or low_or_unknown or bad_payload"`
+Expected: all pass
 
 - [ ] **Step 3: refactor to these interfaces** (behaviour of `warnings()` unchanged):
 
@@ -123,7 +144,8 @@ def reviews_since(log: list[dict], since: datetime) -> list[dict]:
     """CODE_REVIEW entries whose ts parses and is at or after `since`, in log order."""
 
 def survivability_gap(log: list[dict], reviews: list[dict], *, approved_only: bool = False) -> tuple[str, str] | None:
-    """(item, risk) when the last review is Medium or High (and APPROVED, if asked) and no SURVIVABILITY entry has its item."""
+    """(item, risk) when the last review's item_id is a string, its class Medium or High (and its verdict APPROVED,
+    if asked), and no SURVIVABILITY entry has its item. Callers pass a non-empty `reviews`."""
 
 def named(item: str) -> str:
     return f"`{item}`" if ITEM.fullmatch(item) else "this item"  # the log is repository text, not ours
@@ -166,6 +188,8 @@ git commit -m "refactor(109): share the survivability condition in pr-gate-check
 6. event dispatch — mutation: treat a missing `hook_event_name` as `Stop` — killed by: `test_no_event_name_keeps_the_pr_path`
 7. `git` timeout 5 s at Stop — mutation: `STOP_TIMEOUT = 10` — killed by: `test_stop_git_calls_time_out_at_5_seconds`
 8. fail open — mutation: re-raise in `main()`'s `except` — killed by: `test_a_broken_stop_check_exits_zero_with_a_note`
+9. condition before transcript (A7, R6) — mutation: call `warned()` before `survivability_gap` — killed by: `test_the_transcript_is_read_only_when_the_condition_holds`
+10. no-repository guard — mutation: delete `not root or` — killed by: `test_stop_fails_open` (outside directory)
 
 - Satisfies Spec AC: AC1, AC2, AC3, AC3b, AC3c, AC4, AC4b, AC4c, AC4d, AC5a, AC5b, AC6
 - Decisions applied: A2, A4, A5, A6, A7, A8, A10
@@ -187,6 +211,7 @@ def stop(cwd: Path, *, active: object = False, transcript: Path | None = None, m
     result = subprocess.run([sys.executable, str(SCRIPT)], input=payload, capture_output=True, text=True,
                             timeout=20, cwd=cwd)
     assert result.returncode == 0, result.stderr  # never exit 2: at Stop that would block
+    assert result.stderr == "", result.stderr  # a bad payload or log is handled, not caught as an exception
     if not result.stdout.strip():
         return None
     out = json.loads(result.stdout)
@@ -257,7 +282,8 @@ def test_a_message_about_survivability_does_not_silence(repo: Path) -> None:
     [review(risk=None)],
     [review(ts=BEFORE, risk="high")],
     [{**review(risk="medium"), "verdict": "REJECTED"}],
-], ids=["survivability", "low", "no class", "no review since the commit", "rejected"])
+    [{**review(risk="high"), "item_id": 3}],
+], ids=["survivability", "low", "no class", "no review since the commit", "rejected", "item not a string"])
 def test_stop_silent_cases(repo: Path, entries: list[dict]) -> None:
     log(repo, *entries)
     assert stop(repo) is None
@@ -280,7 +306,7 @@ def test_no_event_name_keeps_the_pr_path(repo: Path) -> None:
 def test_stop_fails_open(tmp_path_factory: pytest.TempPathFactory, repo: Path) -> None:
     outside = tmp_path_factory.mktemp("outside")  # not under `repo`, which is the test's own tmp_path
     (outside / ".review_log.jsonl").write_text(json.dumps(review(risk="high")) + "\n", encoding="utf-8")
-    assert stop(outside) is None  # no git repository
+    assert not (outside / ".git").exists() and stop(outside) is None  # no git repository, a High review logged
     assert stop(repo) is None  # no log
     log(repo, review(risk="high"))
     for raw in ["", "not json", "[]"]:
@@ -316,6 +342,14 @@ def test_stop_git_calls_time_out_at_5_seconds(repo: Path, monkeypatch: pytest.Mo
     monkeypatch.setattr(module.subprocess, "run", spy)
     assert module.stop_reason({"cwd": str(repo), "transcript_path": ""}) is not None
     assert timeouts == [5, 5]
+
+
+def test_the_transcript_is_read_only_when_the_condition_holds(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    log(repo, review(risk="low"))
+    module, calls = load_script(), []
+    monkeypatch.setattr(module, "warned", lambda *args: calls.append(args) or False)
+    assert module.stop_reason({"cwd": str(repo), "transcript_path": "t.jsonl"}) is None
+    assert calls == []  # A7/R6: no transcript read at a turn end that can't warn
 
 
 def test_a_broken_stop_check_exits_zero_with_a_note(repo: Path, monkeypatch: pytest.MonkeyPatch,
@@ -391,7 +425,7 @@ def stop_reason(payload: dict) -> str | None:
             f"survivability hasn't run for {named(item)}, and stop.")
 ```
 
-`main()`: after parsing, `if payload.get("hook_event_name") == "Stop":` print `json.dumps({"decision": "block", "reason": reason})` when `stop_reason` returns text, then `return 0`; otherwise today's path. The `except Exception` covers both paths (its comment becomes "a broken check must never block a PR or a turn end").
+`main()`: after parsing and the `isinstance(payload, dict)` check (a non-dict payload returns 0 before any `.get`, R12), `if payload.get("hook_event_name") == "Stop":` print `json.dumps({"decision": "block", "reason": reason})` when `stop_reason` returns text, then `return 0`; otherwise today's path. The `except Exception` covers both paths (its comment becomes "a broken check must never block a PR or a turn end").
 
 Note `survivability_gap` reads `reviews[-1]`, so it is called only with a non-empty list (the PR path returns the code-review warning before it; the Stop path checks `if reviews`).
 
@@ -444,7 +478,7 @@ def test_hooks_json_runs_the_check_at_stop() -> None:
 and in `test_recording_runs_documents_the_hook` add:
 
 ```python
-    assert "At the end of a turn (`Stop`)" in text and "once per item per session" in text
+    assert "At the end of a turn (`Stop`" in text and "once per item per session" in text
 ```
 
 - [ ] **Step 2: run them; they fail**
