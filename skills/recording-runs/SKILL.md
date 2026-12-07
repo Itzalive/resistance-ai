@@ -193,6 +193,15 @@ through `build`, for example:
 | `surviving-mutants` | Survivability left mutants alive in its first run. The CLI refuses survivability findings without it |
 | `silent-child-session` | A child session didn't report back |
 
+## The check before a PR opens
+
+The plugin's `PreToolUse` hook runs [`scripts/pr-gate-check.py`](scripts/pr-gate-check.py) on each call that opens a pull request (`gh pr create`, a `gh api` POST to `repos/<owner>/<repo>/pulls`, an MCP `create_pull_request` tool). It reads `.review_log.jsonl`, so it can only see what was logged here, and adds a warning to the call when:
+
+- no `CODE_REVIEW` entry was logged since the branch's last commit that changes anything but the two logs;
+- that entry records the item as Medium or High and the log has no `SURVIVABILITY` entry for the item.
+
+It is advisory: it never blocks the call, and it says nothing outside a git repository, with no log, or when the class is unknown. When it warns, run the missing step and log it, or say in the PR why it didn't run.
+
 ## Reading older entries
 
 Entries written before 2026-10-27 do not follow this schema. When reading them:

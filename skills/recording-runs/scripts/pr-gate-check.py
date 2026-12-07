@@ -1,0 +1,135 @@
+#!/usr/bin/env python3
+"""PreToolUse hook: before a pull request opens, warn when the review log lacks its gates.
+
+Reads the hook payload on stdin. When the tool call opens a pull request (a Bash `gh pr create`, a
+Bash `gh api` POST to `repos/<owner>/<repo>/pulls`, or an MCP `create_pull_request` tool), it reads
+`.review_log.jsonl` at the repository root and prints hookSpecificOutput.additionalContext with:
+
+  1. a warning when no CODE_REVIEW entry was logged since the branch head's last commit that changes
+     anything but the two logs (#73). Entries carry no commit id, so time decides; a commit of the
+     logs alone doesn't make a review stale.
+  2. a warning when that CODE_REVIEW entry records the item as Medium or High risk and the log has no
+     SURVIVABILITY entry for the item (#109). The class is read from the entry, never guessed.
+
+Advisory only: it never blocks and always exits 0. Silent for any other command, outside a git
+repository, with no log, and when the class is unknown. The log's schema is in ../SKILL.md (the
+recording-runs skill). Standard library only.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import subprocess
+import sys
+from datetime import datetime
+from pathlib import Path
+
+LOG = ".review_log.jsonl"
+LOGS = (LOG, ".run_records.jsonl")
+GATED = ("medium", "high")
+
+PR_CREATE = re.compile(r"\bgh\s+pr\s+create\b")
+GH_API = re.compile(r"\bgh\s+api\b([^;&|\n]*)")
+PULLS = re.compile(r"""(?:^|\s)['"]?/?repos/[^\s'"]+/pulls/?['"]?(?=\s|$)""")
+METHOD = re.compile(r"""(?:-X|--method)(?:\s+|=)['"]?([A-Za-z]+)""")
+FIELDS = re.compile(r"(?:^|\s)(?:-[fF]|--field|--raw-field|--input)(?=\s|=)")
+MCP_CREATE = re.compile(r"^mcp__.+__create_pull_request$")
+
+
+def opens_pr(payload: dict) -> bool:
+    tool = payload.get("tool_name")
+    if isinstance(tool, str) and MCP_CREATE.match(tool):
+        return True
+    if tool != "Bash":
+        return False
+    command = (payload.get("tool_input") or {}).get("command")
+    if not isinstance(command, str):
+        return False
+    if PR_CREATE.search(command):
+        return True
+    for match in GH_API.finditer(command):
+        args = match.group(1)
+        if not PULLS.search(args):
+            continue
+        method = METHOD.search(args)
+        # gh api sends GET unless told otherwise, and POST once it has fields to send.
+        if (method.group(1).upper() if method else ("POST" if FIELDS.search(args) else "GET")) == "POST":
+            return True
+    return False
+
+
+def git(root: str, *args: str) -> str:
+    result = subprocess.run(["git", "-C", root, *args], capture_output=True, text=True, timeout=10)
+    return result.stdout.strip() if result.returncode == 0 else ""
+
+
+def when(text: object) -> datetime | None:
+    if not isinstance(text, str):
+        return None
+    try:
+        moment = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return moment if moment.tzinfo else None
+
+
+def entries(path: Path) -> list[dict]:
+    rows = []
+    for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+        try:
+            row = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(row, dict):
+            rows.append(row)
+    return rows
+
+
+def warnings(cwd: str) -> list[str]:
+    root = git(cwd, "rev-parse", "--show-toplevel")
+    if not root or not (Path(root) / LOG).is_file():
+        return []
+    head = git(root, "log", "-1", "--format=%h %cI", "--", ".", *(f":(exclude){name}" for name in LOGS))
+    if not head:
+        return []
+    sha, stamp = head.split(" ", 1)
+    since = when(stamp)
+    if since is None:
+        return []
+    log = entries(Path(root) / LOG)
+    reviews = [e for e in log
+               if e.get("phase") == "CODE_REVIEW" and (logged := when(e.get("ts"))) is not None and logged >= since]
+    if not reviews:
+        return [f"resistance-engine: this opens a pull request, but `{LOG}` has no `CODE_REVIEW` entry logged "
+                f"since the branch's last commit ({sha}, {stamp}). Every change gets code review "
+                "(`resistance-engine:reviewing-code`): run and log it before the PR opens, or say in the PR "
+                "why it didn't run."]
+    item, risk = reviews[-1].get("item_id"), reviews[-1].get("risk_class")
+    if risk not in GATED or not isinstance(item, str):
+        return []
+    if any(e.get("phase") == "SURVIVABILITY" and e.get("item_id") == item for e in log):
+        return []
+    return [f"resistance-engine: `{LOG}` records `{item}` as {risk.title()} risk in its last `CODE_REVIEW` "
+            "entry, and has no `SURVIVABILITY` entry for it. Medium and High work runs "
+            "`resistance-engine:survivability` before it ships: run and log it, or say in the PR why it "
+            "didn't run."]
+
+
+def main() -> int:
+    try:
+        payload = json.loads(sys.stdin.read() or "{}")
+        if not isinstance(payload, dict) or not opens_pr(payload):
+            return 0
+        cwd = payload.get("cwd") if isinstance(payload.get("cwd"), str) else "."
+        found = warnings(cwd)
+        if found:
+            print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse",
+                                                     "additionalContext": "\n".join(found)}}))
+    except Exception as err:  # advisory: a broken check must never block a PR
+        print(f"resistance-engine pr-gate-check: {type(err).__name__}: {err}", file=sys.stderr)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
