@@ -98,14 +98,14 @@ end is High.
 | R2 | Repository text (an `item_id` in the log) is quoted into the `reason`, which Claude reads as an instruction to continue | ai-and-model | 3 × 1 = 3 | High (impact 3) | Only an id matching `ITEM` (`[\w.#/-]{1,80}`) is quoted, else "this item" (A8, AC6); the rest of the text is fixed |
 | R3 | A bug or a slow `git` blocks every turn end or adds latency to it | availability | 2 × 2 = 4 | Medium | Fails open: every exception means exit 0 and no stdout (A6, AC5); `git` calls time out at 10 s; the hook at 15 s; the condition is checked before the transcript is read |
 | R4 | A false positive holds a turn that legitimately stops (the owner is asked something in the window) | correctness | 2 × 2 = 4 | Medium | Accepted by the owner (section 1, question 1): one extra turn, once per item per session (once more after the transcript grows 2 MB past the warning) |
-| R5 | A false negative: the transcript check silences a session that never saw the warning | correctness | 2 × 1 = 2 | Low | The marker names the item; a marker for another item doesn't silence (AC3); AC8's probe confirms the transcript holds the reason |
+| R5 | A false negative: the transcript check silences a session that never saw the warning | correctness | 2 × 1 = 2 | Low | The marker names the item; a marker for another item doesn't silence (AC3); the plan's first-task probe confirms the transcript holds the reason |
 | R6 | A large transcript is read at every qualifying stop | availability | 1 × 2 = 2 | Low | Read only when the condition holds, and only the last 2 MB |
 
 ### Threat model (CIA)
 
 - **Confidentiality.** The hook reads `.review_log.jsonl`, git metadata and the session transcript, all local to the
   user's machine, and sends nothing anywhere. Its `reason` holds an item id and a class from the repository's own
-  log. No network call, no new file written (A5's fallback, if AC8 needs it, writes one line under `.git/` with the
+  log. No network call, no new file written (A5's fallback, if the plan's probe needs it, writes one line under `.git/` with the
   session id and item id, nothing else). Evidence: `pr-gate-check.py` imports only `json`, `re`, `subprocess`, `sys`,
   `datetime`, `pathlib`.
 - **Integrity.** Untrusted input is the review log (anyone who can commit to the repository writes it) and the
