@@ -21,7 +21,7 @@ Put the steps in your task list and tick each off.
 
 ## Steps
 
-1. **Branch.** Note the current branch. Unless it is already a `configure` branch, create one with `git switch -c configure/<date>` from the current HEAD. Do this before writing anything. If the working tree has uncommitted changes, stop and ask the owner.
+1. **Branch.** Note the current branch. Unless it is already a `configure` branch, create one with `git switch -c configure/<date>` from the current HEAD. Do this before writing anything. If the working tree has uncommitted changes, stop and ask the owner. Changes to `.review_log.jsonl` and `.run_records.jsonl` alone don't count: every run appends to them, step 7 included.
 
 2. **Detect.** Read the repository, so the rest is grounded in what's there:
    - languages, and the test, lint and build commands: CI config, package manifests, the Makefile, `AGENTS.md` and `CLAUDE.md`;
