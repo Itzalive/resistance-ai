@@ -121,8 +121,10 @@ def test_a_code_commit_after_the_review_warns(repo: Path) -> None:
     "git push -u origin feat\ngh pr create --title x --body-file PR.md",
     "(cd sub; gh pr create --fill)",
     "gh api graphql -f query='mutation { createPullRequest(input: {repositoryId: \"R\"}) { pullRequest { url } } }'",
+    'gh pr create --title "feat: add a --help flag" --body "run with -h"',
 ], ids=["gh pr create", "after cd", "api -X POST", "api --method POST", "api fields imply POST", "quoted path",
-        "-XPOST with input", "-XPOST alone", "env prefix", "own line", "subshell", "graphql mutation"])
+        "-XPOST with input", "-XPOST alone", "env prefix", "own line", "subshell", "graphql mutation",
+        "help in the title (self-check 2)"])
 def test_pr_opening_commands_are_checked(repo: Path, command: str) -> None:
     log(repo)
     assert "no `CODE_REVIEW` entry" in run(repo, command)
@@ -147,11 +149,10 @@ def test_the_mcp_create_tool_is_checked(repo: Path) -> None:
     "gh issue create --title x",
     'git commit -m "docs: say to run gh pr create later"',
     "echo 'gh api repos/acme/app/pulls -f title=x'",
-    "gh pr create --help",
     "gh api graphql -f query='query { repository(owner: \"a\", name: \"b\") { pullRequests { totalCount } } }'",
     "git log --grep 'gh pr create'",
 ], ids=["git", "pr view", "pr list", "api GET", "api query", "comment on a PR", "edit a PR", "GET with fields",
-        "issue create", "words in a commit message", "words in an echo", "help", "graphql query", "grep argument"])
+        "issue create", "words in a commit message", "words in an echo", "graphql query", "grep argument"])
 def test_other_commands_are_silent(repo: Path, command: str) -> None:
     log(repo)
     assert run(repo, command) == ""

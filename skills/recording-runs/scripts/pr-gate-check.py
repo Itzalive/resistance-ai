@@ -16,7 +16,9 @@ runs in and prints hookSpecificOutput.additionalContext with:
 Advisory only: it never blocks and always exits 0. Silent for any other command, outside a git
 repository, with no log, and when the class is unknown. A command is matched where one starts (a line,
 or after `;`, `&`, `|`, `(` or a backtick), so the words inside a commit message or an `echo` don't
-count; a heredoc line that starts with `gh pr create` does. The log's schema is in ../SKILL.md (the
+count; a heredoc line that starts with `gh pr create` does, and so does a `;` inside a quoted string
+followed by it. Wrappers (`sudo`, `bash -c`, `xargs`) aren't looked through. `gh pr create --help`
+warns too: a stray warning costs less than missing a PR whose title mentions `--help`. The log's schema is in ../SKILL.md (the
 recording-runs skill). Standard library only.
 """
 
@@ -34,7 +36,7 @@ LOGS = (LOG, ".run_records.jsonl")
 GATED = ("medium", "high")
 
 START = r"(?:^|[;&|(`])[ \t]*(?:[A-Za-z_][A-Za-z0-9_]*=\S*[ \t]+)*"  # where a command begins
-PR_CREATE = re.compile(START + r"gh[ \t]+pr[ \t]+create\b(?![^;&|\n]*[ \t](?:--help|-h)\b)", re.M)
+PR_CREATE = re.compile(START + r"gh[ \t]+pr[ \t]+create\b", re.M)
 GH_API = re.compile(START + r"gh[ \t]+api\b([^;&|\n]*)", re.M)
 GRAPHQL_CREATE = re.compile(r"""^\s*['"]?graphql['"]?\s.*\bcreatePullRequest\b""")
 PULLS = re.compile(r"""(?:^|\s)['"]?/?repos/[^\s'"]+/pulls/?['"]?(?=\s|$)""")
