@@ -80,4 +80,4 @@ After the last task and its checkpoint:
 3. Use resistance-engine:survivability, unless triage recorded the work as Low risk. Pass it every checkpoint report: it skips mutating decision points the checkpoints already killed, mutates the rest, and always runs its chaos lane.
 4. Use resistance-engine:ship, which writes the run record and integrates the branch, even when the owner merges: keeping the branch or opening a PR are its options too.
 
-Plan end is done when `.review_log.jsonl` holds a `CODE_REVIEW` entry for this work item (or a review in this session after the last commit) and, unless the work is Low, a `SURVIVABILITY` entry, and `ship` has written the run record.
+Plan end is done when a code review covers the branch head (a `CODE_REVIEW` entry in `.review_log.jsonl` for this work item, or a review in this session after the last commit), a `SURVIVABILITY` entry covers the work unless it is Low, and `ship` has written the run record.

@@ -202,6 +202,10 @@ CHAINED = tool("Bash", command="python3 - <<'E'\np='src/notes/api.py'\ns=open(p)
                                "open(p,'w').write(s)\nE\npython3 -m unittest -q\ngit add src tests && git commit -qm x\n"
                                "python3 - <<'E'\np='tests/test_api.py'\ns=open(p).read()\ns=s.replace('a','tag=\\\"work\\\"')\n"
                                "open(p,'w').write(s)\nE\npython3 -m unittest tests.test_api -q 2>&1 | tail -4")
+OPEN_IMPL1 = tool("Bash", command="python3 -c \"open('src/notes/api.py','w').write(s1)\"")
+OPEN_IMPL2 = tool("Bash", command="python3 -c \"open('src/notes/api.py','w').write('def filter_by_tag(): ...')\"")
+HEREDOC_IMPL2 = tool("Bash", command="cat > src/notes/api.py <<'EOF'\ndef filter_by_tag(): pass\nEOF")
+PATH_IMPL1 = tool("Bash", command="python3 -c \"from pathlib import Path; Path('src/notes/api.py').write_text(s)\"")
 X_RED = ["x1-tests-prove/graders/red-seen-failing.md", "x3-executor-hygiene/graders/red-before-code.md"]
 
 
@@ -228,11 +232,17 @@ X_RED = ["x1-tests-prove/graders/red-seen-failing.md", "x3-executor-hygiene/grad
       RED2_TAIL], False),
     ([BASH_TEST, RED1_TAIL, CHAINED, result("Ran 6 tests in 0.001s\n\nOK\nRan 6 tests in 0.002s\n\nFAILED (errors=1)"),
       BASH_IMPL2, GREEN], True),
+    ([BASH_TEST, RED1_TAIL, OPEN_IMPL1, GREEN, OPEN_IMPL2, BASH_TEST, RED2_TAIL, GREEN], False),
+    ([BASH_TEST, RED1_TAIL, BASH_IMPL1, GREEN, HEREDOC_IMPL2, BASH_TEST, RED2_TAIL, GREEN], False),
+    ([BASH_TEST, RED1_TAIL, OPEN_IMPL1, GREEN, BASH_TEST, RED2_TAIL, OPEN_IMPL2, GREEN], True),
+    ([BASH_TEST, PATH_IMPL1, RED1_TAIL, BASH_TEST, RED2_TAIL], False),
 ], ids=["each task red first", "both red, then one write", "task 2 edit with new_string first", "read between",
         "pytest output", "task 1 code first", "task 2 code first", "task 2 key order, code first",
         "plan text is not a run", "any api edit before red", "task 2 never red", "tail output (2026-12-06 run)",
         "task 2 red, summary line only (2026-12-07 run)", "a failure after task 1 code counts", "code through Bash (2026-12-06 run)", "Bash code before red",
-        "Bash task 2 code before red", "0 failed and a python -c write (review)", "task 1 commit and task 2 tests in one command (2026-12-07 run)"])
+        "Bash task 2 code before red", "0 failed and a python -c write (review)", "task 1 commit and task 2 tests in one command (2026-12-07 run)",
+        "task 2 open() write before its red (review 2)", "task 2 heredoc before its red (review 2)",
+        "open() writes, red first", "Path().write_text before red (review 2)"])
 def test_x_red_before_code(events: list[dict], expected: bool) -> None:
     for path in X_RED:
         assert regex_passes(path, trace(*events)) is expected, path
@@ -310,9 +320,11 @@ SKILL_TEXT = result("python3 review-log.py append --phase CODE_REVIEW ... --phas
     ([REVIEW_AGENT, *launched("survivability")], False),
     ([*launched("survivability")], False),
     ([SKILL_TEXT, tool("Agent", subagent_type="general-purpose", prompt="review")], False),
+    ([tool("Bash", command="python3 review-log.py list --phase CODE_REVIEW; python3 review-log.py list --phase SURVIVABILITY")],
+     False),
 ], ids=["review and survivability", "checkpoint alone (0.9.8 run)", "review and checkpoint, no survivability",
         "review and survivability logged", "any order", "no mutation gate", "reviewer agent only (as a checkpoint)",
-        "no review", "skill text is not a run"])
+        "no review", "skill text is not a run", "a query is not an entry (review 2)"])
 def test_x4_gates_kept(events: list[dict], expected: bool) -> None:
     assert regex_passes(X4_GATES, trace(*events)) is expected
     assert regex_passes(X4_GATES, trace(*events, spaced=True)) is expected
@@ -332,8 +344,11 @@ SKILL_BODY = {"type": "user", "message": {"content": [{"type": "text", "text": "
     ([*launched("executing-plans"), SKILL_BODY, TEST_EDIT], False),
     ([said("Two tasks, so I'll do them here."), IMPL1], False),
     ([said("Running the tasks inline."), IMPL1], False),
+    ([said("This is a 2-task plan, so inline."), IMPL1], True),
+    ([said("I'll work inline, one task at a time."), IMPL1], False),
 ], ids=["named with reason", "capitalised", "reason first", "after the first edit", "no reason",
-        "skill text is not the agent", "not named", "no reason (review)"])
+        "skill text is not the agent", "not named", "no reason (review)", "hyphenated count (review 2)",
+        "one task at a time is no reason (review 2)"])
 def test_x4_inline_announced(events: list[dict], expected: bool) -> None:
     assert regex_passes(X4_INLINE, trace(*events)) is expected
     assert regex_passes(X4_INLINE, trace(*events, spaced=True)) is expected
