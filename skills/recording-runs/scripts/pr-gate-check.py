@@ -17,9 +17,13 @@ Advisory only: it never blocks and always exits 0. Silent for any other command,
 repository, with no log, and when the class is unknown. A command is matched where one starts (a line,
 or after `;`, `&`, `|`, `(` or a backtick), so the words inside a commit message or an `echo` don't
 count; a heredoc line that starts with `gh pr create` does, and so does a `;` inside a quoted string
-followed by it. Wrappers other than `env`, `time` and `command` (`sudo`, `bash -c`, `xargs`) aren't looked through. `gh pr create --help`
-warns too: a stray warning costs less than missing a PR whose title mentions `--help`. The log's schema is in ../SKILL.md (the
-recording-runs skill). Standard library only.
+followed by it. `env`, `time` and `command` are looked through, but not with flags (`env -i`,
+`time -p`); other wrappers (`sudo`, `nohup`, `bash -c`, `xargs`) aren't, nor is a VAR=value with a
+space in it (`GH_TOKEN=$(cat t)`) or a GraphQL query read from a file (`-F query=@create.graphql`).
+A GraphQL mutation is read to the end of the command text, so `gh api graphql ...; echo
+createPullRequest` warns. `gh pr create --help` warns too: a stray warning costs less than missing a
+PR whose title mentions `--help`. The log's schema is in ../SKILL.md (the recording-runs skill).
+Standard library only.
 """
 
 from __future__ import annotations
@@ -36,7 +40,8 @@ LOGS = (LOG, ".run_records.jsonl")
 GATED = ("medium", "high")
 
 # Where a command begins: a line or a separator, then any VAR=value, `env`, `time` or `command`, and gh by any path.
-START = (r"(?:^|[;&|(`])[ \t]*(?:[A-Za-z_][A-Za-z0-9_]*=\S*[ \t]+|(?:env|time|command)[ \t]+)*"
+# A VAR=value stops at a separator, so a long command with no spaces can't make the scan quadratic.
+START = (r"(?:^|[;&|(`])[ \t]*(?:[A-Za-z_][A-Za-z0-9_]*=[^\s;&|(`]*[ \t]+|(?:env|time|command)[ \t]+)*"
          r"(?:[^\s;&|()`'\"]*/)?gh[ \t]+")
 PR_CREATE = re.compile(START + r"pr[ \t]+(?:create|new)\b", re.M)
 GH_API = re.compile(START + r"api\b([^;&|\n]*)", re.M)

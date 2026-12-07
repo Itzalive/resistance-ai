@@ -136,6 +136,20 @@ def test_pr_opening_commands_are_checked(repo: Path, command: str) -> None:
     assert "no `CODE_REVIEW` entry" in run(repo, command)
 
 
+def test_a_graphql_mutation_is_read_to_the_end_of_the_command(repo: Path) -> None:
+    # Documented false positive (review 2): the query can span lines, so the match runs past separators.
+    log(repo)
+    assert "no `CODE_REVIEW` entry" in run(repo, "gh api graphql -f query='{viewer{login}}'; echo createPullRequest")
+
+
+def test_a_long_command_with_no_spaces_is_checked_quickly(repo: Path) -> None:
+    import time
+    log(repo)
+    start = time.monotonic()
+    assert run(repo, ";A=" * 8000) == ""
+    assert time.monotonic() - start < 2  # quadratic backtracking took over 3 s here (review 2)
+
+
 def test_the_mcp_create_tool_is_checked(repo: Path) -> None:
     log(repo)
     payload = json.dumps({"cwd": str(repo), "tool_name": "mcp__github__create_pull_request",
@@ -157,8 +171,11 @@ def test_the_mcp_create_tool_is_checked(repo: Path) -> None:
     "echo 'gh api repos/acme/app/pulls -f title=x'",
     "gh api graphql -f query='query { repository(owner: \"a\", name: \"b\") { pullRequests { totalCount } } }'",
     "git log --grep 'gh pr create'",
+    "echo /usr/bin/gh pr create",
+    "ls a/b/gh pr list",
 ], ids=["git", "pr view", "pr list", "api GET", "api query", "comment on a PR", "edit a PR", "GET with fields",
-        "issue create", "words in a commit message", "words in an echo", "graphql query", "grep argument"])
+        "issue create", "words in a commit message", "words in an echo", "graphql query", "grep argument",
+        "mid-line gh path (review 2)", "gh path, other command (review 2)"])
 def test_other_commands_are_silent(repo: Path, command: str) -> None:
     log(repo)
     assert run(repo, command) == ""
