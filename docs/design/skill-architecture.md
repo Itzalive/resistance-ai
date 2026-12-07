@@ -430,6 +430,22 @@ a flag: rule 5; friendly Q&A first: steps 5–6; skipping sync: Source-of-truth 
 gate; hallucinated authority: the Overview's headings line; "diagram later": `shards.md`). Dropped with no eval:
 "deadline means skip the design" (triage owns tiers) and "data boundary reframed as a UX question" (the security and
 privacy lenses classify data scope); add an eval case if either recurs.
+**As built (step 10, B1b, #10 Part A, #98):** the deliverable list moves from SKILL.md to
+`references/spec-template.md` (one copy), loaded at step 10 and, for High, at step 9 once the assumptions surface is
+approved, as B2's `epic-template.md` is. The template ends with B2's `## Decision log` section verbatim (one format for
+epics and work items; a test compares the two sections), and its main body has rules cite decision ids and trust
+rules name every place they apply (each reader of untrusted text into a model prompt, each producer into a block a
+model reads, each parser). SKILL.md gains workflow item 4 (the decision log) and "Amending an approved spec": after
+approval a change is a new decision-log row (a changed decision supersedes the old row, which stays), a self-review and
+audit scoped to the amended sections and the sections citing a superseded id, logged with `--reason "amendment D<n>"`,
+and the owner's sign-off, recorded in the header's status and the work item note (the review log has no owner entry,
+so the sign-off isn't a `.review_log.jsonl` line). `audit.md` ("Auditing an amendment") and `self-review.md` each say
+what an amendment's review covers; the manifest and rubric check the log, amendments and trust-rule places, naming the
+template by path so each review file stands alone. #98: step 1 is by class, the first-reply stop moves under step 9's
+High list, and step 3's first-pass limits end at the spec body for Medium (#104's pattern). The spec-gap pass
+(#10 item 4) is in `writing-plans` step 3, not here (owner, 2026-12-07), whose wording now names the decision log and
+the amendment section. #10 Part B (the looser audit) moves to its own trial issue (owner, 2026-12-07). Connective
+edits: the loader line, steps 9 and 10, the deliverable pointer, the template's opening and header.
 
 ### `specifying-epics` (23.6 KB now)
 
