@@ -34,6 +34,10 @@ should block planning.
 - When the class is High under the security, privacy or AI and model lens, verify the spec
   includes `## Threat Model (CIA)` covering confidentiality, integrity, and availability
   through concrete stress-test vectors instead of generic headings.
+- Verify every trust rule (how untrusted text is escaped, quoted as data, capped or parsed) names every place it
+  applies: each reader that puts untrusted text into a model prompt, each producer that writes into a block a model
+  reads, and each parser of that text. A rule stated once for "all input", with its places left to the plan, is a
+  rejection.
 - Verify every claimed defensive mechanism is backed by repository evidence (file path,
   symbol, grep output, or command result). If the proof is missing, reject instead of
   accepting a plausible security narrative.

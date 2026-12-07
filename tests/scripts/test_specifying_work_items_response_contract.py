@@ -328,3 +328,15 @@ def test_amendment_path() -> None:
     assert "Planning on the amended sections waits for it." in section
     for raiser in ("the owner", "`writing-plans`' open decisions", "an executor's spec hole", "code review"):
         assert raiser in section, raiser
+
+
+def test_trust_rules_name_every_place_they_apply() -> None:
+    # #10 Part A item 3 (field report §8): readers of model-facing text, producers into model-facing blocks, parsers.
+    template = " ".join((REFS / "spec-template.md").read_text(encoding="utf-8").split())
+    assert "A trust rule (how untrusted text is handled" in template
+    for name, text in (("spec-template.md", template),
+                       ("SPEC_REVIEW_MANIFEST.md", " ".join((REFS / "SPEC_REVIEW_MANIFEST.md").read_text().split())),
+                       ("SPEC_RUBRIC.md", " ".join((REFS / "SPEC_RUBRIC.md").read_text().split()))):
+        assert "untrusted text into a model prompt" in text, name
+        assert "into a block a model reads" in text, name
+        assert "parser of that text" in text, name

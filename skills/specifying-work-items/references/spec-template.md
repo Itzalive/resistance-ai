@@ -18,6 +18,10 @@ After an amendment, the status names it and its sign-off (SKILL.md, "Amending an
    problem, scope, governing business rules, implementation-shaping mechanics,
    and primary risks. This is where humans should learn what the work item
    actually means. A rule that applies an owner's decision cites its decision id (`D2`) from the decision log.
+   A trust rule (how untrusted text is handled: escaped, quoted as data, length-capped, parsed safely) names every
+   place it applies: each place that reads untrusted text into a model prompt, each place that writes into a block a
+   model reads, and each parser of that text. A rule stated once for "all input" leaves the plan writer to find the
+   places, and the one it misses is the hole.
 2. **Assumptions surface** — the spec's assumption log: every assumption the
    request makes, each marked VERIFIED (with repository evidence) or UNVERIFIED,
    with the id, class, evidence and undo that `resistance-engine:assessing-risk`

@@ -80,6 +80,8 @@ Every spec must pass every item below before planning.
 - [ ] Does the spec require empirical verification against the current codebase?
 - [ ] Does every claimed safeguard cite repository evidence instead of security-shaped
       prose?
+- [ ] Does every trust rule name each place it applies: every reader of untrusted text into a model prompt, every
+      producer into a block a model reads, and every parser of that text?
 - [ ] If the request is synchronization, projection, event-driven, or
       state-driven work, does the main body explicitly name the source, target,
       trigger, mapping rules, state rules, and replay/retry/failure behavior?
