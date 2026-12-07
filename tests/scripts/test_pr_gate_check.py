@@ -115,7 +115,14 @@ def test_a_code_commit_after_the_review_warns(repo: Path) -> None:
     "gh api --method POST /repos/acme/app/pulls --input pr.json",
     "gh api repos/{owner}/{repo}/pulls -f title=x -f head=feat",
     "gh api -X post 'repos/acme/app/pulls' -F draft=true",
-], ids=["gh pr create", "after cd", "api -X POST", "api --method POST", "api fields imply POST", "quoted path"])
+    "gh api -XPOST repos/acme/app/pulls --input pr.json",
+    "gh api -XPOST repos/acme/app/pulls",
+    "GH_TOKEN=x gh pr create --fill",
+    "git push -u origin feat\ngh pr create --title x --body-file PR.md",
+    "(cd sub; gh pr create --fill)",
+    "gh api graphql -f query='mutation { createPullRequest(input: {repositoryId: \"R\"}) { pullRequest { url } } }'",
+], ids=["gh pr create", "after cd", "api -X POST", "api --method POST", "api fields imply POST", "quoted path",
+        "-XPOST with input", "-XPOST alone", "env prefix", "own line", "subshell", "graphql mutation"])
 def test_pr_opening_commands_are_checked(repo: Path, command: str) -> None:
     log(repo)
     assert "no `CODE_REVIEW` entry" in run(repo, command)
@@ -138,8 +145,13 @@ def test_the_mcp_create_tool_is_checked(repo: Path) -> None:
     "gh api -X PATCH repos/acme/app/pulls/12 -f title=y",
     "gh api -X GET repos/acme/app/pulls -f state=open",
     "gh issue create --title x",
+    'git commit -m "docs: say to run gh pr create later"',
+    "echo 'gh api repos/acme/app/pulls -f title=x'",
+    "gh pr create --help",
+    "gh api graphql -f query='query { repository(owner: \"a\", name: \"b\") { pullRequests { totalCount } } }'",
+    "git log --grep 'gh pr create'",
 ], ids=["git", "pr view", "pr list", "api GET", "api query", "comment on a PR", "edit a PR", "GET with fields",
-        "issue create"])
+        "issue create", "words in a commit message", "words in an echo", "help", "graphql query", "grep argument"])
 def test_other_commands_are_silent(repo: Path, command: str) -> None:
     log(repo)
     assert run(repo, command) == ""
@@ -163,6 +175,11 @@ def test_survivability_for_another_item_still_warns(repo: Path) -> None:
     assert "no `SURVIVABILITY` entry" in run(repo)
 
 
+def test_a_rejected_review_still_counts_as_run(repo: Path) -> None:
+    log(repo, {**review(), "verdict": "REJECTED"})
+    assert run(repo) == ""
+
+
 def test_the_last_review_sets_the_class(repo: Path) -> None:
     log(repo, review(risk="low"), review(risk="medium"))
     assert "Medium risk" in run(repo)
@@ -176,7 +193,7 @@ def test_low_or_unknown_class_needs_no_survivability(repo: Path, risk: str | Non
     assert run(repo) == ""
 
 
-def test_both_warnings_can_fire_only_one_at_a_time(repo: Path) -> None:
+def test_an_old_reviews_class_is_not_used(repo: Path) -> None:
     log(repo, review(ts=BEFORE, risk="high"))  # no review for head: the class of an old review isn't used
     text = run(repo)
     assert "no `CODE_REVIEW` entry" in text and "SURVIVABILITY" not in text

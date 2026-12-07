@@ -2,17 +2,21 @@
 """PreToolUse hook: before a pull request opens, warn when the review log lacks its gates.
 
 Reads the hook payload on stdin. When the tool call opens a pull request (a Bash `gh pr create`, a
-Bash `gh api` POST to `repos/<owner>/<repo>/pulls`, or an MCP `create_pull_request` tool), it reads
-`.review_log.jsonl` at the repository root and prints hookSpecificOutput.additionalContext with:
+Bash `gh api` POST to `repos/<owner>/<repo>/pulls`, a `gh api graphql` `createPullRequest` mutation,
+or an MCP `create_pull_request` tool), it reads `.review_log.jsonl` at the root of the checkout it
+runs in and prints hookSpecificOutput.additionalContext with:
 
   1. a warning when no CODE_REVIEW entry was logged since the branch head's last commit that changes
      anything but the two logs (#73). Entries carry no commit id, so time decides; a commit of the
-     logs alone doesn't make a review stale.
+     logs alone doesn't make a review stale. Any verdict and any item counts: it checks that a review
+     ran, not what it found.
   2. a warning when that CODE_REVIEW entry records the item as Medium or High risk and the log has no
      SURVIVABILITY entry for the item (#109). The class is read from the entry, never guessed.
 
 Advisory only: it never blocks and always exits 0. Silent for any other command, outside a git
-repository, with no log, and when the class is unknown. The log's schema is in ../SKILL.md (the
+repository, with no log, and when the class is unknown. A command is matched where one starts (a line,
+or after `;`, `&`, `|`, `(` or a backtick), so the words inside a commit message or an `echo` don't
+count; a heredoc line that starts with `gh pr create` does. The log's schema is in ../SKILL.md (the
 recording-runs skill). Standard library only.
 """
 
@@ -29,10 +33,12 @@ LOG = ".review_log.jsonl"
 LOGS = (LOG, ".run_records.jsonl")
 GATED = ("medium", "high")
 
-PR_CREATE = re.compile(r"\bgh\s+pr\s+create\b")
-GH_API = re.compile(r"\bgh\s+api\b([^;&|\n]*)")
+START = r"(?:^|[;&|(`])[ \t]*(?:[A-Za-z_][A-Za-z0-9_]*=\S*[ \t]+)*"  # where a command begins
+PR_CREATE = re.compile(START + r"gh[ \t]+pr[ \t]+create\b(?![^;&|\n]*[ \t](?:--help|-h)\b)", re.M)
+GH_API = re.compile(START + r"gh[ \t]+api\b([^;&|\n]*)", re.M)
+GRAPHQL_CREATE = re.compile(r"""^\s*['"]?graphql['"]?\s.*\bcreatePullRequest\b""")
 PULLS = re.compile(r"""(?:^|\s)['"]?/?repos/[^\s'"]+/pulls/?['"]?(?=\s|$)""")
-METHOD = re.compile(r"""(?:-X|--method)(?:\s+|=)['"]?([A-Za-z]+)""")
+METHOD = re.compile(r"""(?:-X[ \t=]*|--method(?:[ \t]+|=))['"]?([A-Za-z]+)""")
 FIELDS = re.compile(r"(?:^|\s)(?:-[fF]|--field|--raw-field|--input)(?=\s|=)")
 MCP_CREATE = re.compile(r"^mcp__.+__create_pull_request$")
 
@@ -50,6 +56,8 @@ def opens_pr(payload: dict) -> bool:
         return True
     for match in GH_API.finditer(command):
         args = match.group(1)
+        if GRAPHQL_CREATE.search(args):
+            return True
         if not PULLS.search(args):
             continue
         method = METHOD.search(args)
