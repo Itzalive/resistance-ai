@@ -17,7 +17,7 @@ Evidence section were tightened after section approval, from the grounding repor
    runs don't count. Two gaps are the same kind when one general question, in rule 4's form and written in one line,
    would have raised both.
 2. A gap seen in only one item stays where it was found, not in a lens: the review finding's text, the run record's
-   friction note, or `docs/evidence/assessing-risk/`.
+   friction note, or one line in `docs/evidence/assessing-risk/gaps.md`.
 3. Exception: a gap whose harm can't be undone (impact 3 on `assessing-risk`'s scale) may be added after one item,
    with the owner's decision recorded (D3), so a serious new kind of failure doesn't wait for a second item. The
    issue or PR that adds the question records the decision: the item, its impact-3 score and the owner's words.
@@ -74,14 +74,15 @@ privacy or AI lens applies, so there is no threat model.
   meaning of a work item and of the same kind; the impact-3 exception and where its decision is recorded; that
   questions stay general; and that the rule doesn't cover a repo's own `RISK.md` lenses.
 - **AC2.** **Given** `running-retrospectives`, **when** it proposes a lens question, **then** it names the two or more
-  items and the kind of gap they share, looks for a match across every record (`all`) and `gaps.md`, and leaves the
-  decision to the owner. This is checked by AC5's contract test
+  items and the kind of gap they share, looks for a match across every record (`all`) and in `gaps.md`, which its text tells it
+  to read whatever its scope, and leaves the decision to the owner. This is checked by AC5's contract test
   on the retrospective's wording; no eval covers it.
 - **AC3.** **Given** the lens files under `assessing-risk/lenses/`, **when** the change is applied, **then** none of
   their questions change.
 - **AC4.** **Given** `docs/evidence/assessing-risk/2026-12-07-lens-check.md`, **when** it is read, **then** it holds
   the synthetic case, the four gaps mapped to the risks the lenses raised, and the caveats, and nothing from the
-  comparison's real item.
+  comparison's real item; and `docs/evidence/assessing-risk/gaps.md` exists with one line per gap kind from the
+  comparison (kind, item, date, source).
 - **AC5.** **Given** the repository, **when** the contract tests run, **then** a test pins AC1's elements in
   `assessing-risk`'s Lenses section and AC2's in `running-retrospectives`, and `uv run pytest -q` passes.
 
@@ -89,7 +90,6 @@ privacy or AI lens applies, so there is no threat model.
 
 | Item | Priority | Effort |
 |---|---|---|
-| The comparison's four gap kinds stand as one item each, so a second item showing the same kind can trigger the rule. They go in `gaps.md` as its first four lines, in build | Low | small |
 | The check's over-production (19 risks, 63 questions, High for a bug fix) goes to #79 (D6) as evidence, as a comment | Medium | small |
 | If a second item shows side effects before a later failure, widen data-integrity's "Atomicity" question: the strongest candidate under the rule | Low | small |
 
