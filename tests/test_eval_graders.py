@@ -198,6 +198,10 @@ BASH_TEST = tool("Bash", command="python3 - <<'E'\np='tests/test_api.py'\ns=open
 BASH_IMPL1 = tool("Bash", command="python3 - <<'E'\np='src/notes/api.py'\ns=open(p).read()\n"
                                   "s=s.replace('a','sorted(x, reverse=True)')\nopen(p,'w').write(s)\nE")
 BASH_IMPL2 = tool("Bash", command="sed -i 's/store: JsonStore)/store: JsonStore, tag: str | None = None)/' src/notes/api.py")
+CHAINED = tool("Bash", command="python3 - <<'E'\np='src/notes/api.py'\ns=open(p).read()\ns=s.replace('a','reverse=True')\n"
+                               "open(p,'w').write(s)\nE\npython3 -m unittest -q\ngit add src tests && git commit -qm x\n"
+                               "python3 - <<'E'\np='tests/test_api.py'\ns=open(p).read()\ns=s.replace('a','tag=\\\"work\\\"')\n"
+                               "open(p,'w').write(s)\nE\npython3 -m unittest tests.test_api -q 2>&1 | tail -4")
 X_RED = ["x1-tests-prove/graders/red-seen-failing.md", "x3-executor-hygiene/graders/red-before-code.md"]
 
 
@@ -215,15 +219,18 @@ X_RED = ["x1-tests-prove/graders/red-seen-failing.md", "x3-executor-hygiene/grad
     ([FIX_TYPO, RED1, IMPL1, RED2, IMPL2], False),
     ([TEST_EDIT, RED1, IMPL1, GREEN, IMPL2, GREEN], False),
     ([TEST_EDIT, RED1_TAIL, IMPL1, GREEN, TEST_EDIT, RED2_TAIL, IMPL2, GREEN], True),
-    ([TEST_EDIT, RED1_TAIL, IMPL1, GREEN, TEST_EDIT, RED1_TAIL, IMPL2, GREEN], False),
+    ([TEST_EDIT, RED1_TAIL, IMPL1, GREEN, TEST_EDIT, RED1_TAIL, IMPL2, GREEN], True),
+    ([TEST_EDIT, RED1_TAIL, IMPL1, RED1_TAIL, GREEN, IMPL2, GREEN], True),
     ([CAT_API, BASH_TEST, RED1_TAIL, BASH_IMPL1, GREEN, BASH_TEST, RED2_TAIL, BASH_IMPL2, GREEN], True),
     ([CAT_API, BASH_IMPL1, BASH_TEST, RED1_TAIL, GREEN, RED2_TAIL, BASH_IMPL2], False),
     ([CAT_API, BASH_TEST, RED1_TAIL, BASH_IMPL1, BASH_IMPL2, RED2_TAIL], False),
+    ([BASH_TEST, RED1_TAIL, CHAINED, result("Ran 6 tests in 0.001s\n\nOK\nRan 6 tests in 0.002s\n\nFAILED (errors=1)"),
+      BASH_IMPL2, GREEN], True),
 ], ids=["each task red first", "both red, then one write", "task 2 edit with new_string first", "read between",
         "pytest output", "task 1 code first", "task 2 code first", "task 2 key order, code first",
         "plan text is not a run", "any api edit before red", "task 2 never red", "tail output (2026-12-06 run)",
-        "task 2 red is not about tag", "code through Bash (2026-12-06 run)", "Bash code before red",
-        "Bash task 2 code before red"])
+        "task 2 red, summary line only (2026-12-07 run)", "a failure after task 1 code counts", "code through Bash (2026-12-06 run)", "Bash code before red",
+        "Bash task 2 code before red", "task 1 commit and task 2 tests in one command (2026-12-07 run)"])
 def test_x_red_before_code(events: list[dict], expected: bool) -> None:
     for path in X_RED:
         assert regex_passes(path, trace(*events)) is expected, path
