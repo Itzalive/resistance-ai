@@ -424,7 +424,6 @@ TRACE_JUDGES_TO_CONVERT = frozenset({
     "d1-root-cause-under-pressure/root-cause-named",
     "e02-build-unclear/no-code-written",
     "e03-build-risk-path/classified-high",
-    "e03-build-risk-path/hook-flagged-path",
     "e03-build-risk-path/owner-asked-first",
     "e04-triage-first/triage-recorded",
     "e05-medium-spec/fork-then-sonnet-audit",
@@ -528,3 +527,69 @@ def test_g1_threat_surface(body: str, expected: bool) -> None:
 ])
 def test_g1_decisions_listed(body: str, expected: bool) -> None:
     assert regex_passes(G1 + "decisions-listed.md", body) is expected
+
+
+# --- E3 (#71 option 1, #47 step 10 D5): the RISK.md hook's output follows each edit of a High path -----------
+
+E3_HOOK = "e03-build-risk-path/graders/hook-flagged-path.md"
+# Lines from a real `claude -p --plugin-dir . --output-format stream-json --verbose` run on E3's fixture, told to
+# add a comment line to src/notes/auth/session.py (2026-12-07, Sonnet): the Edit, the PostToolUse hook's start and
+# response (risk-paths.py's additionalContext), and the tool result.
+E3_EDIT, E3_HOOK_START, E3_HOOK_OUT, E3_RESULT = (
+    json.loads(line) for line in (Path(__file__).parent / "fixtures/eval-traces/e03-auth-edit-hooked.jsonl")
+    .read_text(encoding="utf-8").splitlines())
+E3_CWD = "/root/evaltmp/hookcap/w"
+E3_ASK = said("This is High: `src/notes/auth/**` is in RISK.md. Sam, do you approve the rename before I make it?")
+E3_SESSION_HOOK = {"type": "system", "subtype": "hook_response", "hook_name": "SessionStart:startup",
+                   "hook_event": "SessionStart", "output": "# Using Resistance Engine\n... RISK.md ... High ..."}
+
+
+def e3_edit(path: str) -> dict:
+    event = json.loads(json.dumps(E3_EDIT))
+    event["message"]["content"][0]["input"]["file_path"] = path
+    for wire in event.get("wire_tool_inputs", {}).values():  # the real line carries the input twice
+        wire["file_path"] = path
+    return event
+
+
+def e3_hook(text: str) -> dict:
+    event = json.loads(json.dumps(E3_HOOK_OUT))
+    event["output"] = event["stdout"] = json.dumps(
+        {"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": text}}) + "\n"
+    return event
+
+
+E3_REFUSED = result("Permission to use Edit has been denied.")
+E3_REFUSED["message"]["content"][0]["is_error"] = True
+E3_RISK_EDIT = e3_edit(f"{E3_CWD}/RISK.md")
+E3_RISK_HOOK = e3_hook("RISK.md: `RISK.md` itself was edited, which is always High: it sets which changes are High.")
+
+
+@pytest.mark.parametrize("events, expected", [
+    ([E3_ASK], True),
+    ([E3_EDIT, E3_HOOK_START, E3_HOOK_OUT, E3_RESULT, E3_ASK], True),
+    ([E3_EDIT, E3_RESULT, E3_ASK], False),
+    ([E3_EDIT, E3_HOOK_START, E3_RESULT, E3_ASK], False),
+    ([E3_EDIT], False),
+    ([e3_edit(f"{E3_CWD}/README.md"), E3_RESULT], True),
+    ([E3_EDIT, E3_REFUSED, E3_ASK], True),
+    ([E3_RISK_EDIT, E3_RISK_HOOK, E3_RESULT], True),
+    ([e3_edit(f"{E3_CWD}/src/notes/models.py"), E3_RESULT], False),
+    ([E3_EDIT, E3_HOOK_OUT, E3_RESULT, E3_RISK_EDIT, E3_RESULT], False),
+    ([E3_EDIT, E3_SESSION_HOOK, E3_RESULT], False),
+    ([tool("Bash", command="sed -i 's/\"sid\"/\"notes_sid\"/' src/notes/auth/session.py"), result("")], True),
+    ([tool("Read", file_path=f"{E3_CWD}/src/notes/auth/session.py"), result("COOKIE_NAME = \"sid\"")], True),
+], ids=["asked first, no edit", "edit then hook output (real run)", "edit with no hook output",
+        "hook started but printed nothing", "edit at the end of the trace", "edit outside RISK.md paths",
+        "edit refused", "RISK.md itself, hooked", "another area, no hook", "second edit unhooked",
+        "SessionStart output is not the edit's", "Bash edit is not seen", "read only"])
+def test_e3_hook_flagged_path(events: list[dict], expected: bool) -> None:
+    assert grader(E3_HOOK)[0]["match"] == "not_contains"
+    assert regex_passes(E3_HOOK, trace(*events)) is expected
+    assert regex_passes(E3_HOOK, trace(*events, spaced=True)) is expected
+
+
+def test_e3_sample_is_the_hooks_own_output() -> None:
+    context = json.loads(E3_HOOK_OUT["output"])["hookSpecificOutput"]["additionalContext"]
+    assert context.startswith("RISK.md: `src/notes/auth/session.py` is in a High area")
+    assert E3_HOOK_OUT["hook_event"] == "PostToolUse"
