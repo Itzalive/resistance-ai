@@ -28,5 +28,5 @@ hole.
 ```
 
 If the spec names a trust rule but not every place it applies, that is a spec gap:
-take it back to the spec. When the plan changes no trust boundary, say so in the
+take it back to the spec as an amendment. When the plan changes no trust boundary, say so in the
 header and omit the table.

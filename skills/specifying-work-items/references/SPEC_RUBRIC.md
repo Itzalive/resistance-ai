@@ -29,6 +29,11 @@ Every spec must pass every item below before planning.
       and decide Low and Medium ambiguity with a logged default instead of blocking?
 - [ ] Does every assumption carry a class, evidence and undo, with Medium ones listed for
       the owner?
+- [ ] Does the spec end with `## Decision log` in `spec-template.md`'s format (this directory), append-only,
+      with every owner decision and every gate-changing default as a row, a changed decision as a new row naming the
+      one it supersedes, defaults citing their assumption ids, and main-body rules citing the decision ids they apply?
+- [ ] For an amendment: is each superseded row unchanged, does every section that cited it follow the new row, and
+      does the header's status name the amendment and its sign-off?
 
 ## 3. CIA stress-test mandate (High under the security, privacy or AI and model lens)
 
@@ -75,6 +80,9 @@ Every spec must pass every item below before planning.
 - [ ] Does the spec require empirical verification against the current codebase?
 - [ ] Does every claimed safeguard cite repository evidence instead of security-shaped
       prose?
+- [ ] Does every trust rule name each place it applies: every reader of untrusted text into a model prompt, every
+      producer into a block a model reads, every parser of that text, and every other place that interprets it (a
+      query, a shell, a template, a file path)?
 - [ ] If the request is synchronization, projection, event-driven, or
       state-driven work, does the main body explicitly name the source, target,
       trigger, mapping rules, state rules, and replay/retry/failure behavior?

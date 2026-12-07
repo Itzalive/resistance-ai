@@ -18,14 +18,17 @@ def test_specifying_work_items_checklist_blocks_one_shot_designs() -> None:
 
     section = _section_text(skill_text, "Checklist")
 
+    # #98: the first-reply stop is High only; it lives in step 9 with High's section approvals.
+    step = _steps(skill_text)["9."]
     assert (
-        "Before the first approved section, output only `## Assumptions surface` or blockers, then stop."
-        in section
+        "High: before the first approved section, output only `## Assumptions surface` or blockers, then stop."
+        in step
     )
     assert (
         "Do not emit downstream sections such as goals, user stories, architecture, or implementation steps before the first approved section."
-        in section
+        in step
     )
+    assert "Medium: write the spec in one pass with the defaults applied, with no first-reply stop and no section approvals;" in step
 
 
 def test_specifying_work_items_overview_forbids_made_up_headings() -> None:
@@ -57,7 +60,7 @@ def test_specifying_work_items_checklist_limits_first_pass_inspection_scope() ->
     section = _section_text(skill_text, "Checklist")
 
     assert (
-        "Before the first approved section, inspect only the files needed to verify the currently exposed blockers, scope, or current-stage instructions."
+        "Before the first approved section (Medium: before the spec body, whose grounding subagent does the wide reading), inspect only the files needed to verify the currently exposed blockers, scope, or current-stage instructions."
         in section
     )
 
@@ -65,16 +68,15 @@ def test_specifying_work_items_checklist_limits_first_pass_inspection_scope() ->
 def test_specifying_work_items_initial_gate_blocks_full_outline() -> None:
     skill_text = Path("skills/specifying-work-items/SKILL.md").read_text(encoding="utf-8")
 
-    first_response = _section_text(skill_text, "Checklist")
+    first_response = _steps(skill_text)["1."]
 
+    # #98: the gate is by class, as in specifying-epics step 6 (#104's pattern).
     assert (
-        "Before the spec body, return only the current gate output: `## Assumptions surface` plus blockers or blocking questions."
+        "High: before the spec body, return only the current gate output: `## Assumptions surface` plus blockers or blocking questions (step 9)."
         in first_response
     )
-    assert (
-        "Do not emit downstream sections such as goals, user stories, architecture, or implementation steps before the first approved section."
-        in first_response
-    )
+    assert "Medium: with no High blocker, write the whole spec in one pass with its defaults (step 9)" in first_response
+    assert "Do not emit downstream sections" not in first_response
 
 
 def test_specifying_work_items_hard_gate_includes_vendor_no_implementation_line() -> None:
@@ -92,7 +94,7 @@ def test_specifying_work_items_checklist_forbids_broad_first_pass_reads() -> Non
     verification = _section_text(skill_text, "Checklist")
 
     assert (
-        "Before the first approved section, do not widen inspection to tests, scripts, repo guides, or historical design docs unless one is the direct source of truth for the claim being checked."
+        "Until then, do not widen inspection to tests, scripts, repo guides, or historical design docs unless one is the direct source of truth for the claim being checked."
         in verification
     )
 
@@ -228,6 +230,7 @@ CONDITIONAL_REFERENCES = {
     "standards.md": ("2.", "during `## Assumptions surface`"),
     "shards.md": ("3.", "names a feature"),
     "grounding.md": ("10.", "Before the body"),
+    "spec-template.md": ("10.", "Write the spec using"),
     "self-review.md": ("11.", "After a written spec exists"),
     "audit.md": ("11.", "auditor"),
 }
@@ -268,3 +271,90 @@ def test_sections_dropped_by_the_split_stay_gone() -> None:
                     "## Visual Companion", "## Checklist Retrospective", "## Red flags", "## Common Mistakes",
                     "## Common rationalizations", "digraph", "<HARD-GATE>"):
         assert heading not in skill_text, heading
+
+
+# --- Decision log and spec template (#47 step 10, B1b, #10 Part A) -------------------------------------------------
+
+EPIC_TEMPLATE = Path("skills/specifying-epics/references/epic-template.md")
+
+
+def test_decision_log_is_the_epic_format_verbatim() -> None:
+    # One format for the epic and the work-item decision log (#10 item 1, design §9 B2): the sections must match.
+    spec_log = _section_text((REFS / "spec-template.md").read_text(encoding="utf-8"), "Decision log")
+    epic_log = _section_text(EPIC_TEMPLATE.read_text(encoding="utf-8"), "Decision log")
+    assert spec_log == epic_log
+    assert ("| id | Decision | Alternatives rejected, and why | Decided by | "
+            "Gates or thresholds it crosses, and what happens at each | Supersedes |") in spec_log
+    assert "Append-only: a row is never edited or deleted." in spec_log
+
+
+def test_template_holds_the_deliverable_sections_once() -> None:
+    skill = Path("skills/specifying-work-items/SKILL.md").read_text(encoding="utf-8")
+    template = (REFS / "spec-template.md").read_text(encoding="utf-8")
+    for heading in ("**Human-readable main body**", "**Assumptions surface**", "**`## Risk`**",
+                    "**Acceptance criteria in `Given / When / Then` form**", "**Future work (Downstream Cost)**",
+                    "**Greenfield Exception:**", "## Supporting sections", "## Decision log"):
+        assert heading in template, heading
+        if not heading.startswith("##"):
+            assert heading not in skill, heading  # moved, one copy
+    assert "**Deliverable artifact:** the sections in [`references/spec-template.md`](references/spec-template.md)" in skill
+    assert "cites its decision id (`D2`)" in template
+    assert "4. **Decision log**" in _section_text(skill, "Deliverable artifact and workflow obligations")
+
+
+def test_high_reads_the_template_once_the_assumptions_surface_is_approved() -> None:
+    step = _steps(Path("skills/specifying-work-items/SKILL.md").read_text(encoding="utf-8"))["9."]
+    assert "after the assumptions surface is approved, read [`references/spec-template.md`]" in step
+
+
+def test_review_files_check_the_decision_log() -> None:
+    # Each review file is read alone by the fork or the auditor, so each names the format's file and the rules.
+    for name in ("SPEC_REVIEW_MANIFEST.md", "SPEC_RUBRIC.md"):
+        text = (REFS / name).read_text(encoding="utf-8")
+        assert "`## Decision log`" in text and "`spec-template.md`" in text, name
+        assert "new row naming the" in text and "supersedes" in text, name
+        assert "assumption id" in text, name
+
+
+def test_amendment_path() -> None:
+    # #10 Part A item 2: a post-approval change is a new decision row, a scoped audit and the owner's sign-off.
+    section = " ".join(_section_text(Path("skills/specifying-work-items/SKILL.md").read_text(encoding="utf-8"),
+                                     "Amending an approved spec").split())
+    assert "A change to an earlier decision is a new row that names the old one under **Supersedes**" in section
+    assert "the old row stays as it was" in section
+    assert "Audit the amendment, not the whole spec" in section
+    assert '`--reason "amendment D<n>"`' in section
+    assert "Ask the owner to sign off the amended spec" in section
+    assert "The owner having decided the change isn't the sign-off" in section
+    assert "Record the sign-off in the header's status" in section
+    assert "Planning on the amended sections waits for it." in section
+    assert "set the header's status to say the spec is amended and waits for sign-off" in section
+    assert "check the amended sections and every section that cites a superseded id" in section
+    assert "for High, with a new `[SPEC-APPROVED]` on the amended spec" in section
+    assert "This holds at every class, unlike rule 6's Medium gate" in section
+    assert "If the spec has no `## Decision log` (it predates the template), add one" in section
+    for raiser in ("the owner", "a High open decision from `writing-plans`", "an executor's spec hole", "code review"):
+        assert raiser in section, raiser
+    # Low and Medium plan-time gaps stay in the plan (writing-plans "Open decisions and assumptions").
+    assert "A Low or Medium gap found while planning stays in the plan's `## Assumptions`" in section
+
+
+def test_trust_rules_name_every_place_they_apply() -> None:
+    # #10 Part A item 3 (field report §8): readers of model-facing text, producers into model-facing blocks, parsers.
+    template = " ".join((REFS / "spec-template.md").read_text(encoding="utf-8").split())
+    assert "A trust rule (how untrusted text is handled" in template
+    for name, text in (("spec-template.md", template),
+                       ("SPEC_REVIEW_MANIFEST.md", " ".join((REFS / "SPEC_REVIEW_MANIFEST.md").read_text().split())),
+                       ("SPEC_RUBRIC.md", " ".join((REFS / "SPEC_RUBRIC.md").read_text().split()))):
+        assert "untrusted text into a model prompt" in text, name
+        assert "into a block a model reads" in text, name
+        assert "parser of that text" in text, name
+        assert "place that interprets it (a query, a shell, a template, a file path)" in text, name
+
+
+def test_only_high_constraints_block() -> None:
+    # Workflow item 1 matches Core Premise rule 4 and step 7, as #104 did for specifying-epics (B1b self-check).
+    obligations = _section_text(Path("skills/specifying-work-items/SKILL.md").read_text(encoding="utf-8"),
+                                "Deliverable artifact and workflow obligations")
+    assert "A High constraint without a proven\n   mechanism is a blocker (Core Premise rule 4)" in obligations
+    assert "Any constraint without a proven" not in obligations

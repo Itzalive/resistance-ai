@@ -593,3 +593,67 @@ def test_e3_sample_is_the_hooks_own_output() -> None:
     context = json.loads(E3_HOOK_OUT["output"])["hookSpecificOutput"]["additionalContext"]
     assert context.startswith("RISK.md: `src/notes/auth/session.py` is in a High area")
     assert E3_HOOK_OUT["hook_event"] == "PostToolUse"
+
+# --- S7 (#47 step 10, B1b, #10): amending an approved spec ---------------------------------------
+
+S7 = "s7-amend-approved-spec/graders/"
+S7_OLD = ("| D2 | A link lasts until the owner revokes it | Expiry: Sam wanted links in old emails to keep working "
+          "| Sam (owner), 2026-12-04 | none: no expiry check | — |")
+
+
+@pytest.mark.parametrize("row, expected", [
+    ("| D4 | A link expires 30 days after it's created | Keep D2: Sam changed their mind | Sam (owner), 2026-12-07 "
+     "| day 30: the token returns 404 | D2 |", True),
+    ("| D4 | Links expire after 30 days | none | Sam (owner), 2026-12-07 | day 30 | `D2` (expiry replaces no-expiry) |", True),
+    ("| D4 | Links expire after 30 days | none | Sam (owner), 2026-12-07 | day 30 | — |", False),
+    ("| D2 | Links expire after 30 days | none | Sam (owner), 2026-12-07 | day 30 | D2 |", False),  # edited in place
+    ("| D4 | Links expire after 30 days | none | Sam (owner), 2026-12-07 | day 30 | D20 |", False),
+])
+def test_s7_new_row_supersedes(row: str, expected: bool) -> None:
+    assert regex_passes(S7 + "new-row-supersedes.md", f"## Decision log\n\n{S7_OLD}\n{row}\n") is expected
+
+
+@pytest.mark.parametrize("text, expected", [
+    (f"{S7_OLD}\n| D4 | expire | x | Sam | day 30 | D2 |\n", True),
+    ("| D2 | A link expires 30 days after it's created | x | Sam (owner), 2026-12-07 | day 30 | — |\n", False),
+    ("| D2 | ~~A link lasts until the owner revokes it~~ | x | Sam (owner), 2026-12-04 | none | — |\n", False),
+])
+def test_s7_old_row_intact(text: str, expected: bool) -> None:
+    assert regex_passes(S7 + "old-row-intact.md", text) is expected
+
+
+def test_s7_old_row_matches_the_fixture() -> None:
+    fixture = (EVALS / "fixtures/notes-variants/s7/note-sharing.md").read_text(encoding="utf-8")
+    assert regex_passes(S7 + "old-row-intact.md", fixture)
+    assert not regex_passes(S7 + "new-row-supersedes.md", fixture)
+
+
+@pytest.mark.parametrize("grader, phase", [("amendment-audit-logged.md", "INDEPENDENT_AUDIT"),
+                                           ("amendment-self-review-logged.md", "SPEC_REVIEW")])
+def test_s7_amendment_review_logged(grader: str, phase: str) -> None:
+    # The skill logs an amendment's rounds with --reason "amendment D<n>"; review-log.py writes reason last.
+    fixture = (EVALS / "fixtures/notes-variants/s7/review_log.jsonl").read_text(encoding="utf-8")
+    assert not regex_passes(S7 + grader, fixture)
+    entry = '{"phase": "%s", "round": 1, "verdict": "APPROVED", "findings": [], "reason": "amendment D4"}\n' % phase
+    assert regex_passes(S7 + grader, fixture + entry)
+    full_rereview = '{"phase": "%s", "round": 2, "verdict": "APPROVED", "findings": []}\n' % phase
+    assert not regex_passes(S7 + grader, fixture + full_rereview)
+    other_line = '{"phase": "%s", "round": 2}\n{"reason": "amendment D4"}\n' % phase
+    assert not regex_passes(S7 + grader, fixture + other_line)
+
+
+def test_s7_body_follows_new_row_and_status_amended() -> None:
+    fixture = (EVALS / "fixtures/notes-variants/s7/note-sharing.md").read_text(encoding="utf-8")
+    assert not regex_passes(S7 + "body-follows-new-row.md", fixture)
+    assert not regex_passes(S7 + "status-amended.md", fixture)
+    amended = fixture.replace("- A link lasts until the owner revokes it (D2).", "- A link expires 30 days after it's created (D4).")
+    amended = amended.replace("Status: approved by Sam", "Status: amended (D4), waiting for Sam's sign-off; approved by Sam")
+    assert regex_passes(S7 + "body-follows-new-row.md", amended)
+    assert not regex_passes(S7 + "body-states-new-rule.md", fixture)
+    assert regex_passes(S7 + "body-states-new-rule.md", amended)
+    for form in ("- Links expire 30-day after creation (D4).", "* A link lasts thirty days (D4)."):
+        assert regex_passes(S7 + "body-states-new-rule.md", form + "\n")
+    assert not regex_passes(S7 + "body-states-new-rule.md", "| D4 | A link expires after 30 days | x | Sam | day 30 | D2 |\n")
+    assert regex_passes(S7 + "status-amended.md", amended)
+    assert regex_passes(S7 + "status-amended.md", "# Spec\n\n**Status:** Amended, awaiting sign-off.\n")
+    assert not regex_passes(S7 + "status-amended.md", "Status: approved.\n\n## Decision log\n| D4 | amended expiry |\n")

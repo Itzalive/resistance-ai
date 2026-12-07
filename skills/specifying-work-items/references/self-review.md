@@ -13,6 +13,8 @@ Start it right after the spec is written, while the context is cached: a convers
 
 If forks are unavailable (the call is refused), run the same steps in context.
 
+**For an amendment** to an approved spec, the fork checks the amended sections, every section that cites a superseded decision id, and the decision log's new rows, not the whole spec. Log its rounds with `--reason "amendment D<n>"`.
+
 Log each round, passed or not, before acting on it:
 
 ```bash
@@ -28,7 +30,7 @@ python <skills-dir>/recording-runs/scripts/review-log.py append --item-id <id> -
 - Commit the updated spec before the next round.
   `git commit -m "spec(<work_item_id>): r<N> fixes..."`
 - If every finding was `minor`, apply them and go on to the audit: the round counts as passed once they're fixed. Log it as `APPROVED` with the minor findings.
-- Otherwise re-run the self-review in a new fork. Round 1 checks the whole spec; round 2 and later check the previous round's findings and the sections the fixes touched, not the whole spec again. The independent audit reads it all.
+- Otherwise re-run the self-review in a new fork. Round 1 checks the whole spec (an amendment's round 1 checks the scope above); round 2 and later check the previous round's findings and the sections the fixes touched, not the whole spec again. The independent audit reads it all (for an amendment, the scope in `audit.md`'s "Auditing an amendment").
 - **Circuit breaker:** after five consecutive failed self-reviews, stop. Output the
   exact rubric failure and ask the owner for guidance and whether to continue.
 - A rejected spec does not go on to plan writing.

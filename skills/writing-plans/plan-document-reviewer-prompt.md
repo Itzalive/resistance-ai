@@ -70,7 +70,8 @@ Agent tool (resistance-engine:auditor):
     - Check each row's class with `resistance-engine:assessing-risk`. A High decision
       made in the plan is a SPEC INCOMPLETE rejection: it goes to the owner and back to
       the spec as an amendment.
-    - Does every decision it applies from the spec cite the spec or its decision register?
+    - Does every decision it applies from the spec cite the spec or its decision id from the
+      spec's `## Decision log` (or the latest row superseding it)?
 
     **5. Caller and test sweep**
     - Is there a **Caller and test sweep** table with one row per site and a literal
