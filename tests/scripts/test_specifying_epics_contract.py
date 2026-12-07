@@ -230,3 +230,10 @@ def test_review_checks_match_the_template() -> None:
     assert "`Given / When / Then` form" in rubric
     assert "each criterion in `Given / When / Then` form" in (REFS / "epic-template.md").read_text(encoding="utf-8")
     assert "implementation-level threat models" in _section_text(_skill(), "Overview")
+
+
+def test_circuit_breaker_logs_the_round_before_stopping() -> None:
+    # G1 re-run on the branch (2026-12-07): three rejected audits, then a stop with no review-log entries.
+    audit = (REFS / "audit.md").read_text(encoding="utf-8")
+    assert "after three consecutive failed audits, log the third round, then stop" in audit
+    assert "its log entry comes first" in audit

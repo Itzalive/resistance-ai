@@ -37,8 +37,9 @@ python <skills-dir>/recording-runs/scripts/review-log.py append --item-id <id> -
 - Commit the updated spec before returning to the self-review.
   `git commit -m "epic(<epic_id>): cr<N> fixes..."`
 - Re-run the review from the self-review.
-- **Circuit breaker:** after three consecutive failed audits, stop and ask the owner for
-  product guidance and whether to continue.
+- **Circuit breaker:** after three consecutive failed audits, log the third round, then stop
+  and ask the owner for product guidance and whether to continue. Stopping is acting on the
+  round, so its log entry comes first: without it the owner can't see the run was audited.
 - The epic spec does not go on to the handoff until both reviews pass.
 
 **A higher risk:** when the auditor reports a risk above the recorded class, re-triage,

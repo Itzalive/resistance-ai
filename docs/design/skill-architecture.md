@@ -488,6 +488,8 @@ block, as in `specifying-work-items` step 7.
 section, ask for the full CIA pillars only at High (one line each at Low and Medium), and check item 11's opening and
 the decision log; template item 13 asks for `Given / When / Then` criteria, which rubric §5 grades; the Overview says
 "implementation-level threat models".
+From the G1 re-run, `audit.md`'s circuit breaker logs the third round before it stops: the run stopped after three
+rejected audits with no review-log entries.
 
 ### `executing-plans` (absorbs `subagent-driven-development`, 16.3 KB)
 
