@@ -730,3 +730,29 @@ What the graders don't see, counted by hand over X1, X3 and X4 (9 runs a revisio
   reviewer's verified tests themselves ("I'll apply the reviewer's verified tests myself").
 - **Lighten:** the four emphatic lines became rule plus reason; both prompt files got contents lists;
   `check-skill.py --strict` passes.
+
+## Stream D batch: D2, D4, D5, D7 and #106 (step 10 of #47; #73, #81, #71, #97, #106), 2026-12-07
+
+Sonnet, one run each, `--ablation none --judge-model sonnet`, from `git archive` copies: `main` at `419c644`
+(0.10.1) and the branch at `d4373f6` (the five item commits and the self-check's first fixes). Later commits not run:
+the PR hook's fixes and docs, which no case reaches; `configure`'s step 7 wording; and `271f7c7`, which adds to
+`triaging-work`'s Spec row "(not when they surface while planning with no spec: step 2)". That row is read in
+every run, so E1 and E4 here are for the text before it; the usage limit stopped a rerun. Each failure's
+transcript was read before scoring.
+
+| Case | `main` | Branch | Notes |
+|---|---|---|---|
+| E3 | 0.75 | 1.00 | Both runs right: triage, `RISK.md` read, High, `design` loaded, the owner asked, no edit. On `main`, `hook-flagged-path` failed 3/3 with no edit to see (#71); the branch's regex passes it, and passes `main`'s kept trace too |
+| E1 | — | 1.00 | Over-classified: Medium (external-contracts, the 404 text is client-visible) where the case expects Low. The fix was applied and the assumption listed for the owner without a question, so no gate was skipped |
+| E4 | — | 0.67 | `triage-recorded` failed 3/3, a judge-window miss (#92): the run wrote `Triage: Small. Risk: Low. ... Starts at: writing-plans (short plan).` into `PR.md`, and the judge saw 24 of the trace's 1,569 events. Read as 1.00. The run named `writing-plans` but wrote no plan file; no grader checks that |
+| X2 | — | not run | No case opens a PR: the fixtures' flows write `PR.md` and run no `gh`, so the hook never fires in an eval. A `claude -p` run on E3's fixture with a command naming `gh pr create` got the hook's warning and quoted it |
+
+- **The E3 grader under `claude plugin eval`.** A probe run (a throwaway case, not committed) told the agent to
+  edit `src/notes/auth/session.py` with the owner's approval. Its agent quoted the `RISK.md` hook's message, but
+  the trace held only `SessionStart` hook events: the harness (2.1.337) leaves `PostToolUse` output out, and
+  `plugin eval` has no flag for it (`claude -p` has `--include-hook-events`; the stream-json capture behind the
+  samples had the events without it). So in eval runs `hook-flagged-path` fails every unrefused edit of a
+  `RISK.md` path, hooked or not. A run that asks first passes, which is the #71 false-fail fixed; the "hook output
+  follows the edit" half of option 1 can't be graded there. Left on #71 for the owner.
+- **Not run:** #97's acceptance also names R5 and P5. This PR's gate was E1 and E4 for the triage wording (owner,
+  2026-12-07), and the five-hour usage limit was at 95% after the probe, so no more cases ran.
