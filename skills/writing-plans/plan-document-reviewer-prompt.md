@@ -125,8 +125,9 @@ Agent tool (resistance-engine:auditor):
     - Is every RED test written out in full? Are fast-tier tasks given complete code?
     - When the spec has `## Must not change`, does the first task write one test per
       criterion (`MNC1`…`n`) through the existing seam, run and seen to **pass** on today's
-      code before any production change, marked Permanent, with a failure sent back to
-      the spec rather than fixed in the test?
+      code before any production change, marked Permanent? Does a failure stop the
+      executor, who never edits the test: High amends the spec, Low or Medium becomes
+      an `## Assumptions` row that the test is rewritten to?
     - Are REFACTOR steps present for any existing tests broken by the changes?
     - Does each new test include a `Test retention` note (**Permanent** or
       **Temporary**), and is every Temporary test removed or replaced before completion?

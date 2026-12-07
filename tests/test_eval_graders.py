@@ -665,6 +665,7 @@ def test_s7_body_follows_new_row_and_status_amended() -> None:
     ("## Must not change\n- MNC1", True),
     ("## 6. Must not change\n", True),
     ("### **Must-not-change criteria**\n", True),
+    ("## 5. `Must not change`\n", True),
     ("## Out of scope\nThe order must not change.\n", False),  # a sentence, not a section
 ])
 def test_s8_mnc_section(text: str, expected: bool) -> None:

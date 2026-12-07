@@ -368,8 +368,12 @@ def test_must_not_change_section() -> None:
     assert "`MNC1`…`n`, in the acceptance criteria's `Given / When / Then` form" in template
     assert "one current behaviour each, with concrete values" in template
     assert "passes on today's code before anything changes" in template
-    assert 'Work with no existing code to keep writes "None".' in template
+    assert 'Required for Medium and High; work with no existing code to keep writes "None".' in template
     for name in ("SPEC_REVIEW_MANIFEST.md", "SPEC_RUBRIC.md"):
         text = " ".join((REFS / name).read_text(encoding="utf-8").split())
         assert "`## Must not change`" in text and "grounding report" in text and '"None"' in text, name
+    manifest = " ".join((REFS / "SPEC_REVIEW_MANIFEST.md").read_text(encoding="utf-8").split())
+    assert "(a criterion that today's code doesn't satisfy is a rejection)" in manifest
+    rubric = " ".join((REFS / "SPEC_RUBRIC.md").read_text(encoding="utf-8").split())
+    assert "that the grounding report confirms today's code has" in rubric
     assert "each must-not-change criterion as a claim about today's behaviour" in (REFS / "grounding.md").read_text()

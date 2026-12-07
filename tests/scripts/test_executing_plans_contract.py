@@ -185,3 +185,4 @@ def test_spec_holes_name_the_amendment_path_and_mnc_tests_must_pass() -> None:
                            .read_text(encoding="utf-8").split())
     assert "A must-not-change test (`MNC`) is the exception: it records today's behaviour, so it must pass" in implementer
     assert "If one fails, stop and report PLAN_HOLE" in implementer
+    assert "the coordinator decides what happens to it" in implementer

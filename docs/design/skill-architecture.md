@@ -459,7 +459,9 @@ checks each criterion as a claim about today's behaviour, and the manifest and r
 does not confirm. `writing-plans` (`references/testing.md` §4, step 7, the alignment rubric's gate 9) puts one test
 per criterion in the first task, through the existing seam, run and seen to pass on today's code, Permanent. A test
 that fails is a plan hole the executor never fixes in the test: High amends the spec, Low or Medium becomes an
-`## Assumptions` row with the observed behaviour, and the test is rewritten to it. `executing-plans`' two amendment
+`## Assumptions` row with the observed behaviour, and the test is rewritten to it. A failing test of a security, privacy or
+data rule is High whatever its first class. From the self-check: the MNC task changes no production code, so the
+one-behaviour and negative-test rules don't apply to it; the template says the section is required for Medium and High. `executing-plans`' two amendment
 lines from B1b (#49) land here: a High spec hole goes back to the spec as an amendment and the tasks that depend on
 it wait for its sign-off; the implementer prompt says an `MNC` test must pass before anything changes. Evals: S8
 (the spec writes the section) and P6 (the plan's first task holds the tests).

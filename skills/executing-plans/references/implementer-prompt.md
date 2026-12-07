@@ -40,7 +40,8 @@ Task tool (general-purpose):
        task, run its verification commands instead. A must-not-change test (`MNC`)
        is the exception: it records today's behaviour, so it must pass before you
        change anything. If one fails, stop and report PLAN_HOLE: the spec has
-       today's behaviour wrong, and the test is not yours to change.
+       today's behaviour wrong, the test is not yours to change, and the
+       coordinator decides what happens to it.
     2. Implement the GREEN step.
     3. Do the REFACTOR step, even when the tests already pass: it is where
        duplication and unclear names are removed while the tests guard behaviour.

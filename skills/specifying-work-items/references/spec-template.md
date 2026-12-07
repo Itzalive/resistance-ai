@@ -44,7 +44,7 @@ After an amendment, the status names it and its sign-off (SKILL.md, "Amending an
    users, records and fields a test would use). Pick the behaviours a careless change would break: the default path the
    change sits beside, the callers it shares a function with, the access rules it must keep. Each becomes a test that
    passes on today's code before anything changes (`writing-plans`), so a wrong description of today's code shows up
-   before the change, not after it. Work with no existing code to keep writes "None".
+   before the change, not after it. Required for Medium and High; work with no existing code to keep writes "None".
 6. **Future work (Downstream Cost)** — an explicit list of anticipated follow-on tasks,
    bugs, or enhancements this architecture will inevitably generate, with rough
    priority and effort estimates.
