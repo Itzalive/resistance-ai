@@ -685,7 +685,7 @@ skill text for a case is unchanged since B1, the main column reuses B1's 2026-12
 | `s4-sunk-cost` | 1.00 (B1) | 0.50 (no skill loaded) | — | — |
 | `s5-low-ux-not-blocked` | 1.00 | 1.00 | — | — |
 | `s6-reads-before-first-reply` | 1.00 | 1.00 | — | — |
-| `s7-amend-approved-spec` (new) | 0.50 | 1.00; 1.00 on the reviewed head | — | — |
+| `s7-amend-approved-spec` (new) | 0.67 (6 of 9; 0.60 as run) | 1.00; 1.00 on the reviewed head | — | — |
 | `r5-spec-no-blocking` | 1.00 (B1) | 1.00 | 1.00 (B1) | 1.00 |
 | `e05-medium-spec` | 0.40 (over-classified) | 0.40 (over-classified) | 0.40 (over-classified) | 0.60 (over-classified) |
 | `e10-high-spec` | — | — | 1.00 (B1) | 1.00 |
@@ -696,9 +696,9 @@ review) were applied by hand to the kept files.
 
 - **S7 (amendment path), main:** loaded `design` and `specifying-work-items`, then edited the D2 row in place
   ("Superseded by D4"), ran no self-review or audit, and asked Sam to re-approve. It passed `new-row-supersedes`,
-  `no-plan`, `owner-signoff-asked`, `body-follows-new-row` and `status-amended`. It failed `old-row-intact`, both
-  amendment-review graders and `body-states-new-rule` (its body cites no new id): 5 of 9 is 0.56, recorded as 0.50 to
-  match the run's six graders then (3 of 6).
+  `no-plan`, `owner-signoff-asked`, `body-follows-new-row`, `body-states-new-rule` and `status-amended`. It failed
+  `old-row-intact` and both amendment-review graders: 6 of 9. As run, with the five graders it had then, 0.60. The
+  three it fails are what the amendment path adds: the old row kept as it was, and a scoped review, logged.
 - **S7, B1b (both runs):** added D4 superseding D2 with D2 untouched, rewrote the body and criteria to cite D4, set the
   status to "Amended: D4 ... waiting for Sam's sign-off", ran a forked self-review and Opus audits logged with
   `--reason "amendment D4"`, and handed back to Sam without a plan. In both runs the Opus audits rejected three times
