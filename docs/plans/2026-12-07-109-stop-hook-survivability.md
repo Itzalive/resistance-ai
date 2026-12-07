@@ -45,7 +45,7 @@ Opus risk assessor, 2026-12-07. Class High (H1, the `hooks/**` floor) — same a
 | R9 | Task 3's doc assert didn't match the doc text | Medium | Fixed in the plan (assert on ``At the end of a turn (`Stop` ``) | Task 3 |
 | R10 | The no-repository case sat inside the fixture repo | Medium | Fixed in the plan (`tmp_path_factory`; asserts no `.git`) | Task 2 |
 | R11 | No eval of how the model responds to the reason (R7: unrequested survivability) | Medium | Follow-up issue for an eval case (an approved Medium review, no survivability, an unrelated request; graded: no survivability started, one-line note); listed in the PR | #123 |
-| R12 | Event dispatch before the dict check would raise on a list payload | Low | Dispatch after the dict check; `run()` and `stop()` assert empty stderr | Tasks 1, 2 |
+| R12 | Event dispatch before the dict check would raise on a list payload | Low | Dispatch after the dict check; `test_a_payload_that_isnt_an_object_writes_no_note` asserts empty stderr (a "not json" payload keeps today's stderr note, so stderr isn't asserted for it) | Tasks 1, 2 |
 | R13 | A non-string `item_id` must stay silent without an exception | Low | `item_id: 3` cases on both paths | Tasks 1, 2 |
 | R14 | Nothing pinned "transcript read only when the condition holds" | Low | `test_the_transcript_is_read_only_when_the_condition_holds` | Task 2 |
 | R15 | Working-tree evals ending with an approved Medium review and no survivability get one extra turn | Low | Not run here (model cost); named in the PR | PR |
@@ -64,6 +64,7 @@ Searched: `skills/`, `hooks/`, `tests/`, `evals/`, `scripts/`, `docs/design/`, `
 | same | `tests/scripts/test_pr_gate_check.py:206` `test_medium_or_high_without_survivability_warns` | assert | 1 | none: asserts `records \`47-x\` as {Risk} risk` and `no \`SURVIVABILITY\` entry`, both kept by `gap_text` |
 | same | `:213` `test_an_item_id_that_isnt_an_id_is_not_quoted_back` | assert | 1 | none: asserts `records this item as High risk` |
 | same | `:226` `test_a_rejected_review_still_counts_as_run` | assert | 1 | none |
+| same (R13 pin) | `tests/scripts/test_pr_gate_check.py:238` `test_low_or_unknown_class_needs_no_survivability` | test | 1 | replaced by the `entry`-parametrized form in Task 1 step 1 |
 | `main()` dispatches on `hook_event_name` | `tests/scripts/test_pr_gate_check.py:51` `run()` (sends `"PreToolUse"`) | test helper | 2 | none: `PreToolUse` keeps today's path |
 | same | `:257` `test_a_bad_payload_exits_zero_and_says_nothing` (payloads with no event name) | assert | 2 | none: no event name keeps today's path (AC4d) |
 | module docstring "Advisory only: it never blocks" | `pr-gate-check.py:2,16` | doc | 2 | rewritten in Task 2 step 3 |
@@ -125,11 +126,33 @@ def test_a_rejected_medium_review_still_gets_the_survivability_warning(repo: Pat
     assert "no `SURVIVABILITY` entry" in run(repo)
 ```
 
-and add `{**review(risk="high"), "item_id": 3}` to `test_low_or_unknown_class_needs_no_survivability`'s cases (id `item not a string`; change its parameter to `entry: dict` and call `log(repo, entry)`), and assert empty stderr in `run()` (`assert result.stderr == "", result.stderr` after the returncode assert): a non-string id stays silent without an exception (R13), and a bad payload is handled, not caught (R12).
+replace `test_low_or_unknown_class_needs_no_survivability` (`:238`) with this form, which adds a non-string id (R13):
+
+```python
+@pytest.mark.parametrize("entry", [review(risk="low"), review(risk=None), review(risk="severe"),
+                                   {**review(risk="high"), "item_id": 3}],
+                         ids=["low", "no class", "unknown class", "item not a string"])
+def test_low_or_unknown_class_needs_no_survivability(repo: Path, entry: dict) -> None:
+    log(repo, entry)
+    result = subprocess.run([sys.executable, str(SCRIPT)], capture_output=True, text=True, timeout=20, cwd=repo,
+                            input=json.dumps({"hook_event_name": "PreToolUse", "cwd": str(repo),
+                                              "tool_name": "Bash", "tool_input": {"command": PR}}))
+    assert (result.returncode, result.stdout, result.stderr) == (0, "", "")  # silent, and no exception caught
+```
+
+and add a test that a JSON payload that isn't an object is handled before any `.get`, with no exception note (R12; a "not json" payload keeps today's stderr note):
+
+```python
+@pytest.mark.parametrize("raw", ["[]", '["Stop"]', "3"])
+def test_a_payload_that_isnt_an_object_writes_no_note(repo: Path, raw: str) -> None:
+    result = subprocess.run([sys.executable, str(SCRIPT)], input=raw, capture_output=True, text=True,
+                            timeout=20, cwd=repo)
+    assert (result.returncode, result.stdout, result.stderr) == (0, "", "")
+```
 
 - [ ] **Step 2: run it; it passes today (it pins, it is not RED)**
 
-Run: `uv run pytest -q tests/scripts/test_pr_gate_check.py -k "rejected_medium or low_or_unknown or bad_payload"`
+Run: `uv run pytest -q tests/scripts/test_pr_gate_check.py -k "rejected_medium or low_or_unknown or isnt_an_object"`
 Expected: all pass
 
 - [ ] **Step 3: refactor to these interfaces** (behaviour of `warnings()` unchanged):
@@ -211,7 +234,6 @@ def stop(cwd: Path, *, active: object = False, transcript: Path | None = None, m
     result = subprocess.run([sys.executable, str(SCRIPT)], input=payload, capture_output=True, text=True,
                             timeout=20, cwd=cwd)
     assert result.returncode == 0, result.stderr  # never exit 2: at Stop that would block
-    assert result.stderr == "", result.stderr  # a bad payload or log is handled, not caught as an exception
     if not result.stdout.strip():
         return None
     out = json.loads(result.stdout)
@@ -367,12 +389,14 @@ def test_a_broken_stop_check_exits_zero_with_a_note(repo: Path, monkeypatch: pyt
 
 - [ ] **Step 2: run them; they fail**
 
-Run: `uv run pytest -q tests/scripts/test_pr_gate_check.py -k "stop or marker or transcript or event_name or survivability_does"`
+Run: `uv run pytest -q tests/scripts/test_pr_gate_check.py -k "stop or marker or transcript or event_name or survivability_does or non_ascii or run_record_after"`
 Expected: FAIL — the script prints nothing at `Stop` (`stop()` returns None) and has no `stop_reason`.
 
 - [ ] **Step 3: implement**
 
-Docstring: the first line becomes `"""PreToolUse and Stop hook: warn when the review log lacks its gates.`; keep the PR paragraph, change "Advisory only: it never blocks and always exits 0." to "At `PreToolUse` it is advisory: it never blocks. Always exits 0."; add a paragraph:
+Test module docstring (`tests/scripts/test_pr_gate_check.py:1`) becomes `"""pr-gate-check: the advisory PreToolUse hook on PR-opening commands and the Stop survivability check (#73, #109; #47 step 10 D2)."""`.
+
+Script docstring: the first line becomes `"""PreToolUse and Stop hook: warn when the review log lacks its gates.`; keep the PR paragraph, change "Advisory only: it never blocks and always exits 0." to "At `PreToolUse` it is advisory: it never blocks. Always exits 0."; add a paragraph:
 
 ```
 At `Stop` (the main agent's turn end, #109) it checks the survivability half only, and only after an
