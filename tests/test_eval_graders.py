@@ -666,6 +666,8 @@ def test_s7_body_follows_new_row_and_status_amended() -> None:
     ("## 6. Must not change\n", True),
     ("### **Must-not-change criteria**\n", True),
     ("## 5. `Must not change`\n", True),
+    ("## What must not change\n", True),
+    ("## 5 Must not change\n", True),
     ("## Out of scope\nThe order must not change.\n", False),  # a sentence, not a section
 ])
 def test_s8_mnc_section(text: str, expected: bool) -> None:
@@ -692,6 +694,10 @@ P6_FIRST = "p6-must-not-change-first/graders/mnc-task-first.md"
     ("## Task 1 — characterisation\nMNC1 ... MNC2\n## Task 2", True),
     ("### Task 1: add the filter\n### Task 2: MNC1 and MNC2 tests", False),
     ("### Task 1: MNC1 test\n### Task 2: MNC2 test", False),
+    ("### Task 1: pin today's behaviour\n#### Step 1\nMNC1\n#### Step 2\nMNC2\n### Task 2: filter", True),
+    # Known limit: a Task 1 that only mentions the MNC tests passes; the llm grader mnc-pass-today catches it.
+    ("### Task 1: add filter (MNC1 and MNC2 tests come in Task 3)\n", True),
+    ("### Task 1: add filter\n## Checkpoints\nMNC1, MNC2\n", False),
 ])
 def test_p6_mnc_task_first(plan: str, expected: bool) -> None:
     assert regex_passes(P6_FIRST, plan) is expected

@@ -186,3 +186,7 @@ def test_spec_holes_name_the_amendment_path_and_mnc_tests_must_pass() -> None:
     assert "A must-not-change test (`MNC`) is the exception: it records today's behaviour, so it must pass" in implementer
     assert "If one fails, stop and report PLAN_HOLE" in implementer
     assert "the coordinator decides what happens to it" in implementer
+    assert "Must-not-change tests pass instead (see step 1)." in implementer
+    assert ("a High one, or any test of a security, privacy or data rule, goes to the owner and the spec; a Low or Medium "
+            "one gets an `## Assumptions` row with the observed behaviour, and the plan, never the executor, rewrites the "
+            "test to it") in skill

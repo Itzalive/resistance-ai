@@ -246,5 +246,8 @@ def test_must_not_change_tests_come_first_and_pass() -> None:
     reviewer = " ".join(read(Path("skills/writing-plans/plan-document-reviewer-prompt.md")).split())
     assert "does the first task write one test per criterion (`MNC1`…`n`)" in reviewer
     assert "Does a failure stop the executor, who never edits the test" in reviewer
+    assert "must-not-change task is exempt: it changes no production code" in reviewer
+    for name in ("self-review.md", "alignment.md"):
+        assert "must-not-change task is exempt: it changes no production code" in " ".join(read(REFS / name).split())
     assert "is green on its own commit, and the one-behaviour and negative-test rules" in testing
     assert "A failing test of a security, privacy or data rule is High whatever its first class" in testing

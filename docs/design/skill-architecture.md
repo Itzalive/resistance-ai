@@ -461,7 +461,10 @@ per criterion in the first task, through the existing seam, run and seen to pass
 that fails is a plan hole the executor never fixes in the test: High amends the spec, Low or Medium becomes an
 `## Assumptions` row with the observed behaviour, and the test is rewritten to it. A failing test of a security, privacy or
 data rule is High whatever its first class. From the self-check: the MNC task changes no production code, so the
-one-behaviour and negative-test rules don't apply to it; the template says the section is required for Medium and High. `executing-plans`' two amendment
+one-behaviour and negative-test rules don't apply to it; the template says the section is required for Medium and High. From the code review: the exemption is
+stated where the per-task rule is judged (the self-review, the alignment check, the auditor's gate 7); `executing-plans`'
+PLAN_HOLE carries the failing-MNC routes, since the coordinator doesn't load `testing.md`; P6's fixture had an MNC2
+that today's code couldn't satisfy (it named the new `tag` argument), now split into MNC2 and AC4. `executing-plans`' two amendment
 lines from B1b (#49) land here: a High spec hole goes back to the spec as an amendment and the tasks that depend on
 it wait for its sign-off; the implementer prompt says an `MNC` test must pass before anything changes. Evals: S8
 (the spec writes the section) and P6 (the plan's first task holds the tests).

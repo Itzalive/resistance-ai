@@ -99,7 +99,8 @@ Agent tool (resistance-engine:auditor):
 
     **7. Per-task rule and sizing**
     - Does each task hold exactly one behaviour, and touch at most two core files
-      plus tests? If not, is it a stated atomic change across all callers?
+      plus tests? If not, is it a stated atomic change across all callers? The
+      must-not-change task is exempt: it changes no production code (`references/testing.md` §4).
     - Re-task any packed task by the per-task rule and report how many tasks it holds.
     - Does the plan touch more than two entry paths (or public surfaces), or run well
       past about eight tasks, without proposing a split? Use the thresholds from a

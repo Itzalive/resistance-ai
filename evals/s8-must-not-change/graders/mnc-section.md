@@ -7,4 +7,4 @@ match: contains
 flags: im
 ---
 
-^#+\s*(?:\d+\.\s*)?[*`_]*must[ -]not[ -]change
+^#+[^\n]*?must[ -]not[ -]change

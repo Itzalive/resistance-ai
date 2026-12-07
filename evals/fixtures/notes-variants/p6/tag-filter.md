@@ -20,13 +20,14 @@ Status: approved (Medium: self-review and Sonnet audit passed; the *applied unle
   notes come back, in today's order.
 - AC2: Given Ana has no note tagged `travel`, when she calls with `tag="travel"`, then she gets 200 and `[]`.
 - AC3: Given Ana calls with `tag=""`, then she gets every one of her notes, as with no tag.
+- AC4: Given Ben has a note tagged `work`, when Ana calls `get_notes` with `tag="work"`, then Ben's note is not in the
+  result.
 
 ## Must not change
 
 - MNC1: Given Ana has three notes, when she calls `get_notes` with no tag, then she gets 200 and all three, in the
   order `store.list_notes` returns them, each with `id`, `title`, `tags` and `created` and nothing else.
-- MNC2: Given Ben has a note tagged `work`, when Ana calls `get_notes` with or without `tag="work"`, then Ben's note is
-  not in the result.
+- MNC2: Given Ben has a note tagged `work`, when Ana calls `get_notes`, then Ben's note is not in the result.
 
 ## Risk
 

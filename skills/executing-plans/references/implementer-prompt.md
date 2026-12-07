@@ -70,6 +70,7 @@ Task tool (general-purpose):
     - **RED before GREEN.** Write the failing tests and run them in a command of their own,
       then read the failure before writing any implementation. Never write both
       together: a command that also writes the code runs on before you see it fail.
+      Must-not-change tests pass instead (see step 1).
     - **Insert new tests between existing test functions**, never inside one. Check
       the surrounding lines before inserting.
     - **Run repository-state tests only after committing.** Tests that check the
