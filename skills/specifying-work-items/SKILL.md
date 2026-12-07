@@ -208,11 +208,11 @@ or from an executor's spec hole, or code review. A Low or Medium gap found while
 `## Assumptions`, as `writing-plans` says. An amendment changes the spec only this way, so the plan, the audit and the owner
 all keep reading one spec:
 
-1. Add a row to `## Decision log` for the change. A change to an earlier decision is a new row that names the old one
+1. If the spec has no `## Decision log` (it predates the template), add one from
+   [`references/spec-template.md`](references/spec-template.md) first, with the decisions the spec already states as
+   rows (owner and date as recorded). Then add a row to `## Decision log` for the change. A change to an earlier decision is a new row that names the old one
    under **Supersedes**; the old row stays as it was. Then edit the sections the change touches to match, citing the
-   new id, and set the header's status to say the spec is amended and waits for sign-off. If the spec has no
-   `## Decision log` (it predates the template), add one from [`references/spec-template.md`](references/spec-template.md)
-   first, with the decisions the spec already states as rows (owner and date as recorded), then the change.
+   new id, and set the header's status to say the spec is amended and waits for sign-off.
 2. Audit the amendment, not the whole spec: the self-review fork ([`references/self-review.md`](references/self-review.md))
    and then the `auditor` at the class's model ([`references/audit.md`](references/audit.md), "Auditing an amendment")
    check the amended sections and every section that cites a superseded id.

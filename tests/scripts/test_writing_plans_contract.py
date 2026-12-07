@@ -228,4 +228,4 @@ def test_spec_gap_pass_for_a_later_work_item() -> None:
     # #10 Part A item 4: before planning a later item, its rules are checked against what earlier items built.
     step = read(SKILL_PATH).split("\n3. ", 1)[1].split("\n4. ", 1)[0]
     assert "List open decisions and classify each" in step
-    assert "For a later work item of a feature, each spec rule clashing with code earlier items built is one." in step
+    assert "For a feature's later work item, each spec rule clashing with earlier items' code is an open decision." in step
