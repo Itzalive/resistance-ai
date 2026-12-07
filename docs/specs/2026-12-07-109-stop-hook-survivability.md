@@ -2,7 +2,7 @@
 
 Triage: Small. Risk: High (`RISK.md`: `hooks/**`). Lenses: ai-and-model, agent-actions. Starts at: specifying-work-items.
 
-**Status:** draft, section 1 of 3 (Assumptions surface) for the owner's approval. The owner delegated the decision on
+**Status:** section 1 approved by the owner (2026-12-07); section 2 (main body) for approval. The owner delegated the decision on
 #109's open trigger ("you make a recommendation and apply it", 2026-12-07); this spec is that recommendation.
 
 ## Assumptions surface
@@ -38,4 +38,56 @@ code-review half stays on the PR trigger, because a turn ending before code revi
 
 **Shard evaluation:** one work item; no split.
 
-<!-- Sections 2 (main body: trigger, mechanics, AC) and 3 (Risk with the CIA threat model, future work) follow after section 1 is approved. -->
+## What changes
+
+**Trigger.** Claude Code's `Stop` event: the main agent has finished its turn. `hooks/hooks.json` gains a `Stop`
+entry (no matcher; `Stop` takes none) that runs `pr-gate-check.py` the way the `PreToolUse` entry does, behind the
+same `command -v python3 || exit 0` guard, with `"timeout": 15`.
+
+**Ownership.** This item owns the end-of-turn check only. The PR check (#73, #109's PR trigger) is unchanged.
+`ship`'s Survivability bullet stays the guard for any harness without `Stop` (A9).
+
+**What the script does at `Stop`.** `pr-gate-check.py` reads `hook_event_name`. For `PreToolUse` it does what it
+does today. For `Stop`:
+
+1. If `stop_hook_active` is true, exit 0 with no output (A2).
+2. Find the git root from `cwd`. No repository or no `.review_log.jsonl`: exit 0, no output.
+3. Apply the survivability condition (A4), the same function the PR check uses: the last `CODE_REVIEW` entry logged
+   since the branch head's last commit outside the two logs records its item as `medium` or `high`, and no
+   `SURVIVABILITY` entry has that `item_id`. If no `CODE_REVIEW` qualifies, or the class is Low or unknown: no output.
+   The code-review half of the PR check does not run at `Stop`.
+4. Once per item per session (A5). Stay silent if `last_assistant_message` contains "survivability"
+   (case-insensitive), or if the transcript at `transcript_path` already contains this hook's marker for the item.
+   The marker is the `reason`'s first line, `resistance-engine: survivability check (<item>)`. Read at most the last
+   2 MB of the transcript. An unreadable transcript counts as not warned.
+5. Otherwise print `{"decision": "block", "reason": "<text>"}` and exit 0. The text: the marker line, then "`.review_log.jsonl`
+   records <item> as <Class> risk in its last `CODE_REVIEW` entry, and has no `SURVIVABILITY` entry for it. Medium
+   and High work runs `resistance-engine:survivability` before it ships: run and log it now, or say in your final
+   message why it didn't run." The item is shown as it is only when it matches `ITEM`; otherwise "this item" (A8).
+
+Any exception: no stdout, a one-line note on stderr, exit 0 (A6). A non-zero exit or exit 2 is never used, because
+exit 2 at `Stop` blocks.
+
+**What doesn't happen.** No file is written. No turn is held twice for the same item in a session. No turn is held
+for Low work, for a branch with no code review since its last commit, or after survivability is logged.
+
+## Acceptance criteria
+
+- AC1: Given a Medium `CODE_REVIEW` entry logged after the last non-log commit and no `SURVIVABILITY` entry for its
+  item, when `Stop` fires with `stop_hook_active` false, then stdout is a `block` decision whose `reason` starts with
+  the marker line for that item.
+- AC2: Given the same log, when `stop_hook_active` is true, then there is no output and exit 0.
+- AC3: Given the same log, when `last_assistant_message` mentions survivability, or the transcript already holds the
+  marker for that item, then there is no output. A marker for a different item does not silence it.
+- AC4: Given a `SURVIVABILITY` entry for the item, or a Low or classless `CODE_REVIEW`, or no `CODE_REVIEW` since the
+  last non-log commit, then there is no output.
+- AC5: Given no git repository, no log, an unreadable transcript, or a malformed payload, then exit 0, and stdout is
+  empty or (unreadable transcript only) the block decision.
+- AC6: Given an item id that doesn't match `ITEM`, then the reason says "this item", not the id.
+- AC7: `hooks/hooks.json` has one `Stop` entry running the script with `"timeout": 15` behind the `python3` guard.
+  Every `PreToolUse` test still passes unchanged.
+- AC8 (probe, in the plan): one real `claude -p` run shows whether the transcript holds the `reason`. If it doesn't,
+  the plan replaces step 4's transcript check with a marker line under `.git/` keyed by `session_id`, and this spec
+  is amended.
+
+<!-- Section 3 (Risk with the CIA threat model, future work) follows after section 2 is approved. -->
