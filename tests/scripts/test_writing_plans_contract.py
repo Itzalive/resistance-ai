@@ -207,3 +207,23 @@ def test_mock_guide_keeps_its_lessons_in_plain_rules() -> None:
         assert lesson in guide, lesson
     for device in ["Iron Law", "NEVER", "Red Flags", "Gate Function", "human partner", "Bottom Line"]:
         assert device not in guide, device
+
+
+def test_plan_wording_matches_the_spec_decision_log_and_amendment_path() -> None:
+    # #47 step 10 B1b (#10): the names writing-plans uses are the ones specifying-work-items defines.
+    section = " ".join(read(SKILL_PATH).split("## Open decisions and assumptions")[1].split("\n## Sizing")[0].split())
+    assert "(`specifying-work-items`, \"Amending an approved spec\")" in section
+    assert "Cite the spec's decision ids (`D2`; for a superseded row, its newest successor)" in section
+    spec = read(Path("skills/specifying-work-items/SKILL.md"))
+    assert "## Amending an approved spec" in spec
+    assert "## Decision log" in read(Path("skills/specifying-work-items/references/spec-template.md"))
+    for path in (SKILL_PATH, REFS / "alignment.md", Path("skills/writing-plans/plan-document-reviewer-prompt.md")):
+        assert "decision register" not in read(path), path
+    assert "take it back to the spec as an amendment" in read(REFS / "trust-boundary.md")
+
+
+def test_spec_gap_pass_for_a_later_item_of_a_release() -> None:
+    # #10 Part A item 4: before planning a later item, its rules are checked against what earlier items built.
+    step = read(SKILL_PATH).split("\n3. ", 1)[1].split("\n4. ", 1)[0]
+    assert "List open decisions and classify each" in step
+    assert "For a later item of a release, so is each clash of its spec with earlier items' code." in step

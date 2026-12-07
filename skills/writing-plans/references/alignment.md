@@ -16,7 +16,7 @@ this conversation. Round 2 and later go back to the same auditor with the plan d
 start a new one only after a rewrite of the plan.
 
 Give it the paths and evidence the rubric's inputs list: the work item, the final
-spec (with any amendments and its decision register), the final plan, the spec-ingestion
+spec (with its `## Decision log`, including any rows added by amendment), the final plan, the spec-ingestion
 proof from step 1 (the shell command that read the spec, and its output), the pre-plan
 verification output (state checks, caller-sweep searches and their output, pinning
 asserts, entry-path count), the risk register, and the review-log entries for the

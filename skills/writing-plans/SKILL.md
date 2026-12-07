@@ -20,7 +20,7 @@ Load each reference at the step that names it, not before.
 
 1. Ingest the approved spec before writing tasks: shell-read it (`ls <specs-dir>/`, then `cat` the file) and keep that command and its output, which the alignment check's auditor asks for as spec-ingestion proof.
 2. Verify current repository reality, including whether the target section, file, feature, or prior plan already exists.
-3. List open decisions and classify each: a High one goes to the owner before tasks are written; decide a Low or Medium one and record it in the plan's `## Assumptions` table, with what changing it would cost. With no spec, every behaviour the request didn't state is one of these.
+3. List open decisions and classify each: a High one goes to the owner before tasks are written; decide a Low or Medium one and record it in the plan's `## Assumptions` table, with what changing it would cost. For a later item of a release, so is each clash of its spec with earlier items' code.
 4. Count entry paths and apply the sizing rule; propose a split before writing tasks if it fails.
 5. Run the caller and test sweep and fill in its table: when the change alters an existing signature, return shape, default, fixture, output or behaviour, load [references/callers.md](references/callers.md). Otherwise the table is one line saying so. Where the repository has an architecture model (its model folder, `docs/architecture` unless the overlay `ARCHITECTURE_DESIGN.md` names another, holds a `.c4` file other than `c4.c4`), also load [references/dependencies.md](references/dependencies.md) and list the planned dependencies.
 6. Map the files to create or modify: one responsibility each, files that change together kept together, split by responsibility rather than layer, and the codebase's own patterns followed (split a file the plan touches only when it has grown unwieldy, never restructure beyond the change). Then write tasks in dependency order, each with its tier, the callers that move with it, its "Reviewer looks at" items and, where it adds no tests, what pins it. When the spec requires manual configuration, infrastructure provisioning or third-party credentials, load [references/manual-steps.md](references/manual-steps.md).
@@ -37,10 +37,10 @@ Keep changes in one plan only when they share an acceptance surface, a verificat
 
 A plan translates decisions; it makes only the ones the owner doesn't need to. Before writing tasks, list every behaviour question the spec leaves open (with no spec, that the request leaves open): defaults, what an empty value means, id composition, ordering and concurrency rules, what happens at each threshold. For each one, name the concrete gates or thresholds it crosses and what happens at each. Then classify it with `resistance-engine:assessing-risk`:
 
-- **High:** stop. Take it to the owner with a recommendation, then amend the spec (see `specifying-work-items`) so the spec stays the single source of truth; with no spec, the work goes back to `design` (`resistance-engine:triaging-work`). Write tasks only after the owner has answered.
+- **High:** stop. Take it to the owner with a recommendation, then amend the spec (`specifying-work-items`, "Amending an approved spec") so the spec stays the single source of truth; with no spec, the work goes back to `design` (`resistance-engine:triaging-work`). Write tasks only after the owner has answered.
 - **Low or Medium:** decide it, record it in `## Assumptions`, and cite its id in each task that relies on it. Medium ones are listed for the owner as *applied unless you object*, in the plan and in the hand-off.
 - If the list is empty, say so in the plan header (`**Open decisions:** none`).
-- Where the spec has a decision register, cite decision ids in the tasks that apply them instead of restating the decision.
+- Cite the spec's decision ids (`D2`; for a superseded row, its newest successor) in the tasks that apply them, not restating them.
 - A decision that surfaces during execution is a spec gap too: the executor stops, and the coordinator classifies it the same way.
 
 Don't invent timeouts, retries, contracts or fallbacks: each is a decision, so it is traced to the spec, the repository, or a row in `## Assumptions`.
@@ -59,7 +59,7 @@ Don't invent timeouts, retries, contracts or fallbacks: each is a decision, so i
 - **Evidence** is the file, symbol, test or command output the call rests on, or `none`.
 - **If it changes** says what changing the call later costs: the tasks and tests that would change, and what can't be taken back once it ships (an output format others read, stored data, anything sent out). This is what lets the owner choose which assumptions to check before execution.
 
-Decisions settled in chat and recorded nowhere get lost, and each one found late costs a plan rewrite and another review round.
+Decisions settled only in chat get lost; each found late costs a plan rewrite and a review round.
 
 ## Sizing by rule
 
