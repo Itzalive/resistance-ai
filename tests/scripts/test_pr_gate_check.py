@@ -127,10 +127,13 @@ def test_a_code_commit_after_the_review_warns(repo: Path) -> None:
     "/usr/bin/gh pr create --fill",
     "env GH_TOKEN=x gh pr create --fill",
     "time gh pr create --fill",
+    "A='x|y' gh pr create --fill",
+    'B="a; b" gh pr create --fill',
 ], ids=["gh pr create", "after cd", "api -X POST", "api --method POST", "api fields imply POST", "quoted path",
         "-XPOST with input", "-XPOST alone", "env prefix", "own line", "subshell", "graphql mutation",
         "help in the title (self-check 2)", "gh pr new (review 1)", "multi-line graphql (review 1)",
-        "absolute path (review 1)", "env (review 1)", "time (review 1)"])
+        "absolute path (review 1)", "env (review 1)", "time (review 1)",
+        "quoted value with a pipe (review 3)", "double-quoted value with a separator (review 3)"])
 def test_pr_opening_commands_are_checked(repo: Path, command: str) -> None:
     log(repo)
     assert "no `CODE_REVIEW` entry" in run(repo, command)
