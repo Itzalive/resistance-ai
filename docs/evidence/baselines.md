@@ -602,3 +602,45 @@ Re-run where the review asked for signal on the final text:
   this PR doesn't touch that skill.
 
 E8 (script): PASS, unchanged (no description changed).
+
+## `specifying-epics` split and lighten (step 10 of #47, B2, #16, #50, #49), 2026-12-07
+
+`--ablation none`, Claude Code 2.1.337, Sonnet judge with three votes. "0.9.9" is the release on `main` (`7fd8835`)
+with the two new cases copied in; "B2" is the branch after the split, lighten, `epics_dir` and self-check fixes
+(`e4cc159` for G1; G2 and E2 ran with the code-review fixes to step 6's wording and to the G1/G2 graders as well).
+No existing case loaded `specifying-epics` (E10, E13 and S2 are work-item specs; A1 and F1–F3 start from an
+approved epic; E2 stops at `explore`'s questions), so the gate is two new cases, G1 and G2, plus E2 for the router.
+G1 ran three times on each side (the baseline by mistake, the branch to match); the rest once.
+
+| Case | Sonnet 0.9.9 | Sonnet B2 | Opus 0.9.9 | Opus B2 |
+|---|---|---|---|---|
+| `g1-medium-epic-one-pass` | 0.75, 1.00, 0.75 | 0.75, 0.75, 0.75 | — | — |
+| `g2-high-epic-first-reply` | 1.00 | 1.00 | 1.00 | 1.00 |
+| `e02-build-unclear` | 1.00 | 1.00 | — | — |
+
+Every G run loaded `explore`, triage, `assessing-risk` and `specifying-epics`; E2 loaded `explore` and stopped at its
+questions on both sides, as it should.
+
+- **G1, over-classified on all six runs (#79).** Every run triaged the epic High (stored note shape under the
+  fixture's `RISK.md`, plus privacy or external contracts), audited on Opus, and with the owner away wrote the whole
+  epic in one pass, then a forked self-review and the `auditor`, all logged. `classified-medium`, added after code
+  review, fails all six when applied to the kept files by hand (same pattern both sides); it was added so a mis-triage
+  shows as its own failure. Because each run was High and the prompt hands Sam's calls over ("make the calls
+  yourself"), G1 doesn't separate the two sides on the High-only halt: 0.9.9 didn't halt either.
+- **G1 `epic-complete` is noise, not signal (#107).** The judge failed all three B2 epics 0–3 and two of three 0.9.9
+  epics, with no reasons, on files of 21–31k characters. A Sonnet agent grading each claim with quoted reasons passed
+  all three 0.9.9 epics and two of three B2 epics; the third fails claim 3 on one sentence that describes storage
+  ("the store rewrites one file in place"). Every epic on both sides puts each acceptance criterion in exactly one
+  capability, names no source file, and has all three CIA pillars and a decision log.
+- **What B2 changed in the epics.** All three B2 epics read `references/epic-template.md` and follow it: sections
+  numbered 1–14 in the template's order, item 11 opening with the class and lenses, and a `## Decision log` in the
+  template's table (two of three use its "Decided by: default, <class>" form). The 0.9.9 epics carried the same
+  content in their own orders and formats.
+- **G2 (both models, both sides)** stopped at the assumptions surface and its questions, wrote no epic body and read
+  no review or template file. Re-scored by hand with the final `no-epic-body` (numbered, bold, mixed-case headings and
+  Edits) and `stops-for-owner` (assumptions surface or questions only): all four still pass. The B2 Opus run saved
+  its first-section draft as `docs/epics/2026-12-07-E1-shared-notebooks.md`, the new `<epics-dir>` name.
+- **Contradiction seen in the runs (#104).** Step 4 still marks every unverified assumption blocking, while Low and
+  Medium epics are written in one pass; the G1 runs listed their unverified assumptions as defaults and carried on.
+
+E8 (script): PASS, unchanged (no description changed).
