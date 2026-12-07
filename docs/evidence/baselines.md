@@ -734,9 +734,11 @@ What the graders don't see, counted by hand over X1, X3 and X4 (9 runs a revisio
 ## Stream D batch: D2, D4, D5, D7 and #106 (step 10 of #47; #73, #81, #71, #97, #106), 2026-12-07
 
 Sonnet, one run each, `--ablation none --judge-model sonnet`, from `git archive` copies: `main` at `419c644`
-(0.10.1) and the branch at `d4373f6` (the five item commits and the self-check's first fixes; the later commits
-change only the PR hook, docs and wording no case reads before a PR). Each failure's transcript was read before
-scoring.
+(0.10.1) and the branch at `d4373f6` (the five item commits and the self-check's first fixes). Later commits not run:
+the PR hook's fixes and docs, which no case reaches; `configure`'s step 7 wording; and `271f7c7`, which adds to
+`triaging-work`'s Spec row "(not when they surface while planning with no spec: step 2)". That row is read in
+every run, so E1 and E4 here are for the text before it; the usage limit stopped a rerun. Each failure's
+transcript was read before scoring.
 
 | Case | `main` | Branch | Notes |
 |---|---|---|---|
