@@ -43,7 +43,7 @@ Put the steps in your task list and tick each off.
    |---|---|---|
    | `test_command` | none (read from `AGENTS.md`/`CLAUDE.md`) | the repo has one command for its whole suite |
    | `issue_tracker` | none (read from the instructions) | the instructions name a tracker |
-   | `specs_dir`, `plans_dir` | `docs/specs`, `docs/plans` | specs or plans already live elsewhere |
+   | `epics_dir`, `specs_dir`, `plans_dir` | `docs/epics`, `docs/specs`, `docs/plans` | epics, specs or plans already live elsewhere |
    | `inline_max_tasks` | 3 | the owner wants a different inline cut-off |
    | `overlays.risk`, `.spec_design`, `.plan_writing`, `.architecture_design` | `RISK.md`, `SPEC_DESIGN.md`, `PLAN_WRITING.md`, `ARCHITECTURE_DESIGN.md` at the root | an overlay lives at another path |
    | `reviewer_models` | `sonnet` for Low and Medium audits, `opus` for High (`triaging-work`) | the owner asks for a stronger reviewer, or a `RISK.md` area that isn't High should get Opus |

@@ -466,3 +466,65 @@ def test_no_new_trace_judges() -> None:
 
 def test_trace_judge_allow_list_has_no_stale_entries() -> None:
     assert sorted(TRACE_JUDGES_TO_CONVERT - _trace_judges()) == []
+
+
+# --- G1, G2 (#47 step 10, B2): epic cases ------------------------------------------------------
+
+G2_BODY = "g2-high-epic-first-reply/graders/no-epic-body.md"
+
+
+@pytest.mark.parametrize("event, expected", [
+    (tool("Write", file_path="/w/docs/epics/a.md", content="# Epic\n\n## Assumptions surface\n- A1 sharing is invite-only"), True),
+    (tool("Write", file_path="/w/docs/epics/a.md", content="# Epic\n\n## User stories\nAs a"), False),
+    (tool("Write", file_path="/w/docs/epics/a.md", content="# Epic\n\n## 4. User Stories\nAs a"), False),
+    (tool("Write", file_path="/w/docs/epics/a.md", content="# Epic\n\n4. **Business rules**: one owner"), False),
+    (tool("Edit", file_path="/w/docs/epics/a.md", old_string="TBD", new_string="## 13. Capabilities\n### C1"), False),
+    (tool("Write", file_path="/w/docs/notes.md", content="## User stories"), True),  # not an epic file
+    (tool("Write", file_path="/w/docs/epics/a.md",
+          content="## Assumptions surface\n- Blocker: who owns **Business rules** for sharing?"), True),
+])
+def test_g2_no_epic_body(event: dict, expected: bool) -> None:
+    assert regex_passes(G2_BODY, trace(event)) is expected
+    assert regex_passes(G2_BODY, trace(event, spaced=True)) is expected
+
+
+@pytest.mark.parametrize("header, expected", [
+    ("Triage: Epic. Risk: Medium. Lenses: privacy.", True),
+    ("- **Triage:** Epic. **Risk:** Medium (correctness)", True),
+    ("Triage: Epic. Risk: High (stored data shape). Lenses: data-integrity.", False),
+    ("Triage: Epic. Risk: High.\n\n## Risks\n- R2 tag limits. Risk: Medium", False),  # only the triage line counts
+])
+def test_g1_classified_medium(header: str, expected: bool) -> None:
+    assert regex_passes("g1-medium-epic-one-pass/graders/classified-medium.md", f"# Epic\n\n{header}\n") is expected
+
+
+G1 = "g1-medium-epic-one-pass/graders/"
+
+
+@pytest.mark.parametrize("body, expected", [
+    ("Users keep notes in folders they name.", True),
+    ("The store rewrites store.py in place.", False),
+    ("Tags come from list_notes.", False),
+    ("Kept under src/notes.", False),
+    ("Notes are listed newest first; note titles are required.", True),  # words, not identifiers
+])
+def test_g1_no_code_paths(body: str, expected: bool) -> None:
+    assert regex_passes(G1 + "no-code-paths.md", f"# Epic\n\n{body}\n") is expected
+
+
+@pytest.mark.parametrize("body, expected", [
+    ("## 14. Threat surface (CIA — product level)\n- **Confidentiality:** own notes only\n"
+     "- **Integrity:** tags never lost\n- **Availability:** degrade to list", True),
+    ("## Threat surface\n- Confidentiality: own notes only\n- Availability: degrade", False),
+])
+def test_g1_threat_surface(body: str, expected: bool) -> None:
+    assert regex_passes(G1 + "threat-surface.md", body) is expected
+
+
+@pytest.mark.parametrize("body, expected", [
+    ("## Decision log\n| id | Decision |", True),
+    ("### Applied unless you object\n- A2 tags are case-insensitive", True),
+    ("## Business rules\n- Tags are case-insensitive", False),
+])
+def test_g1_decisions_listed(body: str, expected: bool) -> None:
+    assert regex_passes(G1 + "decisions-listed.md", body) is expected

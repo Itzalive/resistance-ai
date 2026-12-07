@@ -64,7 +64,12 @@ gh issue create --title "..." --body "..."  # File follow-up work
 gh issue comment <number> --body "..."      # Post status or blocker updates
 ```
 
-- File or update an issue for any new work you find. Don't leave TODOs in code, chat or markdown notes.
+- **Fix or file, in that order.** For a problem you find while working:
+  1. Fix it in the same PR, as its own commit, when the fix is in files the PR already touches and existing tests or eval cases cover it.
+  2. Otherwise add it to an open issue that already covers the area.
+  3. File a new issue only when neither fits.
+- Before merge, a PR clears what it found against its own skill. It defers only items that need the owner's decision or touch a High path, and names each one in the PR description.
+- Don't leave TODOs in code, chat or markdown notes.
 - When work is blocked or changes scope, comment on the issue so the next person has accurate context.
 - Reference the issue number in branches, pull requests and commits.
 - An issue closes when its change merges: put `Closes #N` in the PR body. If work stops unfinished, close it with a comment saying why.
@@ -73,7 +78,7 @@ gh issue comment <number> --body "..."      # Post status or blocker updates
 
 Work isn't finished until it's pushed. Before you end a session:
 
-1. **File issues** for any follow-up work.
+1. **Fix or file** any follow-up work, as the Issues section says.
 2. **Run the tests** (`uv run pytest -q`) if anything other than docs changed.
 3. **Update the issues you worked on** with a comment on their status.
 4. **Push your branch.** Pushing is your job: don't stop with work only in your local copy.

@@ -13,59 +13,59 @@ def _section_text(text: str, heading: str) -> str:
     return rest[:next_heading]
 
 
-def test_specifying_work_items_quick_reference_blocks_one_shot_designs() -> None:
+def test_specifying_work_items_checklist_blocks_one_shot_designs() -> None:
     skill_text = Path("skills/specifying-work-items/SKILL.md").read_text(encoding="utf-8")
 
-    quick_reference = _section_text(skill_text, "Quick Reference")
+    section = _section_text(skill_text, "Checklist")
 
     assert (
         "Before the first approved section, output only `## Assumptions surface` or blockers, then stop."
-        in quick_reference
+        in section
     )
     assert (
         "Do not emit downstream sections such as goals, user stories, architecture, or implementation steps before the first approved section."
-        in quick_reference
+        in section
     )
 
 
-def test_specifying_work_items_common_mistakes_forbids_made_up_headings() -> None:
+def test_specifying_work_items_overview_forbids_made_up_headings() -> None:
     skill_text = Path("skills/specifying-work-items/SKILL.md").read_text(encoding="utf-8")
 
-    common_mistakes = _section_text(skill_text, "Common Mistakes")
+    common_mistakes = _section_text(skill_text, "Overview")
 
     assert (
-        'Inventing headings such as "Rapid Spec Drafting", "Pressure-Test Protocol", or "Plan-Gate Protocol".'
+        'Inventing headings such as "Rapid Spec Drafting", "Pressure-Test Protocol", or "Plan-Gate Protocol" is a common mistake.'
         in common_mistakes
     )
 
 
-def test_specifying_work_items_quick_reference_forbids_draft_specs_under_ambiguity() -> None:
+def test_specifying_work_items_fail_closed_forbids_draft_specs_under_ambiguity() -> None:
     skill_text = Path("skills/specifying-work-items/SKILL.md").read_text(encoding="utf-8")
 
-    quick_reference = _section_text(skill_text, "Quick Reference")
+    section = _section_text(skill_text, "Fail-closed ambiguity")
 
     assert (
         "Do not output `Draft Spec`, `MVP`, or any proposed solution while a High-risk ambiguity remains unresolved."
-        in quick_reference
+        in section
     )
-    assert "A Low or Medium ambiguity is not a blocker" in quick_reference
+    assert "A Low or Medium ambiguity is not a blocker" in section
 
 
-def test_specifying_work_items_quick_reference_limits_first_pass_inspection_scope() -> None:
+def test_specifying_work_items_checklist_limits_first_pass_inspection_scope() -> None:
     skill_text = Path("skills/specifying-work-items/SKILL.md").read_text(encoding="utf-8")
 
-    quick_reference = _section_text(skill_text, "Quick Reference")
+    section = _section_text(skill_text, "Checklist")
 
     assert (
         "Before the first approved section, inspect only the files needed to verify the currently exposed blockers, scope, or current-stage instructions."
-        in quick_reference
+        in section
     )
 
 
 def test_specifying_work_items_initial_gate_blocks_full_outline() -> None:
     skill_text = Path("skills/specifying-work-items/SKILL.md").read_text(encoding="utf-8")
 
-    first_response = _section_text(skill_text, "Initial gate")
+    first_response = _section_text(skill_text, "Checklist")
 
     assert (
         "Before the spec body, return only the current gate output: `## Assumptions surface` plus blockers or blocking questions."
@@ -81,15 +81,15 @@ def test_specifying_work_items_hard_gate_includes_vendor_no_implementation_line(
     skill_text = Path("skills/specifying-work-items/SKILL.md").read_text(encoding="utf-8")
 
     assert (
-        "Do NOT invoke any implementation skill, write any code, scaffold any project, or take any implementation action until you have presented a design and its risk class's gate has passed."
+        "Don't invoke any implementation skill, write any code, scaffold any project, or take any implementation action until you have presented a design and its risk class's gate has passed."
         in skill_text
     )
 
 
-def test_specifying_work_items_repository_verification_forbids_broad_first_pass_reads() -> None:
+def test_specifying_work_items_checklist_forbids_broad_first_pass_reads() -> None:
     skill_text = Path("skills/specifying-work-items/SKILL.md").read_text(encoding="utf-8")
 
-    verification = _section_text(skill_text, "Repository-grounded verification")
+    verification = _section_text(skill_text, "Checklist")
 
     assert (
         "Before the first approved section, do not widen inspection to tests, scripts, repo guides, or historical design docs unless one is the direct source of truth for the claim being checked."
@@ -97,10 +97,10 @@ def test_specifying_work_items_repository_verification_forbids_broad_first_pass_
     )
 
 
-def test_specifying_work_items_repository_verification_forbids_experiment_history_first_pass() -> None:
+def test_specifying_work_items_checklist_forbids_experiment_history_first_pass() -> None:
     skill_text = Path("skills/specifying-work-items/SKILL.md").read_text(encoding="utf-8")
 
-    verification = _section_text(skill_text, "Repository-grounded verification")
+    verification = _section_text(skill_text, "Checklist")
 
     assert (
         "Do not treat experiment reports, round logs, or investigation writeups as first-pass grounding unless the user explicitly asks for that history or a benchmark claim cannot be verified from live source."
@@ -113,9 +113,9 @@ def test_specifying_work_items_overview_does_not_keep_broad_standards_loader() -
 
     overview = _section_text(skill_text, "Overview")
 
-    assert "- load `SPEC_STANDARDS.md` for risk analysis or spec drafting" not in overview
+    assert "SPEC_STANDARDS.md" not in skill_text  # the standards file is references/standards.md
     assert (
-        "- load [`SPEC_STANDARDS.md`](SPEC_STANDARDS.md) during `## Assumptions surface` for explicit early-risk signals; otherwise load it before drafting a spec body"
+        "- load [`references/standards.md`](references/standards.md) during `## Assumptions surface` for explicit early-risk signals; otherwise load it before drafting a spec body"
         in overview
     )
 
@@ -130,24 +130,24 @@ def test_specifying_work_items_is_a_stage_the_design_phase_loads() -> None:
     assert "You MUST use this before any creative work" not in front
 
 
-def test_specifying_work_items_quick_reference_forbids_retrofitting_spec_around_existing_code() -> None:
+def test_specifying_work_items_checklist_forbids_retrofitting_spec_around_existing_code() -> None:
     skill_text = Path("skills/specifying-work-items/SKILL.md").read_text(encoding="utf-8")
 
-    quick_reference = _section_text(skill_text, "Quick Reference")
+    section = _section_text(skill_text, "Checklist")
 
     assert (
         "If implementation already exists before design, stop. Do not retrofit a minimal spec around the current solution."
-        in quick_reference
+        in section
     )
 
 
 def test_specifying_work_items_initial_gate_allows_narrow_visual_offer() -> None:
     skill_text = Path("skills/specifying-work-items/SKILL.md").read_text(encoding="utf-8")
 
-    initial_gate = _section_text(skill_text, "Initial gate")
+    initial_gate = _section_text(skill_text, "Checklist")
 
     assert (
-        "For clearly visual layout/mockup/comparison requests, you may send the standalone visual-companion offer before `## Assumptions surface`."
+        "For clearly visual layout/mockup/comparison requests, you may send the standalone visual-companion offer before `## Assumptions surface`: its wording and rules are in [`references/visual.md`](references/visual.md); read only its `## The offer` section until the person accepts."
         in initial_gate
     )
     assert (
@@ -159,25 +159,25 @@ def test_specifying_work_items_initial_gate_allows_narrow_visual_offer() -> None
 def test_specifying_work_items_initial_gate_sends_visual_offer_before_standards_for_clear_visual_requests() -> None:
     skill_text = Path("skills/specifying-work-items/SKILL.md").read_text(encoding="utf-8")
 
-    initial_gate = _section_text(skill_text, "Initial gate")
+    initial_gate = _section_text(skill_text, "Checklist")
 
     assert (
-        "For clearly visual layout/mockup/comparison requests with no visible blocker, no external fetch/dependency assumption, and no untrusted-input ingestion, send the standalone visual-companion offer before loading `SPEC_STANDARDS.md` or widening repository inspection."
+        "For clearly visual layout/mockup/comparison requests with no visible blocker, no external fetch/dependency assumption, and no untrusted-input ingestion, send the standalone visual-companion offer before loading `references/standards.md` or widening repository inspection."
         in initial_gate
     )
 
 
 def test_specifying_work_items_visual_companion_preserves_gates() -> None:
-    skill_text = Path("skills/specifying-work-items/SKILL.md").read_text(encoding="utf-8")
+    skill_text = Path("skills/specifying-work-items/references/visual.md").read_text(encoding="utf-8")
 
-    visual_companion = _section_text(skill_text, "Visual Companion")
+    visual_companion = _section_text(skill_text, "The offer")
 
     assert (
         "Some of what we're working on might be easier to explain if I can show it to you in a web browser."
         in visual_companion
     )
     assert (
-        "This offer MUST be its own message."
+        "Send this offer as its own message"
         in visual_companion
     )
     assert (
@@ -186,27 +186,27 @@ def test_specifying_work_items_visual_companion_preserves_gates() -> None:
     )
 
 
-def test_specifying_work_items_quick_reference_stages_companion_loading() -> None:
+def test_specifying_work_items_overview_stages_companion_loading() -> None:
     skill_text = Path("skills/specifying-work-items/SKILL.md").read_text(encoding="utf-8")
 
-    quick_reference = _section_text(skill_text, "Quick Reference")
-
-    assert "Load only the companion files needed for the current stage." in quick_reference
+    assert "Load only the companion files needed for the current stage" in _section_text(skill_text, "Overview")
     assert (
-        "Load `SPEC_STANDARDS.md` during `## Assumptions surface` when the request already exposes auth, privacy, data-sharing, external fetches, new dependency assumptions, untrusted-input ingestion, or retention/storage concerns. Otherwise load it before drafting a spec body."
-        in quick_reference
+        "- load [`references/standards.md`](references/standards.md) during `## Assumptions surface` for explicit early-risk signals; otherwise load it before drafting a spec body"
+        in _section_text(skill_text, "Overview")
     )
     assert (
         "`SPEC_REVIEW_MANIFEST.md` and `SPEC_RUBRIC.md` are required only after a written spec exists."
-        in quick_reference
+        in _section_text(skill_text, "Overview")
     )
 
 
 def test_specifying_work_items_later_stage_review_workflow_moves_to_support_file() -> None:
     skill_text = Path("skills/specifying-work-items/SKILL.md").read_text(encoding="utf-8")
 
-    assert "Load `review-workflow.md` after a written spec exists." in skill_text
-    assert Path("skills/specifying-work-items/review-workflow.md").exists()
+    assert "Load [`references/self-review.md`](references/self-review.md) after a written spec exists" in skill_text
+    assert Path("skills/specifying-work-items/references/self-review.md").exists()
+    assert Path("skills/specifying-work-items/references/audit.md").exists()
+    assert not Path("skills/specifying-work-items/review-workflow.md").exists()
 
 
 def test_specifying_work_items_checklist_delays_standards_until_spec_body() -> None:
@@ -215,6 +215,56 @@ def test_specifying_work_items_checklist_delays_standards_until_spec_body() -> N
     checklist = _section_text(skill_text, "Checklist").replace("\n    ", " ")
 
     assert (
-        "Ingest Standards: Load `SPEC_STANDARDS.md` during `## Assumptions surface` when the request already exposes auth, privacy, data-sharing, external fetches, new dependency assumptions, untrusted-input ingestion, or retention/storage concerns; otherwise load it before drafting a spec body."
+        "Ingest Standards: Load [`references/standards.md`](references/standards.md) during `## Assumptions surface` when the request already exposes auth, privacy, data-sharing, external fetches, new dependency assumptions, untrusted-input ingestion, or retention/storage concerns; otherwise load it before drafting a spec body."
         in checklist
     )
+
+
+# Each conditional reference is loaded at a numbered step, with its condition, so the
+# condition survives compaction (design §9).
+REFS = Path("skills/specifying-work-items/references")
+CONDITIONAL_REFERENCES = {
+    "visual.md": ("1.", "clearly visual"),
+    "standards.md": ("2.", "during `## Assumptions surface`"),
+    "shards.md": ("3.", "names a feature"),
+    "grounding.md": ("10.", "Before the body"),
+    "self-review.md": ("11.", "After a written spec exists"),
+    "audit.md": ("11.", "auditor"),
+}
+
+
+def _steps(skill_text: str) -> dict[str, str]:
+    steps: dict[str, str] = {}
+    current = None
+    for line in _section_text(skill_text, "Checklist").splitlines():
+        head = line.split(" ", 1)[0]
+        if head[:-1].isdigit() and head.endswith("."):
+            current = head
+            steps[current] = line
+        elif current and line.startswith(" "):
+            steps[current] += " " + line.strip()
+    return steps
+
+
+def test_each_reference_is_loaded_at_its_step_with_its_condition() -> None:
+    steps = _steps(Path("skills/specifying-work-items/SKILL.md").read_text(encoding="utf-8"))
+    for name, (step, condition) in CONDITIONAL_REFERENCES.items():
+        assert (REFS / name).is_file(), name
+        assert f"](references/{name})" in steps[step], name
+        assert condition in steps[step], name
+
+
+def test_review_checks_are_shared_by_the_fork_and_the_auditor() -> None:
+    assert "SPEC_REVIEW_MANIFEST.md` and `SPEC_RUBRIC.md` in this directory" in (REFS / "self-review.md").read_text()
+    assert "`SPEC_REVIEW_MANIFEST.md` and `SPEC_RUBRIC.md` (their paths in this directory)" in (REFS / "audit.md").read_text()
+    for name in ("SPEC_REVIEW_MANIFEST.md", "SPEC_RUBRIC.md"):
+        assert (REFS / name).is_file(), name
+        assert not Path(f"skills/specifying-work-items/{name}").exists(), name
+
+
+def test_sections_dropped_by_the_split_stay_gone() -> None:
+    skill_text = Path("skills/specifying-work-items/SKILL.md").read_text(encoding="utf-8")
+    for heading in ("## When to Use", "## Quick Reference", "## Initial gate", "## Anti-Pattern", "## Process Flow",
+                    "## Visual Companion", "## Checklist Retrospective", "## Red flags", "## Common Mistakes",
+                    "## Common rationalizations", "digraph", "<HARD-GATE>"):
+        assert heading not in skill_text, heading

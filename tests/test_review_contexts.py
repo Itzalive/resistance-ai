@@ -56,8 +56,26 @@ def test_old_prompt_files_are_folded_into_agents() -> None:
     assert not (REPO / "skills/assessing-risk/assessor-prompt.md").exists()
 
 
+# Split into the fork's half and the auditor's half (§9, step 10 B1 and B2), each checked on its own,
+# with the SKILL.md step that loads them in order.
+SPLIT_REVIEW_STEP = {"specifying-work-items": "11", "specifying-epics": "8"}
+
+
 @pytest.mark.parametrize("skill", REVIEW_WORKFLOWS)
 def test_each_workflow_self_reviews_in_a_fork_then_dispatches_the_auditor(skill: str) -> None:
+    if skill in SPLIT_REVIEW_STEP:
+        self_review = text(f"skills/{skill}/references/self-review.md")
+        audit = text(f"skills/{skill}/references/audit.md")
+        assert not (REPO / f"skills/{skill}/review-workflow.md").exists()
+        assert "subagent_type: fork" in self_review and "resistance-engine:auditor" not in self_review
+        assert "--independence self" in self_review and "reviewing-code" not in self_review
+        assert "resistance-engine:auditor" in audit and "once the self-review passes" in audit
+        assert "`sonnet`" in audit and "`opus`" in audit
+        assert "--risk-class" in audit and "--independence fresh-context" in audit
+        assert "reviewing-code" not in audit  # audits are not code reviews
+        step = text(f"skills/{skill}/SKILL.md").split(f"\n{SPLIT_REVIEW_STEP[skill]}. ", 1)[1].split("\n## ", 1)[0]
+        assert step.index("references/self-review.md") < step.index("references/audit.md")
+        return
     workflow = text(f"skills/{skill}/review-workflow.md")
     fork = workflow.index("subagent_type: fork")
     audit = workflow.index("resistance-engine:auditor")
@@ -86,5 +104,6 @@ def test_triage_names_the_model_for_each_class() -> None:
 
 
 def test_spec_grounding_runs_in_an_explore_subagent() -> None:
-    assert "subagent_type: Explore" in text("skills/specifying-work-items/SKILL.md")
-    assert "grounding report" in text("skills/specifying-work-items/review-workflow.md")
+    assert "subagent_type: Explore" in text("skills/specifying-work-items/references/grounding.md")
+    assert "Explore subagent" in text("skills/specifying-work-items/SKILL.md")
+    assert "grounding report" in text("skills/specifying-work-items/references/audit.md")
