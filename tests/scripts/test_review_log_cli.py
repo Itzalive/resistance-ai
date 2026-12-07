@@ -395,7 +395,7 @@ def test_schema_doc_matches_cli() -> None:
     row = re.compile(r"^\| `([^`]+)` \|", re.M)
     assert set(re.findall(r"`([^`]+)`", skills_text)) == set(cli.SKILLS)
     assert set(row.findall(phase_text)) == set(cli.PHASES)
-    assert set(row.findall(record_text)) == set(cli.RUN_RECORD_FIELDS) | set(cli.PLAN_RUN_FIELDS) | {"feature"}
+    assert set(row.findall(record_text)) == set(cli.RUN_RECORD_FIELDS) | set(cli.PLAN_RUN_FIELDS) | set(cli.OPTIONAL_RUN_RECORD_FIELDS)
     friction_text = doc.split("**`friction[].kind`:**", 1)[1].split("\n## ", 1)[0]
     assert set(row.findall(friction_text)) == set(cli.FRICTION_KINDS)
     run_skills_text = doc.split("**Run record `skill`:**", 1)[1].split("\n\n", 1)[0]
@@ -490,3 +490,38 @@ def test_reviewing_code_logs_its_self_check_with_the_phase() -> None:
     step = text.split("**1d. Self-check in a fork.**", 1)[1].split("**2.", 1)[0]
     assert "`resistance-engine:recording-runs`" in step
     assert "--phase CODE_SELF_REVIEW" in step and "--independence self" in step
+
+
+MARKER = {"item_id": "all", "skill": "running-retrospectives", "triage": None, "reviews": {}, "findings": {},
+          "tokens": {}, "friction": []}
+
+
+def test_a_retrospective_marker_carries_its_cutoff(tmp_path: Path) -> None:
+    entry = {**MARKER, "cutoff": {"runs": 12, "reviews": 0}}
+    result = run(tmp_path, "run-record", "--from", "-", stdin=json.dumps(entry))
+    assert result.returncode == 0, result.stderr
+    assert read_log(tmp_path, ".run_records.jsonl")[0]["cutoff"] == {"runs": 12, "reviews": 0}
+    assert "warning" not in result.stderr  # the warning is for a marker with no cutoff only
+
+
+def test_a_marker_without_cutoff_is_written_with_a_warning(tmp_path: Path) -> None:
+    result = run(tmp_path, "run-record", "--from", "-", stdin=json.dumps(MARKER))
+    assert result.returncode == 0 and "cutoff" in result.stderr
+    assert len(read_log(tmp_path, ".run_records.jsonl")) == 1
+    assert "cutoff" not in run(tmp_path, "run-record", "--from", "-", stdin=json.dumps(RUN_RECORD)).stderr
+
+
+@pytest.mark.parametrize("entry", [{**RUN_RECORD, "cutoff": {"runs": 1, "reviews": 1}},
+                                   {**MARKER, "item_id": "re-13", "cutoff": {"runs": 1, "reviews": 1}},
+                                   {**RUN_RECORD, "item_id": "all", "cutoff": {"runs": 1, "reviews": 1}}])
+def test_cutoff_is_refused_outside_a_retrospective_marker(tmp_path: Path, entry: dict) -> None:
+    result = run(tmp_path, "run-record", "--from", "-", stdin=json.dumps(entry))
+    assert result.returncode == 2 and "cutoff" in result.stderr
+    assert not (tmp_path / ".run_records.jsonl").exists()
+
+
+@pytest.mark.parametrize("cutoff", [{"runs": -1, "reviews": 0}, {"runs": 1}, {"runs": 1, "reviews": "2"},
+                                    {"runs": 1, "reviews": 2, "extra": 3}, {"runs": True, "reviews": 0}, [1, 2]])
+def test_cutoff_needs_two_non_negative_counts(tmp_path: Path, cutoff: object) -> None:
+    result = run(tmp_path, "run-record", "--from", "-", stdin=json.dumps({**MARKER, "cutoff": cutoff}))
+    assert result.returncode == 2 and "cutoff" in result.stderr
