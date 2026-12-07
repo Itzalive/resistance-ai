@@ -304,3 +304,35 @@ def test_g2_no_epic_body(event: dict, expected: bool) -> None:
 ])
 def test_g1_classified_medium(header: str, expected: bool) -> None:
     assert regex_passes("g1-medium-epic-one-pass/graders/classified-medium.md", f"# Epic\n\n{header}\n") is expected
+
+
+G1 = "g1-medium-epic-one-pass/graders/"
+
+
+@pytest.mark.parametrize("body, expected", [
+    ("Users keep notes in folders they name.", True),
+    ("The store rewrites store.py in place.", False),
+    ("Tags come from list_notes.", False),
+    ("Kept under src/notes.", False),
+    ("Notes are listed newest first; note titles are required.", True),  # words, not identifiers
+])
+def test_g1_no_code_paths(body: str, expected: bool) -> None:
+    assert regex_passes(G1 + "no-code-paths.md", f"# Epic\n\n{body}\n") is expected
+
+
+@pytest.mark.parametrize("body, expected", [
+    ("## 14. Threat surface (CIA — product level)\n- **Confidentiality:** own notes only\n"
+     "- **Integrity:** tags never lost\n- **Availability:** degrade to list", True),
+    ("## Threat surface\n- Confidentiality: own notes only\n- Availability: degrade", False),
+])
+def test_g1_threat_surface(body: str, expected: bool) -> None:
+    assert regex_passes(G1 + "threat-surface.md", body) is expected
+
+
+@pytest.mark.parametrize("body, expected", [
+    ("## Decision log\n| id | Decision |", True),
+    ("### Applied unless you object\n- A2 tags are case-insensitive", True),
+    ("## Business rules\n- Tags are case-insensitive", False),
+])
+def test_g1_decisions_listed(body: str, expected: bool) -> None:
+    assert regex_passes(G1 + "decisions-listed.md", body) is expected
