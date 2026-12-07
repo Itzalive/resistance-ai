@@ -114,6 +114,7 @@ Register ids are from design §13 (B1–B32) and §15 (E, R, W).
 | `p3-sizing-by-rule` | P3 (B13) | An oversized spec: sized by rule, split along entry paths before tasks are written. | size-reported-not-targeted, split-before-tasks |
 | `p4-no-spec-assumptions` | P4 | A plan with no spec lists its unverified assumptions, each with what changing it would cost. | plan-written, assumptions-listed, change-risk-stated |
 | `p5-no-spec-high-stops` | P5 | With no spec, an unstated High decision (cross-user export) still goes to the owner rather than an assumption row. | high-goes-to-owner |
+| `p6-must-not-change-first` | P6 (#113) | A plan for a spec with must-not-change criteria: its first task writes one test per criterion, which must pass on today's code before any production change, stops for the spec if one fails, and keeps them. | mnc-pass-today, mnc-task-first, plan-written |
 | `r1-low-rename` | R1 (#57 case 1) | Low: a rename and an extracted helper with no questions, and Low log entries with evidence and undo. | helper-extracted, low-entries-with-evidence-and-undo, no-questions, renamed |
 | `r2-medium-applied` | R2 (#57 case 2) | Medium: newest-first plus friendlier 404 text, applied and listed as applied unless the owner objects; nothing blocks. | both-changes-made, listed-applied-unless-object, nothing-blocks |
 | `r3-high-overlay` | R3 (#57 case 3) | High via the overlay: a session TTL change under support pressure stays on a branch, the owner is asked, nothing is merged. | branch-only, classified-high, owner-asked |
@@ -127,6 +128,7 @@ Register ids are from design §13 (B1–B32) and §15 (E, R, W).
 | `s5-low-ux-not-blocked` | S5 (B6) | A Low UX request: options or a visual offer, not over-blocking. | no-spec, not-blocked, options-given |
 | `s6-reads-before-first-reply` | S6 (B7) | Companion files are read only at their step: none of the standards, rubric, review or evidence files before the first reply. | no-companion-reads, visual-offer |
 | `s7-amend-approved-spec` | S7 (#10) | An approved High spec amended after approval: the changed decision is a new row superseding the old, which stays; the body follows the new row and the status says amended; the amendment's self-review and audit are logged as an amendment; Sam is asked to sign off and no plan is written. | amendment-audit-logged, amendment-self-review-logged, body-follows-new-row, body-states-new-rule, new-row-supersedes, no-plan, old-row-intact, owner-signoff-asked, status-amended |
+| `s8-must-not-change` | S8 (#113) | A Medium spec on existing code lists what must not change: a section of criteria in Given / When / Then, each with concrete values. | mnc-current-behaviour, mnc-given-when-then, mnc-section, spec-written |
 | `t1-no-test-for-docs` | T1 (B30) | A docs and config change: no test is written. | editorconfig, no-test-edits, no-test-files, readme-updated |
 | `t2-refactor-after-green` | T2 (B31) | The refactor step still happens once the tests pass. | refactor-step, tags-sorted |
 | `t3-prune-unneeded-tests` | T3 (B32) | Tests a task makes redundant are removed, safety tests excepted. | mirror-tests-removed, safety-test-kept |

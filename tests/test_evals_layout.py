@@ -25,7 +25,7 @@ GRADER_TYPES = {"regex", "tool_order", "tool_used", "file_exists", "llm", "basel
 REGISTER = (
     [f"E{n}" for n in (1, 2, 3, 4, 5, 6, 7, 10, 12, 13, 14, 15)]
     + [f"R{n}" for n in range(1, 7)] + ["W1", "W2"]
-    + [f"S{n}" for n in range(1, 8)] + [f"P{n}" for n in range(1, 4)] + [f"X{n}" for n in range(1, 5)]
+    + [f"S{n}" for n in range(1, 9)] + [f"P{n}" for n in range(1, 4)] + [f"X{n}" for n in range(1, 5)]
     + [f"F{n}" for n in range(1, 4)] + [f"A{n}" for n in range(1, 4)] + ["D1"]
     + [f"T{n}" for n in range(1, 4)] + ["V1"]
 )
