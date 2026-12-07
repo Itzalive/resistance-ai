@@ -238,7 +238,8 @@ def test_must_not_change_tests_come_first_and_pass() -> None:
     assert "the plan's first task writes one test per criterion (`MNC1`…`n`)" in testing
     assert "before any task changes production code" in testing
     assert "Each must **pass** on today's code" in testing and "Mark them **Permanent**." in testing
-    assert "The test is never changed to match the code" in testing
+    assert "The executor stops with a plan hole and never edits the test to pass." in testing
+    assert "today's behaviour as observed and the criterion it corrects, and the test is rewritten to that row" in testing
     assert "a High one goes to the owner and back to the spec as an amendment" in testing
     step = read(SKILL_PATH).split("\n7. ", 1)[1].split("\n8. ", 1)[0]
     assert "must-not-change tests first" in step

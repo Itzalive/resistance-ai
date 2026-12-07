@@ -34,9 +34,10 @@ code. Each must **pass** on today's code: it records behaviour the change must k
 and seen to pass, not fail. Mark them **Permanent**.
 
 A must-not-change test that fails on today's code means the spec has today's behaviour wrong. The executor stops with
-a plan hole, and the coordinator classifies it as `executing-plans` says: a High one goes to the owner and back to
-the spec as an amendment; a Low or Medium one becomes a row in the plan's `## Assumptions`. The test is never changed
-to match the code, and like any test it is never weakened or deleted to get to green.
+a plan hole and never edits the test to pass. The coordinator classifies it as `executing-plans` says: a High one goes
+to the owner and back to the spec as an amendment. For a Low or Medium one, the plan's `## Assumptions` gets a row with
+today's behaviour as observed and the criterion it corrects, and the test is rewritten to that row. Like any test it is
+never weakened or deleted to get to green.
 
 ## What a good RED test looks like
 

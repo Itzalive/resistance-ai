@@ -452,6 +452,17 @@ Medium stay in the plan's `## Assumptions`); sign-off holds at every class, unli
 first amendment; trust-rule places include every other interpreter (query, shell, template, file path), as the plan's
 trust boundary does; workflow items 1 and 5 follow the class (only High constraints block; the class's approval), as
 #104 did for epics. `executing-plans`' two amendment lines go to A4 (#49).
+**As built (step 10, B1c, #113):** `spec-template.md` gains item 5, `## Must not change`: `MNC1`…`n` in the
+acceptance criteria's Given / When / Then form, one current behaviour each with concrete values, for every Medium and
+High work item that changes existing code; work with no existing code writes "None" (owner, 2026-12-07). Grounding
+checks each criterion as a claim about today's behaviour, and the manifest and rubric reject one the grounding report
+does not confirm. `writing-plans` (`references/testing.md` §4, step 7, the alignment rubric's gate 9) puts one test
+per criterion in the first task, through the existing seam, run and seen to pass on today's code, Permanent. A test
+that fails is a plan hole the executor never fixes in the test: High amends the spec, Low or Medium becomes an
+`## Assumptions` row with the observed behaviour, and the test is rewritten to it. `executing-plans`' two amendment
+lines from B1b (#49) land here: a High spec hole goes back to the spec as an amendment and the tasks that depend on
+it wait for its sign-off; the implementer prompt says an `MNC` test must pass before anything changes. Evals: S8
+(the spec writes the section) and P6 (the plan's first task holds the tests).
 
 ### `specifying-epics` (23.6 KB now)
 
