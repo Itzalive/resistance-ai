@@ -171,3 +171,17 @@ def test_red_is_run_on_its_own_before_code_inline_and_in_executors() -> None:
     assert "a command of their own" in fast_path and "edit and write tools" in fast_path
     hygiene = section(read(IMPLEMENTER_PATH), "## Hygiene rules")
     assert "a command of their own" in hygiene
+
+
+def test_spec_holes_name_the_amendment_path_and_mnc_tests_must_pass() -> None:
+    # #49 loose ends from B1b's review, and #113 (B1c).
+    skill = " ".join((REPO_ROOT / "skills/executing-plans/SKILL.md").read_text(encoding="utf-8").split())
+    assert ('back to the spec as an amendment (`specifying-work-items`, "Amending an approved spec"), and the tasks '
+            "that depend on it resume after its sign-off") in skill
+    subagents = (REPO_ROOT / "skills/executing-plans/references/subagents.md").read_text(encoding="utf-8")
+    assert "High spec holes: go back to the spec as an amendment" in subagents
+    assert "Low and Medium ones become rows in the plan's `## Assumptions`" in subagents
+    implementer = " ".join((REPO_ROOT / "skills/executing-plans/references/implementer-prompt.md")
+                           .read_text(encoding="utf-8").split())
+    assert "A must-not-change test (`MNC`) is the exception: it records today's behaviour, so it must pass" in implementer
+    assert "If one fails, stop and report PLAN_HOLE" in implementer

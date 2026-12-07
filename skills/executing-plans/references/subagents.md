@@ -70,7 +70,7 @@ The reviewer:
 
 **Handling findings:**
 - Weak tests and executor slips: apply the reviewer's verified fix as a commit on top (see the coordinator rules in SKILL.md), then send the fix commit to the same reviewer to confirm.
-- Plan holes: go back to the plan; record the change. Spec holes: go back to the spec as an amendment.
+- Plan holes: go back to the plan; record the change. High spec holes: go back to the spec as an amendment, and the tasks that depend on it wait for its sign-off; Low and Medium ones become rows in the plan's `## Assumptions`.
 - Real bugs: fix with a RED test first, then the same reviewer re-checks.
 
 **Use the same reviewer for later rounds.** Send it the fix commit; it verifies its own findings at a fraction of a fresh reviewer's cost. Start a new reviewer only for the next checkpoint.
