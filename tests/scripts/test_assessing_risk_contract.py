@@ -180,6 +180,8 @@ def test_triage_keeps_a_medium_planning_decision_in_the_plan() -> None:
     assert "the exception in step 2: the plan's `## Assumptions` carries it" in text.split("## Re-triage", 1)[1]
     owner = next(line for line in text.splitlines() if line.startswith("| Owner |"))
     assert "the plan's `## Assumptions`" in owner
+    spec = next(line for line in text.splitlines() if line.startswith("| Spec |"))
+    assert "not when they surface while planning with no spec: step 2" in spec
 
 
 def test_assessing_risk_puts_a_no_spec_log_in_the_plans_assumptions() -> None:

@@ -36,7 +36,7 @@ Process exists to manage risk, so risk decides how much of it a change gets: whe
 
 | Step | Low | Medium | High |
 |---|---|---|---|
-| Spec | None | `specifying-work-items` only when the work has behaviour decisions; written in one pass with defaults applied | `specifying-work-items`, whatever the size, with the threat model the lenses call for |
+| Spec | None | `specifying-work-items` only when the work has behaviour decisions (not when they surface while planning with no spec: step 2); written in one pass with defaults applied | `specifying-work-items`, whatever the size, with the threat model the lenses call for |
 | Owner | Reads the Low entries in the PR | Reads the *applied unless you object* list at the spec, the plan's `## Assumptions` or the PR; work doesn't wait | Answers the High questions and approves the spec before anything irreversible |
 | Spec review | — | Self-review in a fork, then the `auditor` on Sonnet (`APPROVED - INDEPENDENT AUDIT`) | Self-review in a fork, then the `auditor` on Opus |
 | Plan | `writing-plans` unless Trivial | `writing-plans` | `writing-plans`, with the trust-boundary table when a lens found untrusted input reaching an interpreter |
