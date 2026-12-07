@@ -312,3 +312,19 @@ def test_review_files_check_the_decision_log() -> None:
         assert "`## Decision log`" in text and "`spec-template.md`" in text, name
         assert "new row naming the" in text and "supersedes" in text, name
         assert "assumption id" in text, name
+
+
+def test_amendment_path() -> None:
+    # #10 Part A item 2: a post-approval change is a new decision row, a scoped audit and the owner's sign-off.
+    section = " ".join(_section_text(Path("skills/specifying-work-items/SKILL.md").read_text(encoding="utf-8"),
+                                     "Amending an approved spec").split())
+    assert "A change to an earlier decision is a new row that names the old one under **Supersedes**" in section
+    assert "the old row stays as it was" in section
+    assert "Audit the amendment, not the whole spec" in section
+    assert '`--reason "amendment D<n>"`' in section
+    assert "Ask the owner to sign off the amended spec" in section
+    assert "The owner having decided the change isn't the sign-off" in section
+    assert "Record the sign-off in the header's status" in section
+    assert "Planning on the amended sections waits for it." in section
+    for raiser in ("the owner", "`writing-plans`' open decisions", "an executor's spec hole", "code review"):
+        assert raiser in section, raiser

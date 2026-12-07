@@ -69,6 +69,9 @@ should block planning.
   state). For each such term, test its edge cases against the definition: empty,
   overlapping, and outside the scope. A term whose edge case the definition does not
   settle is a rejection.
+- For an amendment to an approved spec: verify each superseded decision-log row is unchanged, each new row names
+  what it supersedes, every section that cited a superseded id now follows the new row, and the header's status says
+  the spec is amended and waiting for (or has) the owner's sign-off. Grade the amended sections, not the whole spec.
 - Grade the spec against every checkbox in `SPEC_RUBRIC.md`.
 
 ## Audit and workflow prerequisites

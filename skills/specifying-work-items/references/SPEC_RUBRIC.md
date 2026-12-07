@@ -32,6 +32,8 @@ Every spec must pass every item below before planning.
 - [ ] Does the spec end with `## Decision log` in `spec-template.md`'s format (this directory), append-only,
       with every owner decision and every gate-changing default as a row, a changed decision as a new row naming the
       one it supersedes, defaults citing their assumption ids, and main-body rules citing the decision ids they apply?
+- [ ] For an amendment: is each superseded row unchanged, does every section that cited it follow the new row, and
+      does the header's status name the amendment and its sign-off?
 
 ## 3. CIA stress-test mandate (High under the security, privacy or AI and model lens)
 

@@ -10,6 +10,7 @@ Supporting sections · Decision log
 ## Header
 
 The spec's title, then the triage line from `resistance-engine:triaging-work` (class and lenses loaded) and its status.
+After an amendment, the status names it and its sign-off (SKILL.md, "Amending an approved spec").
 
 ## The sections
 

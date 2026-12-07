@@ -42,6 +42,16 @@ python <skills-dir>/recording-runs/scripts/review-log.py append --item-id <id> -
   what the audits kept finding.
 - The spec does not go on to plan writing until both reviews pass.
 
+## Auditing an amendment
+
+An amendment to an approved spec (SKILL.md, "Amending an approved spec") gets its own audit, scoped to what changed. The auditor receives the same inputs as above, plus the diff of the spec since its approval (`git diff <approved commit> -- <spec>`) and the new decision-log rows, and checks:
+
+- the amended sections, against the manifest and rubric;
+- every section that cites a superseded decision id, which must now follow the new row;
+- the decision log: each superseded row unchanged, each new row naming what it supersedes.
+
+It doesn't re-grade sections the amendment leaves alone. A new auditor is fine: it reads the diff, not the earlier rounds. Log each round as above with `--reason "amendment D<n>"` (the new row's id), so the retrospective can count amendments apart from first audits.
+
 ## When the class rises to High
 
 The auditor reports `Risk: higher` with its evidence, or you find a High risk yourself (grounding, a `RISK.md` path, a floor). Either way, the review goes on at High; it doesn't stop at the first High question:

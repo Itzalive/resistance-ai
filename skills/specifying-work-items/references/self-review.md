@@ -13,6 +13,8 @@ Start it right after the spec is written, while the context is cached: a convers
 
 If forks are unavailable (the call is refused), run the same steps in context.
 
+**For an amendment** to an approved spec, the fork checks the amended sections, every section that cites a superseded decision id, and the decision log's new rows, not the whole spec. Log its rounds with `--reason "amendment D<n>"`.
+
 Log each round, passed or not, before acting on it:
 
 ```bash

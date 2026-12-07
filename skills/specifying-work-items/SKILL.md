@@ -200,6 +200,26 @@ from the work item without updating the work item is producing orphaned scope. T
 any discovery during specifying work items that changes the blast radius, the subsystems
 affected, or the acceptance criteria.
 
+## Amending an approved spec
+
+A spec is approved once its class's gate has passed (rule 6). After that, a change to its rules, decisions,
+acceptance criteria or risk is an amendment, whoever raises it: the owner, `writing-plans`' open decisions, an
+executor's spec hole, or code review. An amendment changes the spec only this way, so the plan, the audit and the owner
+all keep reading one spec:
+
+1. Add a row to `## Decision log` for the change. A change to an earlier decision is a new row that names the old one
+   under **Supersedes**; the old row stays as it was. Then edit the sections the change touches to match, citing the
+   new id, and set the header's status to say the spec is amended and waits for sign-off.
+2. Audit the amendment, not the whole spec: the self-review fork ([`references/self-review.md`](references/self-review.md))
+   and then the `auditor` at the class's model ([`references/audit.md`](references/audit.md), "Auditing an amendment")
+   check the amended sections and every section that cites a superseded id.
+   Log each round as usual, with `--reason "amendment D<n>"`. If the amendment raises the class, follow `audit.md`'s
+   "When the class rises to High".
+3. Ask the owner to sign off the amended spec, with the new rows and the audit verdict. The owner having decided the
+   change isn't the sign-off: what a plan follows is the written amendment. Record the sign-off in the header's status
+   (`Amended: D4, signed off by Sam, 2026-12-08`) and in the work item's append-only note. Planning on the amended
+   sections waits for it.
+
 ## Review and audit gate
 
 Load [`references/self-review.md`](references/self-review.md) after a written spec exists, and [`references/audit.md`](references/audit.md) once the self-review passes. Do not load review or
