@@ -363,3 +363,12 @@ def test_an_unterminated_review_line_is_counted_once(tmp_path: Path) -> None:
 def test_all_keeps_an_unterminated_last_line(tmp_path: Path) -> None:
     (tmp_path / ".run_records.jsonl").write_text(json.dumps(run_record("a", "2026-12-01T00:00:00Z")), encoding="utf-8")
     assert gather(tmp_path, "--all")["counts"]["runs"] == 1  # --all is the full read
+
+
+def test_a_marker_with_no_time_and_no_cutoff_keeps_every_review(tmp_path: Path) -> None:
+    no_time = {k: v for k, v in marker("2026-12-02T00:00:00Z").items() if k != "ts"}
+    write(tmp_path / ".run_records.jsonl", [run_record("old", "2026-12-01T00:00:00Z"), no_time])
+    write(tmp_path / ".review_log.jsonl", [review("old", "2026-12-01T00:00:00Z")])
+    summary = gather(tmp_path)
+    assert summary["since"] is None and summary["counts"]["runs"] == 0
+    assert summary["counts"]["rounds"]["CODE_REVIEW"]["entries"] == 1  # no time to scope by: none is dropped
