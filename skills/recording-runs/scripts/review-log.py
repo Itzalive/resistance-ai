@@ -105,7 +105,9 @@ FRICTION_KINDS = (
 RUN_RECORD_FIELDS = ("item_id", "skill", "triage", "reviews", "findings", "tokens", "friction")
 # Present together, and only when the run executed a plan.
 PLAN_RUN_FIELDS = ("plan", "tasks", "tiers", "escalations", "attempts", "plan_changes", "slips")
-OPTIONAL_RUN_RECORD_FIELDS = ("feature",)
+# cutoff: only on a retrospective across items; the line counts gather.py read (#84).
+OPTIONAL_RUN_RECORD_FIELDS = ("feature", "cutoff")
+RETROSPECTIVE = "running-retrospectives"
 
 
 class InvalidEntry(Exception):
@@ -288,6 +290,10 @@ def validate_plan_fields(record: dict[str, object]) -> None:
     string_list("slips", record["slips"])
 
 
+def is_marker(record: dict[str, object]) -> bool:
+    return record.get("skill") == RETROSPECTIVE and record.get("item_id") == "all"
+
+
 def validate_run_record(record: object) -> dict[str, object]:
     require(isinstance(record, dict), "run record must be a JSON object")
     missing = [field for field in RUN_RECORD_FIELDS if field not in record]  # type: ignore[operator]
@@ -299,6 +305,14 @@ def validate_run_record(record: object) -> dict[str, object]:
     one_of("skill", record["skill"], RUN_SKILLS)  # type: ignore[index]
     if "feature" in record:  # type: ignore[operator]
         non_empty("feature", record["feature"])  # type: ignore[index]
+    if "cutoff" in record:  # type: ignore[operator]
+        require(is_marker(record),  # type: ignore[arg-type]
+                f"cutoff belongs only on a retrospective across items (skill {RETROSPECTIVE}, item_id all)")
+        cutoff = record["cutoff"]  # type: ignore[index]
+        require(isinstance(cutoff, dict) and sorted(cutoff) == ["reviews", "runs"],
+                f'cutoff must be {{"runs": N, "reviews": M}}; got {cutoff!r}')
+        for name in ("runs", "reviews"):
+            count(f"cutoff {name}", cutoff[name])
     validate_triage(record["triage"])  # type: ignore[index]
     reviews = counts_map("reviews", record["reviews"])  # type: ignore[index]
     for phase, rounds in reviews.items():
@@ -372,6 +386,9 @@ def main(argv: list[str] | None = None) -> int:
             entry = build_entry(args)
         else:
             entry = validate_run_record(read_json(args.source))
+            if is_marker(entry) and "cutoff" not in entry:
+                print("review-log: warning: a retrospective marker with no cutoff; the next retrospective falls back to"
+                      " the marker's line and time. Copy cutoff from gather.py's output.", file=sys.stderr)
     except InvalidEntry as error:
         print(f"review-log: {error}", file=sys.stderr)
         return 2
