@@ -22,7 +22,7 @@ code-review half stays on the PR trigger, because a turn ending before code revi
 | A2 | `stop_hook_active` is true when Claude is already continuing because of a stop hook, so checking it stops a loop | VERIFIED (docs) | High (a wrong loop guard is R1) | Same page: "`stop_hook_active` field is `true` when Claude Code is already continuing as a result of a stop hook". Claude Code also ends the turn after eight consecutive continuations | — |
 | A3 | `Stop` fires for the main agent only; a subagent's end is `SubagentStop`, which this hook doesn't register | VERIFIED (docs) | Low | "Runs when the main Claude Code agent has finished responding" | — |
 | A4 | The condition is the PR trigger's, unchanged: the last `CODE_REVIEW` entry logged since the branch head's last commit that changes anything but `.review_log.jsonl` and `.run_records.jsonl` (`LOGS`) records the item as `medium` or `high`, and the log has no `SURVIVABILITY` entry with that `item_id`. Unknown or Low class: silent. At `Stop` only, one more condition (A10) | VERIFIED | Medium | `pr-gate-check.py` `warnings()`, inline at `:131-138` today (moved into a shared function by this item); `tests/scripts/test_pr_gate_check.py:206,223,247` | Revert |
-| A5 | **Once per item per session.** Silent when the session's transcript (`transcript_path`) already holds this hook's marker for the item. Not silenced by a final message that merely mentions survivability: both A4 misses #109 was filed for did (audit round 1). Without this, every turn end in the window between code review and survivability, including unrelated chat, would be held | VERIFIED by probe (2026-12-07, Claude Code 2.1.339, `claude -p` with a test `Stop` hook): Claude saw the `reason` and acted on it; the second stop had `stop_hook_active` true; the transcript at `transcript_path` holds the marker in a `user` line, a `hook_blocking_error` attachment and a `stop_hook_summary` line, with non-ASCII written as raw UTF-8 (no `\u` escapes). The fallback below is not needed. If it doesn't, the fallback is a marker line under `git rev-parse --git-common-dir` (a worktree's `.git` is a file) keyed by session id | Medium | Docs: "process the transcript to avoid blocking on a condition that will never resolve" | Revert |
+| A5 | **Once per item per session.** Silent when the session's transcript (`transcript_path`) already holds this hook's marker for the item. Not silenced by a final message that merely mentions survivability: both A4 misses #109 was filed for did (audit round 1). Without this, every turn end in the window between code review and survivability, including unrelated chat, would be held | VERIFIED by probe (2026-12-07, Claude Code 2.1.339, `claude -p` with a test `Stop` hook): Claude saw the `reason` and acted on it; the second stop had `stop_hook_active` true; the transcript at `transcript_path` holds the marker in a `user` line, a `hook_blocking_error` attachment and a `stop_hook_summary` line, with non-ASCII written as raw UTF-8 (no `\u` escapes). The `.git` marker fallback the spec held in reserve is not needed | Medium | Docs: "process the transcript to avoid blocking on a condition that will never resolve" | Revert |
 | A6 | Fails open: any error, a missing `python3`, no git repository or no log means no output and exit 0. The hook never blocks on its own failure | VERIFIED pattern | High | `hooks.json`'s existing `command -v python3 ... \|\| exit 0`; `pr-gate-check.py` `main()` catches every exception | Revert |
 | A7 | Cost at every turn end in every session: two `git` calls (timeouts: 10 s at `PreToolUse`, 5 s at `Stop`) and a read of the log, only inside a git repository that has `.review_log.jsonl`; the transcript is read only when the condition already holds. inside the hook's 15 s (not the 600 s default); a hook timeout is non-blocking anyway | VERIFIED (docs for the default) | Medium | Docs: "Defaults: 600 for `command`" | Change the timeout |
 | A8 | The item id is quoted back only when it matches the PR hook's `ITEM` pattern, else "this item": the log is repository text, and the `reason` reaches the model | VERIFIED | High | `pr-gate-check.py` `ITEM`. Every non-matching id shares the marker "(this item)", so one such warning silences another: fail-open, accepted | — |
@@ -63,7 +63,7 @@ does today. For `Stop`:
 4. Once per item per session (A5). Stay silent if the transcript at `transcript_path` already contains this hook's
    marker for the item. `last_assistant_message` is not read.
    The marker is the `reason`'s first line, `resistance-engine: survivability check (<item>)`. Read at most the last
-   2 MB of the transcript. An unreadable transcript counts as not warned. The plan's first task is a `claude -p` probe: if the transcript doesn't hold the `reason`, this transcript check is replaced by a marker line under `git rev-parse --git-common-dir` keyed by `session_id`, and this spec is amended. The probe also checks how the transcript (JSONL) escapes the marker, and the check matches that form.
+   2 MB of the transcript. An unreadable transcript counts as not warned. A `claude -p` probe (A5) confirmed the transcript holds the `reason` with the marker written as raw UTF-8, so the check matches the marker's UTF-8 bytes.
 5. Otherwise print `{"decision": "block", "reason": "<text>"}` and exit 0. The text: the marker line, then "`.review_log.jsonl`
    records <item> as <Class> risk in its last `CODE_REVIEW` entry, and has no `SURVIVABILITY` entry for it. Medium
    and High work runs `resistance-engine:survivability` before it ships. If this run is at plan end (the plan's last
@@ -73,7 +73,7 @@ does today. For `Stop`:
 Any exception: no stdout, a one-line note on stderr, exit 0 (A6). A non-zero exit or exit 2 is never used, because
 exit 2 at `Stop` blocks.
 
-**What doesn't happen.** No file is written unless the probe selects A5's fallback. Survivability isn't started off plan end. No turn is held twice for the same item in a session, unless the session's transcript has grown by more than 2 MB since the warning; then it can be held once more. No turn is held
+**What doesn't happen.** No file is written. Survivability isn't started off plan end. No turn is held twice for the same item in a session, unless the session's transcript has grown by more than 2 MB since the warning; then it can be held once more. No turn is held
 for Low work, for a branch with no approved code review since its last commit, or after survivability is logged. A
 branch kept without survivability (`ship` Option 3, or High work waiting for the owner) gets the one-line notice once
 per session: accepted (R4).
@@ -123,8 +123,7 @@ end is High.
 
 - **Confidentiality.** The hook reads `.review_log.jsonl`, git metadata and the session transcript, all local to the
   user's machine, and sends nothing anywhere. Its `reason` holds an item id and a class from the repository's own
-  log. No network call, no new file written (A5's fallback, if the plan's probe needs it, writes one line under `git rev-parse --git-common-dir` with the
-  session id and item id, nothing else). Evidence: `pr-gate-check.py` imports only `json`, `re`, `subprocess`, `sys`,
+  log. No network call, no new file written. Evidence: `pr-gate-check.py` imports only `json`, `re`, `subprocess`, `sys`,
   `datetime`, `pathlib`.
 - **Integrity.** Untrusted input is the review log (anyone who can commit to the repository writes it) and the
   transcript (which holds tool output and web content). Neither is executed or interpreted: the log is parsed as JSON
@@ -134,7 +133,7 @@ end is High.
 - **Availability.** The hook runs at every turn end. It fails open (A6), is bounded by timeouts (A7), can hold a turn
   at most once per item per session (A5) and never when Claude is already continuing (A2). Removing the `Stop` entry
   from `hooks.json` undoes it entirely.
-- **Least privilege.** Reads only; the one possible write is A5's fallback marker under `git rev-parse --git-common-dir`. No new tool, no
+- **Least privilege.** Reads only; writes nothing. No new tool, no
   permission, no network.
 - **Supply chain.** Standard library only; no new dependency.
 
