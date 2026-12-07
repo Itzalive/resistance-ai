@@ -228,6 +228,11 @@ def test_a_rejected_review_still_counts_as_run(repo: Path) -> None:
     assert run(repo) == ""
 
 
+def test_a_rejected_medium_review_still_gets_the_survivability_warning(repo: Path) -> None:
+    log(repo, {**review(risk="medium"), "verdict": "REJECTED"})  # the PR path takes any verdict (A10 is Stop only)
+    assert "no `SURVIVABILITY` entry" in run(repo)
+
+
 def test_the_last_review_sets_the_class(repo: Path) -> None:
     log(repo, review(risk="low"), review(risk="medium"))
     assert "Medium risk" in run(repo)
@@ -235,10 +240,15 @@ def test_the_last_review_sets_the_class(repo: Path) -> None:
     assert run(repo) == ""
 
 
-@pytest.mark.parametrize("risk", ["low", None, "severe"], ids=["low", "no class", "unknown class"])
-def test_low_or_unknown_class_needs_no_survivability(repo: Path, risk: str | None) -> None:
-    log(repo, review(risk=risk))
-    assert run(repo) == ""
+@pytest.mark.parametrize("entry", [review(risk="low"), review(risk=None), review(risk="severe"),
+                                   {**review(risk="high"), "item_id": 3}],
+                         ids=["low", "no class", "unknown class", "item not a string"])
+def test_low_or_unknown_class_needs_no_survivability(repo: Path, entry: dict) -> None:
+    log(repo, entry)
+    result = subprocess.run([sys.executable, str(SCRIPT)], capture_output=True, text=True, timeout=20, cwd=repo,
+                            input=json.dumps({"hook_event_name": "PreToolUse", "cwd": str(repo),
+                                              "tool_name": "Bash", "tool_input": {"command": PR}}))
+    assert (result.returncode, result.stdout, result.stderr) == (0, "", "")  # silent, and no exception caught
 
 
 def test_an_old_reviews_class_is_not_used(repo: Path) -> None:
@@ -264,6 +274,13 @@ def test_bad_lines_in_the_log_are_skipped(repo: Path) -> None:
 @pytest.mark.parametrize("raw", ["", "not json", "[]", '{"tool_name": "Bash", "tool_input": {"command": 3}}'])
 def test_a_bad_payload_exits_zero_and_says_nothing(repo: Path, raw: str) -> None:
     assert run(repo, raw=raw) == ""
+
+
+@pytest.mark.parametrize("raw", ["[]", '["Stop"]', "3"])
+def test_a_payload_that_isnt_an_object_writes_no_note(repo: Path, raw: str) -> None:
+    result = subprocess.run([sys.executable, str(SCRIPT)], input=raw, capture_output=True, text=True,
+                            timeout=20, cwd=repo)
+    assert (result.returncode, result.stdout, result.stderr) == (0, "", "")
 
 
 def test_recording_runs_documents_the_hook() -> None:

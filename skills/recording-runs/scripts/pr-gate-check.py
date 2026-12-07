@@ -81,8 +81,8 @@ def opens_pr(payload: dict) -> bool:
     return False
 
 
-def git(root: str, *args: str) -> str:
-    result = subprocess.run(["git", "-C", root, *args], capture_output=True, text=True, timeout=10)
+def git(root: str, *args: str, timeout: float = 10) -> str:
+    result = subprocess.run(["git", "-C", root, *args], capture_output=True, text=True, timeout=timeout)
     return result.stdout.strip() if result.returncode == 0 else ""
 
 
@@ -108,35 +108,65 @@ def entries(path: Path) -> list[dict]:
     return rows
 
 
+def head(root: str, timeout: float) -> tuple[str, str, datetime] | None:
+    """The branch head's last commit outside LOGS: (short sha, ISO time, parsed time), or None."""
+    found = git(root, "log", "-1", "--format=%h %cI", "--", ".", *(f":(exclude){name}" for name in LOGS),
+                timeout=timeout)
+    if not found:
+        return None
+    sha, stamp = found.split(" ", 1)
+    since = when(stamp)
+    return None if since is None else (sha, stamp, since)
+
+
+def reviews_since(log: list[dict], since: datetime) -> list[dict]:
+    """CODE_REVIEW entries whose ts parses and is at or after `since`, in log order."""
+    return [e for e in log
+            if e.get("phase") == "CODE_REVIEW" and (logged := when(e.get("ts"))) is not None and logged >= since]
+
+
+def survivability_gap(log: list[dict], reviews: list[dict], *, approved_only: bool = False) -> tuple[str, str] | None:
+    """(item, risk) when the last review's item_id is a string, its class Medium or High (and its verdict APPROVED,
+    if asked), and no SURVIVABILITY entry has its item. Callers pass a non-empty `reviews`."""
+    last = reviews[-1]
+    item, risk = last.get("item_id"), last.get("risk_class")
+    if risk not in GATED or not isinstance(item, str):
+        return None
+    if approved_only and last.get("verdict") != "APPROVED":
+        return None
+    if any(e.get("phase") == "SURVIVABILITY" and e.get("item_id") == item for e in log):
+        return None
+    return item, risk
+
+
+def named(item: str) -> str:
+    return f"`{item}`" if ITEM.fullmatch(item) else "this item"  # the log is repository text, not ours
+
+
+def gap_text(item: str, risk: str) -> str:
+    return (f"`{LOG}` records {named(item)} as {risk.title()} risk in its last `CODE_REVIEW` entry, and has no "
+            "`SURVIVABILITY` entry for it. Medium and High work runs `resistance-engine:survivability` before it ships")
+
+
 def warnings(cwd: str) -> list[str]:
     root = git(cwd, "rev-parse", "--show-toplevel")
     if not root or not (Path(root) / LOG).is_file():
         return []
-    head = git(root, "log", "-1", "--format=%h %cI", "--", ".", *(f":(exclude){name}" for name in LOGS))
-    if not head:
+    found = head(root, 10)
+    if found is None:
         return []
-    sha, stamp = head.split(" ", 1)
-    since = when(stamp)
-    if since is None:
-        return []
+    sha, stamp, since = found
     log = entries(Path(root) / LOG)
-    reviews = [e for e in log
-               if e.get("phase") == "CODE_REVIEW" and (logged := when(e.get("ts"))) is not None and logged >= since]
+    reviews = reviews_since(log, since)
     if not reviews:
         return [f"resistance-engine: this opens a pull request, but `{LOG}` has no `CODE_REVIEW` entry logged "
                 f"since the branch's last commit ({sha}, {stamp}). Every change gets code review "
                 "(`resistance-engine:reviewing-code`): run and log it before the PR opens, or say in the PR "
                 "why it didn't run."]
-    item, risk = reviews[-1].get("item_id"), reviews[-1].get("risk_class")
-    if risk not in GATED or not isinstance(item, str):
+    gap = survivability_gap(log, reviews)
+    if gap is None:
         return []
-    if any(e.get("phase") == "SURVIVABILITY" and e.get("item_id") == item for e in log):
-        return []
-    named = f"`{item}`" if ITEM.fullmatch(item) else "this item"  # the log is repository text, not ours
-    return [f"resistance-engine: `{LOG}` records {named} as {risk.title()} risk in its last `CODE_REVIEW` "
-            "entry, and has no `SURVIVABILITY` entry for it. Medium and High work runs "
-            "`resistance-engine:survivability` before it ships: run and log it, or say in the PR why it "
-            "didn't run."]
+    return [f"resistance-engine: {gap_text(*gap)}: run and log it, or say in the PR why it didn't run."]
 
 
 def main() -> int:
