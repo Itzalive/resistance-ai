@@ -345,3 +345,11 @@ def test_trust_rules_name_every_place_they_apply() -> None:
         assert "into a block a model reads" in text, name
         assert "parser of that text" in text, name
         assert "place that interprets it (a query, a shell, a template, a file path)" in text, name
+
+
+def test_only_high_constraints_block() -> None:
+    # Workflow item 1 matches Core Premise rule 4 and step 7, as #104 did for specifying-epics (B1b self-check).
+    obligations = _section_text(Path("skills/specifying-work-items/SKILL.md").read_text(encoding="utf-8"),
+                                "Deliverable artifact and workflow obligations")
+    assert "A High constraint without a proven\n   mechanism is a blocker (Core Premise rule 4)" in obligations
+    assert "Any constraint without a proven" not in obligations

@@ -149,8 +149,8 @@ Every spec workflow must establish the following before planning:
 
 **Workflow must record / enforce:**
 
-1. **Blocking constraints** — explicit, not advisory. Any constraint without a proven
-   mechanism is a blocker. Surface blocking constraints in the most relevant
+1. **Blocking constraints** — explicit, not advisory. A High constraint without a proven
+   mechanism is a blocker (Core Premise rule 4); a Low or Medium one carries a logged default. Surface blocking constraints in the most relevant
    implementation section (Scope, Out-of-Scope, Assumptions surface, or a technical
    appendix) rather than creating a standalone section by default.
 2. **Shard evaluation result** — whether this spec should be split into sub-work-items
