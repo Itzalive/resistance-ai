@@ -162,3 +162,12 @@ def test_ship_runs_survivability_when_no_entry_covers_the_branch() -> None:
     assert "`SURVIVABILITY` entry" in before
     assert "resistance-engine:survivability" in before
     assert "Low" in before
+
+
+def test_red_is_run_on_its_own_before_code_inline_and_in_executors() -> None:
+    # GREEN on 0347524: 2 of 3 inline X1 runs wrote task 2's test, ran it and wrote the code in one Bash
+    # heredoc, so the failure was not seen before the code (#47 step 10 A4).
+    fast_path = section(read(INLINE_PATH), "## Inline fast path")
+    assert "a command of their own" in fast_path and "edit and write tools" in fast_path
+    hygiene = section(read(IMPLEMENTER_PATH), "## Hygiene rules")
+    assert "a command of their own" in hygiene
