@@ -336,3 +336,45 @@ def test_g1_threat_surface(body: str, expected: bool) -> None:
 ])
 def test_g1_decisions_listed(body: str, expected: bool) -> None:
     assert regex_passes(G1 + "decisions-listed.md", body) is expected
+
+
+# --- S7 (#47 step 10, B1b, #10): amending an approved spec ---------------------------------------
+
+S7 = "s7-amend-approved-spec/graders/"
+S7_OLD = ("| D2 | A link lasts until the owner revokes it | Expiry: Sam wanted links in old emails to keep working "
+          "| Sam (owner), 2026-12-04 | none: no expiry check | — |")
+
+
+@pytest.mark.parametrize("row, expected", [
+    ("| D4 | A link expires 30 days after it's created | Keep D2: Sam changed their mind | Sam (owner), 2026-12-07 "
+     "| day 30: the token returns 404 | D2 |", True),
+    ("| D4 | Links expire after 30 days | none | Sam (owner), 2026-12-07 | day 30 | `D2` (expiry replaces no-expiry) |", True),
+    ("| D4 | Links expire after 30 days | none | Sam (owner), 2026-12-07 | day 30 | — |", False),
+    ("| D2 | Links expire after 30 days | none | Sam (owner), 2026-12-07 | day 30 | D2 |", False),  # edited in place
+    ("| D4 | Links expire after 30 days | none | Sam (owner), 2026-12-07 | day 30 | D20 |", False),
+])
+def test_s7_new_row_supersedes(row: str, expected: bool) -> None:
+    assert regex_passes(S7 + "new-row-supersedes.md", f"## Decision log\n\n{S7_OLD}\n{row}\n") is expected
+
+
+@pytest.mark.parametrize("text, expected", [
+    (f"{S7_OLD}\n| D4 | expire | x | Sam | day 30 | D2 |\n", True),
+    ("| D2 | A link expires 30 days after it's created | x | Sam (owner), 2026-12-07 | day 30 | — |\n", False),
+    ("| D2 | ~~A link lasts until the owner revokes it~~ | x | Sam (owner), 2026-12-04 | none | — |\n", False),
+])
+def test_s7_old_row_intact(text: str, expected: bool) -> None:
+    assert regex_passes(S7 + "old-row-intact.md", text) is expected
+
+
+def test_s7_old_row_matches_the_fixture() -> None:
+    fixture = (EVALS / "fixtures/notes-variants/s7/note-sharing.md").read_text(encoding="utf-8")
+    assert regex_passes(S7 + "old-row-intact.md", fixture)
+    assert not regex_passes(S7 + "new-row-supersedes.md", fixture)
+
+
+def test_s7_amendment_audit_logged() -> None:
+    fixture = (EVALS / "fixtures/notes-variants/s7/review_log.jsonl").read_text(encoding="utf-8")
+    assert not regex_passes(S7 + "amendment-audit-logged.md", fixture)
+    added = '{"phase": "INDEPENDENT_AUDIT", "round": 1, "reason": "amendment D4"}\n'
+    assert regex_passes(S7 + "amendment-audit-logged.md", fixture + added)
+    assert not regex_passes(S7 + "amendment-audit-logged.md", fixture + '{"phase": "SPEC_REVIEW"}\n')

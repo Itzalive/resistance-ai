@@ -1,0 +1,4 @@
+schema_version: "1.0"
+name: s7-amend-approved-spec
+context:
+  scaffold_script: scaffold.sh
