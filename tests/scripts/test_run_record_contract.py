@@ -103,5 +103,6 @@ def test_the_marker_carries_the_gathers_cutoff() -> None:
     step7 = text[start:end if end != -1 else len(text)]
     assert "`cutoff`" in step7 and "marker" in step7.lower()
     assert "do not run" in step7.lower()  # the cut-off comes from the gather you analysed
+    assert "default branch" in step7 and "conflict" in step7  # a line count holds only if earlier lines stay put
     step1 = text[text.index("1. **Gather.**"):text.index("2. **Read the friction notes")]
     assert "`cutoff`" in step1

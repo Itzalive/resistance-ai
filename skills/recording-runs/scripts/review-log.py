@@ -386,13 +386,13 @@ def main(argv: list[str] | None = None) -> int:
             entry = build_entry(args)
         else:
             entry = validate_run_record(read_json(args.source))
-            if is_marker(entry) and "cutoff" not in entry:
-                print("review-log: warning: a retrospective marker with no cutoff; the next retrospective falls back to"
-                      " the marker's line and time. Copy cutoff from gather.py's output.", file=sys.stderr)
     except InvalidEntry as error:
         print(f"review-log: {error}", file=sys.stderr)
         return 2
     append_line(Path(args.log), entry)
+    if args.command == "run-record" and is_marker(entry) and "cutoff" not in entry:
+        print("review-log: warning: a retrospective marker with no cutoff; the next retrospective falls back to"
+              " the marker's line and time. Copy cutoff from gather.py's output.", file=sys.stderr)
     print(json.dumps(entry, ensure_ascii=False))
     return 0
 

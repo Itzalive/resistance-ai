@@ -13,7 +13,8 @@ were read. The marker copies it, and in the default scope the next retrospective
 lines, so records written while the analysis ran are counted next time and none is counted twice; a last line
 still being written is left for then too. A marker without a cutoff (or with a malformed one) falls back to its
 own line, and to its time (`since`) for reviews; so does a log now shorter than its cutoff, which is named under
-`cutoff_ignored`. `since` is always the marker's time; with a usable cutoff it no longer scopes reviews.
+`cutoff_ignored`. `since` is always the marker's time; with a usable cutoff it no longer scopes reviews. A marker copies the
+cutoff of a default-scope run only: --all counts a last line still being written, which its cutoff leaves out.
 
 Prints one JSON object. Older entries are read under their current names (the rules are in
 the recording-runs skill, "Reading older entries"); lines that aren't JSON are skipped and
