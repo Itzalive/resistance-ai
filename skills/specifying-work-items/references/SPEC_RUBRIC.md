@@ -29,6 +29,9 @@ Every spec must pass every item below before planning.
       and decide Low and Medium ambiguity with a logged default instead of blocking?
 - [ ] Does every assumption carry a class, evidence and undo, with Medium ones listed for
       the owner?
+- [ ] Does the spec end with `## Decision log` in `spec-template.md`'s format (this directory), append-only,
+      with every owner decision and every gate-changing default as a row, a changed decision as a new row naming the
+      one it supersedes, defaults citing their assumption ids, and main-body rules citing the decision ids they apply?
 
 ## 3. CIA stress-test mandate (High under the security, privacy or AI and model lens)
 

@@ -44,6 +44,11 @@ should block planning.
   blocking constraints in the most relevant implementation sections when proof is missing.
   Reject a Low or Medium assumption raised as a blocker, and a High one decided without
   the owner.
+- Verify the spec ends with `## Decision log` in the format of `spec-template.md` in this directory
+  (append-only; columns id, Decision, Alternatives rejected, Decided by, Gates or thresholds, Supersedes): every owner
+  decision, and every default that changes a gate or threshold, is a row; a changed decision is a new row naming the
+  one it supersedes; a default cites its assumption id rather than restating it; and a main-body rule that applies a
+  decision cites its id.
 - Verify supporting sections deepen audit or verification detail without becoming
   the first place critical behavior appears.
 - Verify the workflow preserves shard evaluation results, source-of-truth sync,

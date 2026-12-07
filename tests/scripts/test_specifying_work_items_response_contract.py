@@ -228,6 +228,7 @@ CONDITIONAL_REFERENCES = {
     "standards.md": ("2.", "during `## Assumptions surface`"),
     "shards.md": ("3.", "names a feature"),
     "grounding.md": ("10.", "Before the body"),
+    "spec-template.md": ("10.", "Write the spec using"),
     "self-review.md": ("11.", "After a written spec exists"),
     "audit.md": ("11.", "auditor"),
 }
@@ -268,3 +269,46 @@ def test_sections_dropped_by_the_split_stay_gone() -> None:
                     "## Visual Companion", "## Checklist Retrospective", "## Red flags", "## Common Mistakes",
                     "## Common rationalizations", "digraph", "<HARD-GATE>"):
         assert heading not in skill_text, heading
+
+
+# --- Decision log and spec template (#47 step 10, B1b, #10 Part A) -------------------------------------------------
+
+EPIC_TEMPLATE = Path("skills/specifying-epics/references/epic-template.md")
+
+
+def test_decision_log_is_the_epic_format_verbatim() -> None:
+    # One format for the epic and the work-item decision log (#10 item 1, design §9 B2): the sections must match.
+    spec_log = _section_text((REFS / "spec-template.md").read_text(encoding="utf-8"), "Decision log")
+    epic_log = _section_text(EPIC_TEMPLATE.read_text(encoding="utf-8"), "Decision log")
+    assert spec_log == epic_log
+    assert ("| id | Decision | Alternatives rejected, and why | Decided by | "
+            "Gates or thresholds it crosses, and what happens at each | Supersedes |") in spec_log
+    assert "Append-only: a row is never edited or deleted." in spec_log
+
+
+def test_template_holds_the_deliverable_sections_once() -> None:
+    skill = Path("skills/specifying-work-items/SKILL.md").read_text(encoding="utf-8")
+    template = (REFS / "spec-template.md").read_text(encoding="utf-8")
+    for heading in ("**Human-readable main body**", "**Assumptions surface**", "**`## Risk`**",
+                    "**Acceptance criteria in `Given / When / Then` form**", "**Future work (Downstream Cost)**",
+                    "**Greenfield Exception:**", "## Supporting sections", "## Decision log"):
+        assert heading in template, heading
+        if not heading.startswith("##"):
+            assert heading not in skill, heading  # moved, one copy
+    assert "**Deliverable artifact:** the sections in [`references/spec-template.md`](references/spec-template.md)" in skill
+    assert "cites its decision id (`D2`)" in template
+    assert "4. **Decision log**" in _section_text(skill, "Deliverable artifact and workflow obligations")
+
+
+def test_high_reads_the_template_once_the_assumptions_surface_is_approved() -> None:
+    step = _steps(Path("skills/specifying-work-items/SKILL.md").read_text(encoding="utf-8"))["9."]
+    assert "after the assumptions surface is approved, read [`references/spec-template.md`]" in step
+
+
+def test_review_files_check_the_decision_log() -> None:
+    # Each review file is read alone by the fork or the auditor, so each names the format's file and the rules.
+    for name in ("SPEC_REVIEW_MANIFEST.md", "SPEC_RUBRIC.md"):
+        text = (REFS / name).read_text(encoding="utf-8")
+        assert "`## Decision log`" in text and "`spec-template.md`" in text, name
+        assert "new row naming the" in text and "supersedes" in text, name
+        assert "assumption id" in text, name
