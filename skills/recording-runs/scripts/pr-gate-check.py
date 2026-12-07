@@ -41,8 +41,9 @@ GATED = ("medium", "high")
 
 # Where a command begins: a line or a separator, then any VAR=value, `env`, `time` or `command`, and gh by any path.
 # A VAR=value stops at a separator, so a long command with no spaces can't make the scan quadratic.
-# A quoted value is read to its closing quote, so a separator inside it doesn't end it.
-START = (r"(?:^|[;&|(`])[ \t]*(?:[A-Za-z_][A-Za-z0-9_]*=(?:'[^'\n]*'|\"[^\"\n]*\"|[^\s;&|(`'\"]*)[ \t]+"
+# A value is any run of unquoted and quoted pieces, each quoted piece read to its closing quote (unrolled, so
+# still linear). A quoted piece that spans a line or holds an escaped quote isn't read.
+START = (r"(?:^|[;&|(`])[ \t]*(?:[A-Za-z_][A-Za-z0-9_]*=[^\s;&|(`'\"]*(?:(?:'[^'\n]*'|\"[^\"\n]*\")[^\s;&|(`'\"]*)*[ \t]+"
          r"|(?:env|time|command)[ \t]+)*"
          r"(?:[^\s;&|()`'\"]*/)?gh[ \t]+")
 PR_CREATE = re.compile(START + r"pr[ \t]+(?:create|new)\b", re.M)

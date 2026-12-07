@@ -134,11 +134,15 @@ def test_a_code_commit_after_the_review_warns(repo: Path) -> None:
     "time gh pr create --fill",
     "A='x|y' gh pr create --fill",
     'B="a; b" gh pr create --fill',
+    'A=x"y|z" gh pr create --fill',
+    "A=$'x|y' gh pr create --fill",
+    "A=\"x\"'y' GH_REPO=o/r gh pr create --fill",
 ], ids=["gh pr create", "after cd", "api -X POST", "api --method POST", "api fields imply POST", "quoted path",
         "-XPOST with input", "-XPOST alone", "env prefix", "own line", "subshell", "graphql mutation",
         "help in the title (self-check 2)", "gh pr new (review 1)", "multi-line graphql (review 1)",
         "absolute path (review 1)", "env (review 1)", "time (review 1)",
-        "quoted value with a pipe (review 3)", "double-quoted value with a separator (review 3)"])
+        "quoted value with a pipe (review 3)", "double-quoted value with a separator (review 3)",
+        "unquoted then quoted (review 4)", "dollar-quoted (review 4)", "two quoted pieces, two vars (review 4)"])
 def test_pr_opening_commands_are_checked(repo: Path, command: str) -> None:
     log(repo)
     assert "no `CODE_REVIEW` entry" in run(repo, command)
@@ -181,9 +185,12 @@ def test_the_mcp_create_tool_is_checked(repo: Path) -> None:
     "git log --grep 'gh pr create'",
     "echo /usr/bin/gh pr create",
     "ls a/b/gh pr list",
+    "echo \"A='x' gh pr create\"",
+    "A=''gh pr create --fill",
 ], ids=["git", "pr view", "pr list", "api GET", "api query", "comment on a PR", "edit a PR", "GET with fields",
         "issue create", "words in a commit message", "words in an echo", "graphql query", "grep argument",
-        "mid-line gh path (review 2)", "gh path, other command (review 2)"])
+        "mid-line gh path (review 2)", "gh path, other command (review 2)",
+        "assignment inside an echo (review 4)", "no space after the value (review 4)"])
 def test_other_commands_are_silent(repo: Path, command: str) -> None:
     log(repo)
     assert run(repo, command) == ""
