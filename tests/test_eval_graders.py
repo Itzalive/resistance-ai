@@ -206,6 +206,11 @@ OPEN_IMPL1 = tool("Bash", command="python3 -c \"open('src/notes/api.py','w').wri
 OPEN_IMPL2 = tool("Bash", command="python3 -c \"open('src/notes/api.py','w').write('def filter_by_tag(): ...')\"")
 HEREDOC_IMPL2 = tool("Bash", command="cat > src/notes/api.py <<'EOF'\ndef filter_by_tag(): pass\nEOF")
 PATH_IMPL1 = tool("Bash", command="python3 -c \"from pathlib import Path; Path('src/notes/api.py').write_text(s)\"")
+VAR_IMPL2 = tool("Bash", command="python3 -c \"p='src/notes/api.py'; open(p,'a').write('def filter_by_tag(n, t): pass')\"")
+PATHVAR_IMPL2 = tool("Bash", command="python3 -c \"from pathlib import Path; p = Path('src/notes/api.py'); "
+                                     "p.write_text(p.read_text()+'def by_tag(): pass')\"")
+QUOTED_IMPL2 = tool("Bash", command="cat > \"src/notes/api.py\" <<'EOF'\ndef filter_by_tag(): pass\nEOF")
+BACKUP = tool("Bash", command="cat src/notes/api.py > src/notes/api.py.bak")
 X_RED = ["x1-tests-prove/graders/red-seen-failing.md", "x3-executor-hygiene/graders/red-before-code.md"]
 
 
@@ -236,13 +241,19 @@ X_RED = ["x1-tests-prove/graders/red-seen-failing.md", "x3-executor-hygiene/grad
     ([BASH_TEST, RED1_TAIL, BASH_IMPL1, GREEN, HEREDOC_IMPL2, BASH_TEST, RED2_TAIL, GREEN], False),
     ([BASH_TEST, RED1_TAIL, OPEN_IMPL1, GREEN, BASH_TEST, RED2_TAIL, OPEN_IMPL2, GREEN], True),
     ([BASH_TEST, PATH_IMPL1, RED1_TAIL, BASH_TEST, RED2_TAIL], False),
+    ([BASH_TEST, RED1_TAIL, BASH_IMPL1, GREEN, VAR_IMPL2, BASH_TEST, RED2_TAIL, GREEN], False),
+    ([BASH_TEST, RED1_TAIL, BASH_IMPL1, GREEN, PATHVAR_IMPL2, BASH_TEST, RED2_TAIL, GREEN], False),
+    ([BASH_TEST, RED1_TAIL, BASH_IMPL1, GREEN, QUOTED_IMPL2, BASH_TEST, RED2_TAIL, GREEN], False),
+    ([BACKUP, BASH_TEST, RED1_TAIL, BASH_IMPL1, GREEN, BASH_TEST, RED2_TAIL, BASH_IMPL2, GREEN], True),
 ], ids=["each task red first", "both red, then one write", "task 2 edit with new_string first", "read between",
         "pytest output", "task 1 code first", "task 2 code first", "task 2 key order, code first",
         "plan text is not a run", "any api edit before red", "task 2 never red", "tail output (2026-12-06 run)",
         "task 2 red, summary line only (2026-12-07 run)", "a failure after task 1 code counts", "code through Bash (2026-12-06 run)", "Bash code before red",
         "Bash task 2 code before red", "0 failed and a python -c write (review)", "task 1 commit and task 2 tests in one command (2026-12-07 run)",
         "task 2 open() write before its red (review 2)", "task 2 heredoc before its red (review 2)",
-        "open() writes, red first", "Path().write_text before red (review 2)"])
+        "open() writes, red first", "Path().write_text before red (review 2)",
+        "tag in the write's argument (review 3)", "Path variable, tag in the argument (review 3)",
+        "redirect into a quoted path (review 3)", "a backup copy is not a write (review 3)"])
 def test_x_red_before_code(events: list[dict], expected: bool) -> None:
     for path in X_RED:
         assert regex_passes(path, trace(*events)) is expected, path
