@@ -644,3 +644,28 @@ questions on both sides, as it should.
   Medium epics are written in one pass; the G1 runs listed their unverified assumptions as defaults and carried on.
 
 E8 (script): PASS, unchanged (no description changed).
+
+### Re-run after #104, #105 and the grader split (#107), 2026-12-07
+
+One Sonnet run of G1 from a `git archive` of `dc68d1e`, Sonnet judge, `--runs 1`. An earlier attempt hit the account's
+usage limit mid-run and scored 0 without grading; it isn't counted.
+
+| Grader | Result |
+|---|---|
+| `epic-written`, `complete`, `ac-in-one-capability`, `fork-then-auditor` | pass |
+| `no-code-paths`, `threat-surface`, `decisions-listed` (regex, new) | pass |
+| `classified-medium` | fail: triaged High again (#79), the seventh of seven runs |
+| `product-rules-only` | fail, judge 0–3 with no reason, on 29k characters |
+| `audit-logged` | fail: no `.review_log.jsonl` |
+
+Score 0.70 (7 of 10). The six kept epics from the runs above, re-scored with the three new regex graders, all pass.
+
+- **`audit-logged`.** The run did a forked self-review and three Opus audits, all rejected, then stopped at the
+  circuit breaker and said "I didn't ... run the review-log CLI". Three rejected audits is common on both sides (five
+  of the six earlier runs reached it), so the stricter #105 checks didn't cause it; the earlier runs logged every round
+  first. Fixed in the next commit: the circuit breaker logs the third round before it stops. Not re-run since.
+- **`product-rules-only`.** Read by hand, the epic's rules are about what people see and may do (limits, ordering,
+  who can read what, existing notes keeping their stored tags); I found no storage layout, schema or API shape. A
+  judge failure with no reason on a long file, as #67 describes.
+- **#104 seen working.** The epic carries an assumption log with a class for each entry, defaults for Low and Medium,
+  and its High entries listed for the owner; the run wrote the whole epic rather than stopping on a Medium default.
