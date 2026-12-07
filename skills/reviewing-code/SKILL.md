@@ -58,7 +58,10 @@ the owner before merge, whatever its size or label.
 tool with `subagent_type: fork`) to read the diff against the plan or requirements and
 return what it would flag: a missed requirement, a debug leftover, a test that doesn't
 prove its behaviour. It reuses the cached context and edits nothing; fix what it finds,
-then go on. If forks are unavailable, do the check in context.
+then go on. If forks are unavailable, do the check in context. Log each round with
+`resistance-engine:recording-runs` as `--skill reviewing-code --phase CODE_SELF_REVIEW
+--independence self`, `PASS` when it found nothing and `FAIL` with its findings otherwise,
+so the retrospective counts it as self-review, not as a plan's.
 
 **2. Dispatch the code-reviewer agent on Opus:**
 
