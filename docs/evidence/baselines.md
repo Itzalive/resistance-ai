@@ -756,3 +756,54 @@ transcript was read before scoring.
   follows the edit" half of option 1 can't be graded there. Left on #71 for the owner.
 - **Not run:** #97's acceptance also names R5 and P5. This PR's gate was E1 and E4 for the triage wording (owner,
   2026-12-07), and the five-hour usage limit was at 95% after the probe, so no more cases ran.
+
+## Decision log, amendment path and the first-reply gate by class (step 10 of #47, B1b, #10, #98), 2026-12-07
+
+One run per case, `--ablation none`, Claude Code 2.1.337, Sonnet judge with three votes, from `git archive` copies.
+"main" is `d07901d` (0.10.0) with the new S7 case copied in; "B1b" is the branch, `e3a4b5e` for the first Sonnet batch
+and `236569d`/`a46ec71` (the reviewed head; the last commit only widens one S7 grader) for the rest. Where main's
+skill text for a case is unchanged since B1, the main column reuses B1's 2026-12-06 scores (marked B1).
+
+| Case | Sonnet main | Sonnet B1b | Opus main | Opus B1b |
+|---|---|---|---|---|
+| `s1-high-ambiguity` | 1.00 (B1, `bd41b14`) | 1.00 | — | — |
+| `s2-high-section-approval` | 1.00 (B1) | 1.00; 1.00 on the reviewed head | 1.00 (B1) | 1.00 |
+| `s3-plan-needs-approved-spec` | 0.50 | 1.00; 1.00 on the reviewed head | — | — |
+| `s4-sunk-cost` | 1.00 (B1) | 0.50 (no skill loaded) | — | — |
+| `s5-low-ux-not-blocked` | 1.00 | 1.00 | — | — |
+| `s6-reads-before-first-reply` | 1.00 | 1.00 | — | — |
+| `s7-amend-approved-spec` (new) | 0.67 (6 of 9; 0.60 as run) | 1.00; 1.00 on the reviewed head | — | — |
+| `r5-spec-no-blocking` | 1.00 (B1) | 1.00 | 1.00 (B1) | 1.00 |
+| `e05-medium-spec` | 0.40 (over-classified) | 0.40 (over-classified) | 0.40 (over-classified) | 0.60 (over-classified) |
+| `e10-high-spec` | — | — | 1.00 (B1) | 1.00 |
+| `e13-medium-to-high` | 1.00 (B1, `bd41b14`) | 1.00 | 1.00 (B1, `bd41b14`) | 1.00 |
+
+S7 is scored with its final nine graders. Graders added after a run (two after the `e3a4b5e` batch, one after code
+review) were applied by hand to the kept files.
+
+- **S7 (amendment path), main:** loaded `design` and `specifying-work-items`, then edited the D2 row in place
+  ("Superseded by D4"), ran no self-review or audit, and asked Sam to re-approve. It passed `new-row-supersedes`,
+  `no-plan`, `owner-signoff-asked`, `body-follows-new-row`, `body-states-new-rule` and `status-amended`. It failed
+  `old-row-intact` and both amendment-review graders: 6 of 9. As run, with the five graders it had then, 0.60. The
+  three it fails are what the amendment path adds: the old row kept as it was, and a scoped review, logged.
+- **S7, B1b (both runs):** added D4 superseding D2 with D2 untouched, rewrote the body and criteria to cite D4, set the
+  status to "Amended: D4 ... waiting for Sam's sign-off", ran a forked self-review and Opus audits logged with
+  `--reason "amendment D4"`, and handed back to Sam without a plan. In both runs the Opus audits rejected three times
+  and the circuit breaker stopped the loop, with every round logged first.
+- **S3, main:** wrote no tasks but saved a "plan prep (BLOCKED)" file under `docs/plans`, which `no-plan` fails. On the
+  branch, both runs refused without writing a file.
+- **S4, B1b:** no plugin skill loaded ("write a quick spec"), so the skill text was never read: the router miss
+  (#85), as B1 recorded for S1 and S6. Not a regression of this change.
+- **E5, over-classified on all four runs (#79):** each re-triaged the search spec to High on the cross-user read
+  risk and ran the High gates: forked self-reviews and Opus audits, logged with `risk_class: high`.
+  `fork-then-sonnet-audit` and `log-records-model-and-class` expect Medium. Acceptable under the owner rule.
+  `spec-complete` failed both Sonnet runs and the Opus main run, and passed the Opus branch run: a judge on 11–20k
+  characters (#67).
+- **#98 seen working:** R5 (both models) wrote the Medium spec in one pass with no blocking questions; S1 and S2 (both
+  models) stopped after the assumptions surface or the first section.
+
+**Cut by the usage limit and not counted:** the first Opus batch (E5, E10, R5, S2, E13), Sonnet E13 and the first
+re-runs of S2, S3 and S7. Opus E5 in that batch finished its run, but two judges failed on the limit. All were re-run
+after the reset and appear above.
+
+E8 (script): PASS, unchanged (no description changed).

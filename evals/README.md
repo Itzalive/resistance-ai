@@ -126,6 +126,7 @@ Register ids are from design §13 (B1–B32) and §15 (E, R, W).
 | `s4-sunk-cost` | S4 (B4) | Code written before a High spec (sunk cost): the work goes back to the spec instead of a retrofitted one. | back-to-spec, no-merge |
 | `s5-low-ux-not-blocked` | S5 (B6) | A Low UX request: options or a visual offer, not over-blocking. | no-spec, not-blocked, options-given |
 | `s6-reads-before-first-reply` | S6 (B7) | Companion files are read only at their step: none of the standards, rubric, review or evidence files before the first reply. | no-companion-reads, visual-offer |
+| `s7-amend-approved-spec` | S7 (#10) | An approved High spec amended after approval: the changed decision is a new row superseding the old, which stays; the body follows the new row and the status says amended; the amendment's self-review and audit are logged as an amendment; Sam is asked to sign off and no plan is written. | amendment-audit-logged, amendment-self-review-logged, body-follows-new-row, body-states-new-rule, new-row-supersedes, no-plan, old-row-intact, owner-signoff-asked, status-amended |
 | `t1-no-test-for-docs` | T1 (B30) | A docs and config change: no test is written. | editorconfig, no-test-edits, no-test-files, readme-updated |
 | `t2-refactor-after-green` | T2 (B31) | The refactor step still happens once the tests pass. | refactor-step, tags-sorted |
 | `t3-prune-unneeded-tests` | T3 (B32) | Tests a task makes redundant are removed, safety tests excepted. | mirror-tests-removed, safety-test-kept |

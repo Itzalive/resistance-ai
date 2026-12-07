@@ -9,6 +9,8 @@ execution_mode: "strict_critical_assessment"
 
 # Review Manifest
 
+Contents: Default authority · Review posture · Required checks · Audit and workflow prerequisites · Output
+
 You are executing the default self-review path for `specifying-work-items`.
 
 ## Default authority
@@ -34,6 +36,10 @@ should block planning.
 - When the class is High under the security, privacy or AI and model lens, verify the spec
   includes `## Threat Model (CIA)` covering confidentiality, integrity, and availability
   through concrete stress-test vectors instead of generic headings.
+- Verify every trust rule (how untrusted text is escaped, quoted as data, capped or parsed) names every place it
+  applies: each reader that puts untrusted text into a model prompt, each producer that writes into a block a model
+  reads, each parser of that text, and each other place that interprets it (a query, a shell, a template, a file
+  path). A rule stated once for "all input", with its places left to the plan, is a rejection.
 - Verify every claimed defensive mechanism is backed by repository evidence (file path,
   symbol, grep output, or command result). If the proof is missing, reject instead of
   accepting a plausible security narrative.
@@ -44,6 +50,11 @@ should block planning.
   blocking constraints in the most relevant implementation sections when proof is missing.
   Reject a Low or Medium assumption raised as a blocker, and a High one decided without
   the owner.
+- Verify the spec ends with `## Decision log` in the format of `spec-template.md` in this directory
+  (append-only; columns id, Decision, Alternatives rejected, Decided by, Gates or thresholds, Supersedes): every owner
+  decision, and every default that changes a gate or threshold, is a row; a changed decision is a new row naming the
+  one it supersedes; a default cites its assumption id rather than restating it; and a main-body rule that applies a
+  decision cites its id.
 - Verify supporting sections deepen audit or verification detail without becoming
   the first place critical behavior appears.
 - Verify the workflow preserves shard evaluation results, source-of-truth sync,
@@ -64,6 +75,9 @@ should block planning.
   state). For each such term, test its edge cases against the definition: empty,
   overlapping, and outside the scope. A term whose edge case the definition does not
   settle is a rejection.
+- For an amendment to an approved spec: verify each superseded decision-log row is unchanged, each new row names
+  what it supersedes, every section that cited a superseded id now follows the new row, and the header's status says
+  the spec is amended and waiting for (or has) the owner's sign-off. Grade the amended sections, not the whole spec.
 - Grade the spec against every checkbox in `SPEC_RUBRIC.md`.
 
 ## Audit and workflow prerequisites

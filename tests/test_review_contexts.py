@@ -107,3 +107,19 @@ def test_spec_grounding_runs_in_an_explore_subagent() -> None:
     assert "subagent_type: Explore" in text("skills/specifying-work-items/references/grounding.md")
     assert "Explore subagent" in text("skills/specifying-work-items/SKILL.md")
     assert "grounding report" in text("skills/specifying-work-items/references/audit.md")
+
+
+def test_spec_amendments_are_reviewed_scoped_in_each_review_file() -> None:
+    # #47 step 10 B1b (#10): each file is read on its own (the fork reads one, the auditor another), so each says
+    # what an amendment's review covers and how it is logged.
+    refs = "skills/specifying-work-items/references/"
+    audit = text(refs + "audit.md")
+    assert "## Auditing an amendment" in audit
+    assert "git diff <approved commit> -- <spec>" in audit
+    assert "every section that cites a superseded decision id" in audit
+    assert '--reason "amendment D<n>"' in audit
+    self_review = text(refs + "self-review.md")
+    assert "**For an amendment**" in self_review and '--reason "amendment D<n>"' in self_review
+    assert "every section that cites a superseded decision id" in self_review
+    assert "For an amendment to an approved spec" in text(refs + "SPEC_REVIEW_MANIFEST.md")
+    assert "For an amendment:" in text(refs + "SPEC_RUBRIC.md")
