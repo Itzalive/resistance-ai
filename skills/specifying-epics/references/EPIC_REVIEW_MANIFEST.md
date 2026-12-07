@@ -45,7 +45,7 @@ Your job is to find:
   assertions, and that each criterion verifies a rule or story already stated in the main
   body.
 - Verify success metrics are outcomes (not outputs) and are falsifiable.
-- Verify the out-of-scope section explicitly names exclusions rather than being empty or
+- Verify the MoSCoW scope's Won't Have explicitly names exclusions rather than being empty or
   vague.
 - Verify the assumptions surface marks each assumption VERIFIED or UNVERIFIED.
 - Verify the spec contains zero architecture decisions, zero code references, and zero
@@ -54,13 +54,19 @@ Your job is to find:
   three pillars (Confidentiality, Integrity, Availability).
 - Verify each CIA pillar is framed as product rules and business impact — not as
   implementation mechanisms, code patterns, or repository verification.
-- Verify Confidentiality names the data categories involved and who is permitted or
+- At Low and Medium, verify each pillar has at least one product-level line; the full
+  checks below apply at High.
+- At High, verify Confidentiality names the data categories involved and who is permitted or
   forbidden from accessing them.
-- Verify Integrity names the product invariants that must hold and the blast radius of
+- At High, verify Integrity names the product invariants that must hold and the blast radius of
   violation.
-- Verify Availability names the user impact and any business or regulatory expectations.
+- At High, verify Availability names the user impact and any business or regulatory expectations.
 - Verify no CIA pillar has been left empty on the basis that "security is an engineering
   concern."
+- Verify the Risks section opens with the class and lenses from the triage line and each
+  lens's findings at product level.
+- Verify the decision log is the template's append-only table, a changed decision is a new row
+  naming the one it supersedes, and defaults cite their assumption ids rather than restating them.
 - Verify the future work section names downstream product features and user expectations
   this epic will create.
 - Verify the capabilities are a product-level breakdown: each names the rules and ACs it

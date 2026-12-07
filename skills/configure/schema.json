@@ -13,6 +13,11 @@
       "default": null,
       "description": "Where work items and per-task records go. Without it, skills use the tracker AGENTS.md or CLAUDE.md names. `none` keeps them in the plan and the PR description. Read by executing-plans."
     },
+    "epics_dir": {
+      "type": "path",
+      "default": "docs/epics",
+      "description": "Directory for epics. Read by specifying-epics, which writes them."
+    },
     "specs_dir": {
       "type": "path",
       "default": "docs/specs",

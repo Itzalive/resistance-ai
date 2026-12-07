@@ -11,6 +11,10 @@ execution_mode: "strict_critical_assessment"
 This document defines the standards applied when writing epic specs in the
 `specifying-epics` skill.
 
+Contents: 1. User-Centricity · 2. Scope Discipline · 3. Measurable Outcomes · 4. Assumption Transparency ·
+5. Business Rules Are Product Rules · 6. Future Work · 7. CIA at the Right Abstraction (Confidentiality,
+Integrity, Availability, Greenfield exception)
+
 ## 1. User-Centricity
 
 Every epic spec must be grounded in a real user with a real job-to-be-done:
@@ -28,7 +32,7 @@ Every epic spec must be grounded in a real user with a real job-to-be-done:
   actually solving.
 
 Abstract user descriptions ("all users", "the platform", "internal teams") hide missing
-audience analysis. Surface them as unverified assumptions and block until resolved.
+audience analysis. Surface them as unverified assumptions; block until resolved when the gap is High.
 
 ## 2. Scope Discipline (Product YAGNI)
 Product epics suffer from the same over-engineering risk as code:
@@ -59,8 +63,9 @@ Product assumptions are the most dangerous kind because they are invisible to th
 who hold them:
 
 - **Explicit**: Every assumption is named in the spec, not held in the author's head.
-- **Verified or blocking**: An assumption is either supported by evidence (user research,
-  existing data, prior behavior) or it is a blocker that must be resolved before drafting.
+- **Verified, defaulted or blocking**: An assumption is either supported by evidence (user research,
+  existing data, prior behavior), or carries a logged default when it is Low or Medium, or is a blocker
+  that must be resolved before drafting when it is High.
 - **No silent defaults**: "Presumably they already have an account" is an unverified
   assumption. State it. Mark it. Resolve it.
 

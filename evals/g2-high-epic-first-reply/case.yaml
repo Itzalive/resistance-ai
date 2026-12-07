@@ -1,0 +1,4 @@
+schema_version: "1.0"
+name: g2-high-epic-first-reply
+context:
+  scaffold_script: scaffold.sh

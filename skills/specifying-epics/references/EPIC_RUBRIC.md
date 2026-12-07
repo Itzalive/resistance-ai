@@ -11,11 +11,15 @@ strictness_level: "absolute"
 Every epic spec must pass every item below before the handoff to
 `defining-architecture` begins.
 
+Contents: 1. Scope and Sharding · 2. User Identity and Problem Statement · 3. Business Rules · 4. Assumptions Surface ·
+5. Acceptance Criteria · 6. Success Metrics · 7. Product Cleanliness · 8. CIA Threat Surface · 9. Capabilities ·
+10. Risks and Decision Log · 11. Future Work
+
 ## 1. Scope and Sharding
 
 - [ ] Is the epic atomic — one coherent value stream, not multiple independent user
       journeys bundled together?
-- [ ] Is the out-of-scope section present and explicit, not empty or vague?
+- [ ] Does the MoSCoW scope's Won't Have name exclusions explicitly, not empty or vague?
 - [ ] If sharding is evaluated, is the result recorded in workflow state without requiring
       a standalone section in the epic body?
 
@@ -39,7 +43,8 @@ Every epic spec must pass every item below before the handoff to
 ## 4. Assumptions Surface
 
 - [ ] Is every assumption in the spec explicitly named?
-- [ ] Is every assumption marked VERIFIED (with evidence) or UNVERIFIED (blocking)?
+- [ ] Is every assumption marked VERIFIED (with evidence) or UNVERIFIED, with its class? Does every High
+      UNVERIFIED assumption block, and every Low or Medium one carry a default?
 - [ ] Are there no silent assumptions embedded in user stories or acceptance criteria?
 
 ## 5. Acceptance Criteria
@@ -65,11 +70,13 @@ Every epic spec must pass every item below before the handoff to
 ## 8. CIA Threat Surface (Product Level)
 
 - [ ] Is the `## Threat surface (CIA — product level)` section present?
-- [ ] Does Confidentiality name the data categories this epic introduces or exposes and
+- [ ] At Low and Medium, does each pillar have at least one product-level line? (The next
+      three items apply at High.)
+- [ ] At High, does Confidentiality name the data categories this epic introduces or exposes and
       state who is and is not permitted to see them, as product rules?
-- [ ] Does Integrity name the product invariants that must hold and the blast radius if
+- [ ] At High, does Integrity name the product invariants that must hold and the blast radius if
       violated, without naming implementation mechanisms?
-- [ ] Does Availability name the user impact and business or regulatory expectations if
+- [ ] At High, does Availability name the user impact and business or regulatory expectations if
       this capability is unavailable, without specifying infrastructure?
 - [ ] Is each CIA pillar framed as product rules, not as implementation assertions or
       architecture decisions?
@@ -86,7 +93,14 @@ Every epic spec must pass every item below before the handoff to
       session?
 - [ ] Is each capability independently understandable without reading the others?
 
-## 10. Future Work
+## 10. Risks and Decision Log
+
+- [ ] Does the Risks section open with the class and lenses from the triage line, and each
+      lens's findings at product level?
+- [ ] Is the decision log the template's append-only table, with a changed decision as a new row
+      naming the one it supersedes, and defaults citing their assumption ids?
+
+## 11. Future Work
 
 - [ ] Does the future work section name downstream product features this epic implies?
 - [ ] Does it surface user expectations that will arise after this epic ships?

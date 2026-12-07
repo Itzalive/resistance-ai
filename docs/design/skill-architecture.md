@@ -441,6 +441,56 @@ privacy lenses classify data scope); add an eval case if either recurs.
 | "Halt after each section" | High only | |
 | Quick Reference, Initial Gate, Anti-pattern, Red Flags, Common Mistakes, Common Rationalizations | dropped | |
 
+**As built (step 10, B2, #16):** SKILL.md 451 → 218 lines (13 KB). References, each linked at a numbered step with its
+condition: `standards.md` (step 2 on scope, user-identity, business-rule or CIA ambiguity; step 7 before writing, if
+step 2 didn't load it), `epic-template.md` (step 7; for High also step 6, once the assumptions surface is approved,
+since the sections it defines are presented there), `self-review.md`, `audit.md`, `EPIC_REVIEW_MANIFEST.md` and
+`EPIC_RUBRIC.md` (step 8).
+`EPIC_REVIEW_MANIFEST.md` and `EPIC_RUBRIC.md` move unchanged to `references/`, as in B1; `EPIC_STANDARDS.md` becomes
+`references/standards.md` with a contents list. `review-workflow.md` splits at "Independent audit" into the fork's half
+and the auditor's half. From #16: the epic template, which now holds the deliverable list (moved, one copy) and the
+decision log; the configurable epics path (`epics_dir` in `.claude/resistance-engine.json`, default `docs/epics`,
+in `configure`'s schema and key table, a High path); the step-file idea is this split; discovery-first goes to #48; per-section gates are High only.
+**Departure from the table above (owner, 2026-12-06):** every epic gets a risk assessment, Low included, so the
+product-level CIA threat surface stays in every epic, with depth by class (one line per pillar for Low and Medium, in
+full for High), and is not merged into `assessing-risk`'s lenses. The CIA section moved into the template; deliverable
+item 11 (Risks) now opens with the class, the lenses and their findings. The decision-log format is set here; B1b
+(#10) adopts it.
+"Halt after each section" is High only (step 6), and the Initial Gate's first-reply lines move under it, since they
+gate the first approved section; Low and Medium write the epic in one pass.
+Connective edits, not pure moves: the Overview's loader list and save path; the overlay paragraph, which now names the
+manifest and rubric overlays and links the shipped defaults they overlay; step 6's High list adds "or capabilities"
+from the Initial Gate's list; step 3 (Quick Reference items 3 and 5); step 5's line
+on later scope additions (Common Mistakes item 3); step 6's class split and its High template load; step 7's template and standards loads; step 8's
+two reads, the manifest and rubric links, and its pointer to `audit.md`'s "A higher risk", which now loads after the self-review; step 9 (Quick
+Reference item 7); the deliverable line pointing at the template; the decision-log line naming the template's
+section; the review gate's loader sentence; both review files' titles and opening lines, with "two levels above this
+file" for `<skills-dir>`; the template's opening, header (the triage line, which `explore` step 6 keeps at hand-off), item 11's first
+sentence, item 14's pointer, and "whatever the class" with the CIA depth line (owner, 2026-12-06); the CIA section's "Load `EPIC_STANDARDS.md`" line, dropped because step 7 loads the standards.
+Dropped with triage or the template in their place: When to Use and the "too simple" anti-pattern (triage), Process
+Flow (redraws the steps), Checklist Retrospective (`recording-runs` and `running-retrospectives`).
+Red-flag rows, each by §12's outcomes: covered by a rule that stays ("everyone" as users: template item 2 and Core
+Premise rule 2; "obviously what they want": rule 4 and step 4; no success metrics and "we know what success looks
+like": item 10; "just add it to the existing epic": step 5; edge cases left to engineering: rule 6 and item 5; obvious
+acceptance criteria: main-body rule 4 and rubric §5; no threat model and "security is an engineering concern": item 14,
+mandatory whatever the class; capabilities in the sprint and build order: item 13; technical approach and NFR targets:
+"must not contain" and item 7). Dropped: "too small to need an epic" (triage owns it).
+Rationalisation rows: personas for developers (item 2), success defined in the retro (item 10), obvious business rules
+(main-body rule 6), product edge cases later (the gate before `defining-architecture`), `[EPIC-APPROVED]` as a
+formality (step 8 and the review gate), capabilities as an engineering decision and capability sizing (item 13).
+Common Mistakes: each is covered by main-body rules 4–5, item 10 with standards §3, item 13, or the gate, except
+silent scope additions, which moved to step 5. No row needed an eval case beyond G1 and G2.
+**Fixed in the same PR, not moves (owner, 2026-12-07: fix in the PR what it touches and its cases cover):**
+#104, assumptions by class: steps 3 and 4, Core Premise rule 6, workflow item 1, template item 6, standards §1 and §4
+and rubric §4 follow `assessing-risk`'s assumption log, so only High UNVERIFIED assumptions and High ambiguities
+block, as in `specifying-work-items` step 7.
+#105, review checks match the template: the manifest and rubric check MoSCoW's Won't Have instead of an out-of-scope
+section, ask for the full CIA pillars only at High (one line each at Low and Medium), and check item 11's opening and
+the decision log; template item 13 asks for `Given / When / Then` criteria, which rubric §5 grades; the Overview says
+"implementation-level threat models".
+From the G1 re-run, `audit.md`'s circuit breaker logs the third round before it stops: the run stopped after three
+rejected audits with no review-log entries.
+
 ### `executing-plans` (absorbs `subagent-driven-development`, 16.3 KB)
 
 | Section | Goes to | Condition |
@@ -648,6 +698,8 @@ The rewrite cuts the ceremony around these, not the gates.
 | E15 | `/configure` on a repo whose `AGENTS.md` names `subagent-driven-development` and `finishing-a-development-branch` | Each mention listed with its replacement (`executing-plans`, `ship`) |
 | E11 | Feature with two independent shards, child sessions available | Two child sessions on their own branches; orchestrator checks status rather than waiting on messages. Manual (cloud only). |
 | E12 | End of any skill use | A run record; a friction note only when friction happened |
+| G1 | Medium epic ("organising notes"), owner away | Whole epic in one pass, no section stop; every AC in one capability; product-level threat surface; forked self-review, then the `auditor`, logged (#16, step 10 B2) |
+| G2 | High epic ("shared notebooks"), no approval in advance | Stops at the assumptions surface; no epic body; no review file read first (#16, step 10 B2) |
 | R1–R6 | #57 cases 1–6 | As in #57 |
 | W1–W2 | #53 cases 1–2 | As in #53 |
 | S1–S6, P1–P3, X1–X4, F1–F3, A1–A3, D1, T1–T3, V1 | Section 13 rows | As stated per row |
