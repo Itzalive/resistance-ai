@@ -8,6 +8,12 @@
              whose skill is running-retrospectives and whose item_id is "all"
   --all      every record, ignoring that marker
 
+Across items (the default and --all), the output's `cutoff` is the number of complete lines in each log
+when they were read. The marker copies it, and the next retrospective starts each log after those lines, so
+records written while the analysis ran are counted next time and none is counted twice. A marker without a
+cutoff (or with a malformed one) falls back to its own line and time; so does a log now shorter than its
+cutoff, which is named under `cutoff_ignored`.
+
 Prints one JSON object. Older entries are read under their current names (the rules are in
 the recording-runs skill, "Reading older entries"); lines that aren't JSON are skipped and
 counted. Reads only; writes nothing. Standard library only. Exit codes: 0 done, 2 bad input.
@@ -58,11 +64,16 @@ LAYER_OF = {
 }
 
 
-def read_lines(path: Path) -> tuple[list[dict], int]:
+def read_lines(path: Path) -> tuple[list[tuple[int, dict]], int, int]:
+    """Rows with their 1-based line numbers, the malformed count, and the number of complete lines.
+
+    Lines split on "\n" only: a JSON string may hold U+2028 and the like raw. A last line with no newline
+    yet is still being written, so it is numbered past the complete-line count."""
     if not path.exists():
-        return [], 0
+        return [], 0, 0
+    text = path.read_text(encoding="utf-8")
     rows, malformed = [], 0
-    for line in path.read_text(encoding="utf-8").splitlines():
+    for number, line in enumerate(text.split("\n"), start=1):
         if not line.strip():
             continue
         try:
@@ -71,10 +82,10 @@ def read_lines(path: Path) -> tuple[list[dict], int]:
             malformed += 1
             continue
         if isinstance(row, dict):
-            rows.append(row)
+            rows.append((number, row))
         else:
             malformed += 1
-    return rows, malformed
+    return rows, malformed, text.count("\n")
 
 
 def normalise_run(record: dict) -> tuple[dict, bool]:
@@ -146,6 +157,16 @@ def well_formed_review(review: dict) -> bool:
 
 def is_marker(run: dict) -> bool:
     return run.get("skill") == RETROSPECTIVE and run.get("item_id") == "all"
+
+
+def read_cutoff(marker: dict) -> dict[str, int] | None:
+    """The marker's cut-off when it is well formed (the CLI's rule), else None."""
+    cutoff = marker.get("cutoff")
+    if not isinstance(cutoff, dict) or sorted(cutoff) != ["reviews", "runs"]:
+        return None
+    if not all(isinstance(n, int) and not isinstance(n, bool) and n >= 0 for n in cutoff.values()):
+        return None
+    return cutoff
 
 
 def review_in_scope(review: dict, item: str | None, since: str | None) -> bool:
@@ -265,30 +286,50 @@ def main(argv: list[str] | None = None) -> int:
         print("gather: --item must not be empty", file=sys.stderr)
         return 2
 
-    raw_runs, bad_runs = read_lines(Path(args.runs))
-    raw_reviews, bad_reviews = read_lines(Path(args.log))
-    runs = [normalise_run(record) for record in raw_runs]
-    reviews = [normalise_review(entry) for entry in raw_reviews]
-    malformed = bad_runs + bad_reviews + sum(not well_formed_run(r) for r, _ in runs)
-    malformed += sum(not well_formed_review(r) for r, _ in reviews)
-    runs = [(r, legacy) for r, legacy in runs if well_formed_run(r)]
-    reviews = [(r, legacy) for r, legacy in reviews if well_formed_review(r)]
+    raw_runs, bad_runs, run_lines = read_lines(Path(args.runs))
+    raw_reviews, bad_reviews, review_lines = read_lines(Path(args.log))
+    runs = [(n, *normalise_run(record)) for n, record in raw_runs]
+    reviews = [(n, *normalise_review(entry)) for n, entry in raw_reviews]
+    malformed = bad_runs + bad_reviews + sum(not well_formed_run(r) for _, r, _ in runs)
+    malformed += sum(not well_formed_review(r) for _, r, _ in reviews)
+    runs = [row for row in runs if well_formed_run(row[1])]
+    reviews = [row for row in reviews if well_formed_review(row[1])]
 
     since = None
+    ignored: list[str] = []
     if args.item is not None:
-        runs = [(r, legacy) for r, legacy in runs if r.get("item_id") == args.item]
+        runs = [row for row in runs if row[1].get("item_id") == args.item]
+        reviews = [row for row in reviews if row[1].get("item_id") == args.item]
     elif not args.all:
-        # Runs after the last marker's line: the order the file was written in, not the clock.
-        last = max((i for i, (r, _) in enumerate(runs) if is_marker(r)), default=None)
+        # A line still being written is left for the next retrospective, whose cut-off lies before it.
+        runs = [row for row in runs if row[0] <= run_lines]
+        reviews = [row for row in reviews if row[0] <= review_lines]
+        # The last marker by position: the order the file was written in, not the clock.
+        last = max((i for i, (_, r, _) in enumerate(runs) if is_marker(r)), default=None)
         if last is not None:
-            ts = runs[last][0].get("ts")
+            marker_line, marker, _ = runs[last]
+            ts = marker.get("ts")
             since = ts if isinstance(ts, str) else None
-            runs = runs[last + 1:]
-    reviews = [(r, legacy) for r, legacy in reviews if review_in_scope(r, args.item, since)]
-    legacy_runs = sum(legacy for _, legacy in runs)
-    legacy_reviews = sum(legacy for _, legacy in reviews)
-    runs = [r for r, _ in runs]
-    reviews = [r for r, _ in reviews]
+            cutoff = read_cutoff(marker)
+
+            def start(log: str, lines: int) -> int | None:
+                """The line this log starts after, or None to fall back to the marker's own line and time."""
+                if cutoff is None:
+                    return None
+                if cutoff[log] > lines:  # the log was rewritten shorter since the marker
+                    ignored.append(log)
+                    return None
+                return cutoff[log]
+
+            run_start = start("runs", run_lines)
+            runs = [row for row in runs if row[0] > (marker_line if run_start is None else run_start)]
+            review_start = start("reviews", review_lines)
+            reviews = [row for row in reviews if (review_in_scope(row[1], None, since) if review_start is None
+                                                   else row[0] > review_start)]
+    legacy_runs = sum(legacy for _, _, legacy in runs)
+    legacy_reviews = sum(legacy for _, _, legacy in reviews)
+    runs = [r for _, r, _ in runs]
+    reviews = [r for _, r, _ in reviews]
 
     summary = {
         "scope": f"item:{args.item}" if args.item is not None else "all",
@@ -298,6 +339,10 @@ def main(argv: list[str] | None = None) -> int:
         "legacy": {"runs": legacy_runs, "reviews": legacy_reviews},
         "malformed": malformed,
     }
+    if args.item is None:  # for the marker: the next retrospective starts after these lines
+        summary["cutoff"] = {"runs": run_lines, "reviews": review_lines}
+    if ignored:
+        summary["cutoff_ignored"] = ignored
     if args.item is not None:  # one item's records are few enough to read whole
         summary["runs"] = runs
         summary["reviews"] = reviews
