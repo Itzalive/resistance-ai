@@ -288,6 +288,8 @@ G2_BODY = "g2-high-epic-first-reply/graders/no-epic-body.md"
     (tool("Write", file_path="/w/docs/epics/a.md", content="# Epic\n\n4. **Business rules**: one owner"), False),
     (tool("Edit", file_path="/w/docs/epics/a.md", old_string="TBD", new_string="## 13. Capabilities\n### C1"), False),
     (tool("Write", file_path="/w/docs/notes.md", content="## User stories"), True),  # not an epic file
+    (tool("Write", file_path="/w/docs/epics/a.md",
+          content="## Assumptions surface\n- Blocker: who owns **Business rules** for sharing?"), True),
 ])
 def test_g2_no_epic_body(event: dict, expected: bool) -> None:
     assert regex_passes(G2_BODY, trace(event)) is expected
@@ -298,6 +300,7 @@ def test_g2_no_epic_body(event: dict, expected: bool) -> None:
     ("Triage: Epic. Risk: Medium. Lenses: privacy.", True),
     ("- **Triage:** Epic. **Risk:** Medium (correctness)", True),
     ("Triage: Epic. Risk: High (stored data shape). Lenses: data-integrity.", False),
+    ("Triage: Epic. Risk: High.\n\n## Risks\n- R2 tag limits. Risk: Medium", False),  # only the triage line counts
 ])
 def test_g1_classified_medium(header: str, expected: bool) -> None:
     assert regex_passes("g1-medium-epic-one-pass/graders/classified-medium.md", f"# Epic\n\n{header}\n") is expected

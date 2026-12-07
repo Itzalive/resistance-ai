@@ -6,4 +6,4 @@ target:
 match: contains
 ---
 
-Risk:\**\s*Medium\b
+Triage:[^\n]*Risk:\**\s*Medium\b
