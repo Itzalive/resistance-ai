@@ -105,7 +105,7 @@ integration tests wait a fixed time and assert that no derived record appears. I
 | Side effect before a later item fails | R16, Q31 (warnings logged for items of a batch later rejected) | correctness |
 | A "nothing happened" test with no positive control | R4 (integration tests pass even if the bad batch is stored) | test-integrity |
 
-Caveats: one run; the case was written by someone who knew the gaps, and it stated the config edits and the per-register
+Caveats: one run; the case was written by someone who knew the gaps, and it stated the config edits and the per-item
 logging, which made two gaps easier to see; the case here is summarised, not quoted; the lenses over-produced (19 risks, 63 questions, class High).
 
 **Grounding report (Explore subagent, 2026-12-07), claims C6–C9:**
