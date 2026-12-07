@@ -2,6 +2,8 @@
 
 Loaded by `reviewing-code` when review feedback arrives: from the code-reviewer agent, the owner, or a reviewer on GitHub.
 
+**Contents:** overview; the response pattern; responses to avoid; unclear feedback; handling by source; YAGNI check; implementation order; when to push back; acknowledging correct feedback; correcting your pushback; common mistakes; real examples; GitHub thread replies; the bottom line.
+
 
 ## Overview
 
@@ -22,9 +24,9 @@ WHEN receiving code review feedback:
 6. IMPLEMENT: One item at a time, test each
 ```
 
-## Forbidden Responses
+## Responses to Avoid
 
-**NEVER:**
+**Don't reply with these**, since they perform agreement before the feedback is checked:
 - "You're absolutely right!" (explicit CLAUDE.md violation)
 - "Great point!" / "Excellent feedback!" (performative)
 - "Let me implement that now" (before verification)
