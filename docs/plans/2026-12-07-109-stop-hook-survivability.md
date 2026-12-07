@@ -41,10 +41,10 @@ Opus risk assessor, 2026-12-07. Class High (H1, the `hooks/**` floor) — same a
 | id | Risk | Class | Mitigation | Where |
 |---|---|---|---|---|
 | H1 | A blocking `Stop` entry ships to every plugin user; a fault is spec R1/R2, and a revert reaches users only when they update | High (floor) | Spec approved by the owner with question 1 accepted; guards tested (`stop_hook_active`, per-item marker, `ITEM`); the owner sees H1 again in the PR before merge | Task 2 items 1–3; Task 3 |
-| R8 | Copilot CLI reads the same `hooks.json`; how it handles an unknown `Stop` key is unverified (spec A9) | Medium | No Copilot CLI in this environment, so it can't be checked here. Named in the PR as an accepted unknown, and filed with R11 as a follow-up | PR; follow-up issue |
+| R8 | Copilot CLI reads the same `hooks.json`; how it handles an unknown `Stop` key is unverified (spec A9) | Medium | No Copilot CLI in this environment, so it can't be checked here. Named in the PR as an accepted unknown, and filed with R11 as a follow-up | PR; #123 |
 | R9 | Task 3's doc assert didn't match the doc text | Medium | Fixed in the plan (assert on ``At the end of a turn (`Stop` ``) | Task 3 |
 | R10 | The no-repository case sat inside the fixture repo | Medium | Fixed in the plan (`tmp_path_factory`; asserts no `.git`) | Task 2 |
-| R11 | No eval of how the model responds to the reason (R7: unrequested survivability) | Medium | Follow-up issue for an eval case (an approved Medium review, no survivability, an unrelated request; graded: no survivability started, one-line note); listed in the PR | follow-up issue |
+| R11 | No eval of how the model responds to the reason (R7: unrequested survivability) | Medium | Follow-up issue for an eval case (an approved Medium review, no survivability, an unrelated request; graded: no survivability started, one-line note); listed in the PR | #123 |
 | R12 | Event dispatch before the dict check would raise on a list payload | Low | Dispatch after the dict check; `run()` and `stop()` assert empty stderr | Tasks 1, 2 |
 | R13 | A non-string `item_id` must stay silent without an exception | Low | `item_id: 3` cases on both paths | Tasks 1, 2 |
 | R14 | Nothing pinned "transcript read only when the condition holds" | Low | `test_the_transcript_is_read_only_when_the_condition_holds` | Task 2 |
