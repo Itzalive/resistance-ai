@@ -261,7 +261,9 @@ def marker_at(ts: str, runs: int, reviews: int) -> dict:
 def test_gather_prints_the_line_count_of_each_log(tmp_path: Path) -> None:
     write(tmp_path / ".run_records.jsonl", [run_record("a", "2026-12-01T00:00:00Z"), run_record("b", "2026-12-01T00:00:00Z")])
     write(tmp_path / ".review_log.jsonl", [review("a", "2026-12-01T00:00:00Z")])
-    assert gather(tmp_path)["cutoff"] == {"runs": 2, "reviews": 1}
+    summary = gather(tmp_path)
+    assert summary["cutoff"] == {"runs": 2, "reviews": 1} and "cutoff_ignored" not in summary
+    assert gather(tmp_path, "--all")["cutoff"] == {"runs": 2, "reviews": 1}
     assert "cutoff" not in gather(tmp_path, "--item", "a")
 
 
@@ -311,7 +313,8 @@ def test_an_unterminated_valid_line_is_counted_once(tmp_path: Path) -> None:
     assert gather(tmp_path)["counts"]["runs"] == 1  # a, once
 
 
-@pytest.mark.parametrize("cutoff", [{"runs": -1, "reviews": 0}, {"runs": True, "reviews": 0}, {"runs": 1}, "3"])
+@pytest.mark.parametrize("cutoff", [{"runs": -1, "reviews": 0}, {"runs": True, "reviews": 0}, {"runs": 1}, "3",
+                                    {"runs": "0", "reviews": 0}, {"runs": 0, "reviews": 0, "extra": 1}])
 def test_a_malformed_cutoff_falls_back(tmp_path: Path, cutoff: object) -> None:
     write(tmp_path / ".run_records.jsonl", [run_record("old", "2026-12-01T00:00:00Z"),
                                             {**marker("2026-12-02T00:00:00Z"), "cutoff": cutoff},
@@ -345,3 +348,18 @@ def test_a_log_shorter_than_its_cutoff_falls_back_and_says_so(tmp_path: Path) ->
     assert summary["cutoff_ignored"] == ["reviews"]
     assert summary["counts"]["rounds"]["CODE_REVIEW"]["entries"] == 1  # by the marker's ts, as before
     assert summary["counts"]["runs"] == 1  # runs used the cut-off: line 2 onwards
+
+
+def test_an_unterminated_review_line_is_counted_once(tmp_path: Path) -> None:
+    log = tmp_path / ".review_log.jsonl"
+    log.write_text(json.dumps(review("a", "2026-12-01T00:00:00Z")), encoding="utf-8")  # no newline
+    first = gather(tmp_path)
+    assert first["counts"]["rounds"] == {} and first["cutoff"]["reviews"] == 0
+    log.write_text(log.read_text(encoding="utf-8") + "\n", encoding="utf-8")
+    write(tmp_path / ".run_records.jsonl", [marker_at("2026-12-01T01:00:00Z", 0, 0)])
+    assert gather(tmp_path)["counts"]["rounds"]["CODE_REVIEW"]["entries"] == 1  # a, once
+
+
+def test_all_keeps_an_unterminated_last_line(tmp_path: Path) -> None:
+    (tmp_path / ".run_records.jsonl").write_text(json.dumps(run_record("a", "2026-12-01T00:00:00Z")), encoding="utf-8")
+    assert gather(tmp_path, "--all")["counts"]["runs"] == 1  # --all is the full read

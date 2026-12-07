@@ -501,6 +501,7 @@ def test_a_retrospective_marker_carries_its_cutoff(tmp_path: Path) -> None:
     result = run(tmp_path, "run-record", "--from", "-", stdin=json.dumps(entry))
     assert result.returncode == 0, result.stderr
     assert read_log(tmp_path, ".run_records.jsonl")[0]["cutoff"] == {"runs": 12, "reviews": 0}
+    assert "warning" not in result.stderr  # the warning is for a marker with no cutoff only
 
 
 def test_a_marker_without_cutoff_is_written_with_a_warning(tmp_path: Path) -> None:
@@ -511,7 +512,8 @@ def test_a_marker_without_cutoff_is_written_with_a_warning(tmp_path: Path) -> No
 
 
 @pytest.mark.parametrize("entry", [{**RUN_RECORD, "cutoff": {"runs": 1, "reviews": 1}},
-                                   {**MARKER, "item_id": "re-13", "cutoff": {"runs": 1, "reviews": 1}}])
+                                   {**MARKER, "item_id": "re-13", "cutoff": {"runs": 1, "reviews": 1}},
+                                   {**RUN_RECORD, "item_id": "all", "cutoff": {"runs": 1, "reviews": 1}}])
 def test_cutoff_is_refused_outside_a_retrospective_marker(tmp_path: Path, entry: dict) -> None:
     result = run(tmp_path, "run-record", "--from", "-", stdin=json.dumps(entry))
     assert result.returncode == 2 and "cutoff" in result.stderr

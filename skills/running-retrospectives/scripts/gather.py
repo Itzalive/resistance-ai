@@ -169,9 +169,8 @@ def read_cutoff(marker: dict) -> dict[str, int] | None:
     return cutoff
 
 
-def review_in_scope(review: dict, item: str | None, since: str | None) -> bool:
-    if item is not None:
-        return review.get("item_id") == item
+def review_since(review: dict, since: str | None) -> bool:
+    """A marker with no usable cut-off scopes reviews by its timestamp."""
     if since is None:
         return True
     ts = review.get("ts")
@@ -324,7 +323,7 @@ def main(argv: list[str] | None = None) -> int:
             run_start = start("runs", run_lines)
             runs = [row for row in runs if row[0] > (marker_line if run_start is None else run_start)]
             review_start = start("reviews", review_lines)
-            reviews = [row for row in reviews if (review_in_scope(row[1], None, since) if review_start is None
+            reviews = [row for row in reviews if (review_since(row[1], since) if review_start is None
                                                    else row[0] > review_start)]
     legacy_runs = sum(legacy for _, _, legacy in runs)
     legacy_reviews = sum(legacy for _, _, legacy in reviews)
