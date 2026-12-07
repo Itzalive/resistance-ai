@@ -22,6 +22,8 @@ Process exists to manage risk, so risk decides how much of it a change gets: whe
    | Trivial | A mechanical edit in one place: a typo, a rename, a config value, a one-line fix | `build` | Straight to the change, no written plan |
 
    High work goes to `design` whatever its size, since it needs a spec. A bug goes to `resistance-engine:debugging` first, then takes the row its fix fits. If you were loaded from a phase or stage that isn't the one named, load the named phase (`resistance-engine:explore`, `resistance-engine:design` or `resistance-engine:build`).
+
+   **Decisions found while planning.** When `writing-plans` finds a behaviour decision in a change with no spec, its *Open decisions and assumptions* rule decides where it goes: only a High one sends the work back to `design`. A Medium one stays in the plan's `## Assumptions` and the work stays in `build`. A Low plan with a Medium assumption becomes Medium: record the new class and apply the Medium gates from there (the `risk-assessor`, the alignment check and survivability), without moving to `design`.
 3. **Apply the class's gates** from the table below. Where the class and the size disagree, the class wins: a Trivial change that is High still gets a spec, a threat model where its lens asks for one, and the owner's answer before anything irreversible.
 4. **Record the triage** before loading the next skill, as one line:
 
@@ -35,7 +37,7 @@ Process exists to manage risk, so risk decides how much of it a change gets: whe
 | Step | Low | Medium | High |
 |---|---|---|---|
 | Spec | None | `specifying-work-items` only when the work has behaviour decisions; written in one pass with defaults applied | `specifying-work-items`, whatever the size, with the threat model the lenses call for |
-| Owner | Reads the Low entries in the PR | Reads the *applied unless you object* list at the spec or the PR; work doesn't wait | Answers the High questions and approves the spec before anything irreversible |
+| Owner | Reads the Low entries in the PR | Reads the *applied unless you object* list at the spec, the plan's `## Assumptions` or the PR; work doesn't wait | Answers the High questions and approves the spec before anything irreversible |
 | Spec review | — | Self-review in a fork, then the `auditor` on Sonnet (`APPROVED - INDEPENDENT AUDIT`) | Self-review in a fork, then the `auditor` on Opus |
 | Plan | `writing-plans` unless Trivial | `writing-plans` | `writing-plans`, with the trust-boundary table when a lens found untrusted input reaching an interpreter |
 | Plan review | Self-review in a fork | Self-review in a fork, then the `risk-assessor` and the alignment `auditor` on Sonnet | The same on Opus |
@@ -62,6 +64,6 @@ When an audit finds a risk above the recorded class, re-triage (below) and run t
 
 ## Re-triage
 
-Triage is a first guess from what the request says. When a later stage finds the class is higher (a spec assumption turns out High, a plan touches a `RISK.md` path, the reviewer escalates from the diff), update the record and apply the higher class's gates from that point: write the spec or threat model the new class needs before the work continues. Moving a tier down needs the owner's agreement, since the higher tier's gates were the guard against a misread.
+Triage is a first guess from what the request says. When a later stage finds the class is higher (a spec assumption turns out High, a plan touches a `RISK.md` path, the reviewer escalates from the diff), update the record and apply the higher class's gates from that point: write the spec or threat model the new class needs before the work continues. A Medium decision found while planning with no spec is the exception in step 2: the plan's `## Assumptions` carries it, and no spec is written. Moving a tier down needs the owner's agreement, since the higher tier's gates were the guard against a misread.
 
 A repo can raise the floor for kinds of change in `RISK.md`: an area listed there makes any change to it High, so it never enters below the work-item tier.

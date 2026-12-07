@@ -166,3 +166,33 @@ def test_stages_honour_the_recorded_class() -> None:
     assert "Not when triage recorded the work as Low risk" in _text("skills/survivability/SKILL.md")
     for f in ("skills/executing-plans/SKILL.md",):
         assert "unless triage recorded the work as Low risk" in _text(f), f
+
+
+# --- #97 (#47 step 10 D7): a plan with no spec carries its Medium decisions ---------------------
+
+def test_triage_keeps_a_medium_planning_decision_in_the_plan() -> None:
+    text = _text(TRIAGE)
+    rule = text.split("**Decisions found while planning.**", 1)[1].split("\n3. ", 1)[0]
+    assert "*Open decisions and assumptions* rule" in rule  # writing-plans' rule, not a second copy
+    assert "only a High one sends the work back to `design`" in rule
+    assert "A Medium one stays in the plan's `## Assumptions` and the work stays in `build`" in rule
+    assert "A Low plan with a Medium assumption becomes Medium" in rule and "without moving to `design`" in rule
+    assert "the exception in step 2: the plan's `## Assumptions` carries it" in text.split("## Re-triage", 1)[1]
+    owner = next(line for line in text.splitlines() if line.startswith("| Owner |"))
+    assert "the plan's `## Assumptions`" in owner
+
+
+def test_assessing_risk_puts_a_no_spec_log_in_the_plans_assumptions() -> None:
+    text = _text(SKILL)
+    undo = next(line for line in text.splitlines() if line.startswith("| Undo |"))
+    assert "**If it changes** column carries it" in undo
+    where = text.split("Both live together:", 1)[1].split("\n", 1)[0]
+    assert "the log is its `## Assumptions` table (`writing-plans`)" in where
+    assert "`ship` copies into the PR body" in where
+    assert "With no plan either (a Trivial change)" in where
+
+
+def test_writing_plans_still_holds_the_rule_both_point_to() -> None:
+    section = _text("skills/writing-plans/SKILL.md").split("## Open decisions and assumptions", 1)[1]
+    assert "with no spec, the work goes back to `design`" in section
+    assert "Medium ones are listed for the owner as *applied unless you object*" in section
