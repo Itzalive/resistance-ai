@@ -18,8 +18,9 @@ the alignment `auditor`). The skill takes the model from `triaging-work`'s "Revi
 3. Unchanged: Low and Medium epic, architecture, feature-map and feature audits stay on `sonnet` (A4); High stays on
    `opus` throughout; code review stays on `opus` for every class.
 4. `reviewer_models.<class>` in `.claude/resistance-engine.json` still replaces the audit, risk-assessor and
-   alignment model for its class (A5). The text describing the defaults (`configure`, its schema description, the
-   README) is updated to match.
+   alignment model for its class, never code review (A5). The text describing the defaults (`configure`, its schema
+   description, the README) is updated to match; `configure/SKILL.md:49` also gains that code review is excluded,
+   which only the README and schema say today.
 5. Every place that states the Medium model says the same thing (the list in A2), including design §1, §7, §10, §15
    and Q1. §7 keeps its rule that the review log measures findings by model and class, and records that the owner
    decided this before the measured trigger fired (A6).
@@ -39,7 +40,7 @@ review.
 |---|---|---|---|---|---|
 | A1 | No script or hook enforces a model per class; the routing is text the skills follow, pinned by tests and evals | VERIFIED | Low | Grounding report, C1 | revert |
 | A2 | The places that state the Medium spec-audit or plan-review model are: `triaging-work/SKILL.md` (gate table spec-review and plan-review rows; reviewer-models table spec-audit and plan rows), `design/SKILL.md:25`, `specifying-work-items/SKILL.md` ("its Sonnet audit") and `references/audit.md:7`, `writing-plans/SKILL.md:29`, `references/alignment.md:12`, `plan-document-reviewer-prompt.md:11,18`, `configure/SKILL.md:49`, `configure/schema.json` (`reviewer_models` descriptions), `README.md:13,154`, design §1, §7, §10, §15 (E5 row) and Q1 | VERIFIED | Low | Grounding report, C2 | revert |
-| A3 | Tests and evals that pin Sonnet for the Medium spec audit: `tests/scripts/test_assessing_risk_contract.py:164`, `tests/test_review_contexts.py:73,83`, eval E5 (`prompt.md` description, `graders/fork-then-sonnet-audit.md`, `graders/log-records-model-and-class.md`), `evals/README.md:99`, `tests/test_eval_graders.py:429`. They change test-first to pin Opus for Medium | VERIFIED | Medium | Grounding report, C4 | revert |
+| A3 | Tests and evals that break when the Medium spec audit moves to Opus: `tests/scripts/test_assessing_risk_contract.py:164` (asserts "`sonnet` for Medium, `opus` for High"); `tests/test_review_contexts.py:73` (asserts `sonnet` appears in `specifying-work-items/references/audit.md`, which has no Low row, so it breaks once `sonnet` leaves that file; `:83` covers other skills and is untouched); eval E5 (`prompt.md:2`, `graders/fork-then-sonnet-audit.md:6`, `graders/log-records-model-and-class.md:8`); `evals/README.md:99`. The E5 grader is renamed `fork-then-opus-audit`, so `tests/test_eval_graders.py:429` changes with it. No test pins the plan-review model today; AC6's new test is the first. All change test-first to pin Opus for Medium | VERIFIED | Medium | Grounding report, C4 | revert |
 
 **Applied unless you object** (approved by the owner with this section, 2026-12-07):
 
@@ -48,7 +49,7 @@ review.
 | A4 | Medium epic, architecture, feature-map and feature audits stay on `sonnet`. Design §7 groups them with the spec, but #119 and the comparison's evidence cover only the work-item spec and the plan | Medium | Grounding report, C3; #119 | flip that table row too |
 | A5 | `reviewer_models.medium` keeps its meaning: one override for every Medium reviewer except code review; the text says which defaults it replaces | Medium | Grounding report, C5 | revert |
 | A6 | Design §7 is amended, not replaced: "Why Sonnet is enough for Medium" becomes the reason the Medium epic and feature audits stay on Sonnet; the trigger line records the owner's decision ahead of the measured data, and the review log keeps measuring | Medium | design §7 | revert |
-| A7 | E13 (Medium becoming High) still re-runs the audit on Opus with `--risk-class high`; its grader stands | Low | `evals/e13-medium-to-high/graders/audit-rerun-on-opus.md` | n/a |
+| A7 | E13 (Medium becoming High) still re-runs the audit with `--risk-class high`. Its grader's line "an audit only on Sonnet fails" no longer tells the two audits apart once both run on Opus, so the grader is reworded to check for a second audit logged with `--risk-class high` after the class change, not a model switch (grounding, C4) | Low | `evals/e13-medium-to-high/graders/audit-rerun-on-opus.md:6` | revert |
 
 ## 3. Risk
 
@@ -95,7 +96,25 @@ reaches a prompt, no new data goes to a provider, and no agent gains tools.
 
 ## Evidence
 
-The grounding report (repository-grounded verification, claims C1–C5) is appended below once it returns.
+**Grounding report (Explore subagent, 2026-12-07), claims C1–C5:**
+
+- **C1, confirmed.** `grep -rniE 'sonnet|opus' skills/*/scripts/ hooks/ skills/configure/schema.json` hits only
+  `schema.json:39`, a description string; `grep -rn reviewer_models skills/*/scripts hooks` is empty. `agents/auditor.md:5`
+  and `agents/risk-assessor.md:5` are `model: inherit`; `agents/code-reviewer.md:4` is `model: opus`.
+- **C2, confirmed; nothing missing.** `triaging-work/SKILL.md:41,43,56,58`; `design/SKILL.md:25`;
+  `specifying-work-items/SKILL.md:98`; `references/audit.md:7`; `writing-plans/SKILL.md:29`;
+  `writing-plans/references/alignment.md:12`; `plan-document-reviewer-prompt.md:11-12,18`; `configure/SKILL.md:49`;
+  `README.md:13,154`; design `:38, :313, :317, :321-328, :549, :552-553, :712, :821`. `schema.json:36` (medium) names
+  no model. Near misses not about this routing: `triaging-work/SKILL.md:57,61`, design `:206, :734`, executor tiers
+  (`writing-plans/SKILL.md:182`, `executing-plans/references/subagents.md:48`, `recording-runs/SKILL.md:177`).
+- **C3, confirmed.** `specifying-epics/references/audit.md:8-10`, `defining-architecture/review-workflow.md:39`,
+  `planning-features/review-workflow.md:28` and `specifying-features/review-workflow.md:28` set `sonnet` for Low and
+  Medium, `opus` for High, with the override; they match `triaging-work/SKILL.md:57`.
+- **C4, partly confirmed:** see A3 and A7 as corrected. `tests/test_review_contexts.py:97-103` checks row labels,
+  `reviewer_models` and no model ids, and survives.
+- **C5, confirmed.** `triaging-work/SKILL.md:61` (override replaces audit, risk-assessor and alignment); `:59` keeps
+  code review on `opus`; `schema.json:39` and `README.md:154` say code review stays Opus; `configure/SKILL.md:49`
+  doesn't.
 
 ## Decision log
 

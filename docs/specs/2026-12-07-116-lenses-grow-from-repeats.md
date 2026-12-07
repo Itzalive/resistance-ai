@@ -19,7 +19,8 @@ Status: draft. Sections 1–5 approved by the owner one at a time, 2026-12-07; a
 4. Questions stay general: a kind of failure ("can reference data be out of date?"), not a domain case ("the dial's
    maximum").
 5. `running-retrospectives` proposes a lens question only on that evidence, naming the items and the kind of gap
-   they share; the owner decides.
+   they share; the owner decides. It goes in its step 5, which already holds that a pattern needs two or more runs.
+   Records carry no lens field, so the retrospective matches gap kinds from the findings' text.
 6. This item changes no lens wording (D2). The check found today's lenses raise all four of the field comparison's
    gaps.
 7. The check's report is saved as `docs/evidence/assessing-risk/2026-12-07-lens-check.md` with its caveats (A3): one
@@ -99,7 +100,19 @@ not told what to look for.
 Caveats: one run; the case was written by someone who knew the gaps, and it stated the config edits and the per-register
 logging, which made two gaps easier to see; the lenses over-produced (19 risks, 63 questions, class High).
 
-The grounding report (claims C6–C9) is appended below once it returns.
+**Grounding report (Explore subagent, 2026-12-07), claims C6–C9:**
+
+- **C6, confirmed.** `assessing-risk/SKILL.md:81-101` is `## Lenses`: the table of 11 shipped lenses (`:85-97`) and
+  `:99`, "A repo's `RISK.md` can add lenses of its own". No rule on when a lens gains a question
+  (`grep -niE 'add (a )?question|new question|gains|grow'` over SKILL.md, lenses and why.md: unrelated hits only).
+- **C7, confirmed.** `running-retrospectives/SKILL.md` (51 lines) has one `## Steps` section; nothing on lens
+  questions. Step 1 reads `.run_records.jsonl` and `.review_log.jsonl` through `gather.py`; step 5 (`:44-47`) sends
+  proposals out (overlay patch, issue, skill feedback) and already requires two or more runs for a pattern. Records have
+  no lens field.
+- **C8, confirmed.** `docs/evidence/` holds per-skill folders (`writing-plans/`, `specifying-work-items/`, …);
+  `docs/evidence/assessing-risk/` doesn't exist yet.
+- **C9.** `assessing-risk/SKILL.md` is pinned by `tests/scripts/test_assessing_risk_contract.py` (the home for AC5's
+  rule test); `running-retrospectives/SKILL.md` by `tests/scripts/test_run_record_contract.py:49-60, 99-108`.
 
 ## Decision log
 
