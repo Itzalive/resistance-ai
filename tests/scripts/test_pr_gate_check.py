@@ -88,6 +88,11 @@ def test_an_entry_for_head_is_silent(repo: Path) -> None:
     assert run(repo) == ""
 
 
+def test_a_review_in_the_commits_own_second_counts(repo: Path) -> None:
+    log(repo, review(ts="2026-01-01T10:00:00Z"))  # the commit's own time: a fast review isn't stale (survivability)
+    assert run(repo) == ""
+
+
 def test_an_empty_log_warns(repo: Path) -> None:
     log(repo)
     assert "no `CODE_REVIEW` entry" in run(repo)
