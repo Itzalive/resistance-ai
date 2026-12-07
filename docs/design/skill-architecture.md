@@ -446,6 +446,12 @@ High list, and step 3's first-pass limits end at the spec body for Medium (#104'
 (#10 item 4) is in `writing-plans` step 3, not here (owner, 2026-12-07), whose wording now names the decision log and
 the amendment section. #10 Part B (the looser audit) moves to #111 (owner, 2026-12-07). Connective
 edits: the loader line, steps 9 and 10, the deliverable pointer, the template's opening and header.
+From the self-check and code review: only a High open decision from planning or execution amends the spec (Low and
+Medium stay in the plan's `## Assumptions`); sign-off holds at every class, unlike rule 6's Medium gate, and is a new
+`[SPEC-APPROVED]` for High, and `writing-plans` writes tasks after it; a spec with no decision log gets one before its
+first amendment; trust-rule places include every other interpreter (query, shell, template, file path), as the plan's
+trust boundary does; workflow items 1 and 5 follow the class (only High constraints block; the class's approval), as
+#104 did for epics. `executing-plans`' two amendment lines go to A4 (#49).
 
 ### `specifying-epics` (23.6 KB now)
 
