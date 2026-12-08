@@ -10,7 +10,8 @@ After pre-plan verification, run this checklist in a conversation fork (the Agen
 3. **Dependency order** — verify the plan flows bottom-up from data to consumers.
 4. **Per-task rule** — each task is one behaviour and touches at most two core files
    plus tests (or says why it is an atomic change); the plan touches at most two
-   entry paths.
+   entry paths. The must-not-change task is exempt: it changes no production code
+   (`references/testing.md` §4).
 5. **Caller sweep** — every changed thing has a row per site, every row names a task,
    and every task lists the rows that move with it.
 6. **Every commit green** — no task consumes something a later task adds.

@@ -292,7 +292,8 @@ def test_template_holds_the_deliverable_sections_once() -> None:
     skill = Path("skills/specifying-work-items/SKILL.md").read_text(encoding="utf-8")
     template = (REFS / "spec-template.md").read_text(encoding="utf-8")
     for heading in ("**Human-readable main body**", "**Assumptions surface**", "**`## Risk`**",
-                    "**Acceptance criteria in `Given / When / Then` form**", "**Future work (Downstream Cost)**",
+                    "**Acceptance criteria in `Given / When / Then` form**", "**`## Must not change`**",
+                    "**Future work (Downstream Cost)**",
                     "**Greenfield Exception:**", "## Supporting sections", "## Decision log"):
         assert heading in template, heading
         if not heading.startswith("##"):
@@ -358,3 +359,21 @@ def test_only_high_constraints_block() -> None:
                                 "Deliverable artifact and workflow obligations")
     assert "A High constraint without a proven\n   mechanism is a blocker (Core Premise rule 4)" in obligations
     assert "Any constraint without a proven" not in obligations
+
+
+def test_must_not_change_section() -> None:
+    # #113 (B1c): today's behaviour the change must keep, each criterion a test that passes before the change.
+    template = " ".join((REFS / "spec-template.md").read_text(encoding="utf-8").split())
+    assert "5. **`## Must not change`**" in template and "6. **Future work (Downstream Cost)**" in template
+    assert "`MNC1`…`n`, in the acceptance criteria's `Given / When / Then` form" in template
+    assert "one current behaviour each, with concrete values" in template
+    assert "passes on today's code before anything changes" in template
+    assert 'Required for Medium and High; work with no existing code to keep writes "None".' in template
+    for name in ("SPEC_REVIEW_MANIFEST.md", "SPEC_RUBRIC.md"):
+        text = " ".join((REFS / name).read_text(encoding="utf-8").split())
+        assert "`## Must not change`" in text and "grounding report" in text and '"None"' in text, name
+    manifest = " ".join((REFS / "SPEC_REVIEW_MANIFEST.md").read_text(encoding="utf-8").split())
+    assert "(a criterion that today's code doesn't satisfy is a rejection)" in manifest
+    rubric = " ".join((REFS / "SPEC_RUBRIC.md").read_text(encoding="utf-8").split())
+    assert "that the grounding report confirms today's code has" in rubric
+    assert "each must-not-change criterion as a claim about today's behaviour" in (REFS / "grounding.md").read_text()
