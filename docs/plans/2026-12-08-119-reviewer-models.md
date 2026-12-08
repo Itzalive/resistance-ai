@@ -24,7 +24,7 @@
 
 **Complexity Risk:** Low — one model alias per site; the scanner is the only logic, and Task 1 unit-tests it.
 
-**Environmental Risk:** Medium — driving variable: the E5 and E13 runs need `bubblewrap` and `socat`, which this container lacks (`which bwrap socat` finds neither), plus a `.venv`-free copy of the tree.
+**Environmental Risk:** Medium — driving variable: the E5 and E13 runs need a working bwrap/socat sandbox (installed at `/usr/bin/bwrap` and `/usr/bin/socat`, not yet exercised) and a `.venv`-free copy of the tree.
 
 **Main failure modes:** R2 (the evals grade an old grader), R3 (windowed trace judges), R5 (a positive check that passes on text already there), R11 (a stale Sonnet line outside the scanned files).
 
@@ -165,7 +165,7 @@ def stale_sonnet(lines: list[tuple[int, str]]) -> list[int]:
         if not SONNET.search(rest):
             continue
         if not REVIEWER.search(rest):
-            if OTHER_AUDITS.search(rest):
+            if OTHER_AUDITS.search(rest) and re.search(r"\baudits?\b", rest, re.I):
                 continue
             if all(re.search(rf"\b{tier}\b", rest, re.I) for tier in TIERS):
                 continue
@@ -182,6 +182,7 @@ def stale_sonnet(lines: list[tuple[int, str]]) -> list[int]:
         ("the spec audit runs on Sonnet, like the feature audits", True),
         ("Plan review on sonnet; epic audits too", True),
         ("standard = Sonnet", True),
+        ("the `auditor` on Sonnet (see the architecture model)", True),
         ("Epic, architecture, feature-map and feature audit (`auditor`) | `sonnet`", False),
         ("set `reviewer_models.medium: sonnet` to turn it back", False),
         ("on Claude: fast = Haiku, standard = Sonnet, strong = Opus", False),
@@ -228,7 +229,7 @@ def test_triage_reviewer_table() -> None:
 - [ ] **Step 2: run RED**
 
 Run: `uv run pytest -q tests/scripts/test_reviewer_models_contract.py`
-Expected: the ten scanner cases PASS; `test_no_stale_sonnet[skills/triaging-work/SKILL.md]` FAILS listing lines 41, 43, 56, 58; `test_triage_reviewer_table` FAILS on the Spec audit row.
+Expected: the eleven scanner cases PASS; `test_no_stale_sonnet[skills/triaging-work/SKILL.md]` FAILS listing lines 41, 43, 56, 58; `test_triage_reviewer_table` FAILS on the Spec audit row.
 
 - [ ] **Step 3: GREEN — edit `skills/triaging-work/SKILL.md`**
 
@@ -393,7 +394,7 @@ Expected: FAIL — `test_no_stale_sonnet` for `writing-plans/SKILL.md` lists `[2
 
 - [ ] **Step 3: GREEN**
 
-`writing-plans/SKILL.md:29`: replace `(\`model\`: \`sonnet\` for Medium, \`opus\` for High, per \`resistance-engine:triaging-work\`'s "Reviewer models")` with `(\`model\`: \`opus\` for Medium and High, or \`reviewer_models\` in \`.claude/resistance-engine.json\` for the class)`.
+`writing-plans/SKILL.md:29`: replace `(\`model\`: \`sonnet\` for Medium, \`opus\` for High, per \`resistance-engine:triaging-work\`'s "Reviewer models")` with `(\`model\`: \`opus\` for Medium and High, or \`reviewer_models\` in \`.claude/resistance-engine.json\`)` (no "for the class": the file must stay under check-skill's 20,000 bytes; it is 19,998 today).
 
 `alignment.md:11-13`: replace `recorded class (\`sonnet\` for Medium, \`opus\` for High, or \`reviewer_models\` in\n\`.claude/resistance-engine.json\`).` with `recorded class (\`opus\` for Medium and High, or \`reviewer_models\` in\n\`.claude/resistance-engine.json\` for the class).`
 
@@ -528,7 +529,7 @@ def test_schema_describes_the_defaults() -> None:
 
 - [ ] **Step 3: GREEN**
 
-`configure/SKILL.md:49`: replace the row with
+`configure/SKILL.md:49`: replace the row with this, keeping the row's three-space indent (the table sits inside a numbered item):
 `| \`reviewer_models\` | \`opus\` for High and for the Medium work-item spec audit and plan review, \`sonnet\` for Low and Medium epic, architecture and feature audits (\`triaging-work\`); never code review, which stays \`opus\` | the owner asks for a stronger reviewer, or a \`RISK.md\` area that isn't High should get Opus; lowering Medium to \`sonnet\` is the owner's own edit |`
 
 `schema.json:36`: `"description": "Model for reviewers of Medium work."` → `"description": "Model for reviewers of Medium work: the spec audit and plan review (default \`opus\`) and the epic, architecture and feature audits (default \`sonnet\`)."`
@@ -566,7 +567,7 @@ git commit -m "feat(119): configure and its schema state the new reviewer defaul
 
 ```python
 def test_readme_defaults() -> None:
-    readme = text("README.md")
+    readme = " ".join(text("README.md").split())
     assert "Sonnet for Medium, Opus for High" not in readme
     assert OLD_AUDITS not in readme
     assert "Opus for High and for the Medium work-item spec audit and plan review" in readme
@@ -614,7 +615,7 @@ git commit -m "docs(119): README states the new reviewer defaults (#47 step 10 D
 ```python
 def design_section(number: str) -> str:
     doc = text("docs/design/skill-architecture.md")
-    return doc.split(f"\n## {number}. ", 1)[1].split("\n## ", 1)[0]
+    return " ".join(doc.split(f"\n## {number}. ", 1)[1].split("\n## ", 1)[0].split())
 
 
 def test_design_doc_sections() -> None:
@@ -628,7 +629,7 @@ def test_design_doc_sections() -> None:
     assert "Medium (Sonnet)" not in s10
     assert "Medium (Opus for the work-item spec; Sonnet for epic, architecture and feature audits)" in s10
     assert "then a Sonnet `auditor`" not in s15 and "then an Opus `auditor`" in s15
-    assert "Amended 2026-12-08 (#119)" in s20
+    assert "Amended 2026-12-08 (#119): Opus for High and for the Medium work-item spec audit and plan review" in s20
 ```
 
 - [ ] **Step 2: run RED** — `uv run pytest -q tests/scripts/test_reviewer_models_contract.py -k design` — Expected: FAIL.
@@ -714,7 +715,7 @@ git commit -m "test(119): E5 expects an Opus audit for a Medium spec; grader ren
 
 ### Task 9: E13's grader tells the two audits apart by class
 
-**Tier:** fast — one grader body.
+**Tier:** standard — one grader body, then reading eval traces and applying the merge condition.
 
 **Files:**
 - Modify: `evals/e13-medium-to-high/graders/audit-rerun-on-opus.md:6`
@@ -759,7 +760,7 @@ git rev-parse HEAD   # record this SHA in the PR: the evals run on it
 
 ```bash
 which bwrap socat || (apt-get update && apt-get install -y bubblewrap socat)
-rm -rf /home/user/re-eval && git -C /home/user/resistance-ai worktree add /home/user/re-eval HEAD && rm -rf /home/user/re-eval/.venv
+git -C /home/user/resistance-ai worktree prune && rm -rf /home/user/re-eval && git -C /home/user/resistance-ai worktree add /home/user/re-eval HEAD && rm -rf /home/user/re-eval/.venv
 mkdir -p /root/evaltmp
 TMPDIR=/root/evaltmp claude plugin eval /home/user/re-eval --case 'e05-*' --scaffold --allow-tools Bash Write Edit --runs 1 --ablation none --model sonnet --judge-model sonnet --keep-temp --no-publish
 TMPDIR=/root/evaltmp claude plugin eval /home/user/re-eval --case 'e13-*' --scaffold --allow-tools Bash Write Edit --runs 1 --ablation none --model sonnet --judge-model sonnet --keep-temp --no-publish
