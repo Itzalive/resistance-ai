@@ -466,3 +466,59 @@ def test_a_broken_stop_check_exits_zero_with_a_note(repo: Path, monkeypatch: pyt
     assert module.main() == 0
     out = capsys.readouterr()
     assert out.out == "" and "RuntimeError: git broke" in out.err
+
+
+def test_stop_reason_is_the_specs_text(repo: Path) -> None:
+    log(repo, review(risk="medium"))
+    assert stop(repo) == (
+        "resistance-engine: survivability check (47-x)\n"
+        "`.review_log.jsonl` records `47-x` as Medium risk in its last `CODE_REVIEW` entry, and has no "
+        "`SURVIVABILITY` entry for it. Medium and High work runs `resistance-engine:survivability` before it ships. "
+        "If this run is at plan end (the plan's last task is done, or the work is ready to ship), run and log it now. "
+        "Otherwise don't start it: tell the user in one line that survivability hasn't run for `47-x`, and stop.")
+
+
+def test_the_pr_survivability_warning_is_unchanged(repo: Path) -> None:
+    log(repo, review(risk="high"))
+    assert run(repo) == (
+        "resistance-engine: `.review_log.jsonl` records `47-x` as High risk in its last `CODE_REVIEW` entry, and "
+        "has no `SURVIVABILITY` entry for it. Medium and High work runs `resistance-engine:survivability` before it "
+        "ships: run and log it, or say in the PR why it didn't run.")
+
+
+@pytest.mark.parametrize("active", [1, "true"], ids=["one", "string"])
+def test_any_truthy_stop_hook_active_is_silent(repo: Path, active: object) -> None:
+    log(repo, review(risk="medium"))
+    assert stop(repo, active=active) is None  # a malformed flag errs toward silence, never a loop (A2)
+
+
+@pytest.mark.parametrize("verdict", ["FAIL", None], ids=["fail", "no verdict"])
+def test_stop_needs_an_approved_verdict(repo: Path, verdict: str | None) -> None:
+    entry = {**review(risk="medium"), "verdict": verdict}
+    if verdict is None:
+        del entry["verdict"]
+    log(repo, entry)
+    assert stop(repo) is None
+
+
+@pytest.mark.parametrize("entries", [[], [review(ts=BEFORE, risk="high")], [review(risk="low")]],
+                         ids=["empty log", "no review since the commit", "low"])
+def test_a_silent_stop_writes_no_note(repo: Path, entries: list[dict]) -> None:
+    log(repo, *entries)
+    payload = json.dumps({"hook_event_name": "Stop", "cwd": str(repo), "stop_hook_active": False,
+                          "transcript_path": str(repo / "none.jsonl")})
+    result = subprocess.run([sys.executable, str(SCRIPT)], input=payload, capture_output=True, text=True,
+                            timeout=20, cwd=repo)
+    assert (result.returncode, result.stdout, result.stderr) == (0, "", "")  # silent, and no exception caught
+
+
+def test_a_transcript_path_that_isnt_a_string_counts_as_not_warned(repo: Path) -> None:
+    log(repo, review(risk="medium"))
+    assert stop(repo, raw=json.dumps({"hook_event_name": "Stop", "cwd": str(repo), "transcript_path": ["t"]})) is not None
+
+
+def test_only_code_review_entries_count_as_reviews(repo: Path) -> None:
+    log(repo, review(risk="medium"), {**review(risk="low"), "phase": "PLAN_REVIEW"})
+    assert stop(repo) is not None  # the last CODE_REVIEW sets the class, not a later entry of another phase
+    log(repo, {**review(risk="medium"), "phase": "PLAN_REVIEW"})
+    assert "no `CODE_REVIEW` entry" in run(repo)
