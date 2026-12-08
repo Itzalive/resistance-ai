@@ -6,6 +6,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 GATHER = Path("skills/running-retrospectives/scripts/gather.py").resolve()
 
 
@@ -250,3 +252,123 @@ def test_gathers_layers_match_the_logging_cli() -> None:
     layers = load(str(GATHER), "gather").LAYER_OF
     assert set(layers) == set(cli.PHASES)
     assert {phase: layer for layer, phases in cli.LAYER_PHASES.items() for phase in phases} == layers
+
+
+def marker_at(ts: str, runs: int, reviews: int) -> dict:
+    return {**marker(ts), "cutoff": {"runs": runs, "reviews": reviews}}
+
+
+def test_gather_prints_the_line_count_of_each_log(tmp_path: Path) -> None:
+    write(tmp_path / ".run_records.jsonl", [run_record("a", "2026-12-01T00:00:00Z"), run_record("b", "2026-12-01T00:00:00Z")])
+    write(tmp_path / ".review_log.jsonl", [review("a", "2026-12-01T00:00:00Z")])
+    summary = gather(tmp_path)
+    assert summary["cutoff"] == {"runs": 2, "reviews": 1} and "cutoff_ignored" not in summary
+    assert gather(tmp_path, "--all")["cutoff"] == {"runs": 2, "reviews": 1}
+    assert "cutoff" not in gather(tmp_path, "--item", "a")
+
+
+def test_a_record_written_between_gather_and_marker_is_counted_next_time(tmp_path: Path) -> None:
+    # The first retrospective gathered at 1 run line and 1 review line; "late" and its review came before its marker.
+    write(tmp_path / ".run_records.jsonl", [run_record("early", "2026-12-01T00:00:00Z"),
+                                            run_record("late", "2026-12-01T00:05:00Z"),
+                                            marker_at("2026-12-01T00:10:00Z", 1, 1)])
+    write(tmp_path / ".review_log.jsonl", [review("early", "2026-12-01T00:00:00Z"), review("late", "2026-12-01T00:05:00Z")])
+    summary = gather(tmp_path)
+    assert summary["counts"]["runs"] == 1  # late
+    assert summary["counts"]["rounds"]["CODE_REVIEW"]["entries"] == 1  # late's review
+    assert summary["cutoff"] == {"runs": 3, "reviews": 2}
+
+
+def test_a_review_is_counted_by_one_retrospective_only(tmp_path: Path) -> None:
+    write(tmp_path / ".run_records.jsonl", [marker_at("2026-12-02T00:00:00Z", 0, 1)])
+    write(tmp_path / ".review_log.jsonl", [review("a", "2026-12-02T00:00:00Z")])  # same second as the marker
+    assert gather(tmp_path)["counts"]["rounds"] == {}
+
+
+def test_a_review_merged_later_with_an_older_ts_is_counted(tmp_path: Path) -> None:
+    write(tmp_path / ".run_records.jsonl", [marker_at("2026-12-02T00:00:00Z", 0, 1)])
+    write(tmp_path / ".review_log.jsonl", [review("a", "2026-12-01T00:00:00Z"), review("b", "2026-12-01T06:00:00Z")])
+    assert gather(tmp_path)["counts"]["rounds"]["CODE_REVIEW"]["entries"] == 1
+
+
+def test_cutoff_counts_blank_and_malformed_lines(tmp_path: Path) -> None:
+    write(tmp_path / ".run_records.jsonl", [run_record("a", "2026-12-01T00:00:00Z"), "", "not json"])
+    assert gather(tmp_path)["cutoff"]["runs"] == 3
+
+
+def test_cutoff_excludes_a_partial_last_line(tmp_path: Path) -> None:
+    path = tmp_path / ".run_records.jsonl"
+    path.write_text(json.dumps(run_record("a", "2026-12-01T00:00:00Z")) + "\n" + '{"ts": "2026-12-01', encoding="utf-8")
+    assert gather(tmp_path)["cutoff"]["runs"] == 1
+
+
+def test_an_unterminated_valid_line_is_counted_once(tmp_path: Path) -> None:
+    path = tmp_path / ".run_records.jsonl"
+    path.write_text(json.dumps(run_record("a", "2026-12-01T00:00:00Z")), encoding="utf-8")  # no newline
+    first = gather(tmp_path)
+    assert first["counts"]["runs"] == 0 and first["cutoff"]["runs"] == 0
+    # The marker's append adds the missing newline first (review-log.py append_line), then the marker.
+    path.write_text(path.read_text(encoding="utf-8") + "\n" + json.dumps(marker_at("2026-12-01T01:00:00Z", 0, 0)) + "\n",
+                    encoding="utf-8")
+    assert gather(tmp_path)["counts"]["runs"] == 1  # a, once
+
+
+@pytest.mark.parametrize("cutoff", [{"runs": -1, "reviews": 0}, {"runs": True, "reviews": 0}, {"runs": 1}, "3",
+                                    {"runs": "0", "reviews": 0}, {"runs": 0, "reviews": 0, "extra": 1}])
+def test_a_malformed_cutoff_falls_back(tmp_path: Path, cutoff: object) -> None:
+    write(tmp_path / ".run_records.jsonl", [run_record("old", "2026-12-01T00:00:00Z"),
+                                            {**marker("2026-12-02T00:00:00Z"), "cutoff": cutoff},
+                                            run_record("new", "2026-12-03T00:00:00Z")])
+    write(tmp_path / ".review_log.jsonl", [review("old", "2026-12-01T00:00:00Z"), review("new", "2026-12-03T00:00:00Z")])
+    counts = gather(tmp_path)["counts"]
+    assert counts["runs"] == 1 and counts["rounds"]["CODE_REVIEW"]["entries"] == 1  # A3 scoping
+
+
+def test_a_runs_log_shorter_than_its_cutoff_falls_back(tmp_path: Path) -> None:
+    write(tmp_path / ".run_records.jsonl", [marker_at("2026-12-02T00:00:00Z", 9, 0), run_record("b", "2026-12-03T00:00:00Z")])
+    summary = gather(tmp_path)
+    assert summary["cutoff_ignored"] == ["runs"]
+    assert summary["counts"]["runs"] == 1  # after the marker's line, as before
+
+
+def test_a_line_separator_inside_a_string_stays_one_line(tmp_path: Path) -> None:
+    note = {"kind": "rejection", "note": "split\u2028here"}
+    path = tmp_path / ".run_records.jsonl"
+    path.write_text(json.dumps(run_record("a", "2026-12-01T00:00:00Z", friction=[note]), ensure_ascii=False) + "\n",
+                    encoding="utf-8")
+    summary = gather(tmp_path)
+    assert summary["malformed"] == 0 and summary["counts"]["friction"] == {"rejection": 1}
+    assert summary["cutoff"]["runs"] == 1
+
+
+def test_a_log_shorter_than_its_cutoff_falls_back_and_says_so(tmp_path: Path) -> None:
+    write(tmp_path / ".run_records.jsonl", [marker_at("2026-12-02T00:00:00Z", 1, 9), run_record("b", "2026-12-03T00:00:00Z")])
+    write(tmp_path / ".review_log.jsonl", [review("old", "2026-12-01T00:00:00Z"), review("new", "2026-12-03T00:00:00Z")])
+    summary = gather(tmp_path)
+    assert summary["cutoff_ignored"] == ["reviews"]
+    assert summary["counts"]["rounds"]["CODE_REVIEW"]["entries"] == 1  # by the marker's ts, as before
+    assert summary["counts"]["runs"] == 1  # runs used the cut-off: line 2 onwards
+
+
+def test_an_unterminated_review_line_is_counted_once(tmp_path: Path) -> None:
+    log = tmp_path / ".review_log.jsonl"
+    log.write_text(json.dumps(review("a", "2026-12-01T00:00:00Z")), encoding="utf-8")  # no newline
+    first = gather(tmp_path)
+    assert first["counts"]["rounds"] == {} and first["cutoff"]["reviews"] == 0
+    log.write_text(log.read_text(encoding="utf-8") + "\n", encoding="utf-8")
+    write(tmp_path / ".run_records.jsonl", [marker_at("2026-12-01T01:00:00Z", 0, 0)])
+    assert gather(tmp_path)["counts"]["rounds"]["CODE_REVIEW"]["entries"] == 1  # a, once
+
+
+def test_all_keeps_an_unterminated_last_line(tmp_path: Path) -> None:
+    (tmp_path / ".run_records.jsonl").write_text(json.dumps(run_record("a", "2026-12-01T00:00:00Z")), encoding="utf-8")
+    assert gather(tmp_path, "--all")["counts"]["runs"] == 1  # --all is the full read
+
+
+def test_a_marker_with_no_time_and_no_cutoff_keeps_every_review(tmp_path: Path) -> None:
+    no_time = {k: v for k, v in marker("2026-12-02T00:00:00Z").items() if k != "ts"}
+    write(tmp_path / ".run_records.jsonl", [run_record("old", "2026-12-01T00:00:00Z"), no_time])
+    write(tmp_path / ".review_log.jsonl", [review("old", "2026-12-01T00:00:00Z")])
+    summary = gather(tmp_path)
+    assert summary["since"] is None and summary["counts"]["runs"] == 0
+    assert summary["counts"]["rounds"]["CODE_REVIEW"]["entries"] == 1  # no time to scope by: none is dropped
