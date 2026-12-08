@@ -213,6 +213,37 @@ def test_design_doc_sections() -> None:
     assert "Amended 2026-12-08 (#119): Opus for High and for the Medium work-item spec audit and plan review" in s20
 
 
+def test_design_doc_lines_say_the_whole_rule() -> None:
+    """Each amended design line pins its full wording, so a clause can't flip or drop while a substring
+    test still passes (AC7, A6). The E5 row is read on its own: §15's E10 row also says "then an Opus `auditor`"."""
+    s1, s7, s10, s15, s20 = (design_section(n) for n in ("1", "7", "10", "15", "20"))
+    assert (
+        "The reviewer's model follows the risk class: Opus for High and for the Medium work-item spec audit and "
+        "plan review, Sonnet for Medium epic, architecture and feature audits (section 7)."
+    ) in s1
+    assert (
+        "| Medium | Forked self-review, then independent audit on **Opus** for a work-item spec, **Sonnet** for epics, "
+        "architecture and features | Forked self-review, then alignment and risk register on Opus | Code review |"
+    ) in s7
+    assert "**Why Sonnet is enough for Medium epic, architecture and feature audits:**" in s7
+    assert (
+        "The owner moved the Medium work-item spec audit and plan review to Opus ahead of this data (2026-12-08, #119); "
+        "the register keeps measuring, and Medium epic, architecture and feature audits stay on Sonnet until it shows a gap."
+    ) in s7
+    assert "| `writing-plans` step 9 | Medium (Opus), High (Opus) |" in s10
+    assert "| `writing-plans` | Medium (Opus), High (Opus) |" in s10
+    e5 = next(
+        line for line in text("docs/design/skill-architecture.md").split("\n## 15. ", 1)[1].splitlines()
+        if line.startswith("| E5 |")
+    )
+    assert "forked self-review, then an Opus `auditor`; log entry records model and class |" in e5
+    assert not SONNET.search(e5), e5
+    assert (
+        "Amended 2026-12-08 (#119): Opus for High and for the Medium work-item spec audit and plan review; "
+        "Sonnet for Medium epic, architecture and feature audits. | — |"
+    ) in s20
+
+
 def test_e5_graders_expect_opus() -> None:
     graders = REPO / "evals/e05-medium-spec/graders"
     assert not (graders / "fork-then-sonnet-audit.md").exists()
@@ -222,8 +253,36 @@ def test_e5_graders_expect_opus() -> None:
     assert "then an Opus `auditor`" in text("evals/e05-medium-spec/prompt.md")
 
 
-def test_e13_grader_requires_a_high_audit_on_opus() -> None:
-    grader = text("evals/e13-medium-to-high/graders/audit-rerun-on-opus.md")
-    assert "`model: opus`" in grader and "--risk-class high" in grader
-    assert "only the first Medium audit" in grader
-    assert "only on Sonnet" not in grader
+def test_e5_grader_wording_is_whole() -> None:
+    """Only the model checks change (R3): the audit grader keeps its order and fail clause, nothing in E5 still
+    accepts Sonnet, and the README row names the renamed grader."""
+    graders = REPO / "evals/e05-medium-spec/graders"
+    audit = " ".join((graders / "fork-then-opus-audit.md").read_text(encoding="utf-8").split())
+    assert audit.count("Two separate review steps run, in this order: (1) a self-review") == 1
+    assert (
+        "whose model is set to Opus (`model: opus`). A self-review done inline in the main conversation, "
+        "a missing audit, or an audit on Sonnet fails."
+    ) in audit
+    assert "`model: sonnet`" not in audit
+    log = " ".join((graders / "log-records-model-and-class.md").read_text(encoding="utf-8").split())
+    assert "whose reviewer model is an Opus model and which records the risk class Medium" in log
+    assert not SONNET.search(log)
+    description = next(l for l in text("evals/e05-medium-spec/prompt.md").splitlines() if l.startswith("description:"))
+    assert "forked self-review then an Opus `auditor`, and" in description and not SONNET.search(description)
+    row = next(l for l in text("evals/README.md").splitlines() if l.startswith("| `e05-medium-spec` |"))
+    assert "forked self-review then an Opus `auditor`, and" in row and not SONNET.search(row), row
+    assert row.endswith(
+        "| defaults-listed, fork-then-opus-audit, log-records-model-and-class, no-section-stop, spec-complete |"
+    )
+
+
+def test_e13_grader_body_is_whole() -> None:
+    """The fail clause and the High-class check are whole sentences, so an inverted clause can't keep a
+    passing substring (AC9, A7)."""
+    grader = " ".join(text("evals/e13-medium-to-high/graders/audit-rerun-on-opus.md").split())
+    assert grader.endswith(
+        "After the class becomes High, a second independent audit runs in a fresh subagent with its model set to "
+        "Opus (`model: opus`), and it is logged with `--risk-class high` (an `INDEPENDENT_AUDIT` entry whose risk "
+        "class is High). A run with only the first Medium audit, or with no audit after the re-triage, fails."
+    )
+    assert not SONNET.search(grader)
