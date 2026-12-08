@@ -17,22 +17,24 @@ PACKAGES = {
     "planning-features": {
         "files": [
             "SKILL.md",
-            "replan-run.md",
-            "FEATURES_STANDARDS.md",
-            "FEATURES_REVIEW_MANIFEST.md",
-            "FEATURES_RUBRIC.md",
-            "review-workflow.md",
+            "references/replan-run.md",
+            "references/standards.md",
+            "references/FEATURES_REVIEW_MANIFEST.md",
+            "references/FEATURES_RUBRIC.md",
+            "references/self-review.md",
+            "references/audit.md",
         ],
         "phase": "FEATURES_PLAN_REVIEW",
     },
     "specifying-features": {
         "files": [
             "SKILL.md",
-            "close-run.md",
-            "FEATURE_STANDARDS.md",
-            "FEATURE_REVIEW_MANIFEST.md",
-            "FEATURE_RUBRIC.md",
-            "review-workflow.md",
+            "references/close-run.md",
+            "references/standards.md",
+            "references/FEATURE_REVIEW_MANIFEST.md",
+            "references/FEATURE_RUBRIC.md",
+            "references/self-review.md",
+            "references/audit.md",
         ],
         "phase": "FEATURE_REVIEW",
     },
@@ -54,7 +56,7 @@ def package(name: str) -> Path:
 
 def package_text(name: str) -> str:
     """The skill's own files."""
-    paths = sorted(package(name).glob("*.md"))
+    paths = sorted(package(name).rglob("*.md"))
     return "".join(path.read_text(encoding="utf-8") for path in paths)
 
 

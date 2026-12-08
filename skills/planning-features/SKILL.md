@@ -34,7 +34,7 @@ This skill owns the feature map and `close_by` on known-gap entries. It changes 
 
 ## Files and tools
 
-- Load [`FEATURES_STANDARDS.md`](FEATURES_STANDARDS.md) at step 1, [`replan-run.md`](replan-run.md) for a re-plan run, and [`review-workflow.md`](review-workflow.md) with [`FEATURES_REVIEW_MANIFEST.md`](FEATURES_REVIEW_MANIFEST.md) and [`FEATURES_RUBRIC.md`](FEATURES_RUBRIC.md) only at step 6.
+- Load [`references/standards.md`](references/standards.md) at step 1, [`references/replan-run.md`](references/replan-run.md) for a re-plan run, and at step 6 [`references/self-review.md`](references/self-review.md), then [`references/audit.md`](references/audit.md) once the self-review passes; both use [`references/FEATURES_REVIEW_MANIFEST.md`](references/FEATURES_REVIEW_MANIFEST.md) and [`references/FEATURES_RUBRIC.md`](references/FEATURES_RUBRIC.md).
 - The delta tool and the overlay keys are those of `defining-architecture`.
 
 ## Ordering rules
@@ -53,12 +53,12 @@ In priority order:
 
 One step at a time, each approved by the owner before the next. In every step, put the owner's decisions first and list the rest as defaults applied unless the owner objects.
 
-1. **Assumptions surface** (load `FEATURES_STANDARDS.md`). Your first output is this and nothing else: the trigger and its gate with the `check` result; the epic's capabilities, ACs, success metrics and MVP criteria; the cross-cutting decisions and known-gap entries; whether run records exist. Anything missing stops the run.
+1. **Assumptions surface** (load `references/standards.md`). Your first output is this and nothing else: the trigger and its gate with the `check` result; the epic's capabilities, ACs, success metrics and MVP criteria; the cross-cutting decisions and known-gap entries; whether run records exist. Anything missing stops the run.
 2. **Questions.** Every direction-changing question, its risk (what changes at each possible answer), and whether it is split out, with the reason against rule 2.
 3. **Signals.** Per capability, a first count of the entry paths it touches and of the places each of its rules is implemented today. Three or more implementations of one rule is flagged as likely consolidation.
 4. **Features formed and ordered.** The proposed features and their order, with the reasoning per rule, each feature's counts (from the capabilities whose ACs it takes) and a rough cost. The owner decides the order.
 5. **Write.** The map; `close_by` on each known-gap entry (the feature that closes it, or `not planned: <reason>`); one work item per feature and per split-out question.
-6. **Review and approve** (load `review-workflow.md`): self-review, independent audit, the owner's `[FEATURES-APPROVED]`, then the work-item note.
+6. **Review and approve** (load `references/self-review.md`, then `references/audit.md`): self-review, independent audit, the owner's `[FEATURES-APPROVED]`, then the work-item note.
 
 ## Hard rules
 
