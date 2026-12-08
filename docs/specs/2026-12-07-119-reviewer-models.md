@@ -3,7 +3,7 @@
 Triage: Work item. Risk: High (`RISK.md`: `skills/triaging-work/**`, `skills/configure/**`). Lenses: test-integrity, ai-and-model.
 Status: draft. Sections 1–5 approved by the owner one at a time, 2026-12-07. A2, A3, A7, rule 4, AC6, AC7 and D1
 were corrected after section approval, from the grounding report and the self-review; audit round 1 (2026-12-08)
-then changed rule 4, A3, A7, section 3's class line, AC2, AC5, AC6 and AC7, and added AC9. All shown to the owner at
+then changed the triage line, rule 4, A3, A7, section 3's class line, AC2, AC5, AC6 and AC7, and added AC9. All shown to the owner at
 `[SPEC-APPROVED]`. Awaiting audit and `[SPEC-APPROVED]`.
 
 ## 1. Main body
@@ -85,8 +85,8 @@ reaches a prompt, no new data goes to a provider, and no agent gains tools.
   **then** the model is still `sonnet`.
 - **AC4.** **Given** any class, **when** code review is dispatched, **then** the model is `opus`, as today.
 - **AC5.** **Given** `.claude/resistance-engine.json` sets `reviewer_models.medium: sonnet`, **when** a Medium spec
-  audit or plan review is dispatched, **then** Sonnet is used. Checked by AC7's test that each dispatch site names the
-  override (A1); no eval reads `reviewer_models`.
+  audit or plan review is dispatched, **then** Sonnet is used. Checked by AC6's positive check that each dispatch site
+  names the override (A1); no eval reads `reviewer_models`.
 - **AC6.** **Given** the repository after the change, **when** the contract tests run, **then** a test fails if, in
   any of these files, `sonnet` appears in any case (`sonnet` or `Sonnet`) other than as an override value
   (`reviewer_models.medium: sonnet`) or on a line that names the epic, architecture or feature audits and none of the
@@ -108,8 +108,9 @@ reaches a prompt, no new data goes to a provider, and no agent gains tools.
   Sonnet for epic, architecture and feature audits)"), that `configure/SKILL.md` excludes code review from the
   override, and that §7 still holds the rule that the review log measures findings by model and class. Negative
   assertions fail while any old phrase remains: "Sonnet for Medium, Opus for High" (design §1, `README.md:13`),
-  "Medium (Sonnet)" (design §10 and §15), Q1's Sonnet-for-Medium answer, and "`sonnet` for Low and Medium audits"
-  (`configure/SKILL.md:49`) unless it names the epic, architecture and feature audits only.
+  "independent audit on **Sonnet**" and "alignment and risk register on Sonnet" (§7's Medium row), "Medium (Sonnet)"
+  (§10), "then a Sonnet `auditor`" (§15's E5 row), Q1's Sonnet-for-Medium answer, and "`sonnet` for Low and Medium
+  audits" (`configure/SKILL.md:49`, `README.md:154`) unless it names the epic, architecture and feature audits only.
 - **AC8.** **Given** eval E5 after the change, **when** it is run on Sonnet, **then** it passes with its graders
   checking for an Opus audit; its no-section-stop graders are unchanged.
 - **AC9.** **Given** eval E13 after the change, **when** it runs, **then** `audit-rerun-on-opus` passes only if, after
