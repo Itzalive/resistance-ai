@@ -21,7 +21,11 @@ scores are in `docs/evidence/baselines.md`.
   email, a `RISK.md` naming auth, stored shape and outbound mail). `fixtures/notes-variants/` holds the files
   individual cases add or change (specs, plans, a bug, a "tidy-up" branch, old-skill `AGENTS.md`).
 - `fixtures/plugin-repo/`: a small skills plugin, for the `writing-skills` cases.
-- The architecture and feature cases reuse `tests/fixtures/defining-architecture/{empty,modelled}`.
+- `fixtures/order-events/`: the shop from `tests/fixtures/defining-architecture/modelled` with its code back in line
+  with its model, so `planning-features`' gate passes, and an epic with acceptance criteria, metrics and MVP
+  criteria; BR-4 is written separately on three entry paths (#66). The feature cases (F1–F3) use it.
+- The architecture cases reuse `tests/fixtures/defining-architecture/{empty,modelled}`; `modelled` drifts from
+  its model on purpose, for A2.
 - `e08-description-budget/check.py`: E8 is a script, not an agent run (see below).
 - `e09-compact-resume/procedure.md`, `e11-child-sessions/procedure.md`: manual cases.
 

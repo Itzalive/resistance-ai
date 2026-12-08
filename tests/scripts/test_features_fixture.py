@@ -61,8 +61,13 @@ def test_features_fixture_epic_has_what_step_1_needs() -> None:
 
 def test_features_fixture_keeps_the_entry_path_signal() -> None:
     """BR-4 is implemented on each entry path, not in one shared place, so the consolidation flag fires."""
+    writes = []
     for path in ENTRY_PATHS:
-        assert "order-events.log" in (FIXTURE / path).read_text(encoding="utf-8"), path
+        lines = [line.strip() for line in (FIXTURE / path).read_text(encoding="utf-8").splitlines()
+                 if "log.write(" in line]
+        assert len(lines) == 1, path
+        writes.append(lines[0])
+    assert len(set(writes)) == len(ENTRY_PATHS), "each entry path writes its event its own way"
     shared = [p.relative_to(FIXTURE).as_posix() for p in (FIXTURE / "shop").rglob("*.py")
               if "order-events.log" in p.read_text(encoding="utf-8")]
     assert sorted(shared) == sorted(ENTRY_PATHS)

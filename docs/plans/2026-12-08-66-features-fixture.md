@@ -10,13 +10,13 @@
 
 **Spec:** none (Small, Low). Issue #66 is the work item.
 
-**Open decisions:** none. Decided under Low (assumption log below): A1–A3.
+**Open decisions:** none. Decided under Low (assumption log below): A1–A4.
 
 **Size:** 3 tasks, 0 entry paths in the plugin (eval data only), about 150 lines (reported, not a target)
 
 **Trust boundary:** unchanged
 
-**Risk:** Low — lenses: test-integrity; assumptions: A1–A3 (this file)
+**Risk:** Low — lenses: test-integrity; assumptions: A1–A4 (this file)
 
 ### Risk & Confidence Assessment
 
@@ -47,16 +47,18 @@ Risk: Low (R1, R2). Lenses: test-integrity.
 | A1 | A new fixture `evals/fixtures/order-events/`, not an edit to `tests/fixtures/defining-architecture/modelled` | Low | A2's scaffold and `tests/scripts/test_defining_architecture_contract.py::test_modelled_fixture_check_shows_the_drift` need the drift | delete the folder, revert the scaffolds |
 | A2 | BR-4 is implemented three times today (inline in `shop/api/routes.py`, `shop/jobs/nightly.py`, `shop/checkout/flow.py`), each writing its own event line, so the standards' "three or more implementations" consolidation flag fires | Low | `skills/planning-features/FEATURES_STANDARDS.md` "Signals"; F2's graders | edit the three files |
 | A3 | The epic gets numbered ACs per capability, two success metrics and an MVP line; its business rules are unchanged | Low | #66 body; the step 1 assumptions surface lists ACs, metrics and MVP criteria | edit the epic |
+| A4 | The epic also gets a problem statement, personas, a product value order, risks and a decision-log table, so it reads like `specifying-epics`' template; it carries **no** triage line, since `design` step 1 sends any "Epic" record to `explore` (#128), and no AC names the entry paths, so F2's signal comes from the code only | Low | code review round 1; `skills/design/SKILL.md` step 1 | edit the epic |
 
 ## Caller and test sweep
 
-Searched: `evals/`, `tests/`, `skills/`, `docs/` with `rg -n "defining-architecture/modelled"`.
+Searched: `evals/`, `tests/`, `skills/`, `docs/` with `rg -n "defining-architecture/modelled"` and `rg -n "defining-architecture/\{"`.
 
 | Changed | Caller, test, fake, mock or assert | Kind | Task | Literal edit |
 |---|---|---|---|---|
 | F1 fixture source | `evals/f1-size-not-target/scaffold.sh:4` | caller | 3 | `use_fixture order-events` |
 | F2 fixture source | `evals/f2-entry-path-signal/scaffold.sh:4` | caller | 3 | `use_fixture order-events` |
 | F3 fixture source | `evals/f3-owner-decisions-first/scaffold.sh:4` | caller | 3 | `use_fixture order-events` |
+| fixture list | `evals/README.md` Layout | doc | 3 | a bullet for `fixtures/order-events/`; `{empty,modelled}` named for the architecture cases only |
 | (unchanged) | `evals/a2-later-stage-change/scaffold.sh`, `tests/scripts/test_defining_architecture_contract.py` | caller | — | none: keep the drifted fixture |
 
 ## Planned dependencies

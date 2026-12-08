@@ -2,8 +2,6 @@
 
 Status: [EPIC-APPROVED] 2026-11-01
 
-Triage: Epic. Risk: Medium. Lenses: data-integrity, external-contracts. Starts at: specifying-epics.
-
 ## Problem statement
 
 The shop's finance team reconciles each day's takings by hand, because reporting reads the payments ledger directly and misses refunds and orders written by the nightly restock job. Support can't tell a shopper what happened to an order, because nothing records the changes to it.
@@ -39,7 +37,7 @@ All three capabilities depend on one order-event format: checkout, refunds and r
 
 - AC-1 (checkout): Given a basket and a valid card, when the shopper checks out, then one order is written and one `order.paid` event is emitted with the order id and sequence 1.
 - AC-2 (checkout): Given a card that is declined, when the shopper checks out, then no order is written and no event is emitted.
-- AC-3 (checkout): Given an order written by the API or the nightly job, when it is written, then exactly one order event is emitted for it, in the same format as checkout's.
+- AC-3 (checkout): Given any order, however it was placed, when support opens its history, then every change to it is listed once, in order.
 - AC-4 (refunds): Given a paid order of 50, when a refund of 20 is made, then a refund of 20 is charged and one `order.refunded` event is emitted.
 - AC-5 (refunds): Given a paid order of 50 already refunded 40, when a refund of 20 is asked for, then it is refused and no event is emitted.
 - AC-6 (reporting): Given a day's order events, when the daily report runs, then its total equals paid minus refunded for that day, read from events only.
@@ -52,7 +50,7 @@ All three capabilities depend on one order-event format: checkout, refunds and r
 
 ## MVP success criteria
 
-The daily report matches the bank statement for paid orders (AC-6, AC-7) with every order change, from any entry path, emitting one event (AC-3). Refunds can follow.
+The daily report matches the bank statement for paid orders (AC-6, AC-7), and support can see every change to an order (AC-3). Refunds can follow.
 
 ## Risks
 
