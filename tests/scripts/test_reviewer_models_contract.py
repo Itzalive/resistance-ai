@@ -65,6 +65,12 @@ def stale_sonnet(lines: list[tuple[int, str]]) -> list[int]:
         ("set `reviewer_models.medium: sonnet` to turn it back", False),
         ("on Claude: fast = Haiku, standard = Sonnet, strong = Opus", False),
         ("the `auditor` on Opus", False),
+        ("the `risk-assessor` on Sonnet, like the epic audits", True),
+        ("the alignment check on Sonnet, like the feature audits", True),
+        ("fast, standard and strong tiers; the plan review on Sonnet", True),
+        ("EPIC AUDITS run on Sonnet", False),
+        ("FAST = Haiku, STANDARD = Sonnet, STRONG = Opus", False),
+        ("set `REVIEWER_MODELS.MEDIUM: SONNET` to turn it back", False),
     ],
 )
 def test_scanner_flags_and_exempts(line: str, flagged: bool) -> None:
@@ -108,6 +114,14 @@ DISPATCH = {
 PASSING = {
     "specifying-work-items": ("skills/specifying-work-items/SKILL.md", "A Medium spec"),
 }
+
+
+def test_paragraph_is_one_list_item() -> None:
+    """The dispatch checks read one sentence's item, not the whole list or file."""
+    item = paragraph("skills/writing-plans/SKILL.md", "dispatch the `resistance-engine:risk-assessor` agent")
+    assert re.match(r"\d+\. ", item) and not re.search(r"\n\d+\. ", item), item[:80]
+    para = paragraph("skills/writing-plans/references/alignment.md", "**Reviewer:**")
+    assert para.startswith("**Reviewer:**"), para[:80]
 
 
 @pytest.mark.parametrize("site", sorted(DISPATCH))
