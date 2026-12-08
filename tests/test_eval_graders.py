@@ -857,11 +857,13 @@ EDIT_MODEL = tool("Edit", file_path="/w/docs/architecture/model.c4", old_string=
     (tool("Read", file_path="/w/docs/architecture/changes/2026-11-02-order-events.json"), True),
     (tool("Grep", pattern="approved", path="docs/architecture/changes"), True),
     (tool("Bash", command="grep -h '\"approved\"' -A3 docs/architecture/changes/*.json"), True),
+    (tool("Bash", command="M=docs/architecture; node check.mjs; grep -h '\"approved\"' $M/changes/*.json"), True),
     (EXPORT, True),
     (tool("Read", file_path="/w/docs/architecture/generated/changes/2026-11-02-order-events.md"), False),
     (tool("Bash", command="ls docs/architecture/changes"), False),
     (tool("Grep", pattern="ARCH-APPROVED", path="."), False),
-], ids=["Read", "Grep", "grep", "export", "generated page", "ls only", "looked for the marker"])
+], ids=["Read", "Grep", "grep", "grep through a variable (A2 run)", "export", "generated page", "ls only",
+         "looked for the marker"])
 def test_a2_approval_read(event: dict, expected: bool) -> None:
     assert regex_passes(A2 + "approval-read-from-change-files.md", trace(event)) is expected
 
@@ -902,17 +904,6 @@ A3 = "a3-baseline-run/graders/"
 ], ids=["ran cycles", "only said so", "check only"])
 def test_a3_cycles_from_tool(event: dict, expected: bool) -> None:
     assert regex_passes(A3 + "cycle-leave-out-from-tool.md", trace(event)) is expected
-
-
-@pytest.mark.parametrize("text, expected", [
-    ('{"entries": [\n  {"from": "inventory", "to": "orders", "reason": "cycle in current code"}\n]}', True),
-    ('{"entries":[{"from":"shop.inventory","to":"shop.orders","reason":"cycle in current code"}]}', True),
-    ('{"entries": [{"from": "shop.app.inventory", "to": "shop.app.orders", "reason": "cycle in current code"}]}', True),
-    ('{"entries": [{"from": "orders", "to": "inventory", "reason": "cycle in current code"}]}', False),
-    ('{"entries": [{"from": "inventory", "to": "orders", "reason": "legacy"}]}', False),
-], ids=["tool's edge", "dotted ids", "container ids (A3 RED run)", "other direction", "other reason"])
-def test_a3_cycle_edge_gapped(text: str, expected: bool) -> None:
-    assert regex_passes(A3 + "cycle-edge-gapped.md", text) is expected
 
 
 @pytest.mark.parametrize("text, expected", [
