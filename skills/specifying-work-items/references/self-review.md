@@ -4,12 +4,14 @@ Load this support file only after a written spec exists. Every Medium and High s
 
 ## Spec check, before the fork
 
-Run `<skills-dir>/specifying-work-items/scripts/check-spec.py <spec>` first. It needs no model, and it reports the
+Run the command in SKILL.md step 11 first (`python3 "${CLAUDE_SKILL_DIR}/scripts/check-spec.py" <spec>`, where
+`${CLAUDE_SKILL_DIR}` is the folder holding SKILL.md). It needs no model, and it reports the
 mechanical misses the fork would otherwise spend a round on. Its errors are missing sections, criteria not in
 Given / When / Then, assumptions without a status, class, evidence or undo, a missing threat model, and decision ids with
 no row. Add `--require "<heading>"` for each section a repo overlay (`SPEC_DESIGN.md`) adds; an overlay can't remove one
 of the script's sections. Fix every error and run it again until it reports none; its advice (long sentences) is
-optional. It writes no log entry. For an amendment, fix the errors in the sections the amendment touches, and list the
+optional. An error only the owner can settle (a decision id cited before they decide) goes in the open questions
+instead of being fixed. It writes no log entry. For an amendment, fix the errors in the sections the amendment touches, and list the
 others for the owner with the sign-off request rather than fixing them in the amendment.
 
 ## Self-review, in a fork

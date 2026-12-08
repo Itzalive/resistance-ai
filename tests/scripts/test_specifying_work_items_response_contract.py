@@ -391,5 +391,7 @@ def test_the_spec_check_runs_before_the_self_review_fork() -> None:
     assert review.index("## Spec check, before the fork") < review.index("## Self-review, in a fork")
     assert "an overlay can't remove one of the script's sections" in review
     assert "Fix every error and run it again until it reports none" in review
+    assert 'Run the command in SKILL.md step 11 first (`python3 "${CLAUDE_SKILL_DIR}/scripts/check-spec.py" <spec>`' in review
+    assert "An error only the owner can settle (a decision id cited before they decide) goes in the open questions" in review
     assert ("For an amendment, fix the errors in the sections the amendment touches, and list the others for the owner "
             "with the sign-off request rather than fixing them in the amendment.") in review

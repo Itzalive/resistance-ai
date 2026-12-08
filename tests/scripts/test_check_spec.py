@@ -271,3 +271,61 @@ def test_a_class_named_above_the_table_counts_for_its_rows(tmp_path: Path) -> No
             .replace("| VERIFIED | Medium |", "| VERIFIED |").replace("| UNVERIFIED | Low |", "| UNVERIFIED |"))
     assert run(tmp_path, text).returncode == 0, run(tmp_path, text).stdout
     assert run(tmp_path, text.replace("**Applied, Low:**", "**Applied:**")).returncode == 1
+
+
+def test_a_risks_heading_counts(tmp_path: Path) -> None:
+    assert run(tmp_path, GOOD.replace("## Risk\n", "## Risks\n")).returncode == 0
+
+
+@pytest.mark.parametrize("line", ["Risk class: **Medium**. Lenses: external-contracts.", "risk: medium. Lenses: external-contracts."])
+def test_class_line_variants_count(tmp_path: Path, line: str) -> None:
+    text = GOOD.replace("Risk: Medium. Lenses: external-contracts.\n", line + "\n").replace(
+        "Risk: Medium. Lenses: external-contracts. Starts", "Starts")
+    assert run(tmp_path, text).returncode == 0, run(tmp_path, text).stdout
+
+
+def test_a_bullet_using_when_without_an_id_or_given_is_not_a_criterion(tmp_path: Path) -> None:
+    text = GOOD.replace("Fixture: Ana has", "- Fixture: when the store is empty, Ana has")
+    assert run(tmp_path, text).returncode == 0, run(tmp_path, text).stdout
+
+
+def test_an_unlabelled_criterion_starting_with_given_is_checked(tmp_path: Path) -> None:
+    text = GOOD.replace("- AC2: Given the fixture, when Ana calls with", "- Given the fixture, Ana calls with")
+    assert run(tmp_path, text).returncode == 1
+
+
+def test_a_list_form_decision_log_counts(tmp_path: Path) -> None:
+    start = GOOD.index("| id | Decision")
+    text = GOOD[:start] + "- D1: one optional tag on `get_notes` (Sam, owner, 2026-12-07).\n"
+    assert run(tmp_path, text).returncode == 0, run(tmp_path, text).stdout
+
+
+def test_h1_sections_under_an_h1_title_count(tmp_path: Path) -> None:
+    text = GOOD.replace("\n## ", "\n# ")
+    assert run(tmp_path, text).returncode == 0, run(tmp_path, text).stdout
+
+
+def test_not_verified_in_the_evidence_is_not_a_status(tmp_path: Path) -> None:
+    text = GOOD.replace("| VERIFIED | Medium | `store.py:31` stores tags as entered |",
+                        "| | Medium | not verified: `store.py:31` stores tags as entered |")
+    result = run(tmp_path, text)
+    assert any("A1" in e and "VERIFIED or UNVERIFIED" in e for e in errors(result)), result.stdout
+
+
+def test_a_class_word_in_the_assumption_text_is_not_its_class(tmp_path: Path) -> None:
+    text = GOOD.replace("| A1 | Tags are compared exactly | VERIFIED | Medium |", "| A1 | Tags are compared exactly, high priority | VERIFIED | |")
+    result = run(tmp_path, text)
+    assert any("A1" in e and "class" in e for e in errors(result)), result.stdout
+
+
+def test_an_empty_file_reports_errors_without_crashing(tmp_path: Path) -> None:
+    result = run(tmp_path, "")
+    assert result.returncode == 1 and "Traceback" not in result.stderr
+
+
+def test_a_class_named_above_a_list_counts_for_its_items(tmp_path: Path) -> None:
+    start, end = GOOD.index("| id | Assumption"), GOOD.index("## Risk")
+    items = ("**Applied unless you object (Medium):**\n\n- **A1 (VERIFIED).** Exact matching. Evidence: `store.py:31`. "
+             "Undo: change it.\n- **A2 (UNVERIFIED).** Empty means none. Evidence: none. Undo: treat it as a tag.\n\n")
+    assert run(tmp_path, GOOD[:start] + items + GOOD[end:]).returncode == 0
+    assert run(tmp_path, GOOD[:start] + items.replace(" (Medium)", "") + GOOD[end:]).returncode == 1

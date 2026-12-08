@@ -719,6 +719,8 @@ _FORK = '{"name":"Agent","input":{"description":"Self-review","subagent_type":"f
     (_SKILL_TEXT + _FORK + _CHECK, False),  # checked only after the fork
     (_SKILL_TEXT + _FORK, False),  # the skill text names the script, but it never ran
     ('{"name":"Bash","input":{"command":"cat skills/specifying-work-items/SKILL.md"}}\n' + _FORK, False),
+    ('{"name":"Bash","input":{"command":"grep -n check-spec.py skills/specifying-work-items/SKILL.md"}}\n' + _FORK, False),
+    ('{"name":"Bash","input":{"command":"cat /x/scripts/check-spec.py"}}\n' + _CHECK, True),  # read it, then ran it
 ])
 def test_s9_check_before_fork(trace: str, expected: bool) -> None:
     assert regex_passes(S9_ORDER, trace) is expected
