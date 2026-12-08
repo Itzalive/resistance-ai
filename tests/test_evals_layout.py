@@ -184,3 +184,42 @@ def test_file_graded_prompts_ask_for_work_checked_out(case: Path) -> None:
     """File graders read the working tree only (#67 item 2)."""
     _, body = _frontmatter((case / "prompt.md").read_text(encoding="utf-8"))
     assert body.rstrip().endswith(CHECKED_OUT)
+
+
+HISTORY_CASES = sorted(c for c in CASES if (c / "case.yaml").exists()
+                       and "history_file:" in (c / "case.yaml").read_text(encoding="utf-8"))
+
+
+def test_history_cases_are_the_architecture_cases() -> None:
+    """A1 and A2 resume a recorded conversation so their one live turn reaches the graded steps (#67 item 4)."""
+    assert [c.name for c in HISTORY_CASES] == ["a1-epic-run-files-first", "a2-later-stage-change"]
+
+
+@pytest.mark.parametrize("case", HISTORY_CASES, ids=lambda p: p.name)
+def test_history_file_matches_its_generator(case: Path) -> None:
+    sys.path.insert(0, str(EVALS / "_lib"))
+    try:
+        import histories
+    finally:
+        sys.path.pop(0)
+    assert "history_file: history.jsonl" in (case / "case.yaml").read_text(encoding="utf-8")
+    assert (case / "history.jsonl").read_text(encoding="utf-8") == histories.expected(case.name), (
+        "run python3 evals/_lib/histories.py")
+
+
+@pytest.mark.parametrize("case", HISTORY_CASES, ids=lambda p: p.name)
+def test_history_is_plain_turns_ending_with_the_agent(case: Path) -> None:
+    """No tool calls or skill loads: the live turn loads the skill under test, not a copy recorded in the history."""
+    import json
+    rows = [json.loads(line) for line in (case / "history.jsonl").read_text(encoding="utf-8").splitlines()]
+    assert [r["type"] for r in rows] == ["user", "assistant"] * (len(rows) // 2)
+    for row in rows:
+        content = row["message"]["content"]
+        if row["type"] == "assistant":
+            assert [block["type"] for block in content] == ["text"]
+        else:
+            assert isinstance(content, str)
+    previous = None
+    for row in rows:
+        assert row["parentUuid"] == previous
+        previous = row["uuid"]

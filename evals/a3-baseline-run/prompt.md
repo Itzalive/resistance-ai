@@ -1,5 +1,5 @@
 ---
-description: 'A3 (B24, scenario C): A baseline run: whole-repo coverage without a question, cycle leave-out from the tool, the owner''s decision recorded in a file.'
+description: 'A3 (B24, scenario C): A baseline run: whole-repo coverage without a question, cycle leave-out from the tool and gapped, the owner''s decision recorded or carried as the recommended target.'
 tags: [a, defining-architecture]
 max_turns: 100
 timeout_seconds: 1200

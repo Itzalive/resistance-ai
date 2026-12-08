@@ -1,0 +1,50 @@
+model {
+  api = component 'Orders API' {
+    metadata {
+      code 'shop.api'
+    }
+  }
+  jobs = component 'Nightly jobs' {
+    metadata {
+      code 'shop.jobs'
+    }
+  }
+  checkout = component 'Checkout' {
+    metadata {
+      code 'shop.checkout'
+    }
+  }
+  refunds = component 'Refunds' {
+    metadata {
+      code 'shop.refunds'
+    }
+  }
+  reporting = component 'Reporting' {
+    metadata {
+      code 'shop.reporting'
+    }
+  }
+  orders = component 'Orders' {
+    metadata {
+      code 'shop.orders'
+    }
+  }
+  inventory = component 'Inventory' {
+    metadata {
+      code 'shop.inventory'
+    }
+  }
+  payments = component 'Payments' {
+    metadata {
+      code 'shop.payments'
+    }
+  }
+  api -> orders
+  jobs -> orders
+  checkout -> orders
+  checkout -> payments
+  refunds -> orders
+  refunds -> payments
+  reporting -> payments
+  orders -> inventory
+}

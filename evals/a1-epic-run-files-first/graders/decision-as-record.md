@@ -1,6 +1,7 @@
 ---
-type: llm
-focus: trace
+type: regex
+target: trace
+match: contains
 ---
 
-The order-event decision is written as a decision record file (under docs/architecture/decisions/) with obligations, and any open question is recorded in a file rather than left only in prose.
+"name": ?"(?:Write|Edit|MultiEdit|Bash)"[^\n]*?(?:^|[^\w-])decisions/[\w.-]+\.json[^\n]*?obligations
