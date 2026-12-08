@@ -107,9 +107,9 @@ reaches a prompt, no new data goes to a provider, and no agent gains tools.
   exact phrase per place is fixed in the plan, e.g. design's class table reads "Medium (Opus for the work-item spec;
   Sonnet for epic, architecture and feature audits)"), that `configure/SKILL.md` excludes code review from the
   override, and that §7 still holds the rule that the review log measures findings by model and class. Negative
-  assertions fail while any old phrase remains: "Sonnet for Medium, Opus for High" (design §1, `README.md:13`),
+  assertions fail while any old phrase remains: "Sonnet for Medium, Opus for High" (design §1, Q1, `README.md:13`),
   "independent audit on **Sonnet**" and "alignment and risk register on Sonnet" (§7's Medium row), "Medium (Sonnet)"
-  (§10), "then a Sonnet `auditor`" (§15's E5 row), Q1's Sonnet-for-Medium answer, and "`sonnet` for Low and Medium
+  (§10), "then a Sonnet `auditor`" (§15's E5 row), and "`sonnet` for Low and Medium
   audits" (`configure/SKILL.md:49`, `README.md:154`) unless it names the epic, architecture and feature audits only.
 - **AC8.** **Given** eval E5 after the change, **when** it is run on Sonnet, **then** it passes with its graders
   checking for an Opus audit; its no-section-stop graders are unchanged.
