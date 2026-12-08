@@ -107,6 +107,13 @@ def test_no_stale_sonnet(path: str) -> None:
     assert stale_sonnet(lines) == [], f"{path}: Medium is Opus for the spec audit and plan review (#119)"
 
 
+
+def test_triaging_work_has_no_stale_sonnet_anywhere() -> None:
+    """The rows above must exist; beyond them, no line of the triage skill states Sonnet for the Medium
+    spec audit or plan review (survivability: a stale note under the table passed the row scan)."""
+    lines = list(enumerate(text("skills/triaging-work/SKILL.md").splitlines(), 1))
+    assert stale_sonnet(lines) == []
+
 DISPATCH = {
     "audit": ("skills/specifying-work-items/references/audit.md", "dispatch the `resistance-engine:auditor` agent"),
     "risk-assessor": ("skills/writing-plans/SKILL.md", "dispatch the `resistance-engine:risk-assessor` agent"),
@@ -208,6 +215,8 @@ def test_design_doc_drops_the_old_rule() -> None:
     assert "Medium (Sonnet)" not in s10
     assert "Medium (Opus for the work-item spec; Sonnet for epic, architecture and feature audits)" in s10
     assert "then a Sonnet `auditor`" not in s15
+    models = next(l for l in text("docs/design/skill-architecture.md").splitlines() if l.startswith("- **Models:**"))
+    assert "(High specs and their audits, Medium work-item spec audits, code review on every class)" in models
 
 
 def test_design_doc_lines_say_the_whole_rule() -> None:
