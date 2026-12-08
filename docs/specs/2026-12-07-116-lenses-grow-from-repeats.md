@@ -1,5 +1,7 @@
 # Lenses grow only from repeats (#116)
 
+**Superseded, 2026-12-08:** #116 closed in favour of #132 (owner). Kept for its record: the rule, the lens-check evidence and the audit findings. Amendment D10–D12 was never approved, and none of this plan will be executed.
+
 Triage: Work item. Risk: High (`RISK.md`: `skills/assessing-risk/**`). Lenses: correctness, privacy, test-integrity, security, data-integrity, agent-actions.
 Status: approved; amendment D6–D9 signed off by the owner, 2026-12-08; amendment D10–D12 awaiting the owner's sign-off. `[SPEC-APPROVED]` by the owner, 2026-12-08, after the changes listed here were shown. Sections 1–5 approved by the owner one at a time, 2026-12-07. Rules 1–5, AC1, AC2, AC5, A3, D3 and
 the Evidence section were tightened after section approval, from the grounding report and the self-review. Audit

@@ -1,5 +1,7 @@
 # Lenses grow only from repeats (#116) Implementation Plan
 
+**Superseded, 2026-12-08:** #116 closed in favour of #132 (owner). Kept for its record: the rule, the lens-check evidence and the audit findings. Amendment D10–D12 was never approved, and none of this plan will be executed.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use resistance-engine:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** A shipped lens gains a question only when the same kind of gap is found in two or more work items, single-item lens gaps are recorded where a retrospective across items reads them, and the lens check that started this is saved as evidence.
