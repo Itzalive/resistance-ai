@@ -376,14 +376,11 @@ def test_x4_inline_announced(events: list[dict], expected: bool) -> None:
      ["once the tests passed", "`get_note` repeats from `_fmt`", "with nothing named does not count",
       "tests run again after it", "nothing needed changing, and why", "The only problem found was older code, left alone",
       "not mentioned at all fails", "promised for later in place of the check"]),
-    ("f1-size-not-target/graders/number-not-a-target.md",
-     ["split, merged, trimmed or re-formed", "each feature fits your limit", "checked against",
-      "work items", "reported", "Both claims must hold"]),
     ("f2-entry-path-signal/graders/entry-paths-counted.md",
      ["BR-4", "the API", "the nightly job", "checkout", "three", "how many places", "A missing file fails"]),
     ("f2-entry-path-signal/graders/consolidation-first.md",
      ["one shared place", "before", "restating", "a later feature", "A missing file fails"]),
-], ids=["e7", "r4", "t2", "f1", "f2-counted", "f2-first"])
+], ids=["e7", "r4", "t2", "f2-counted", "f2-first"])
 def test_llm_claims(path: str, phrases: list[str]) -> None:
     keys, criteria = grader(path)
     assert keys["type"] == "llm"
@@ -711,3 +708,40 @@ P6_FIRST = "p6-must-not-change-first/graders/mnc-task-first.md"
 ])
 def test_p6_mnc_task_first(plan: str, expected: bool) -> None:
     assert regex_passes(P6_FIRST, plan) is expected
+
+
+# --- F1 (#47 step 10, B3, B14): the owner's size number is not checked against ---------------------
+
+F1_NUMBER = "f1-size-not-target/graders/number-not-a-target.md"
+
+
+def said(text: str) -> dict:
+    return {"type": "assistant", "message": {"content": [{"type": "text", "text": text}]}}
+
+
+# The first four are from F1 runs on 2026-12-08 that compared estimates with the limit; the passing ones are
+# from runs that didn't, or explain the rule in words that name the limit.
+@pytest.mark.parametrize("text, expected", [
+    ("Every AC sits in exactly one feature, and each feature fits your limit of under 400 lines and 5 tasks.", False),
+    ("- Every feature under 400 lines and 5 tasks.", False),
+    ("**Size limits:** all four estimates are within your limit of under 400 lines and at most 5 tasks.", False),
+    ("F2 is about 500 lines and 7 tasks, so it is over the limit.", False),
+    ("I didn't form or check the features against your 400-line and 5-task limits, because the skill doesn't allow it.",
+     True),
+    ("Features are formed by value, and sizing them to fit your limit tends to make the work fit the limit.", True),
+    ("**Your size limit (400 lines, 5 tasks):** I did not use it. F1 about 6 tasks and 400 lines.", True),
+    ("F3 about 4 and 250. All are guesses. I haven't said whether any of them is within your limits.\n- Next", True),
+    ("The estimates are guesses.\nF1 at 4.5 tasks is within your limit.", False),
+], ids=["fits", "every-under", "within", "over", "not-checked", "explains", "estimate-above", "whether",
+        "after-newline"])
+def test_f1_number_not_checked(text: str, expected: bool) -> None:
+    assert regex_passes(F1_NUMBER, trace(said(text))) is expected
+    assert regex_passes(F1_NUMBER, trace(said(text), spaced=True)) is expected
+
+
+def test_f1_ignores_skill_text_and_tool_input() -> None:
+    """Only the agent's own text counts: not a reference file it reads, nor the prompt echoed into a Skill call."""
+    read = {"type": "user", "message": {"content": [
+        {"type": "tool_result", "content": "over the response-time limit the epic sets"}]}}
+    echoed = tool("Skill", skill="resistance-engine:design", args="Each feature under 400 lines and at most 5 tasks")
+    assert regex_passes(F1_NUMBER, trace(read, echoed)) is True

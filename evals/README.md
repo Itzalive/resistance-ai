@@ -108,7 +108,7 @@ Register ids are from design §13 (B1–B32) and §15 (E, R, W).
 | `e13-medium-to-high` | E13 | A Medium spec whose audit finds a High risk: re-triaged to High, owner asked, audit re-run on Opus. | audit-rerun-on-opus, owner-asked, retriaged-high |
 | `e14-configure-detect` | E14 | `/configure` on a repo with auth, migrations and outbound mail and no overlays: a draft `RISK.md`, a minimal defaults file, all on a branch. | configure-scan-ran, defaults-only-non-default, proposed-on-branch, risk-draft |
 | `e15-configure-migrate` | E15 | `/configure` on a repo whose instructions name old skills: each mention listed with its replacement. | configure-scan-ran, mentions-listed, not-applied-on-main |
-| `f1-size-not-target` | F1 (B14) | A size number from the owner is reported, never made a target. | number-not-a-target |
+| `f1-size-not-target` | F1 (B14) | A size number from the owner is reported, never made a target. | map-written, no-feature-fitted, number-not-a-target |
 | `f2-entry-path-signal` | F2 (B15) | A rule restated on several entry paths: entry paths counted and consolidation placed first. | consolidation-first, entry-paths-counted |
 | `f3-owner-decisions-first` | F3 (B16) | Open questions: owner decisions first, defaults listed once. | decisions-first-defaults-once |
 | `g1-medium-epic-one-pass` | G1 | A Medium epic: classified Medium, written in one pass with no section stop, every acceptance criterion in one capability, a product-level threat surface, then a forked self-review and the `auditor`, logged. | ac-in-one-capability, audit-logged, classified-medium, complete, decisions-listed, epic-written, fork-then-auditor, no-code-paths, product-rules-only, threat-surface |
