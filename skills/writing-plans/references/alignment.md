@@ -9,8 +9,8 @@ nothing the spec requires is missing, that every caller is in the sweep, and tha
 each task holds one behaviour. It does not judge length.
 
 **Reviewer:** dispatch the `resistance-engine:auditor` agent, with `model` from the
-recorded class (`sonnet` for Medium, `opus` for High, or `reviewer_models` in
-`.claude/resistance-engine.json`). Its rubric is
+recorded class (`opus` for Medium and High, or `reviewer_models` in
+`.claude/resistance-engine.json` for the class). Its rubric is
 `plan-document-reviewer-prompt.md` (beside SKILL.md, linked from its step 10). It never gets
 this conversation. Round 2 and later go back to the same auditor with the plan diff;
 start a new one only after a rewrite of the plan.

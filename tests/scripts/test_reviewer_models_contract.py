@@ -81,6 +81,8 @@ SCANNED: dict[str, tuple[str, ...] | None] = {
     ),
     "skills/specifying-work-items/SKILL.md": None,
     "skills/specifying-work-items/references/audit.md": None,
+    "skills/writing-plans/SKILL.md": None,
+    "skills/writing-plans/references/alignment.md": None,
 }
 
 
@@ -99,6 +101,8 @@ def test_no_stale_sonnet(path: str) -> None:
 
 DISPATCH = {
     "audit": ("skills/specifying-work-items/references/audit.md", "dispatch the `resistance-engine:auditor` agent"),
+    "risk-assessor": ("skills/writing-plans/SKILL.md", "dispatch the `resistance-engine:risk-assessor` agent"),
+    "alignment": ("skills/writing-plans/references/alignment.md", "**Reviewer:**"),
 }
 
 PASSING = {
