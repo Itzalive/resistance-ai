@@ -468,6 +468,17 @@ that today's code couldn't satisfy (it named the new `tag` argument), now split 
 lines from B1b (#49) land here: a High spec hole goes back to the spec as an amendment and the tasks that depend on
 it wait for its sign-off; the implementer prompt says an `MNC` test must pass before anything changes. Evals: S8
 (the spec writes the section) and P6 (the plan's first task holds the tests).
+**As built (step 10, B1d, #114):** `scripts/check-spec.py`, standard library only, runs at step 11 and in
+`self-review.md` ("Spec check, before the fork") on every spec (owner, 2026-12-07); the frontmatter grants it. Errors
+(exit 1) are #114's list: the required sections (a main body before the assumptions surface, risk and criteria;
+`## Must not change` for Medium and High), the class and lenses, criteria with Given, When and Then, assumption entries
+with a status, class, evidence and undo, a threat model for High with a security, privacy or AI lens (or a line in
+`## Risk` saying why none is needed), and cited decision ids with a row. Advice: sentences over 40 words. A rule first
+stated in a criterion isn't checked: there is no mechanical test for it. An overlay adds sections with `--require`;
+there is no flag to drop one. On an amendment, errors outside the amended sections go to the owner with the sign-off
+request instead of being fixed in the amendment. Calibrated on 53 specs from the eval runs: no false errors in the
+B1c-era specs, after two allowances (a bullet restating a table row is not a second entry; a class named above a
+table counts for its rows). Eval: S9 (the check runs before the fork).
 
 ### `specifying-epics` (23.6 KB now)
 
