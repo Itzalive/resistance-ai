@@ -91,7 +91,7 @@ No script or hook reads a model per class (spec C1: `rg -n reviewer_models skill
 
 | Checkpoint | After task | Tasks covered | Reviewer looks at |
 |---|---|---|---|
-| C1 | 3 | 1–3 | Task 1 items 1–4, Task 2 items 1–2, Task 3 items 1–2; full suite (Tasks 1–2 change shared asserts) |
+| C1 | 3 | 1–3 | Task 1 items 1–4, Task 2 items 1–3 (item 3 by reading: the `specifying-epics` assert line is there), Task 3 items 1–2; full suite (Tasks 1–2 change shared asserts) |
 | C2 | 6 | 4–6 | Task 4 items 1–2, Task 5 items 1–2, Task 6 item 1; focused tests |
 | C3 | 9 | 7–9 | Task 7 items 1–2, Task 8 items 1–2, Task 9 item 1; full suite, then the E5 and E13 runs |
 
@@ -271,14 +271,20 @@ git commit -m "feat(119): triaging-work routes the Medium spec audit and plan re
 - Decisions applied: D1
 - **Test retention:** Permanent
 
-- [ ] **Step 1: write RED tests** — append to `tests/scripts/test_reviewer_models_contract.py`, and add the entries to `SCANNED`:
+- [ ] **Step 1: write RED tests** — in `tests/scripts/test_reviewer_models_contract.py`.
+
+**How to add entries:** `parametrize` reads `SCANNED`, `DISPATCH` and `PASSING` when the module loads, so add each entry inside the literal where it is defined, above the tests. Never use `.update()` or item assignment lower in the module: the new cases would never be collected.
+
+Add to the `SCANNED` literal:
 
 ```python
-SCANNED.update({
     "skills/specifying-work-items/SKILL.md": None,
     "skills/specifying-work-items/references/audit.md": None,
-})
+```
 
+Then, below `test_no_stale_sonnet`, add:
+
+```python
 DISPATCH = {
     "audit": ("skills/specifying-work-items/references/audit.md", "dispatch the `resistance-engine:auditor` agent"),
 }
@@ -291,7 +297,7 @@ PASSING = {
 @pytest.mark.parametrize("site", sorted(DISPATCH))
 def test_dispatch_site_names_opus_and_the_override(site: str) -> None:
     path, marker = DISPATCH[site]
-    para = paragraph(path, marker)
+    para = " ".join(paragraph(path, marker).split())
     assert "`opus` for Medium" in para, f"{path}: the dispatch sentence names `opus` for Medium"
     assert "reviewer_models" in para and ".claude/resistance-engine.json" in para, (
         f"{path}: the dispatch sentence names the override, because triaging-work may not be loaded"
@@ -364,17 +370,20 @@ git commit -m "feat(119): the Medium spec audit dispatches on Opus and names the
 - Decisions applied: D1, D2
 - **Test retention:** Permanent
 
-- [ ] **Step 1: RED** — add to the module:
+- [ ] **Step 1: RED** — **How to add entries:** `parametrize` reads `SCANNED`, `DISPATCH` and `PASSING` when the module loads, so add each entry inside the literal where it is defined, above the tests. Never use `.update()` or item assignment lower in the module: the new cases would never be collected.
+
+Add to the `SCANNED` literal:
 
 ```python
-SCANNED.update({
     "skills/writing-plans/SKILL.md": None,
     "skills/writing-plans/references/alignment.md": None,
-})
-DISPATCH.update({
+```
+
+Add to the `DISPATCH` literal:
+
+```python
     "risk-assessor": ("skills/writing-plans/SKILL.md", "dispatch the `resistance-engine:risk-assessor` agent"),
     "alignment": ("skills/writing-plans/references/alignment.md", "**Reviewer:**"),
-})
 ```
 
 - [ ] **Step 2: run RED**
@@ -422,16 +431,18 @@ git commit -m "feat(119): the Medium plan review dispatches on Opus and names th
 
 - [ ] **Step 1: RED**
 
+**How to add entries:** `parametrize` reads `SCANNED`, `DISPATCH` and `PASSING` when the module loads, so add each entry inside the literal where it is defined, above the tests. Never use `.update()` or item assignment lower in the module: the new cases would never be collected.
+
+Add to the `SCANNED` literal:
+
 ```python
-SCANNED.update({
     "skills/writing-plans/plan-document-reviewer-prompt.md": None,
     "skills/design/SKILL.md": None,
-})
-DISPATCH["plan-reviewer-prompt"] = ("skills/writing-plans/plan-document-reviewer-prompt.md", "**Dispatch:**")
-PASSING["design"] = ("skills/design/SKILL.md", "| Medium | Written in one pass")
 ```
 
-`paragraph()` on `design/SKILL.md` returns the table; the test reads the Medium row: change `test_passing_mention_defers_to_triage` to check the line holding `marker` when the paragraph is a table:
+Add `"plan-reviewer-prompt": ("skills/writing-plans/plan-document-reviewer-prompt.md", "**Dispatch:**"),` to the `DISPATCH` literal and `"design": ("skills/design/SKILL.md", "| Medium | Written in one pass"),` to the `PASSING` literal.
+
+`paragraph()` on `design/SKILL.md` returns the table, so the test reads the Medium row. **Replace** the existing `test_passing_mention_defers_to_triage` with this one; don't add a second definition:
 
 ```python
 @pytest.mark.parametrize("site", sorted(PASSING))
@@ -628,8 +639,8 @@ def test_design_doc_sections() -> None:
 - `:313`: `| Medium | Forked self-review, then independent audit on **Sonnet** | Forked self-review, then alignment and risk register on Sonnet | Code review |` → `| Medium | Forked self-review, then independent audit on **Opus** for a work-item spec, **Sonnet** for epics, architecture and features | Forked self-review, then alignment and risk register on Opus | Code review |`
 - `:321`: `**Why Sonnet is enough for Medium:**` → `**Why Sonnet is enough for Medium epic, architecture and feature audits:**`
 - `:328` (the bullet ending "Medium moves to Opus."): append ` The owner moved the Medium work-item spec audit and plan review to Opus ahead of this data (2026-12-08, #119); the register keeps measuring, and Medium epic, architecture and feature audits stay on Sonnet until it shows a gap.`
-- `:549`: `Medium (Sonnet), High (Opus)` → `Medium (Opus for the work-item spec; Sonnet for epic, architecture and feature audits), High (Opus)`
-- `:552`, `:553`: `Medium (Sonnet), High (Opus)` → `Medium (Opus), High (Opus)`
+- `:549`, the `| Independent audit |` row: `Medium (Sonnet), High (Opus)` → `Medium (Opus for the work-item spec; Sonnet for epic, architecture and feature audits), High (Opus)`
+- `:552`, the `| Fresh risk register after the plan |` row, and `:553`, the `| Plan alignment check |` row: `Medium (Sonnet), High (Opus)` → `Medium (Opus), High (Opus)` (the phrase appears in all three rows, so edit by row, not by a single-match replace)
 - `:712`: `forked self-review, then a Sonnet \`auditor\`` → `forked self-review, then an Opus \`auditor\``
 - `:821`: `Decided 2026-12-05: every spec gets an independent audit, Sonnet for Medium, Opus for High.` → `Decided 2026-12-05: every spec gets an independent audit, its model by class. Amended 2026-12-08 (#119): Opus for High and for the Medium work-item spec audit and plan review; Sonnet for Medium epic, architecture and feature audits.`
 
