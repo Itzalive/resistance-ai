@@ -477,7 +477,7 @@ with a status, class, evidence and undo, a threat model for High with a security
 stated in a criterion isn't checked: there is no mechanical test for it. An overlay adds sections with `--require`;
 there is no flag to drop one. On an amendment ("Amending an approved spec" step 2, added after S7 showed amendments
 skipping it), errors outside the amended sections go to the owner with the sign-off request instead of being fixed
-in the amendment; S7's `amendment-spec-check` grades it. Calibrated on 53 specs from the eval runs: no false errors in the
+in the amendment; S7's `amendment-spec-check` grades it, and 1 of 4 Sonnet runs ran it (#130). Calibrated on 53 specs from the eval runs: no false errors in the
 B1c-era specs, after two allowances (a bullet restating a table row is not a second entry; a class named above a
 table counts for its rows). Eval: S9 (the check runs before the fork).
 

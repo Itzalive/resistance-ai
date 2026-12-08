@@ -884,6 +884,11 @@ four regexes in the script, and no calibration spec's result changed with them.
 - **E5:** over-classified to High (#79); ran the check before the fork. `defaults-listed` and `spec-complete` are
   judges on a 16k-character file (#67).
 
+- **The amendment check (owner: fix in this PR):** amendment step 2 now runs the check, and S7's new
+  `amendment-spec-check` grades that it ran. At `64f2901` (step 2 pointing to step 11's command) both S7 runs
+  scored 0.90: they ran the fork and the audits but not the check. At `5d3637e` (the command given in
+  step 2, before any review) one run ran it (1.00) and one didn't (0.90). Not yet reliable: #130.
+
 **Not counted:** the first queued B1d batch, stopped when the self-check changed the script; the reviewed-head S1 and
 S7 cut by the 5-hour limit and re-run after the reset.
 
