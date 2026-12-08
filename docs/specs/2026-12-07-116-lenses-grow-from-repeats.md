@@ -3,7 +3,7 @@
 Triage: Work item. Risk: High (`RISK.md`: `skills/assessing-risk/**`). Lenses: test-integrity.
 Status: draft. Sections 1–5 approved by the owner one at a time, 2026-12-07. Rules 1–5, AC1, AC2, AC5, A3, D3 and the
 Evidence section were tightened after section approval, from the grounding report and the self-review; audit round 1
-(2026-12-08) then changed rules 1, 2, 5 and 7, added rule 8, and changed "What it owns", section 3's lens line and R4,
+(2026-12-08) and self-review round 4 then changed rules 1, 2, 5 and 7, added rule 8, and changed "What it owns", section 3's lens line and R4,
 AC1, AC2, AC4 and AC5. All shown to the owner at `[SPEC-APPROVED]`. Awaiting audit and `[SPEC-APPROVED]`.
 
 ## 1. Main body
@@ -19,9 +19,11 @@ AC1, AC2, AC4 and AC5. All shown to the owner at `[SPEC-APPROVED]`. Awaiting aud
    would have raised both. "Gains a question" means a new bullet under a lens's `## Questions`, a change that widens
    what an existing question asks, or a new lens; a wording fix that keeps a question's meaning is not covered.
 2. A gap seen in only one item stays out of the lenses and is written where a retrospective across items reads it:
-   the run record's friction note, or, for a gap found outside a run (a field comparison, an owner's note), one line in
-   `docs/evidence/assessing-risk/gaps.md`. A review finding's text alone is not enough, because `gather.py` prints
-   finding texts only for one item.
+   when a review rejected over it, in that run's `rejection` friction note, naming the gap kind; otherwise, in the
+   resistance-engine repository, one line in `docs/evidence/assessing-risk/gaps.md`, and in any other repository,
+   `running-retrospectives`' skill feedback: a field report naming the item and the gap kind. A review finding's text
+   alone is not enough, because `gather.py` prints finding texts only for one item, and friction kinds are a closed
+   list with no kind for a gap raised in an approving review.
 3. Exception: a gap whose harm can't be undone (impact 3 on `assessing-risk`'s scale) may be added after one item,
    with the owner's decision recorded (D3), so a serious new kind of failure doesn't wait for a second item. The
    issue or PR that adds the question records the decision: the item, its impact-3 score and the owner's words.
@@ -34,7 +36,7 @@ AC1, AC2, AC4 and AC5. All shown to the owner at `[SPEC-APPROVED]`. Awaiting aud
    the owner citing both items also counts. Records carry no lens field, so it matches gap kinds from the friction
    notes. In the resistance-engine repository it also reads `docs/evidence/assessing-risk/gaps.md`, when it exists,
    and the field reports in `docs/field-reports/` as item evidence. In any other repository a shipped-lens proposal is
-   step 5's skill feedback: a field report naming the item and the gap kind, which an `all` retrospective here, or the
+   step 5's skill feedback: a field report naming the item and the gap kind, which an `all` retrospective in the resistance-engine repository, or the
    owner, matches against `gaps.md` and the other field reports.
 6. This item changes no lens wording (D2). The check found today's lenses raise all four of the field comparison's
    gaps.
@@ -83,8 +85,9 @@ the class is High only from the floor.
   questions stay general; and that the rule doesn't cover a repo's own `RISK.md` lenses.
 - **AC2.** **Given** `running-retrospectives`, **when** it sees a gap a lens might cover, **then** its text says to run
   `gather.py --all` before proposing, to propose only with two or more items, naming them and the kind of gap they
-  share, to read `gaps.md` and the field reports in the resistance-engine repository, to send the proposal as skill
-  feedback in any other repository, and to leave the decision to the owner. This is checked by AC5's contract test on
+  share, to look for single-item gaps where rule 2 writes them (a `rejection` friction note naming the gap kind;
+  `gaps.md` and the field reports in the resistance-engine repository), to send the proposal, or a single item's gap,
+  as skill feedback in any other repository, and to leave the decision to the owner. This is checked by AC5's contract test on
   the retrospective's wording; no eval covers it.
 - **AC3.** **Given** the lens files under `assessing-risk/lenses/`, **when** the change is applied, **then** none of
   their questions change.
