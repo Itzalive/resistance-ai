@@ -1,0 +1,273 @@
+"""The no-model spec check run before the self-review fork (#114; #47 step 10, B1d; part of #49)."""
+from __future__ import annotations
+
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+REPO = Path(__file__).resolve().parents[2]
+SCRIPT = REPO / "skills" / "specifying-work-items" / "scripts" / "check-spec.py"
+
+GOOD = """\
+# Spec: filter notes by tag
+
+Status: draft. Triage: Work item. Risk: Medium. Lenses: external-contracts. Starts at: specifying-work-items.
+
+## Main body
+
+`get_notes` takes an optional `tag` (D1). With a tag, it returns only the caller's notes that carry it, compared
+exactly (A1). An empty tag means no filter (A2).
+
+## Assumptions surface
+
+| id | Assumption | Status | Class | Evidence | Undo |
+|---|---|---|---|---|---|
+| A1 | Tags are compared exactly | VERIFIED | Medium | `store.py:31` stores tags as entered | change the comparison |
+| A2 | An empty tag means no filter | UNVERIFIED | Low | none | treat it as a tag |
+
+## Risk
+
+Risk: Medium. Lenses: external-contracts.
+
+| id | Risk | Lens | Impact × likelihood | Class | Mitigation |
+|---|---|---|---|---|---|
+| R1 | A client relying on today's output sees a change | external-contracts | 2 × 1 = 2 | Medium | MNC1 |
+
+## Acceptance criteria
+
+Fixture: Ana has notes tagged `work` and `home`; Ben has one tagged `work`.
+
+- AC1: Given the fixture, when Ana calls `get_notes` with `tag="work"`, then only her `work` notes come back,
+  in today's order.
+- AC2: Given the fixture, when Ana calls with `tag=""`, then she gets every one of her notes.
+
+## Must not change
+
+- MNC1: Given the fixture, when Ana calls `get_notes` with no tag, then she gets 200 and both notes, each with `id`,
+  `title`, `tags` and `created`.
+
+## Future work
+
+- Several tags at once, if asked.
+
+## Decision log
+
+| id | Decision | Alternatives rejected, and why | Decided by | Gates or thresholds it crosses, and what happens at each | Supersedes |
+|---|---|---|---|---|---|
+| D1 | One optional tag on `get_notes` | A new endpoint: duplicates listing | Sam (owner), 2026-12-07 | none | — |
+"""
+
+
+def run(tmp_path: Path, text: str, *args: str) -> subprocess.CompletedProcess[str]:
+    spec = tmp_path / "spec.md"
+    spec.write_text(text, encoding="utf-8")
+    return subprocess.run([sys.executable, str(SCRIPT), str(spec), *args], capture_output=True, text=True)
+
+
+def errors(result: subprocess.CompletedProcess[str]) -> list[str]:
+    return [line for line in result.stdout.splitlines() if ": error: " in line]
+
+
+def test_a_complete_spec_passes(tmp_path: Path) -> None:
+    result = run(tmp_path, GOOD)
+    assert result.returncode == 0, result.stdout
+    assert errors(result) == []
+    assert "0 errors" in result.stdout
+
+
+@pytest.mark.parametrize("heading, needle", [
+    ("## Assumptions surface", "assumptions surface"),
+    ("## Risk", "## Risk"),
+    ("## Acceptance criteria", "acceptance criteria"),
+    ("## Must not change", "Must not change"),
+    ("## Future work", "Future work"),
+    ("## Decision log", "Decision log"),
+])
+def test_a_missing_required_section_is_an_error(tmp_path: Path, heading: str, needle: str) -> None:
+    result = run(tmp_path, GOOD.replace(heading + "\n", "## Notes\n"))
+    assert result.returncode == 1
+    assert any("missing section" in e and needle.lower() in e.lower() for e in errors(result)), result.stdout
+
+
+def test_no_main_body_is_an_error(tmp_path: Path) -> None:
+    text = GOOD.replace("## Main body\n", "").replace(
+        "`get_notes` takes an optional `tag` (D1). With a tag, it returns only the caller's notes that carry it, "
+        "compared\nexactly (A1). An empty tag means no filter (A2).\n\n", "")
+    result = run(tmp_path, text)
+    assert result.returncode == 1
+    assert any("main body" in e for e in errors(result)), result.stdout
+
+
+def test_numbered_and_decorated_headings_count(tmp_path: Path) -> None:
+    text = (GOOD.replace("## Main body", "## 1. What changes")
+            .replace("## Assumptions surface", "## 2. Assumptions surface")
+            .replace("## Risk\n", "## 3. Risk\n")
+            .replace("## Acceptance criteria", "## 4. Acceptance criteria")
+            .replace("## Must not change", "## 5. `Must not change`")
+            .replace("## Future work", "## 6. Future work (downstream cost)"))
+    result = run(tmp_path, text)
+    assert result.returncode == 0, result.stdout
+
+
+def test_must_not_change_is_not_required_for_low(tmp_path: Path) -> None:
+    text = GOOD.replace("Risk: Medium", "Risk: Low")
+    start = text.index("## Must not change")
+    text = text[:start] + text[text.index("## Future work"):]
+    assert run(tmp_path, text).returncode == 0
+
+
+def test_must_not_change_none_is_accepted(tmp_path: Path) -> None:
+    start = GOOD.index("- MNC1")
+    text = GOOD[:start] + "None: the work adds a new module with no existing code to keep.\n\n" + GOOD[
+        GOOD.index("## Future work"):]
+    assert run(tmp_path, text).returncode == 0
+
+
+def test_class_and_lenses_must_be_named(tmp_path: Path) -> None:
+    text = GOOD.replace("Risk: Medium. Lenses: external-contracts. Starts", "Starts").replace(
+        "Risk: Medium. Lenses: external-contracts.\n", "Some risk.\n")
+    result = run(tmp_path, text)
+    assert result.returncode == 1
+    assert any("class" in e for e in errors(result)), result.stdout
+    assert any("lenses" in e for e in errors(result)), result.stdout
+
+
+@pytest.mark.parametrize("old, new, criterion", [
+    ("- AC2: Given the fixture, when Ana calls with", "- AC2: Given the fixture, Ana calls with", "AC2"),
+    ("- MNC1: Given the fixture, when Ana calls", "- MNC1: Ana calls", "MNC1"),
+    ("then only her `work` notes come back", "only her `work` notes come back", "AC1"),
+])
+def test_a_criterion_not_in_given_when_then_is_an_error(tmp_path: Path, old: str, new: str, criterion: str) -> None:
+    result = run(tmp_path, GOOD.replace(old, new))
+    assert result.returncode == 1
+    assert any(criterion in e and "Given / When / Then" in e for e in errors(result)), result.stdout
+
+
+def test_a_criterion_continued_on_an_indented_line_counts_as_one(tmp_path: Path) -> None:
+    text = GOOD.replace("- AC2: Given the fixture, when Ana calls with `tag=\"\"`, then she gets every one of her notes.",
+                        "- AC2: Given the fixture\n  - when Ana calls with `tag=\"\"`,\n  - then she gets every note.")
+    assert run(tmp_path, text).returncode == 0
+
+
+def test_a_criteria_table_with_given_when_then_columns_passes(tmp_path: Path) -> None:
+    start, end = GOOD.index("- AC1"), GOOD.index("## Must not change")
+    table = ("| id | Given | When | Then |\n|---|---|---|---|\n"
+             "| AC1 | the fixture | Ana calls with `tag=\"work\"` | only her `work` notes |\n"
+             "| AC2 | the fixture | Ana calls with `tag=\"\"` | |\n\n")
+    result = run(tmp_path, GOOD[:start] + table + GOOD[end:])
+    assert result.returncode == 1
+    assert [e for e in errors(result) if "AC2" in e] and not [e for e in errors(result) if "AC1" in e], result.stdout
+
+
+def test_a_fixture_line_without_an_id_or_given_is_not_a_criterion(tmp_path: Path) -> None:
+    text = GOOD.replace("Fixture: Ana has", "- Fixture: Ana has")
+    assert run(tmp_path, text).returncode == 0
+
+
+@pytest.mark.parametrize("old, new, needle", [
+    ("| VERIFIED | Medium |", "| | Medium |", "VERIFIED or UNVERIFIED"),
+    ("| VERIFIED | Medium |", "| VERIFIED | |", "class"),
+    ("| `store.py:31` stores tags as entered |", "| |", "evidence"),
+    ("| change the comparison |", "| — |", "undo"),
+])
+def test_an_incomplete_assumption_row_is_an_error(tmp_path: Path, old: str, new: str, needle: str) -> None:
+    result = run(tmp_path, GOOD.replace(old, new))
+    assert result.returncode == 1
+    assert any("A1" in e and needle in e for e in errors(result)), result.stdout
+
+
+def test_an_assumption_table_without_an_undo_column_is_an_error(tmp_path: Path) -> None:
+    text = (GOOD.replace("| id | Assumption | Status | Class | Evidence | Undo |", "| id | Assumption | Status | Class | Evidence |")
+            .replace("|---|---|---|---|---|---|\n| A1", "|---|---|---|---|---|\n| A1")
+            .replace(" change the comparison |", "").replace(" treat it as a tag |", ""))
+    result = run(tmp_path, text)
+    assert result.returncode == 1
+    assert any("Undo" in e for e in errors(result)), result.stdout
+
+
+def test_a_combined_status_and_evidence_column_passes(tmp_path: Path) -> None:
+    text = (GOOD.replace("| id | Assumption | Status | Class | Evidence | Undo |", "| id | Class | Assumption | Status / evidence | Undo |")
+            .replace("|---|---|---|---|---|---|\n| A1", "|---|---|---|---|---|\n| A1")
+            .replace("| A1 | Tags are compared exactly | VERIFIED | Medium | `store.py:31` stores tags as entered |",
+                     "| A1 | Medium | Tags are compared exactly | VERIFIED: `store.py:31` stores tags as entered |")
+            .replace("| A2 | An empty tag means no filter | UNVERIFIED | Low | none |",
+                     "| A2 | Low | An empty tag means no filter | UNVERIFIED; none |"))
+    assert run(tmp_path, text).returncode == 0, run(tmp_path, text).stdout
+
+
+def test_a_list_form_assumption_needs_every_field(tmp_path: Path) -> None:
+    start, end = GOOD.index("| id | Assumption"), GOOD.index("## Risk")
+    good = ("- **A1 (Medium, VERIFIED).** Tags are compared exactly. Evidence: `store.py:31`. Undo: change the "
+            "comparison.\n- **A2 (Low, UNVERIFIED).** An empty tag means no filter. Evidence: none. Undo: treat it "
+            "as a tag.\n\n")
+    assert run(tmp_path, GOOD[:start] + good + GOOD[end:]).returncode == 0
+    result = run(tmp_path, GOOD[:start] + good.replace(" Undo: treat it as a tag.", "") + GOOD[end:])
+    assert result.returncode == 1
+    assert any("A2" in e and "undo" in e for e in errors(result)), result.stdout
+
+
+HIGH = GOOD.replace("Risk: Medium. Lenses: external-contracts.", "Risk: High. Lenses: security, external-contracts.")
+
+
+def test_high_with_a_security_lens_needs_a_threat_model(tmp_path: Path) -> None:
+    result = run(tmp_path, HIGH)
+    assert result.returncode == 1
+    assert any("Threat Model (CIA)" in e for e in errors(result)), result.stdout
+    with_model = HIGH.replace("## Acceptance criteria", "## Threat Model (CIA)\n\nC: ... I: ... A: ...\n\n"
+                              "## Acceptance criteria")
+    assert run(tmp_path, with_model).returncode == 0
+
+
+def test_high_whose_risk_section_says_why_no_threat_model_passes(tmp_path: Path) -> None:
+    text = HIGH.replace("| R1 |", "No threat model: the High comes from external-contracts; security findings are Low.\n\n| R1 |")
+    assert run(tmp_path, text).returncode == 0
+
+
+def test_high_without_those_lenses_needs_no_threat_model(tmp_path: Path) -> None:
+    assert run(tmp_path, GOOD.replace("Risk: Medium", "Risk: High")).returncode == 0
+
+
+def test_a_cited_decision_that_does_not_exist_is_an_error(tmp_path: Path) -> None:
+    result = run(tmp_path, GOOD.replace("An empty tag means no filter (A2).", "An empty tag means no filter (A2, D4)."))
+    assert result.returncode == 1
+    assert any("D4" in e for e in errors(result)), result.stdout
+
+
+def test_ids_inside_code_blocks_are_ignored(tmp_path: Path) -> None:
+    text = GOOD.replace("## Future work\n", "## Future work\n\n```\nD9 = 3\n## Not a heading\n```\n")
+    assert run(tmp_path, text).returncode == 0
+
+
+def test_an_overlay_section_can_be_required(tmp_path: Path) -> None:
+    result = run(tmp_path, GOOD, "--require", "Rollout plan")
+    assert result.returncode == 1
+    assert any("Rollout plan" in e for e in errors(result)), result.stdout
+    assert run(tmp_path, GOOD.replace("## Future work", "## Rollout plan\n\nFlag first.\n\n## Future work"),
+               "--require", "Rollout plan").returncode == 0
+
+
+def test_long_sentences_are_advice_only(tmp_path: Path) -> None:
+    long = " ".join(["word"] * 60) + "."
+    result = run(tmp_path, GOOD.replace("An empty tag means no filter (A2).", long + " An empty tag means no filter (A2)."))
+    assert result.returncode == 0, result.stdout
+    assert "advice:" in result.stdout and "words" in result.stdout
+
+
+def test_a_missing_file_exits_2(tmp_path: Path) -> None:
+    result = subprocess.run([sys.executable, str(SCRIPT), str(tmp_path / "nope.md")], capture_output=True, text=True)
+    assert result.returncode == 2
+
+
+def test_a_bullet_restating_a_table_row_is_not_checked_again(tmp_path: Path) -> None:
+    text = GOOD.replace("## Risk\n", "### Applied unless you object\n\n- **A1:** exact matching.\n\n## Risk\n", 1)
+    assert run(tmp_path, text).returncode == 0, run(tmp_path, text).stdout
+
+
+def test_a_class_named_above_the_table_counts_for_its_rows(tmp_path: Path) -> None:
+    text = (GOOD.replace("| id | Assumption | Status | Class | Evidence | Undo |", "**Applied, Low:**\n\n| id | Assumption | Status | Evidence | Undo |")
+            .replace("|---|---|---|---|---|---|\n| A1", "|---|---|---|---|---|\n| A1")
+            .replace("| VERIFIED | Medium |", "| VERIFIED |").replace("| UNVERIFIED | Low |", "| UNVERIFIED |"))
+    assert run(tmp_path, text).returncode == 0, run(tmp_path, text).stdout
+    assert run(tmp_path, text.replace("**Applied, Low:**", "**Applied:**")).returncode == 1
