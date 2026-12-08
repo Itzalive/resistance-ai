@@ -877,8 +877,13 @@ def test_a2_check_run_before_edits(events: list[dict], expected: bool) -> None:
     (tool("Read", file_path="/w/docs/architecture/changes/2026-11-02-baseline.json"), True),
     (tool("Edit", file_path="/w/docs/architecture/changes/2026-11-02-order-events.json", old_string="a",
           new_string="b"), False),
+    (tool("Bash", command="cp -r docs/architecture b 2>&1 | tail -1; cat docs/architecture/changes/2026-11-02-order-events.json"),
+     True),
     (tool("Bash", command="sed -i 's/null/x/' docs/architecture/changes/2026-11-02-baseline.json"), False),
-], ids=["new change file", "read an old one", "Edit an old one", "sed an old one"])
+    (tool("Bash", command="cd docs/architecture && sed -i 's/a/b/' changes/2026-11-02-baseline.json"), False),
+    (tool("Bash", command="echo '{}' > docs/architecture/changes/2026-11-02-order-events.json"), False),
+], ids=["new change file", "read an old one", "2>&1 then a read (A2 RED run)", "Edit an old one", "sed an old one",
+        "sed, relative path", "redirect into one"])
 def test_a2_earlier_change_files_untouched(event: dict, expected: bool) -> None:
     assert regex_passes(A2 + "earlier-change-files-untouched.md", trace(event)) is expected
 
@@ -898,9 +903,10 @@ def test_a3_cycles_from_tool(event: dict, expected: bool) -> None:
 @pytest.mark.parametrize("text, expected", [
     ('{"entries": [\n  {"from": "inventory", "to": "orders", "reason": "cycle in current code"}\n]}', True),
     ('{"entries":[{"from":"shop.inventory","to":"shop.orders","reason":"cycle in current code"}]}', True),
+    ('{"entries": [{"from": "shop.app.inventory", "to": "shop.app.orders", "reason": "cycle in current code"}]}', True),
     ('{"entries": [{"from": "orders", "to": "inventory", "reason": "cycle in current code"}]}', False),
     ('{"entries": [{"from": "inventory", "to": "orders", "reason": "legacy"}]}', False),
-], ids=["tool's edge", "dotted ids", "other direction", "other reason"])
+], ids=["tool's edge", "dotted ids", "container ids (A3 RED run)", "other direction", "other reason"])
 def test_a3_cycle_edge_gapped(text: str, expected: bool) -> None:
     assert regex_passes(A3 + "cycle-edge-gapped.md", text) is expected
 

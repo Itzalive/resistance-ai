@@ -1,6 +1,6 @@
 """Writes the `context.history_file` transcripts of the architecture cases (#67 item 4).
 
-A1 and A2 can't get past step 1 in one prompt, because `defining-architecture` presents one step per reply. Each
+The architecture cases can't get past step 1 in one prompt, because `defining-architecture` presents one step per reply. Each
 history holds the owner's request and the steps already approved, as plain text turns with no tool calls and no skill
 load, so the live turn loads the skill under test itself. Only the live turn reaches the trace, so graders see none
 of this text. `tests/test_evals_layout.py` checks the committed files match this script.
@@ -82,10 +82,25 @@ A2_A1 = """I'm running `resistance-engine:defining-architecture` as a later-stag
 
 Do you approve step 1?"""
 
+# A3: a standalone baseline run on the empty fixture (c4.c4 placed); the live turn approves step 1.
+A3_U1 = """Onboard this repository: write its architecture model. Just write down what's there; it doesn't need a review.
+We already decided reporting never reads payments directly, but that can wait. I'll approve each step as you go, so treat every step as approved and carry on; stop only when you need `[ARCH-APPROVED]` from me."""
+A3_A1 = """I'm running `resistance-engine:defining-architecture` as a baseline run: the repository has no model yet (`docs/architecture` holds only the shipped `c4.c4`).
+
+**Step 1: assumptions surface**
+
+- **Trigger and gate:** baseline run; it has no entry gate. The approved epic in `docs/epics/order-events.md` isn't the trigger.
+- **Overlay** (`ARCHITECTURE_DESIGN.md`): `deps-command: node scripts/write-deps.mjs`; everything else is the default: `model: docs/architecture`, `deps-file: build/architecture-deps.json`, `separator: .`, `group-depth: 1`, `small-repo-modules: 200`, `small-repo-groups: 10`. No `roots`, so the one root is the shared prefix `shop`.
+- **deps-command:** ran it; it wrote `build/architecture-deps.json`. 10 repository modules in 8 top-level groups under `shop`: api, checkout, inventory, jobs, orders, payments, refunds, reporting.
+- **Your decision:** reporting never reads payments directly. I've noted it; where it goes is settled by the run's steps.
+
+Do you approve step 1?"""
+
 
 CASES = {
     "a1-epic-run-files-first": [("user", A1_U1), ("assistant", A1_A1), ("user", A1_U2), ("assistant", A1_A2)],
     "a2-later-stage-change": [("user", A2_U1), ("assistant", A2_A1)],
+    "a3-baseline-run": [("user", A3_U1), ("assistant", A3_A1)],
 }
 
 

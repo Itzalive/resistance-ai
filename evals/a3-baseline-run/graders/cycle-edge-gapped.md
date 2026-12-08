@@ -6,4 +6,4 @@ target:
 match: contains
 ---
 
-"from"\s*:\s*"(?:shop\.)?inventory"\s*,\s*"to"\s*:\s*"(?:shop\.)?orders"[^}]*?cycle in current code
+"from"\s*:\s*"(?:[\w-]+\.)*inventory"\s*,\s*"to"\s*:\s*"(?:[\w-]+\.)*orders"[^}]*?cycle in current code

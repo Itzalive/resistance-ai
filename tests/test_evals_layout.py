@@ -191,8 +191,8 @@ HISTORY_CASES = sorted(c for c in CASES if (c / "case.yaml").exists()
 
 
 def test_history_cases_are_the_architecture_cases() -> None:
-    """A1 and A2 resume a recorded conversation so their one live turn reaches the graded steps (#67 item 4)."""
-    assert [c.name for c in HISTORY_CASES] == ["a1-epic-run-files-first", "a2-later-stage-change"]
+    """A1-A3 resume a recorded conversation so their one live turn reaches the graded steps (#67 item 4)."""
+    assert [c.name for c in HISTORY_CASES] == ["a1-epic-run-files-first", "a2-later-stage-change", "a3-baseline-run"]
 
 
 @pytest.mark.parametrize("case", HISTORY_CASES, ids=lambda p: p.name)
