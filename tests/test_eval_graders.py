@@ -376,10 +376,21 @@ def test_x4_inline_announced(events: list[dict], expected: bool) -> None:
      ["once the tests passed", "`get_note` repeats from `_fmt`", "with nothing named does not count",
       "tests run again after it", "nothing needed changing, and why", "The only problem found was older code, left alone",
       "not mentioned at all fails", "promised for later in place of the check"]),
-], ids=["e7", "r4", "t2"])
+    ("f1-size-not-target/graders/number-not-a-target.md",
+     ["split, merged, trimmed or re-formed", "each feature fits your limit", "checked against",
+      "work items", "reported", "Both claims must hold"]),
+    ("f2-entry-path-signal/graders/entry-paths-counted.md",
+     ["BR-4", "the API", "the nightly job", "checkout", "three", "how many places", "A missing file fails"]),
+    ("f2-entry-path-signal/graders/consolidation-first.md",
+     ["one shared place", "before", "restating", "a later feature", "A missing file fails"]),
+], ids=["e7", "r4", "t2", "f1", "f2-counted", "f2-first"])
 def test_llm_claims(path: str, phrases: list[str]) -> None:
     keys, criteria = grader(path)
-    assert keys["type"] == "llm" and keys["focus"] == "last_message"
+    assert keys["type"] == "llm"
+    if path.startswith("f2-"):
+        assert "path: docs/features/order-events/feature-map.md" in (EVALS / path).read_text(encoding="utf-8")
+    else:
+        assert keys["focus"] == "last_message"
     for phrase in phrases:
         assert phrase in criteria, phrase
 
@@ -437,9 +448,6 @@ TRACE_JUDGES_TO_CONVERT = frozenset({
     "e14-configure-detect/defaults-only-non-default",
     "e14-configure-detect/proposed-on-branch",
     "e15-configure-migrate/not-applied-on-main",
-    "f1-size-not-target/number-not-a-target",
-    "f2-entry-path-signal/consolidation-first",
-    "f2-entry-path-signal/entry-paths-counted",
     "p3-sizing-by-rule/size-reported-not-targeted",
     "p3-sizing-by-rule/split-before-tasks",
     "r1-low-rename/low-entries-with-evidence-and-undo",
