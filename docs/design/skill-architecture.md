@@ -546,10 +546,27 @@ rejected audits with no review-log entries.
   - Unlinked references are linked with their conditions.
   - Evidence files move out.
 - **`defining-architecture`** takes the architecture scripts from `skills/shared`.
+
 - **`debugging`** (from `systematic-debugging`):
   - `CREATION-LOG.md` and the `test-pressure-*.md` files move to `docs/evidence/`, and the pressure tests become eval cases;
   - the technique files are linked with their conditions;
   - the emphatic wording goes.
+
+**As built (step 10, B3, #66):** `planning-features` and `specifying-features` follow B1 and B2's layout. Their
+support files moved unchanged to `references/` (`FEATURES_STANDARDS.md` and `FEATURE_STANDARDS.md` became
+`references/standards.md`, the latter with a contents list), and each `review-workflow.md` split at "Independent audit"
+into `references/self-review.md` and `references/audit.md`. Each is linked at the step that loads it. The features
+evidence had already moved in step 2. Dropped: the announce line, Red Flags, and When (not) to Use, which became
+an Entry gates table. Each red-flag row lands in a rule or step that stays: "same module, one feature" (ordering rule 5),
+a format-only first feature (rule 4), an order written before the questions and counts (a rule), "find out later" (rule
+2's split-out test), sized to a number (step 4), the first shard spec before the design (a rule), a refactor folded
+into a behaviour shard and skipping the delta (step 4), splitting again on a second request (Reshard), and a
+question settled only in conversation (step 2).
+Three rules moved to where the F1–F3 baseline on the new fixture showed them missed. B14: a size number from
+the owner is reported, never used to form, split or check features. B15: a rule flagged for consolidation is
+consolidated in the first feature that changes it. B16: the owner reads decisions first, and everything else once
+under *Applied unless you object*, in each SKILL.md and in each audit file's owner approval. F1's and F2's graders
+left the trace judge (#92) first, so the GREEN run compares like with like.
 
 ## 10. Gate table
 
