@@ -292,7 +292,8 @@ def test_template_holds_the_deliverable_sections_once() -> None:
     skill = Path("skills/specifying-work-items/SKILL.md").read_text(encoding="utf-8")
     template = (REFS / "spec-template.md").read_text(encoding="utf-8")
     for heading in ("**Human-readable main body**", "**Assumptions surface**", "**`## Risk`**",
-                    "**Acceptance criteria in `Given / When / Then` form**", "**Future work (Downstream Cost)**",
+                    "**Acceptance criteria in `Given / When / Then` form**", "**`## Must not change`**",
+                    "**Future work (Downstream Cost)**",
                     "**Greenfield Exception:**", "## Supporting sections", "## Decision log"):
         assert heading in template, heading
         if not heading.startswith("##"):
@@ -322,7 +323,7 @@ def test_amendment_path() -> None:
                                      "Amending an approved spec").split())
     assert "A change to an earlier decision is a new row that names the old one under **Supersedes**" in section
     assert "the old row stays as it was" in section
-    assert "Audit the amendment, not the whole spec" in section
+    assert "Then audit the amendment, not the whole spec" in section
     assert '`--reason "amendment D<n>"`' in section
     assert "Ask the owner to sign off the amended spec" in section
     assert "The owner having decided the change isn't the sign-off" in section
@@ -358,3 +359,48 @@ def test_only_high_constraints_block() -> None:
                                 "Deliverable artifact and workflow obligations")
     assert "A High constraint without a proven\n   mechanism is a blocker (Core Premise rule 4)" in obligations
     assert "Any constraint without a proven" not in obligations
+
+
+def test_must_not_change_section() -> None:
+    # #113 (B1c): today's behaviour the change must keep, each criterion a test that passes before the change.
+    template = " ".join((REFS / "spec-template.md").read_text(encoding="utf-8").split())
+    assert "5. **`## Must not change`**" in template and "6. **Future work (Downstream Cost)**" in template
+    assert "`MNC1`…`n`, in the acceptance criteria's `Given / When / Then` form" in template
+    assert "one current behaviour each, with concrete values" in template
+    assert "passes on today's code before anything changes" in template
+    assert 'Required for Medium and High; work with no existing code to keep writes "None".' in template
+    for name in ("SPEC_REVIEW_MANIFEST.md", "SPEC_RUBRIC.md"):
+        text = " ".join((REFS / name).read_text(encoding="utf-8").split())
+        assert "`## Must not change`" in text and "grounding report" in text and '"None"' in text, name
+    manifest = " ".join((REFS / "SPEC_REVIEW_MANIFEST.md").read_text(encoding="utf-8").split())
+    assert "(a criterion that today's code doesn't satisfy is a rejection)" in manifest
+    rubric = " ".join((REFS / "SPEC_RUBRIC.md").read_text(encoding="utf-8").split())
+    assert "that the grounding report confirms today's code has" in rubric
+    assert "each must-not-change criterion as a claim about today's behaviour" in (REFS / "grounding.md").read_text()
+
+
+def test_the_spec_check_runs_before_the_self_review_fork() -> None:
+    # #114 (B1d): a no-model structure check, granted in the frontmatter and run at step 11 before the fork.
+    skill = Path("skills/specifying-work-items/SKILL.md").read_text(encoding="utf-8")
+    assert 'allowed-tools: Bash(python3 "${CLAUDE_SKILL_DIR}/scripts/check-spec.py" *)' in skill
+    step = " ".join(skill.split("\n11. ", 1)[1].split("\n## ", 1)[0].split())
+    assert step.index("check-spec.py") < step.index("references/self-review.md")
+    assert 'with `--require "<heading>"` for each section the overlay adds' in step
+    assert "fix every error it reports before the fork (its advice is optional)" in step
+    review = " ".join((REFS / "self-review.md").read_text(encoding="utf-8").split())
+    assert review.index("## Spec check, before the fork") < review.index("## Self-review, in a fork")
+    assert "an overlay can't remove one of the script's sections" in review
+    assert "Fix every error and run it again until it reports none" in review
+    assert 'Run the command in SKILL.md step 11 first (`python3 "${CLAUDE_SKILL_DIR}/scripts/check-spec.py" <spec>`' in review
+    assert "An error only the owner can settle (a decision id cited before they decide) goes in the open questions" in review
+    assert ("For an amendment, fix the errors in the sections the amendment touches, and list the others for the owner "
+            "with the sign-off request rather than fixing them in the amendment.") in review
+
+
+def test_an_amendment_runs_the_spec_check_first() -> None:
+    # #114 (B1d): S7 showed amendments skipping the check, which only self-review.md named for them.
+    skill = " ".join(Path("skills/specifying-work-items/SKILL.md").read_text(encoding="utf-8").split())
+    amend = skill.split("## Amending an approved spec", 1)[1].split("## Review and audit gate", 1)[0]
+    assert ('2. Before any review, run `python3 "${CLAUDE_SKILL_DIR}/scripts/check-spec.py" <spec>` (step 11) on the '
+            "amended spec: fix the errors in the sections the amendment touches, and list the others for the owner with "
+            "step 3's request. Then audit the amendment") in amend

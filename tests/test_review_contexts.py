@@ -56,9 +56,10 @@ def test_old_prompt_files_are_folded_into_agents() -> None:
     assert not (REPO / "skills/assessing-risk/assessor-prompt.md").exists()
 
 
-# Split into the fork's half and the auditor's half (§9, step 10 B1 and B2), each checked on its own,
+# Split into the fork's half and the auditor's half (§9, step 10 B1, B2 and B3), each checked on its own,
 # with the SKILL.md step that loads them in order.
-SPLIT_REVIEW_STEP = {"specifying-work-items": "11", "specifying-epics": "8"}
+SPLIT_REVIEW_STEP = {"specifying-work-items": "11", "specifying-epics": "8", "planning-features": "6",
+                     "specifying-features": "6"}
 
 
 @pytest.mark.parametrize("skill", REVIEW_WORKFLOWS)
@@ -71,8 +72,8 @@ def test_each_workflow_self_reviews_in_a_fork_then_dispatches_the_auditor(skill:
         assert "--independence self" in self_review and "reviewing-code" not in self_review
         assert "resistance-engine:auditor" in audit and "once the self-review passes" in audit
         assert "`opus`" in audit
-        if skill == "specifying-epics":
-            assert "`sonnet`" in audit  # Medium epic audits stay on Sonnet (#119 A4)
+        if skill in ("specifying-epics", "planning-features", "specifying-features"):
+            assert "`sonnet`" in audit  # Medium epic, feature-map and feature audits stay on Sonnet (#119 A4)
         else:
             assert "`sonnet`" not in audit.replace("reviewer_models.medium: sonnet", "")  # #119
         assert "--risk-class" in audit and "--independence fresh-context" in audit

@@ -2,6 +2,7 @@
 name: specifying-work-items
 description: Writes the spec for one work item, with gates set by its risk class. Loaded by the design phase.
 user-invocable: false
+allowed-tools: Bash(python3 "${CLAUDE_SKILL_DIR}/scripts/check-spec.py" *)
 ---
 
 # Specifying Work Items
@@ -64,7 +65,7 @@ this file, the overlay wins.
 10. Write the spec using `## Writing the work item body` and [`references/spec-template.md`](references/spec-template.md), its sections and their contents: the main body carries
     the business rules and key mechanics; supporting sections carry dense audit
     detail; acceptance criteria verify rather than define. Before the body, load [`references/grounding.md`](references/grounding.md): when the work changes existing code, dispatch its Explore subagent once the decisions are known and write the body from its report; for greenfield work, run the checks that apply in context.
-11. After a written spec exists, read [`references/self-review.md`](references/self-review.md) and follow it: the self-review in a fork and its log entry. Then read [`references/audit.md`](references/audit.md): the
+11. After a written spec exists, run `python3 "${CLAUDE_SKILL_DIR}/scripts/check-spec.py" <spec>`, with `--require "<heading>"` for each section the overlay adds, and fix every error it reports before the fork (its advice is optional). Then read [`references/self-review.md`](references/self-review.md) and follow it: the self-review in a fork and its log entry. Then read [`references/audit.md`](references/audit.md): the
      `auditor` at the class's model, its log entry with `--risk-class`. The audit doesn't replace the self-review, and an
      unlogged round didn't happen. Don't invoke `writing-plans` until the class's gate in rule 6 has passed.
      If a self-review or audit finding, or your own check, raises the class to High, follow `audit.md`'s "When the class rises to High" at once, even mid self-review.
@@ -214,7 +215,8 @@ all keep reading one spec:
    rows (owner and date as recorded). Then add a row to `## Decision log` for the change. A change to an earlier decision is a new row that names the old one
    under **Supersedes**; the old row stays as it was. Then edit the sections the change touches to match, citing the
    new id, and set the header's status to say the spec is amended and waits for sign-off.
-2. Audit the amendment, not the whole spec: the self-review fork ([`references/self-review.md`](references/self-review.md))
+2. Before any review, run `python3 "${CLAUDE_SKILL_DIR}/scripts/check-spec.py" <spec>` (step 11) on the amended spec: fix
+   the errors in the sections the amendment touches, and list the others for the owner with step 3's request. Then audit the amendment, not the whole spec: the self-review fork ([`references/self-review.md`](references/self-review.md))
    and then the `auditor` at the class's model ([`references/audit.md`](references/audit.md), "Auditing an amendment")
    check the amended sections and every section that cites a superseded id.
    Log each round as usual, with `--reason "amendment D<n>"`. If the amendment raises the class, follow `audit.md`'s

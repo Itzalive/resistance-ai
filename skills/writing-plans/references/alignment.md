@@ -29,7 +29,8 @@ The reviewer must confirm:
   each changed thing across all source directories, with literal edits; every commit
   stays green.
 - **Per-task rule:** each task holds one behaviour and at most two core files plus
-  tests (or is a stated atomic change); the plan touches at most two entry paths.
+  tests (or is a stated atomic change); the plan touches at most two entry paths. The
+  must-not-change task is exempt: it changes no production code (`references/testing.md` §4).
 - **Execution-model fields:** tiers fit the tier rules; every "Reviewer looks at"
   item has a mutation and a killing test and sits in a checkpoint; every **Pinned by**
   names a real assert.

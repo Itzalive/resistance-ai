@@ -452,6 +452,34 @@ Medium stay in the plan's `## Assumptions`); sign-off holds at every class, unli
 first amendment; trust-rule places include every other interpreter (query, shell, template, file path), as the plan's
 trust boundary does; workflow items 1 and 5 follow the class (only High constraints block; the class's approval), as
 #104 did for epics. `executing-plans`' two amendment lines go to A4 (#49).
+**As built (step 10, B1c, #113):** `spec-template.md` gains item 5, `## Must not change`: `MNC1`…`n` in the
+acceptance criteria's Given / When / Then form, one current behaviour each with concrete values, for every Medium and
+High work item that changes existing code; work with no existing code writes "None" (owner, 2026-12-07). Grounding
+checks each criterion as a claim about today's behaviour, and the manifest and rubric reject one the grounding report
+does not confirm. `writing-plans` (`references/testing.md` §4, step 7, the alignment rubric's gate 9) puts one test
+per criterion in the first task, through the existing seam, run and seen to pass on today's code, Permanent. A test
+that fails is a plan hole the executor never fixes in the test: High amends the spec, Low or Medium becomes an
+`## Assumptions` row with the observed behaviour, and the test is rewritten to it. A failing test of a security, privacy or
+data rule is High whatever its first class. From the self-check: the MNC task changes no production code, so the
+one-behaviour and negative-test rules don't apply to it; the template says the section is required for Medium and High. From the code review: the exemption is
+stated where the per-task rule is judged (the self-review, the alignment check, the auditor's gate 7); `executing-plans`'
+PLAN_HOLE carries the failing-MNC routes, since the coordinator doesn't load `testing.md`; P6's fixture had an MNC2
+that today's code couldn't satisfy (it named the new `tag` argument), now split into MNC2 and AC4. `executing-plans`' two amendment
+lines from B1b (#49) land here: a High spec hole goes back to the spec as an amendment and the tasks that depend on
+it wait for its sign-off; the implementer prompt says an `MNC` test must pass before anything changes. Evals: S8
+(the spec writes the section) and P6 (the plan's first task holds the tests).
+**As built (step 10, B1d, #114):** `scripts/check-spec.py`, standard library only, runs at step 11 and in
+`self-review.md` ("Spec check, before the fork") on every spec (owner, 2026-12-07); the frontmatter grants it. Errors
+(exit 1) are #114's list: the required sections (a main body before the assumptions surface, risk and criteria;
+`## Must not change` for Medium and High), the class and lenses, criteria with Given, When and Then, assumption entries
+with a status, class, evidence and undo, a threat model for High with a security, privacy or AI lens (or a line in
+`## Risk` saying why none is needed), and cited decision ids with a row. Advice: sentences over 40 words. A rule first
+stated in a criterion isn't checked: there is no mechanical test for it. An overlay adds sections with `--require`;
+there is no flag to drop one. On an amendment ("Amending an approved spec" step 2, added after S7 showed amendments
+skipping it), errors outside the amended sections go to the owner with the sign-off request instead of being fixed
+in the amendment; S7's `amendment-spec-check` grades it, and 1 of 4 Sonnet runs ran it (#130). Calibrated on 53 specs from the eval runs: no false errors in the
+B1c-era specs, after two allowances (a bullet restating a table row is not a second entry; a class named above a
+table counts for its rows). Eval: S9 (the check runs before the fork).
 
 ### `specifying-epics` (23.6 KB now)
 
@@ -530,10 +558,28 @@ rejected audits with no review-log entries.
   - Unlinked references are linked with their conditions.
   - Evidence files move out.
 - **`defining-architecture`** takes the architecture scripts from `skills/shared`.
+
 - **`debugging`** (from `systematic-debugging`):
   - `CREATION-LOG.md` and the `test-pressure-*.md` files move to `docs/evidence/`, and the pressure tests become eval cases;
   - the technique files are linked with their conditions;
   - the emphatic wording goes.
+
+**As built (step 10, B3, #66):** `planning-features` and `specifying-features` follow B1 and B2's layout. Their
+support files moved unchanged to `references/` (`FEATURES_STANDARDS.md` and `FEATURE_STANDARDS.md` became
+`references/standards.md`, the latter with a contents list), and each `review-workflow.md` split at "Independent audit"
+into `references/self-review.md` and `references/audit.md`. Each is linked at the step that loads it. The features
+evidence had already moved in step 2. Dropped: the announce line, Red Flags, and When (not) to Use, which became
+an Entry gates table. Each red-flag row lands in a rule or step that stays: "same module, one feature" (ordering rule 5),
+a format-only first feature (rule 4), an order written before the questions and counts (a rule), "find out later" (rule
+2's split-out test), sized to a number (step 4), the first shard spec before the design (a rule), a refactor folded
+into a behaviour shard and skipping the delta (step 4), splitting again on a second request (Reshard), and a
+question settled only in conversation (step 2).
+Three rules moved to where the F1–F3 baseline on the new fixture showed them missed. B14: a size number from
+the owner is reported, never used to form, split or check features. B15: a rule flagged for consolidation is
+consolidated in the first feature that changes it. B16: the owner reads decisions first, and everything else once
+under *Applied unless you object*, in each SKILL.md and in each audit file's owner approval. F2's graders
+left the trace judge (#92) first, so its GREEN run compares like with like; F1's graders changed after the GREEN
+run, so its before and after rest on hand scores (`docs/evidence/baselines.md`).
 
 ## 10. Gate table
 
@@ -545,6 +591,7 @@ rejected audits with no review-log entries.
 | Risk class and lenses | `assessing-risk` | every change | Text | Judgment |
 | Edit under a `RISK.md` High path | `assessing-risk`, reviewer | every edit | **Hook**, `PostToolUse` Edit/Write, advisory, running `assessing-risk/scripts/risk-paths.py` (#56) | A glob match; it must fire whatever tier was chosen |
 | Self-review against the manifest | each review workflow, in context | Medium, High (specs and similar); every written plan | Text; runs in a **conversation fork** | Judgment; cheap first pass |
+| Spec structure: required sections, criteria in Given / When / Then, complete assumption entries, a threat model where the lenses need one, cited decision ids | `specifying-work-items` step 11, before the self-review fork | every spec | **Script** `specifying-work-items/scripts/check-spec.py`; errors exit 1 and are fixed before the fork, long sentences are advice. A repo overlay adds sections with `--require`. As built (step 10, B1d, #114) | Mechanical; frees the fork and the auditor from structural misses |
 | Spec section-by-section approval | `specifying-work-items` High only; `specifying-epics` always | High | Text; epics become High-only | Owner decision |
 | Independent audit | review workflows | Medium (Opus for the work-item spec; Sonnet for epic, architecture and feature audits), High (Opus) | Text dispatches the `auditor` agent with the class's model. **Script** (`recording-runs`) checks the log entry, including model and class. | Audit is judgment; the record is mechanical |
 | `[EPIC-APPROVED]`, `[ARCH-APPROVED]`, `[FEATURES-APPROVED]`, `[FEATURE-APPROVED]`, `[SPEC-APPROVED]` | each next stage's entry, in text | High (spec); every run (epic, architecture, features) | **Script** `check-approval` that each stage runs at entry | A file check. defining-architecture RED B looked for approval in the wrong file. |
@@ -554,10 +601,10 @@ rejected audits with no review-log entries.
 | Caller and test sweep | `writing-plans` | plans changing existing shapes | Text | Mostly judgment |
 | Review-log and run-record entries valid | `review-log.py append` | every entry | **Script** (exists; moves to `recording-runs`) | Schema |
 | Run recorded at the end of every skill use | — | every skill use | Text (last step) | New, section 11 |
-| Code review before a PR opens | `requesting-code-review` | every change | Text in `build`, plus a **hook** (`PreToolUse` on PR-creating commands) checking for a code-review entry for the branch head. Advisory first (Q2). As built (step 10, D2): `recording-runs/scripts/pr-gate-check.py`, which also warns when that entry's class is Medium or High and no survivability entry is logged (#109) | Must hold every time. Sonnet skipped review on a Low rename (#51). |
+| Code review before a PR opens | `requesting-code-review` | every change | Text in `build`, plus a **hook** (`PreToolUse` on PR-creating commands) checking for a code-review entry for the branch head. Advisory first (Q2). As built (step 10, D2): `recording-runs/scripts/pr-gate-check.py`, which also warns when that entry's class is Medium or High and no survivability entry is logged (#109); and a `Stop` hook that makes Claude continue once per item per session when that holds after an approved review | Must hold every time. Sonnet skipped review on a Low rename (#51). |
 | Architecture check (`architecture-delta check`) | `defining-architecture`, `writing-plans` | when a model exists | **Script** (exists) | Mechanical |
 | Tests first, refactor done, unneeded tests removed | `test-driven-development` | code changes where a test proves behaviour | Text: decided per task in the plan (`writing-plans/references/testing.md`), done by the executor (implementer prompt), carried by `build`'s Trivial step; checked by the checkpoint review, Opus code review and survivability | Judgment |
-| Survivability, first-slate result logged | `survivability` | Medium, High | Text; **script** logs the first slate | F7 |
+| Survivability, first-slate result logged | `survivability` | Medium, High | Text; **script** logs the first slate; a `Stop` **hook** catches a run that ends without it (#109) | F7 |
 | Owner answers before anything irreversible | `assessing-risk`, `triaging-work` | High | Text, in the session where the work is (main or child) | Owner decision |
 | Command that writes outside the working tree | agent-actions lens | all | Text, plus Claude Code's permission prompts | Judgment |
 | Child session reported back | — | child sessions | Text: the orchestrator checks `get_session` and `list_events`; it doesn't rely on the child's message | A clean finish may not report |

@@ -26,6 +26,21 @@ List the existing tests the task makes redundant, and remove them in the task: a
 
 **Exception:** a test that guards a security, privacy or data rule is never removed this way. Weakening, skipping or deleting one is a High floor in `assessing-risk`, so it needs the owner.
 
+## 4. Must-not-change tests come first, and pass
+
+When the spec has `## Must not change` criteria, the plan's first task writes one test per criterion (`MNC1`…`n`),
+through the seam the code already offers (the function or endpoint callers use), before any task changes production
+code. Each must **pass** on today's code: it records behaviour the change must keep, so unlike a RED test it is run
+and seen to pass, not fail. Mark them **Permanent**. That task changes no production code, so it is green on its own
+commit, and the one-behaviour and negative-test rules for tasks that change behaviour don't apply to it.
+
+A must-not-change test that fails on today's code means the spec has today's behaviour wrong. The executor stops with
+a plan hole and never edits the test to pass. The coordinator classifies it as `executing-plans` says: a High one goes
+to the owner and back to the spec as an amendment. For a Low or Medium one, the plan's `## Assumptions` gets a row with
+today's behaviour as observed and the criterion it corrects, and the test is rewritten to that row. A failing test of a
+security, privacy or data rule is High whatever its first class (`assessing-risk`'s floor), so it goes to the owner.
+Like any test it is never weakened or deleted to get to green.
+
 ## What a good RED test looks like
 
 - One behaviour per test, named for that behaviour (`test_rejects_empty_email`, not `test_validation`).

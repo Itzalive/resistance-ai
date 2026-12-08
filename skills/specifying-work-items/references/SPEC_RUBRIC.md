@@ -58,6 +58,9 @@ Every spec must pass every item below before planning.
       - Project, package, or dependency manifest entries — a Scope concern
       - Dependency-injection or wiring checks with no named, scoped integration test
 - [ ] Does the spec preserve enough detail for RED tests to be written mechanically?
+- [ ] For work on existing code, does `## Must not change` list `MNC1`…`n` in `Given / When / Then`, each a
+      current behaviour with concrete values that the grounding report confirms today's code has ("None" for work
+      with no existing code)?
 - [ ] Are abstract terms unpacked immediately with concrete meaning instead of
       standing in for missing mechanics?
 - [ ] Is every term that a rule, gate or acceptance criterion depends on defined once, in

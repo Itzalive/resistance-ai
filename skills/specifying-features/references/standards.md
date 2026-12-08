@@ -2,6 +2,8 @@
 
 Load this file at step 1.
 
+Contents: The feature design · Answering questions · The feature's elements · The shards file · Running the delta · Eval copies · Deciding each item · Shard-map rules · Reshard · Costing · One-feature epic
+
 ## The feature design
 
 One file per feature, beside the feature map: `docs/features/<epic>/<id>-<slug>.md`. Sections, in this order:
