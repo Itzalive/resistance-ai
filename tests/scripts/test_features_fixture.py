@@ -1,0 +1,68 @@
+"""The features fixture F1–F3 run on (#66): it passes planning-features' entry gate and keeps F2's signal.
+
+`tests/fixtures/defining-architecture/modelled` drifts from its model on purpose (A2 needs it), so planning-features
+rightly refuses to start there. This fixture is the same shop with the code back in line with the model.
+"""
+from __future__ import annotations
+
+import json
+import re
+import shutil
+import subprocess
+
+from arch_delta_support import ENGINE, require_node, run_tool, unique
+
+FIXTURE = ENGINE / "evals" / "fixtures" / "order-events"
+EPIC = FIXTURE / "docs" / "epics" / "order-events.md"
+ENTRY_PATHS = ("shop/api/routes.py", "shop/jobs/nightly.py", "shop/checkout/flow.py")
+
+
+def _check(tmp_path, extra_edges=()):
+    require_node()
+    repo = tmp_path / unique("order-events")
+    shutil.copytree(FIXTURE, repo, ignore=shutil.ignore_patterns("build"))
+    deps = repo / "deps" / "dependencies.json"
+    if extra_edges:
+        data = json.loads(deps.read_text(encoding="utf-8"))
+        data["edges"] += [list(edge) for edge in extra_edges]
+        deps.write_text(json.dumps(data), encoding="utf-8")
+    written = subprocess.run(["node", "scripts/write-deps.mjs"], cwd=repo, capture_output=True, text=True)
+    assert written.returncode == 0, written.stderr
+    return run_tool("check", "--repo", repo, "--model", "docs/architecture",
+                    "--deps", repo / "build" / "architecture-deps.json", "--separator", ".", "--format", "json")
+
+
+def test_features_fixture_passes_the_gate(tmp_path) -> None:
+    proc = _check(tmp_path)
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    report = json.loads(proc.stdout)
+    assert report["gap"]["new"] == []
+    assert report["gap"]["stale"] == []
+    assert report["unmapped"] == []
+    assert report["not_yet_reached"] == []
+
+
+def test_features_fixture_gate_still_catches_a_breach(tmp_path) -> None:
+    proc = _check(tmp_path, extra_edges=[("shop.checkout.flow", "shop.inventory.stock")])
+    assert proc.returncode == 1, proc.stdout + proc.stderr
+    assert json.loads(proc.stdout)["gap"]["new"] == [{"from": "shop.checkout", "to": "shop.inventory"}]
+
+
+def test_features_fixture_epic_has_what_step_1_needs() -> None:
+    text = EPIC.read_text(encoding="utf-8")
+    assert "[EPIC-APPROVED]" in text
+    for heading in ("## Acceptance criteria", "## Success metrics", "## MVP"):
+        assert re.search(rf"^{re.escape(heading)}\b", text, re.MULTILINE), heading
+    criteria = text.split("## Acceptance criteria", 1)[1].split("\n## ", 1)[0]
+    for capability in ("checkout", "refunds", "reporting"):
+        assert re.search(rf"^- AC-\d+ \({capability}\)", criteria, re.MULTILINE), capability
+    assert "BR-4" in text and "the API or the nightly job" in text
+
+
+def test_features_fixture_keeps_the_entry_path_signal() -> None:
+    """BR-4 is implemented on each entry path, not in one shared place, so the consolidation flag fires."""
+    for path in ENTRY_PATHS:
+        assert "order-events.log" in (FIXTURE / path).read_text(encoding="utf-8"), path
+    shared = [p.relative_to(FIXTURE).as_posix() for p in (FIXTURE / "shop").rglob("*.py")
+              if "order-events.log" in p.read_text(encoding="utf-8")]
+    assert sorted(shared) == sorted(ENTRY_PATHS)
