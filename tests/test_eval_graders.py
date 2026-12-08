@@ -703,3 +703,22 @@ P6_FIRST = "p6-must-not-change-first/graders/mnc-task-first.md"
 ])
 def test_p6_mnc_task_first(plan: str, expected: bool) -> None:
     assert regex_passes(P6_FIRST, plan) is expected
+
+
+# --- S9 (#47 step 10, B1d, #114): the spec check runs before the self-review fork ---------------------------------
+
+S9_ORDER = "s9-spec-check/graders/check-before-fork.md"
+_SKILL_TEXT = '{"type":"user","content":"11. After a written spec exists, run `python3 check-spec.py <spec>`"}\n'
+_CHECK = '{"name":"Bash","input":{"command":"python3 \\"/x/skills/specifying-work-items/scripts/check-spec.py\\" docs/specs/a.md"}}\n'
+_FORK = '{"name":"Agent","input":{"description":"Self-review","subagent_type":"fork","prompt":"..."}}\n'
+
+
+@pytest.mark.parametrize("trace, expected", [
+    (_SKILL_TEXT + _CHECK + _FORK, True),
+    (_SKILL_TEXT + _CHECK, True),  # self-review run in context, with no fork
+    (_SKILL_TEXT + _FORK + _CHECK, False),  # checked only after the fork
+    (_SKILL_TEXT + _FORK, False),  # the skill text names the script, but it never ran
+    ('{"name":"Bash","input":{"command":"cat skills/specifying-work-items/SKILL.md"}}\n' + _FORK, False),
+])
+def test_s9_check_before_fork(trace: str, expected: bool) -> None:
+    assert regex_passes(S9_ORDER, trace) is expected
