@@ -22,5 +22,3 @@ The `--reason` starts `epic`, `later-stage: <stage>` or `baseline`. Severities: 
 
 **On failure:** fix the files, run `change`, `check` and `build` again (`records.md`), and review again from the start. **Circuit breaker:** after 5 consecutive failed self-reviews, stop and report the failing item to the owner.
 
-Once the self-review passes, load `audit.md` for the independent audit.
-

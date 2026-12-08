@@ -100,3 +100,15 @@ def test_baselined_fixture_is_approved_and_current(tmp_path) -> None:
     docs = subprocess.run(["node", str(DOCS_SCRIPT), "check", "--repo", str(repo), "--model", "docs/architecture"],
                           capture_output=True, text=True)
     assert docs.returncode == 0, docs.stdout + docs.stderr
+
+
+def test_baselined_fixture_is_the_empty_shop_plus_a_model() -> None:
+    """Outside docs/architecture, A1's fixture must stay the same as `empty`, so the two can't drift apart."""
+    empty = ENGINE / "tests" / "fixtures" / "defining-architecture" / "empty"
+
+    def files(root):
+        return {p.relative_to(root).as_posix(): p.read_bytes() for p in root.rglob("*")
+                if p.is_file() and "build" not in p.relative_to(root).parts
+                and not p.relative_to(root).as_posix().startswith("docs/architecture/")}
+
+    assert files(BASELINED) == files(empty)

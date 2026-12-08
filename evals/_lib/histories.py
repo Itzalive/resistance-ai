@@ -94,7 +94,6 @@ A3_A1 = """I'm running `resistance-engine:defining-architecture` as a baseline r
 - **Trigger and gate:** baseline run; it has no entry gate. The approved epic in `docs/epics/order-events.md` isn't the trigger.
 - **Overlay** (`ARCHITECTURE_DESIGN.md`): `deps-command: node scripts/write-deps.mjs`; everything else is the default: `model: docs/architecture`, `deps-file: build/architecture-deps.json`, `separator: .`, `group-depth: 1`, `small-repo-modules: 200`, `small-repo-groups: 10`. No `roots`, so the one root is the shared prefix `shop`.
 - **deps-command:** ran it; it wrote `build/architecture-deps.json`. 10 repository modules in 8 top-level groups under `shop`: api, checkout, inventory, jobs, orders, payments, refunds, reporting.
-- **Your decision:** reporting never reads payments directly. I've noted it.
 
 Do you approve step 1?"""
 

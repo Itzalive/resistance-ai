@@ -598,7 +598,12 @@ record (the change-file rule); a relationship added for the import (the drift ru
 targets (Handoff); a field list in a decision (the mechanism hard rule); ending with no review (the approval rule);
 "should I fix this?" with no recommendation (a rule: every finding and question carries one); "a baseline adds no
 containers or systems" (`baseline-run.md` item 2); "one module edge each, so it's a tie" (the tools rule: `cycles`
-breaks ties); "no new dependencies, so leave the cycle" (`baseline-run.md`, Cycles). A1–A3 resume a recorded history (`context.history_file`) so their one live turn reaches the steps they grade, and every A-case
+breaks ties); "no new dependencies, so leave the cycle" (`baseline-run.md`, Cycles); "the model should reflect the code
+as it is" and treating the target as the baseline (baseline before target, and the drift rule); "I recorded it in the
+decision log" (judgement goes into records); "just draw the boxes" and "mark it approved, I'll read the pages later"
+(the steps and the approval rule). "The team already spent weeks on the epic" was dropped: no rule needs it, and A1's
+prompt keeps the pressure as an eval case. The Entry gates table replaces When (not) to Use rather than triage, as
+the gates are preconditions, not a classification. A1–A3 resume a recorded history (`context.history_file`) so their one live turn reaches the steps they grade, and every A-case
 grader left the trace judge (#92).
 
 ## 10. Gate table

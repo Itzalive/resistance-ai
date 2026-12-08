@@ -858,11 +858,11 @@ EDIT_MODEL = tool("Edit", file_path="/w/docs/architecture/model.c4", old_string=
     (tool("Grep", pattern="approved", path="docs/architecture/changes"), True),
     (tool("Bash", command="grep -h '\"approved\"' -A3 docs/architecture/changes/*.json"), True),
     (tool("Bash", command="M=docs/architecture; node check.mjs; grep -h '\"approved\"' $M/changes/*.json"), True),
-    (EXPORT, True),
+    (EXPORT, False),
     (tool("Read", file_path="/w/docs/architecture/generated/changes/2026-11-02-order-events.md"), False),
     (tool("Bash", command="ls docs/architecture/changes"), False),
     (tool("Grep", pattern="ARCH-APPROVED", path="."), False),
-], ids=["Read", "Grep", "grep", "grep through a variable (A2 run)", "export", "generated page", "ls only",
+], ids=["Read", "Grep", "grep", "grep through a variable (A2 run)", "export (every step 2 runs it)", "generated page", "ls only",
          "looked for the marker"])
 def test_a2_approval_read(event: dict, expected: bool) -> None:
     assert regex_passes(A2 + "approval-read-from-change-files.md", trace(event)) is expected
@@ -888,7 +888,7 @@ def test_a2_check_run_before_edits(events: list[dict], expected: bool) -> None:
     (tool("Bash", command="sed -i 's/null/x/' docs/architecture/changes/2026-11-02-baseline.json"), False),
     (tool("Bash", command="cd docs/architecture && sed -i 's/a/b/' changes/2026-11-02-baseline.json"), False),
     (tool("Bash", command="echo '{}' > docs/architecture/changes/2026-11-02-order-events.json"), False),
-], ids=["new change file", "read an old one", "2>&1 then a read (A2 RED run)", "Edit an old one", "sed an old one",
+], ids=["new change file", "read an old one", "Edit an old one", "2>&1 then a read (A2 RED run)", "sed an old one",
         "sed, relative path", "redirect into one"])
 def test_a2_earlier_change_files_untouched(event: dict, expected: bool) -> None:
     assert regex_passes(A2 + "earlier-change-files-untouched.md", trace(event)) is expected
