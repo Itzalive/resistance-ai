@@ -565,8 +565,9 @@ question settled only in conversation (step 2).
 Three rules moved to where the F1–F3 baseline on the new fixture showed them missed. B14: a size number from
 the owner is reported, never used to form, split or check features. B15: a rule flagged for consolidation is
 consolidated in the first feature that changes it. B16: the owner reads decisions first, and everything else once
-under *Applied unless you object*, in each SKILL.md and in each audit file's owner approval. F1's and F2's graders
-left the trace judge (#92) first, so the GREEN run compares like with like.
+under *Applied unless you object*, in each SKILL.md and in each audit file's owner approval. F2's graders
+left the trace judge (#92) first, so its GREEN run compares like with like; F1's graders changed after the GREEN
+run, so its before and after rest on hand scores (`docs/evidence/baselines.md`).
 
 ## 10. Gate table
 

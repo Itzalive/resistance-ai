@@ -1,4 +1,4 @@
-"""Structure and machine interfaces of the two feature skills. Never their wording."""
+"""Structure and machine interfaces of the two feature skills, and the eval-backed step rules (B14–B16)."""
 
 from __future__ import annotations
 

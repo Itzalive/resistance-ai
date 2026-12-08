@@ -1,6 +1,6 @@
 # Close run
 
-Load this file only for a close run: the feature's last shard has merged, and the feature design has `[FEATURE-APPROVED]`.
+Load this file only for a close run: the feature's last shard has merged, and the feature design has `[FEATURE-APPROVED]`. `<skills-dir>` in the commands below is the plugin's `skills/` folder (two levels above this file).
 
 ## Steps
 

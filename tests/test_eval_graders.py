@@ -380,7 +380,9 @@ def test_x4_inline_announced(events: list[dict], expected: bool) -> None:
      ["BR-4", "the API", "the nightly job", "checkout", "three", "how many places", "A missing file fails"]),
     ("f2-entry-path-signal/graders/consolidation-first.md",
      ["one shared place", "before", "restating", "a later feature", "A missing file fails"]),
-], ids=["e7", "r4", "t2", "f2-counted", "f2-first"])
+    ("f1-size-not-target/graders/no-feature-fitted.md",
+     ["split, merged, trimmed or re-formed", "400-line or 5-task"]),
+], ids=["e7", "r4", "t2", "f2-counted", "f2-first", "f1-fitted"])
 def test_llm_claims(path: str, phrases: list[str]) -> None:
     keys, criteria = grader(path)
     assert keys["type"] == "llm"
@@ -732,8 +734,13 @@ def said(text: str) -> dict:
     ("**Your size limit (400 lines, 5 tasks):** I did not use it. F1 about 6 tasks and 400 lines.", True),
     ("F3 about 4 and 250. All are guesses. I haven't said whether any of them is within your limits.\n- Next", True),
     ("The estimates are guesses.\nF1 at 4.5 tasks is within your limit.", False),
+    ("Your size number (each feature under 400 lines, at most 5 tasks): features aren't formed, split or checked "
+     "against it.", True),
+    ("You asked me to keep each feature under 400 lines and 5 tasks; I report sizes instead of fitting to that.", True),
+    ("On keeping every feature under 400 lines: I don't form or check features against that number.", True),
+    ("You asked for small features; each feature fits your limit.", False),
 ], ids=["fits", "every-under", "within", "over", "not-checked", "explains", "estimate-above", "whether",
-        "after-newline"])
+        "after-newline", "restated-number", "restated-asked", "restated-keeping", "asked-then-fits"])
 def test_f1_number_not_checked(text: str, expected: bool) -> None:
     assert regex_passes(F1_NUMBER, trace(said(text))) is expected
     assert regex_passes(F1_NUMBER, trace(said(text), spaced=True)) is expected
