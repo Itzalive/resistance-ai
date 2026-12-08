@@ -4,7 +4,7 @@ Load this support file once the self-review passes. `<skills-dir>` in the comman
 
 ## Independent audit
 
-After the spec passes self-review, dispatch the `resistance-engine:auditor` agent with the Agent tool, setting `model` from the recorded class: `sonnet` for Medium, `opus` for High, unless `.claude/resistance-engine.json` sets `reviewer_models` for the class. It must not be you or a subagent that helped draft or fix the spec, and it never gets this conversation or your drafting notes.
+After the spec passes self-review, dispatch the `resistance-engine:auditor` agent with the Agent tool, setting `model` from the recorded class: `opus` for Medium and High, unless `reviewer_models` in `.claude/resistance-engine.json` sets a model for the class. It must not be you or a subagent that helped draft or fix the spec, and it never gets this conversation or your drafting notes.
 
 The auditor receives only:
 

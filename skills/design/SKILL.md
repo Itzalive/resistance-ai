@@ -22,7 +22,7 @@ Turn a change that needs decisions into a spec `build` can plan from. The stages
 
    | Class | Spec | Owner | Review |
    |---|---|---|---|
-   | Medium | Written in one pass, defaults applied and listed as *applied unless you object* | Reads the list; work doesn't wait | Self-review in a fork, then the `auditor` on Sonnet |
+   | Medium | Written in one pass, defaults applied and listed as *applied unless you object* | Reads the list; work doesn't wait | Self-review in a fork, then the `auditor` on the model `resistance-engine:triaging-work`'s "Reviewer models" names (Opus) |
    | High | Section by section, with the threat model the lenses call for | Answers the High questions and approves the spec (`[SPEC-APPROVED]`) | Self-review in a fork, then the `auditor` on Opus |
 
 5. **Hand off.** Put the triage line in the spec header. Then load `resistance-engine:build` for the work item. A High spec goes to `build` only once the owner has approved it.
