@@ -147,6 +147,12 @@ def test_passing_mention_defers_to_triage(site: str) -> None:
     assert "`resistance-engine:triaging-work`'s \"Reviewer models\"" in " ".join(para.split()), path
 
 
+def test_plan_reviewer_prompt_model_line() -> None:
+    """The code block's `model:` line is what the dispatcher copies; it names the override too (rule 4, AC5)."""
+    line = next(l for l in text("skills/writing-plans/plan-document-reviewer-prompt.md").splitlines() if l.strip().startswith("model:"))
+    assert "opus" in line and "reviewer_models" in line, line
+
+
 def test_triage_reviewer_table() -> None:
     section = text("skills/triaging-work/SKILL.md").split("## Reviewer models", 1)[1].split("\n## ", 1)[0]
     assert "| Spec audit (`auditor`) | no spec | `opus` | `opus` |" in section
@@ -162,9 +168,10 @@ OLD_AUDITS = "`sonnet` for Low and Medium audits"
 
 def test_configure_defaults_text() -> None:
     row = next(l for l in text("skills/configure/SKILL.md").splitlines() if l.lstrip().startswith("| `reviewer_models` |"))
+    assert row.startswith("   | `reviewer_models` |"), "the row keeps the table's three-space indent inside its numbered item"
     assert DEFAULTS in row
     assert "`sonnet` for Low and Medium epic, architecture and feature audits" in row
-    assert "never code review" in row
+    assert "never code review, which stays `opus`" in row
     assert OLD_AUDITS not in row
     assert "lowering Medium to `sonnet` is the owner's own edit" in row
 
@@ -174,7 +181,9 @@ def test_schema_describes_the_defaults() -> None:
     assert DEFAULTS in models["description"]
     assert "code review stays on Opus" in models["description"]
     medium = models["properties"]["medium"]["description"]
-    assert "default `opus`" in medium and "default `sonnet`" in medium
+    assert "spec audit and plan review (default `opus`)" in medium
+    assert "epic, architecture and feature audits (default `sonnet`)" in medium
+    assert OLD_AUDITS not in json.dumps(models)
 
 
 def test_readme_defaults() -> None:
