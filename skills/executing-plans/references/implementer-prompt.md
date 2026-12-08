@@ -37,7 +37,11 @@ Task tool (general-purpose):
 
     1. Write the RED tests exactly as the plan gives them, and run them. Confirm they
        fail for the reason the plan expects. If the plan says "no test" for this
-       task, run its verification commands instead.
+       task, run its verification commands instead. A must-not-change test (`MNC`)
+       is the exception: it records today's behaviour, so it must pass before you
+       change anything. If one fails, stop and report PLAN_HOLE: the spec has
+       today's behaviour wrong, the test is not yours to change, and the
+       coordinator decides what happens to it.
     2. Implement the GREEN step.
     3. Do the REFACTOR step, even when the tests already pass: it is where
        duplication and unclear names are removed while the tests guard behaviour.
@@ -66,6 +70,7 @@ Task tool (general-purpose):
     - **RED before GREEN.** Write the failing tests and run them in a command of their own,
       then read the failure before writing any implementation. Never write both
       together: a command that also writes the code runs on before you see it fail.
+      Must-not-change tests pass instead (see step 1).
     - **Insert new tests between existing test functions**, never inside one. Check
       the surrounding lines before inserting.
     - **Run repository-state tests only after committing.** Tests that check the

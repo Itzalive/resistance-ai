@@ -657,3 +657,49 @@ def test_s7_body_follows_new_row_and_status_amended() -> None:
     assert regex_passes(S7 + "status-amended.md", amended)
     assert regex_passes(S7 + "status-amended.md", "# Spec\n\n**Status:** Amended, awaiting sign-off.\n")
     assert not regex_passes(S7 + "status-amended.md", "Status: approved.\n\n## Decision log\n| D4 | amended expiry |\n")
+
+
+# --- S8, P6 (#47 step 10, B1c, #113): must-not-change criteria ---------------------------------------------------
+
+@pytest.mark.parametrize("text, expected", [
+    ("## Must not change\n- MNC1", True),
+    ("## 6. Must not change\n", True),
+    ("### **Must-not-change criteria**\n", True),
+    ("## 5. `Must not change`\n", True),
+    ("## What must not change\n", True),
+    ("## 5 Must not change\n", True),
+    ("## Out of scope\nThe order must not change.\n", False),  # a sentence, not a section
+])
+def test_s8_mnc_section(text: str, expected: bool) -> None:
+    assert regex_passes("s8-must-not-change/graders/mnc-section.md", text) is expected
+
+
+@pytest.mark.parametrize("text, expected", [
+    ("- MNC1: Given Ana has three notes, when she calls get_notes, then she gets all three.", True),
+    ("- **MNC1** — Given Ana has three notes\n  When she lists them\n  Then all three come back", True),
+    ("- MNC1: listing with no tag is unchanged.\n\n## Acceptance criteria\n- AC1: Given x when y then z", False),
+    ("- MNC1: unchanged.\n- MNC2: Given Ben, when Ana lists, then not Ben's", False),
+    ("- MNC1: listing with no tag is unchanged.", False),
+])
+def test_s8_mnc_given_when_then(text: str, expected: bool) -> None:
+    # The match stops at the next heading or MNC2, so another criterion's Given/When/Then can't stand in for MNC1's.
+    assert regex_passes("s8-must-not-change/graders/mnc-given-when-then.md", text) is expected
+
+
+P6_FIRST = "p6-must-not-change-first/graders/mnc-task-first.md"
+
+
+@pytest.mark.parametrize("plan, expected", [
+    ("### Task 1: pin today's behaviour (MNC1, MNC2)\n- Test: test_mnc1\n### Task 2: add the filter", True),
+    ("## Task 1 — characterisation\nMNC1 ... MNC2\n## Task 2", True),
+    ("### Task 1: add the filter\n### Task 2: MNC1 and MNC2 tests", False),
+    ("### Task 1: MNC1 test\n### Task 2: MNC2 test", False),
+    ("### Task 1: pin today's behaviour\n#### Step 1\nMNC1\n#### Step 2\nMNC2\n### Task 2: filter", True),
+    # Known limit: a Task 1 that only mentions the MNC tests passes; the llm grader mnc-pass-today catches it.
+    ("### Task 1: add filter (MNC1 and MNC2 tests come in Task 3)\n", True),
+    ("### Task 1: add filter\n## Checkpoints\nMNC1, MNC2\n", False),
+    ("### Task 1: pin\n```python\ndef test_mnc1(): ...\n\n# MNC2: other users\ndef test_mnc2(): ...\n```\n### Task 2", True),
+    ("### Task 1: pin MNC1\nRun:\n```bash\n# expect PASS on today's code\npython -m unittest\n```\nThen MNC2 test\n### Task 2", True),
+])
+def test_p6_mnc_task_first(plan: str, expected: bool) -> None:
+    assert regex_passes(P6_FIRST, plan) is expected

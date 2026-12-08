@@ -99,7 +99,8 @@ Agent tool (resistance-engine:auditor):
 
     **7. Per-task rule and sizing**
     - Does each task hold exactly one behaviour, and touch at most two core files
-      plus tests? If not, is it a stated atomic change across all callers?
+      plus tests? If not, is it a stated atomic change across all callers? The
+      must-not-change task is exempt: it changes no production code (`references/testing.md` §4).
     - Re-task any packed task by the per-task rule and report how many tasks it holds.
     - Does the plan touch more than two entry paths (or public surfaces), or run well
       past about eight tasks, without proposing a split? Use the thresholds from a
@@ -123,6 +124,11 @@ Agent tool (resistance-engine:auditor):
     **9. RED / GREEN / REFACTOR**
     - Are RED steps separate from and before GREEN steps?
     - Is every RED test written out in full? Are fast-tier tasks given complete code?
+    - When the spec has `## Must not change`, does the first task write one test per
+      criterion (`MNC1`…`n`) through the existing seam, run and seen to **pass** on today's
+      code before any production change, marked Permanent? Does a failure stop the
+      executor, who never edits the test: High amends the spec, Low or Medium becomes
+      an `## Assumptions` row that the test is rewritten to?
     - Are REFACTOR steps present for any existing tests broken by the changes?
     - Does each new test include a `Test retention` note (**Permanent** or
       **Temporary**), and is every Temporary test removed or replaced before completion?
