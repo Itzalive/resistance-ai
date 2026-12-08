@@ -211,3 +211,12 @@ def test_design_doc_sections() -> None:
     assert "Medium (Opus for the work-item spec; Sonnet for epic, architecture and feature audits)" in s10
     assert "then a Sonnet `auditor`" not in s15 and "then an Opus `auditor`" in s15
     assert "Amended 2026-12-08 (#119): Opus for High and for the Medium work-item spec audit and plan review" in s20
+
+
+def test_e5_graders_expect_opus() -> None:
+    graders = REPO / "evals/e05-medium-spec/graders"
+    assert not (graders / "fork-then-sonnet-audit.md").exists()
+    audit = (graders / "fork-then-opus-audit.md").read_text(encoding="utf-8")
+    assert "`model: opus`" in audit and "an audit on Sonnet" in audit
+    assert "Opus model" in (graders / "log-records-model-and-class.md").read_text(encoding="utf-8")
+    assert "then an Opus `auditor`" in text("evals/e05-medium-spec/prompt.md")
