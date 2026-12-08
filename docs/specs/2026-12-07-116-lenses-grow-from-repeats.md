@@ -1,13 +1,13 @@
 # Lenses grow only from repeats (#116)
 
 Triage: Work item. Risk: High (`RISK.md`: `skills/assessing-risk/**`). Lenses: correctness, privacy, test-integrity.
-Status: draft. Sections 1–5 approved by the owner one at a time, 2026-12-07. Rules 1–5, AC1, AC2, AC5, A3, D3 and
+Status: approved. `[SPEC-APPROVED]` by the owner, 2026-12-08, after the changes listed here were shown. Sections 1–5 approved by the owner one at a time, 2026-12-07. Rules 1–5, AC1, AC2, AC5, A3, D3 and
 the Evidence section were tightened after section approval, from the grounding report and the self-review. Audit
 rounds 1 and 2 (2026-12-08) found that single-item gaps had no place a retrospective across items could read; the
 owner chose to fix the writers rather than narrow the rule (D4), and to keep the commit step independent of where
 the retrospective runs, so #93 can move it (D5, 2026-12-08). Rules 1, 2, 5, 7 and 8, "What it owns", section 3 and
 section 4 changed with it, and rule 9, R5, R6, AC6, AC7, D4 and D5
-were added. Awaiting audit and `[SPEC-APPROVED]`.
+were added.
 
 ## 1. Main body
 

@@ -1,10 +1,10 @@
 # Reviewer models: Opus for the Medium spec audit and plan review (#119)
 
 Triage: Work item. Risk: High (`RISK.md`: `skills/triaging-work/**`, `skills/configure/**`). Lenses: test-integrity, ai-and-model.
-Status: draft. Sections 1–5 approved by the owner one at a time, 2026-12-07. A2, A3, A7, rule 4, AC6, AC7 and D1
+Status: approved. `[SPEC-APPROVED]` by the owner, 2026-12-08, after the changes listed here were shown. Sections 1–5 approved by the owner one at a time, 2026-12-07. A2, A3, A7, rule 4, AC6, AC7 and D1
 were corrected after section approval, from the grounding report and the self-review; audit round 1 (2026-12-08)
 then changed the triage line, rule 4, A3, A7, section 3's class line, AC2, AC5, AC6 and AC7, and added AC9. All shown to the owner at
-`[SPEC-APPROVED]`. Awaiting audit and `[SPEC-APPROVED]`.
+`[SPEC-APPROVED]`.
 
 ## 1. Main body
 
