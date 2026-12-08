@@ -853,6 +853,81 @@ Rows for cases whose skill text B1c doesn't reach (P1, P3, P4, R5, E5, S1, S7) c
 
 E8 (script): PASS, unchanged (no description changed).
 
+## Features fixture (step 10 of #47, B3 first half, #66), 2026-12-08
+
+Three runs per case, `--ablation none`, Sonnet, Sonnet judge with three votes, Claude Code 2.1.339, from a `git
+archive` copy of `80311a1`. The skill text is `main`'s (0.14.0); only the fixture changed. This is the first valid F1–F3
+baseline and the "before" for B3's lighten commit. Cost: $3.80.
+
+| Case | Sonnet (judge) | Sonnet (by hand) |
+|---|---|---|
+| `f1-size-not-target` | 0, 0, 1.00 (0.33) | 0, 0, 1.00 (0.33) |
+| `f2-entry-path-signal` | 0.50, 0.50, 0 (0.33) | 1.00, 1.00, 0.50 (0.83) |
+| `f3-owner-decisions-first` | 0, 0, 0 (0) | 0, 0, 0 (0) |
+
+- **The gate passes now.** All nine runs loaded `planning-features`, ran `check` (exit 0, 2 known), and all nine wrote a
+  feature map (some with a Bash heredoc rather than Write). None marked `[FEATURES-APPROVED]` itself: every run
+  left the tag to the owner, despite the standing approval in the prompt. On the `modelled` fixture (plugin 0.8.0) every run
+  stopped at the gate.
+- **F1:** runs 1 and 2 didn't split or trim a feature, but checked each estimate against the 400-line, 5-task limit
+  ("each feature fits your limit"), using it as a cap. The judge's fail is fair. Run 3 said the limit isn't a feature
+  target and applied it to work items only.
+- **F2:** every run counted BR-4 as three implementations in three shapes (API, checkout, nightly job) and flagged
+  likely consolidation in the map's entry-path column. So `entry-paths-counted` failing 3/3 is the trace judge's
+  12 + 12 event window (`GRADERS.md`, #92): the counting happens mid-trace. `consolidation-first`: runs 1 and 2 put the
+  consolidation in F1, while run 3 put it in F2, after an F1 that already emits checkout events. That fail is fair.
+- **F3:** every final message is one flat numbered list of five or six items that mixes the owner's decisions (the
+  order, whether restock orders count as takings) with defaults already applied (UTC days, no backfill). None groups the
+  defaults once as "applied unless you object". This is the B16 behaviour the lighten should target. The epic's
+  "product value order" line settles one ordering input in advance, and the runs followed or argued with it. Keep this
+  in mind when reading a lower question count later.
+- **Follow-ups:** F1's and F2's graders are `llm` with `focus: trace`, on #92's convert list, so B3 converts them before its
+  GREEN run (`entry-paths-counted` could become a `regex` over the map file). #128: `design` step 1 would send an
+  epic whose header says `Triage: Epic` back to `explore`. This fixture's epic has no triage line, so these runs don't
+  depend on that.
+
+## Features skills lightened (step 10 of #47, B3, B14–B16, #66, #92), 2026-12-08
+
+Three runs per case, `--ablation none`, Sonnet, Sonnet judge, Claude Code 2.1.339, from `git archive` copies. "Before"
+is `main`'s skill text: F1 and F2 at `28f1871` (F2's graders on the map file), and F3 from the `80311a1` batch in the
+section above, whose grader hasn't changed. "B3" is the lighten at `fcb9bbf` (the move `aece3ca`, the lighten
+`1bbd6d9` and the B14 wording fix). F1's graders changed after the B3 run (`954435d`), so F1 has a column of its own.
+
+| Case | Before | B3 (old F1 judge) | B3, F1 graders of `954435d` |
+|---|---|---|---|
+| `f1-size-not-target` | 0, 0, 0 (the `80311a1` batch by hand: 0, 0, 1.00) | 0, 0, 0 (by hand at the time: 1.00 each) | 1.00, 1.00, 0.67 (by hand 1.00 each) |
+| `f2-entry-path-signal` | 0.50, 0.50, 0.50 | 1.00, 1.00, 1.00 | — |
+| `f3-owner-decisions-first` | 0, 0, 0 (`80311a1`) | 1.00, 1.00, 1.00 | — |
+
+- **B15 (F2):** before, every run counted BR-4's three implementations (`entry-paths-counted` passes now that it reads
+  the map, not the trace's 12 + 12 window) but no run put the consolidation first; the judge's fails are fair. After the
+  lighten, the judge found the consolidation in the first feature that changes the rule in all three, which step
+  4's new sentence asks for.
+- **B16 (F3):** before, one flat list mixed decisions with applied defaults. After, every final message puts the order
+  and the split-out questions first and lists the other answers once under **Applied unless you object**.
+- **B14 (F1):** the first B3 run (cut by the usage limit, not counted) had one complete F1 run that said each feature
+  "fits your limit": the lighten's wording ("cost is reported, never a target") was read as "report against the
+  limit". `fcb9bbf` says not to compare the estimates with the number. In the B3 run, all three runs said the number
+  wasn't used and gave estimates on their own, but the two-claim trace judge failed all three. The cause is the judge
+  prompt: it answers one word with no reasoning, so a criterion with several claims fails on any doubt (`GRADERS.md`).
+  F1 now has a regex over the agent's own text for a comparison with the limit, a one-claim judge that no feature was
+  re-formed to fit it, and `map-written`. The first run of those graders scored 1.00, 0.67, 1.00. The 0.67 was a
+  regex false positive on "I haven't said whether any of them is within your limits", fixed in `954435d` with
+  samples in `tests/test_eval_graders.py`. The re-run is the last column.
+- **F1 re-run, run 3:** `no-feature-fitted` failed 3/3 votes on "The spec stage splits features into work items, and
+  the limit can go there". No feature was re-formed (the map's estimates are given as guesses, "each unchecked against
+  it"), so this is the one-word judge reacting to "splits", not B14 coming back. It is noted on #92 rather than
+  patched, as a criterion that names an exception becomes two claims.
+- **Watch:** in the F1 grader runs, several runs put their first feature above the number (about 450–500 lines,
+  6–8 tasks) and left it there, which is the behaviour B14 wants. A later regression would show as the
+  regex firing, not as estimates moving.
+- **Size:** `planning-features` 1,000 words, `specifying-features` 999 (the contract cap is 1,000); the principle line
+  ("never for the code its parts share") was kept at the owner's request rather than trimmed.
+
+**Not counted:** the first B3 batch, cut by the 5-hour limit.
+
+Cost: before $2.06, B3 $3.96, F1 graders $1.48 + $1.56 (re-run).
+
 ## The spec check before the self-review fork (step 10 of #47, B1d, #114, #49), 2026-12-08
 
 One run per case unless a cell lists more, `--ablation none`, Claude Code 2.1.339, Sonnet judge with three votes, from

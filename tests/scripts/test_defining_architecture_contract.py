@@ -133,6 +133,6 @@ OLD_LAYOUT = re.compile(r"architecture\.md|(?<!design's )decision log only grew|
                                    "finishing-a-development-branch"])
 def test_other_skills_read_the_record_layout(skill: str) -> None:
     folder = ENGINE / "skills" / skill
-    hits = [f"{path.name}:{number}" for path in sorted(folder.glob("*.md"))
+    hits = [f"{path.name}:{number}" for path in sorted(folder.rglob("*.md"))
             for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1) if OLD_LAYOUT.search(line)]
     assert hits == []

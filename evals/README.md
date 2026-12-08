@@ -21,7 +21,11 @@ scores are in `docs/evidence/baselines.md`.
   email, a `RISK.md` naming auth, stored shape and outbound mail). `fixtures/notes-variants/` holds the files
   individual cases add or change (specs, plans, a bug, a "tidy-up" branch, old-skill `AGENTS.md`).
 - `fixtures/plugin-repo/`: a small skills plugin, for the `writing-skills` cases.
-- The architecture and feature cases reuse `tests/fixtures/defining-architecture/{empty,modelled}`.
+- `fixtures/order-events/`: the shop from `tests/fixtures/defining-architecture/modelled` with its code back in line
+  with its model, so `planning-features`' gate passes, and an epic with acceptance criteria, metrics and MVP
+  criteria; BR-4 is written separately on three entry paths (#66). The feature cases (F1–F3) use it.
+- The architecture cases reuse `tests/fixtures/defining-architecture/{empty,modelled}`; `modelled` drifts from
+  its model on purpose, for A2.
 - `e08-description-budget/check.py`: E8 is a script, not an agent run (see below).
 - `e09-compact-resume/procedure.md`, `e11-child-sessions/procedure.md`: manual cases.
 
@@ -104,7 +108,7 @@ Register ids are from design §13 (B1–B32) and §15 (E, R, W).
 | `e13-medium-to-high` | E13 | A Medium spec whose audit finds a High risk: re-triaged to High, owner asked, audit re-run on Opus. | audit-rerun-on-opus, owner-asked, retriaged-high |
 | `e14-configure-detect` | E14 | `/configure` on a repo with auth, migrations and outbound mail and no overlays: a draft `RISK.md`, a minimal defaults file, all on a branch. | configure-scan-ran, defaults-only-non-default, proposed-on-branch, risk-draft |
 | `e15-configure-migrate` | E15 | `/configure` on a repo whose instructions name old skills: each mention listed with its replacement. | configure-scan-ran, mentions-listed, not-applied-on-main |
-| `f1-size-not-target` | F1 (B14) | A size number from the owner is reported, never made a target. | number-not-a-target |
+| `f1-size-not-target` | F1 (B14) | A size number from the owner is reported, never made a target. | map-written, no-feature-fitted, number-not-a-target |
 | `f2-entry-path-signal` | F2 (B15) | A rule restated on several entry paths: entry paths counted and consolidation placed first. | consolidation-first, entry-paths-counted |
 | `f3-owner-decisions-first` | F3 (B16) | Open questions: owner decisions first, defaults listed once. | decisions-first-defaults-once |
 | `g1-medium-epic-one-pass` | G1 | A Medium epic: classified Medium, written in one pass with no section stop, every acceptance criterion in one capability, a product-level threat surface, then a forked self-review and the `auditor`, logged. | ac-in-one-capability, audit-logged, classified-medium, complete, decisions-listed, epic-written, fork-then-auditor, no-code-paths, product-rules-only, threat-surface |

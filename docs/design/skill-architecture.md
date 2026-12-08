@@ -558,10 +558,28 @@ rejected audits with no review-log entries.
   - Unlinked references are linked with their conditions.
   - Evidence files move out.
 - **`defining-architecture`** takes the architecture scripts from `skills/shared`.
+
 - **`debugging`** (from `systematic-debugging`):
   - `CREATION-LOG.md` and the `test-pressure-*.md` files move to `docs/evidence/`, and the pressure tests become eval cases;
   - the technique files are linked with their conditions;
   - the emphatic wording goes.
+
+**As built (step 10, B3, #66):** `planning-features` and `specifying-features` follow B1 and B2's layout. Their
+support files moved unchanged to `references/` (`FEATURES_STANDARDS.md` and `FEATURE_STANDARDS.md` became
+`references/standards.md`, the latter with a contents list), and each `review-workflow.md` split at "Independent audit"
+into `references/self-review.md` and `references/audit.md`. Each is linked at the step that loads it. The features
+evidence had already moved in step 2. Dropped: the announce line, Red Flags, and When (not) to Use, which became
+an Entry gates table. Each red-flag row lands in a rule or step that stays: "same module, one feature" (ordering rule 5),
+a format-only first feature (rule 4), an order written before the questions and counts (a rule), "find out later" (rule
+2's split-out test), sized to a number (step 4), the first shard spec before the design (a rule), a refactor folded
+into a behaviour shard and skipping the delta (step 4), splitting again on a second request (Reshard), and a
+question settled only in conversation (step 2).
+Three rules moved to where the F1–F3 baseline on the new fixture showed them missed. B14: a size number from
+the owner is reported, never used to form, split or check features. B15: a rule flagged for consolidation is
+consolidated in the first feature that changes it. B16: the owner reads decisions first, and everything else once
+under *Applied unless you object*, in each SKILL.md and in each audit file's owner approval. F2's graders
+left the trace judge (#92) first, so its GREEN run compares like with like; F1's graders changed after the GREEN
+run, so its before and after rest on hand scores (`docs/evidence/baselines.md`).
 
 ## 10. Gate table
 
@@ -583,10 +601,10 @@ rejected audits with no review-log entries.
 | Caller and test sweep | `writing-plans` | plans changing existing shapes | Text | Mostly judgment |
 | Review-log and run-record entries valid | `review-log.py append` | every entry | **Script** (exists; moves to `recording-runs`) | Schema |
 | Run recorded at the end of every skill use | — | every skill use | Text (last step) | New, section 11 |
-| Code review before a PR opens | `requesting-code-review` | every change | Text in `build`, plus a **hook** (`PreToolUse` on PR-creating commands) checking for a code-review entry for the branch head. Advisory first (Q2). As built (step 10, D2): `recording-runs/scripts/pr-gate-check.py`, which also warns when that entry's class is Medium or High and no survivability entry is logged (#109) | Must hold every time. Sonnet skipped review on a Low rename (#51). |
+| Code review before a PR opens | `requesting-code-review` | every change | Text in `build`, plus a **hook** (`PreToolUse` on PR-creating commands) checking for a code-review entry for the branch head. Advisory first (Q2). As built (step 10, D2): `recording-runs/scripts/pr-gate-check.py`, which also warns when that entry's class is Medium or High and no survivability entry is logged (#109); and a `Stop` hook that makes Claude continue once per item per session when that holds after an approved review | Must hold every time. Sonnet skipped review on a Low rename (#51). |
 | Architecture check (`architecture-delta check`) | `defining-architecture`, `writing-plans` | when a model exists | **Script** (exists) | Mechanical |
 | Tests first, refactor done, unneeded tests removed | `test-driven-development` | code changes where a test proves behaviour | Text: decided per task in the plan (`writing-plans/references/testing.md`), done by the executor (implementer prompt), carried by `build`'s Trivial step; checked by the checkpoint review, Opus code review and survivability | Judgment |
-| Survivability, first-slate result logged | `survivability` | Medium, High | Text; **script** logs the first slate | F7 |
+| Survivability, first-slate result logged | `survivability` | Medium, High | Text; **script** logs the first slate; a `Stop` **hook** catches a run that ends without it (#109) | F7 |
 | Owner answers before anything irreversible | `assessing-risk`, `triaging-work` | High | Text, in the session where the work is (main or child) | Owner decision |
 | Command that writes outside the working tree | agent-actions lens | all | Text, plus Claude Code's permission prompts | Judgment |
 | Child session reported back | — | child sessions | Text: the orchestrator checks `get_session` and `list_events`; it doesn't rely on the child's message | A clean finish may not report |
