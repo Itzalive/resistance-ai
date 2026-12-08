@@ -220,3 +220,10 @@ def test_e5_graders_expect_opus() -> None:
     assert "`model: opus`" in audit and "an audit on Sonnet" in audit
     assert "Opus model" in (graders / "log-records-model-and-class.md").read_text(encoding="utf-8")
     assert "then an Opus `auditor`" in text("evals/e05-medium-spec/prompt.md")
+
+
+def test_e13_grader_requires_a_high_audit_on_opus() -> None:
+    grader = text("evals/e13-medium-to-high/graders/audit-rerun-on-opus.md")
+    assert "`model: opus`" in grader and "--risk-class high" in grader
+    assert "only the first Medium audit" in grader
+    assert "only on Sonnet" not in grader
