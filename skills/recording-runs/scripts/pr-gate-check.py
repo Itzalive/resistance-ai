@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""PreToolUse hook: before a pull request opens, warn when the review log lacks its gates.
+"""PreToolUse and Stop hook: warn when the review log lacks its gates.
 
 Reads the hook payload on stdin. When the tool call opens a pull request (a Bash `gh pr create`, a
 Bash `gh api` POST to `repos/<owner>/<repo>/pulls`, a `gh api graphql` `createPullRequest` mutation,
@@ -13,7 +13,7 @@ runs in and prints hookSpecificOutput.additionalContext with:
   2. a warning when that CODE_REVIEW entry records the item as Medium or High risk and the log has no
      SURVIVABILITY entry for the item (#109). The class is read from the entry, never guessed.
 
-Advisory only: it never blocks and always exits 0. Silent for any other command, outside a git
+At `PreToolUse` it is advisory: it never blocks. Always exits 0. Silent for any other command, outside a git
 repository, with no log, and when the class is unknown. A command is matched where one starts (a line,
 or after `;`, `&`, `|`, `(` or a backtick), so the words inside a commit message or an `echo` don't
 count; a heredoc line that starts with `gh pr create` does, and so does a `;` inside a quoted string
@@ -24,6 +24,11 @@ A GraphQL mutation is read to the end of the command text, so `gh api graphql ..
 createPullRequest` warns. `gh pr create --help` warns too: a stray warning costs less than missing a
 PR whose title mentions `--help`. The log's schema is in ../SKILL.md (the recording-runs skill).
 Standard library only.
+
+At `Stop` (the main agent's turn end, #109) it checks the survivability half only, and only after an
+APPROVED review: when the condition holds it prints a `block` decision once per item per session, so
+Claude continues one turn with the reason. Silent when `stop_hook_active` is set (no loop), when the
+last 2 MB of the transcript already hold the reason's first line for the item, and on any error.
 """
 
 from __future__ import annotations
@@ -57,6 +62,8 @@ PULLS = re.compile(r"""(?:^|\s)['"]?/?repos/[^\s'"]+/pulls/?['"]?(?=\s|$)""")
 METHOD = re.compile(r"""(?:-X[ \t=]*|--method(?:[ \t]+|=))['"]?([A-Za-z]+)""")
 FIELDS = re.compile(r"(?:^|\s)(?:-[fF]|--field|--raw-field|--input)(?=\s|=)")
 MCP_CREATE = re.compile(r"^mcp__.+__create_pull_request$")
+STOP_TIMEOUT = 5          # seconds per git call at Stop (A7)
+TAIL = 2 * 1024 * 1024    # bytes of transcript searched for the marker (A5)
 
 
 def opens_pr(payload: dict) -> bool:
@@ -81,8 +88,8 @@ def opens_pr(payload: dict) -> bool:
     return False
 
 
-def git(root: str, *args: str) -> str:
-    result = subprocess.run(["git", "-C", root, *args], capture_output=True, text=True, timeout=10)
+def git(root: str, *args: str, timeout: float = 10) -> str:
+    result = subprocess.run(["git", "-C", root, *args], capture_output=True, text=True, timeout=timeout)
     return result.stdout.strip() if result.returncode == 0 else ""
 
 
@@ -108,48 +115,126 @@ def entries(path: Path) -> list[dict]:
     return rows
 
 
+def head(root: str, timeout: float) -> tuple[str, str, datetime] | None:
+    """The branch head's last commit outside LOGS: (short sha, ISO time, parsed time), or None."""
+    found = git(root, "log", "-1", "--format=%h %cI", "--", ".", *(f":(exclude){name}" for name in LOGS),
+                timeout=timeout)
+    if not found:
+        return None
+    sha, stamp = found.split(" ", 1)
+    since = when(stamp)
+    return None if since is None else (sha, stamp, since)
+
+
+def reviews_since(log: list[dict], since: datetime) -> list[dict]:
+    """CODE_REVIEW entries whose ts parses and is at or after `since`, in log order."""
+    return [e for e in log
+            if e.get("phase") == "CODE_REVIEW" and (logged := when(e.get("ts"))) is not None and logged >= since]
+
+
+def survivability_gap(log: list[dict], reviews: list[dict], *, approved_only: bool = False) -> tuple[str, str] | None:
+    """(item, risk) when the last review's item_id is a string, its class Medium or High (and its verdict APPROVED,
+    if asked), and no SURVIVABILITY entry has its item. Callers pass a non-empty `reviews`."""
+    last = reviews[-1]
+    item, risk = last.get("item_id"), last.get("risk_class")
+    if risk not in GATED or not isinstance(item, str):
+        return None
+    if approved_only and last.get("verdict") != "APPROVED":
+        return None
+    if any(e.get("phase") == "SURVIVABILITY" and e.get("item_id") == item for e in log):
+        return None
+    return item, risk
+
+
+def shown(item: str, quote: str = "") -> str:
+    return f"{quote}{item}{quote}" if ITEM.fullmatch(item) else "this item"  # the log is repository text, not ours
+
+
+def named(item: str) -> str:
+    return shown(item, "`")
+
+
+def gap_text(item: str, risk: str) -> str:
+    return (f"`{LOG}` records {named(item)} as {risk.title()} risk in its last `CODE_REVIEW` entry, and has no "
+            "`SURVIVABILITY` entry for it. Medium and High work runs `resistance-engine:survivability` before it ships")
+
+
 def warnings(cwd: str) -> list[str]:
     root = git(cwd, "rev-parse", "--show-toplevel")
     if not root or not (Path(root) / LOG).is_file():
         return []
-    head = git(root, "log", "-1", "--format=%h %cI", "--", ".", *(f":(exclude){name}" for name in LOGS))
-    if not head:
+    found = head(root, 10)
+    if found is None:
         return []
-    sha, stamp = head.split(" ", 1)
-    since = when(stamp)
-    if since is None:
-        return []
+    sha, stamp, since = found
     log = entries(Path(root) / LOG)
-    reviews = [e for e in log
-               if e.get("phase") == "CODE_REVIEW" and (logged := when(e.get("ts"))) is not None and logged >= since]
+    reviews = reviews_since(log, since)
     if not reviews:
         return [f"resistance-engine: this opens a pull request, but `{LOG}` has no `CODE_REVIEW` entry logged "
                 f"since the branch's last commit ({sha}, {stamp}). Every change gets code review "
                 "(`resistance-engine:reviewing-code`): run and log it before the PR opens, or say in the PR "
                 "why it didn't run."]
-    item, risk = reviews[-1].get("item_id"), reviews[-1].get("risk_class")
-    if risk not in GATED or not isinstance(item, str):
+    gap = survivability_gap(log, reviews)
+    if gap is None:
         return []
-    if any(e.get("phase") == "SURVIVABILITY" and e.get("item_id") == item for e in log):
-        return []
-    named = f"`{item}`" if ITEM.fullmatch(item) else "this item"  # the log is repository text, not ours
-    return [f"resistance-engine: `{LOG}` records {named} as {risk.title()} risk in its last `CODE_REVIEW` "
-            "entry, and has no `SURVIVABILITY` entry for it. Medium and High work runs "
-            "`resistance-engine:survivability` before it ships: run and log it, or say in the PR why it "
-            "didn't run."]
+    return [f"resistance-engine: {gap_text(*gap)}: run and log it, or say in the PR why it didn't run."]
+
+
+def warned(transcript: object, marker: str) -> bool:
+    """Whether the transcript's last TAIL bytes hold the marker (raw UTF-8, as Claude Code writes it)."""
+    if not isinstance(transcript, str) or not transcript:
+        return False
+    try:
+        with open(transcript, "rb") as f:
+            f.seek(0, 2)
+            f.seek(max(0, f.tell() - TAIL))
+            return marker.encode("utf-8") in f.read()
+    except OSError:
+        return False
+
+
+def stop_reason(payload: dict) -> str | None:
+    if payload.get("stop_hook_active"):  # any truthy value: a malformed flag errs toward silence, never a loop (A2)
+        return None
+    cwd = payload.get("cwd") if isinstance(payload.get("cwd"), str) else "."
+    root = git(cwd, "rev-parse", "--show-toplevel", timeout=STOP_TIMEOUT)
+    if not root or not (Path(root) / LOG).is_file():
+        return None
+    found = head(root, STOP_TIMEOUT)
+    if found is None:
+        return None
+    log = entries(Path(root) / LOG)
+    reviews = reviews_since(log, found[2])
+    gap = survivability_gap(log, reviews, approved_only=True) if reviews else None
+    if gap is None:
+        return None
+    item, risk = gap
+    marker = f"resistance-engine: survivability check ({shown(item)})"
+    if warned(payload.get("transcript_path"), marker):
+        return None
+    return (f"{marker}\n{gap_text(item, risk)}. If this run is at plan end (the plan's last task is done, or the "
+            "work is ready to ship), run and log it now. Otherwise don't start it: tell the user in one line that "
+            f"survivability hasn't run for {named(item)}, and stop.")
 
 
 def main() -> int:
     try:
         payload = json.loads(sys.stdin.read() or "{}")
-        if not isinstance(payload, dict) or not opens_pr(payload):
+        if not isinstance(payload, dict):
+            return 0
+        if payload.get("hook_event_name") == "Stop":
+            reason = stop_reason(payload)
+            if reason:
+                print(json.dumps({"decision": "block", "reason": reason}))
+            return 0
+        if not opens_pr(payload):
             return 0
         cwd = payload.get("cwd") if isinstance(payload.get("cwd"), str) else "."
         found = warnings(cwd)
         if found:
             print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse",
                                                      "additionalContext": "\n".join(found)}}))
-    except Exception as err:  # advisory: a broken check must never block a PR
+    except Exception as err:  # a broken check must never block a PR or a turn end
         print(f"resistance-engine pr-gate-check: {type(err).__name__}: {err}", file=sys.stderr)
     return 0
 
