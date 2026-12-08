@@ -1,7 +1,8 @@
 # Reviewer models: Opus for the Medium spec audit and plan review (#119)
 
 Triage: Work item. Risk: High (`RISK.md`: `skills/triaging-work/**`, `skills/configure/**`). Lenses: test-integrity, ai-and-model.
-Status: approved. `[SPEC-APPROVED]` by the owner, 2026-12-08, after the changes listed here were shown. Sections 1–5 approved by the owner one at a time, 2026-12-07. A2, A3, A7, rule 4, AC6, AC7 and D1
+Status: approved. `[SPEC-APPROVED]` by the owner, 2026-12-08, after the changes listed here were shown. Amended
+2026-12-08 (D2): AC6 also exempts executor-tier lines. Sections 1–5 approved by the owner one at a time, 2026-12-07. A2, A3, A7, rule 4, AC6, AC7 and D1
 were corrected after section approval, from the grounding report and the self-review; audit round 1 (2026-12-08)
 then changed the triage line, rule 4, A3, A7, section 3's class line, AC2, AC5, AC6 and AC7, and added AC9. All shown to the owner at
 `[SPEC-APPROVED]`.
@@ -90,7 +91,8 @@ reaches a prompt, no new data goes to a provider, and no agent gains tools.
 - **AC6.** **Given** the repository after the change, **when** the contract tests run, **then** a test fails if, in
   any of these files, `sonnet` appears in any case (`sonnet` or `Sonnet`) other than as an override value
   (`reviewer_models.medium: sonnet`) or on a line that names the epic, architecture or feature audits and none of the
-  spec audit, risk-assessor, alignment check or plan review: `triaging-work/SKILL.md` (its spec-review, plan-review,
+  spec audit, risk-assessor, alignment check or plan review, or on a line about executor tiers (it names `fast`,
+  `standard` and `strong`; D2): `triaging-work/SKILL.md` (its spec-review, plan-review,
   spec-audit and plan rows only), `design/SKILL.md`, `specifying-work-items/SKILL.md`,
   `specifying-work-items/references/audit.md`, `writing-plans/SKILL.md`, `writing-plans/references/alignment.md` and
   `plan-document-reviewer-prompt.md`. Run against today's tree it must fail on each of `triaging-work/SKILL.md:41,43,56,58`,
@@ -152,3 +154,4 @@ reaches a prompt, no new data goes to a provider, and no agent gains tools.
 | id | Decision | Alternatives rejected, and why | Decided by | Gates or thresholds it crosses, and what happens at each | Supersedes |
 |---|---|---|---|---|---|
 | D1 | The Medium spec audit and Medium plan review move to Opus; code review stays on Opus | Code review to Sonnet: the field comparison's one branch where neither model found the remaining gap doesn't show Sonnet is enough, and an Opus reviewer's rating got a guard fixed in another run | Owner, 2026-12-07 (#119) | Design §7's measured trigger ("Medium moves to Opus") is taken ahead of the data; the review log keeps measuring | Outside this log: design §20 Q1 (2026-12-05), for the work-item spec audit and plan review only |
+| D2 | AC6's check also exempts lines about executor tiers (`fast`, `standard`, `strong`), such as `writing-plans/SKILL.md:182` | Rewrite those lines to drop the model names: out of scope, they are not reviewer routing (C2 lists them as near misses) | Owner, 2026-12-08 (raised while planning) | — | — |
