@@ -1,6 +1,16 @@
 # Architecture review manifest
 
-Used by the self-review and by the independent auditor, with the inputs `review-workflow.md` lists. Work out the scopes, run the checks below, then grade every item in `ARCH_RUBRIC.md` against its scope.
+Used by the self-review and by the independent auditor, with the inputs below. Work out the scopes, run the checks below, then grade every item in `ARCH_RUBRIC.md` against its scope.
+
+## Inputs
+
+Both work from:
+- the model folder: the `.c4` files, `known-gap.json`, the records;
+- `export`, this run's `check`, `cycles`, `change --compare` with the run's before copy, and `architecture-docs check` (`tools.md`);
+- the run's change file;
+- the trigger (the epic, or the diff request);
+- read-only access to the repository source, the dependency file and the `deps-command`;
+- the run's before copy, or a note that it has none.
 
 ## Scopes
 
@@ -17,7 +27,7 @@ Used by the self-review and by the independent auditor, with the inputs `review-
 - **The change file:** its `check.output` against a `check` run now on the same files, and `change --compare` with the run's before copy (no `--before` when it has none). A stale or hand-made change file fails both.
 - **Documents:** `architecture-docs check`.
 - **Areas:** `export` `elements` against `areas[].elements`.
-- **The dependency file** (audit only): the independent import scan of `review-workflow.md`.
+- **The dependency file** (audit only): the independent import scan of `audit.md`.
 
 ## Grading
 

@@ -13,14 +13,15 @@ from arch_delta_support import DOCS_SCRIPT, ENGINE, require_node, run_tool, uniq
 PACKAGE = ENGINE / "skills" / "defining-architecture"
 FILES = [
     "SKILL.md",
-    "baseline-run.md",
-    "ARCH_STANDARDS.md",
-    "ARCH_REVIEW_MANIFEST.md",
-    "ARCH_RUBRIC.md",
-    "review-workflow.md",
-    "tools.md",
-    "records.md",
-    "amendment.md",
+    "references/baseline-run.md",
+    "references/ARCH_STANDARDS.md",
+    "references/ARCH_REVIEW_MANIFEST.md",
+    "references/ARCH_RUBRIC.md",
+    "references/self-review.md",
+    "references/audit.md",
+    "references/tools.md",
+    "references/records.md",
+    "references/amendment.md",
 ]
 FIXTURES = ENGINE / "tests" / "fixtures" / "defining-architecture"
 EMPTY = FIXTURES / "empty"
@@ -37,7 +38,7 @@ def load_cli():
 
 def package_text() -> str:
     """The skill's own files."""
-    paths = sorted(PACKAGE.glob("*.md"))
+    paths = sorted(PACKAGE.rglob("*.md"))
     return "".join(path.read_text(encoding="utf-8") for path in paths)
 
 

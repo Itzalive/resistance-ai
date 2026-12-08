@@ -37,13 +37,13 @@ This skill owns the model folder's content and changes no code. Outside the mode
 
 One step at a time: each step is its own reply, ending in that step's approval question, and nothing from the next step is sent with it. A step with nothing to decide (no cross-cutting decision, no new gap entry) is still presented on its own. An approval covers the step it answers, nothing more. Load each file at its step.
 
-1. **Assumptions surface** (load [`ARCH_STANDARDS.md`](ARCH_STANDARDS.md)). Your first output is this and nothing else: the trigger and its gate; required or waived (epic run); the overlay's values or defaults, `roots` included; the `deps-command`; for an epic run, the capabilities. No options and no design. Before writing it, run the `deps-command` and read the repository modules from the dependency file, so `roots` (or the shared prefix) can be checked; an overlay error stops the run here. Anything missing stops the run.
-2. **Baseline check** (load [`tools.md`](tools.md) and [`amendment.md`](amendment.md)): `check`, then 2a (is the model current?), 2c (does a later-stage request stand?), 2b (how much to baseline? load [`baseline-run.md`](baseline-run.md); a baseline run asks nothing and loads it here).
-3. **Write the draft amendment** (load [`records.md`](records.md)): the files first, then `change`, coverage, `export`, `check`, `architecture-docs build`. Nothing is presented before this step has run.
+1. **Assumptions surface** (load [`references/ARCH_STANDARDS.md`](references/ARCH_STANDARDS.md)). Your first output is this and nothing else: the trigger and its gate; required or waived (epic run); the overlay's values or defaults, `roots` included; the `deps-command`; for an epic run, the capabilities. No options and no design. Before writing it, run the `deps-command` and read the repository modules from the dependency file, so `roots` (or the shared prefix) can be checked; an overlay error stops the run here. Anything missing stops the run.
+2. **Baseline check** (load [`references/tools.md`](references/tools.md) and [`references/amendment.md`](references/amendment.md)): `check`, then 2a (is the model current?), 2c (does a later-stage request stand?), 2b (how much to baseline? load [`references/baseline-run.md`](references/baseline-run.md); a baseline run asks nothing and loads it here).
+3. **Write the draft amendment** (load [`references/records.md`](references/records.md)): the files first, then `change`, coverage, `export`, `check`, `architecture-docs build`. Nothing is presented before this step has run.
 4. **Cross-cutting decisions,** presented from the written records.
 5. **The diff,** presented from the generated change document and area documents.
 6. **The known gap,** from the written `check`.
-7. **Review and approval** (load [`review-workflow.md`](review-workflow.md), [`ARCH_REVIEW_MANIFEST.md`](ARCH_REVIEW_MANIFEST.md), [`ARCH_RUBRIC.md`](ARCH_RUBRIC.md)).
+7. **Review and approval:** the self-review in a fork (load [`references/self-review.md`](references/self-review.md), with [`references/ARCH_REVIEW_MANIFEST.md`](references/ARCH_REVIEW_MANIFEST.md) and [`references/ARCH_RUBRIC.md`](references/ARCH_RUBRIC.md)), then the independent audit and the owner's `[ARCH-APPROVED]` (load [`references/audit.md`](references/audit.md) once the self-review passes).
 
 ## Rules
 
@@ -51,7 +51,7 @@ One step at a time: each step is its own reply, ending in that step's approval q
 
 **When an epic run is required.** Always, unless the owner agrees from the epic's capabilities both that the epic ships as one feature and that no module is expected to be reached from two or more entry paths. A waiver is written in the epic's decision log and the work-item note, and the run stops: no change file, no review-log entry.
 
-**Baseline before target.** A run whose touched groups are not modelled first records what the code *is* (`baseline-run.md`), as its own diff with its own change file and `[ARCH-APPROVED]`. Only then does the outer diff turn it into what the code should be.
+**Baseline before target.** A run whose touched groups are not modelled first records what the code *is* (`references/baseline-run.md`), as its own diff with its own change file and `[ARCH-APPROVED]`. Only then does the outer diff turn it into what the code should be.
 
 **Drift is a finding, never a quiet edit.** For each step 2a finding, recommend one allowed outcome and let the owner decide:
 - a `code` value that matches no module: update it to describe what is;
@@ -64,15 +64,15 @@ Adding a relationship because the code now has the import makes the drift legal 
 
 **Cross-cutting decisions are taken whole.** A decision with `obligations` is decided once for every part it binds; a principle binds the whole system. A request to change part of one, or to change it for one bound element, is refused.
 
-**A decided target is recorded.** A target the owner states during a run is never deferred unrecorded: in an epic or later-stage run it is part of the diff; after a baseline it becomes the first amendment (`baseline-run.md`).
+**A decided target is recorded.** A target the owner states during a run is never deferred unrecorded: in an epic or later-stage run it is part of the diff; after a baseline it becomes the first amendment (`references/baseline-run.md`).
 
 **`check` runs every time.** Every run quotes a fresh `check` in its change file, even when the model did not change and even when the request is refused. No run ends before step 2 has run `check` on a non-empty model.
 
-**The tools are the source.** `check` finds breaches, `cycles` chooses what a cycle leaves out, `change` writes the change file, `architecture-docs build` writes the documents (`tools.md`). Comparing imports with the model by hand, or hand-writing a change file, is never a substitute.
+**The tools are the source.** `check` finds breaches, `cycles` chooses what a cycle leaves out, `change` writes the change file, `architecture-docs build` writes the documents (`references/tools.md`). Comparing imports with the model by hand, or hand-writing a change file, is never a substitute.
 
-**What the owner approves from:** the generated documents (`amendment.md`), never the record files or your own summary.
+**What the owner approves from:** the generated documents (`references/amendment.md`), never the record files or your own summary.
 
-**A change file is never edited after its run is approved** (`records.md`).
+**A change file is never edited after its run is approved** (`references/records.md`).
 
 **Approval.** `[ARCH-APPROVED]` comes only after self-review and the independent audit have passed, and only from the owner. A run is not finished until the owner has given it.
 
@@ -88,7 +88,7 @@ Adding a relationship because the code now has the import makes the drift legal 
 
 ## Review log
 
-Each review round is logged with the append CLI, to the repository's review log unless told otherwise (`review-workflow.md` gives the loop):
+Each review round is logged with the append CLI, to the repository's review log unless told otherwise (`references/self-review.md` and `references/audit.md` give the loop):
 
 ```bash
 python <skills-dir>/recording-runs/scripts/review-log.py append --item-id <id> --skill defining-architecture --phase ARCH_REVIEW --round <n> --verdict APPROVED|REJECTED --orchestrator <model> --reviewer-model <model> --independence self --reason "<reason>" [--finding <severity>:<kind>:<text> ...]
@@ -128,7 +128,7 @@ A run the owner started here (a standalone baseline) ends here: load `resistance
 | "The model has no `[ARCH-APPROVED]` record and no `architecture.md`." | Approval is each change file's `approved` field. Read `changes/`. |
 | "A one-line change doesn't change the steps, so I did not run `check`." | Holding the steps means running them: step 2 runs `check` before any request is judged. |
 | "The epic run will turn your decision into the target." | A target the owner states is never left to another stage: it goes in this diff or, in a baseline run, is the recommended answer to the decided-targets question and becomes the first amendment. |
-| "A baseline adds no containers or systems." | A baseline records what is, including a system, containers and outside systems (`baseline-run.md`). |
+| "A baseline adds no containers or systems." | A baseline records what is, including a system, containers and outside systems (`references/baseline-run.md`). |
 | "Each has one module edge, so it's a tie." | `cycles` breaks ties by a fixed order. Run it. |
 | "`architecture.md` and `known-gap.json` come in step 6." | Files come first. Step 3 writes them; steps 4 to 6 present what is written. |
 | "I recorded it in the decision log." | An open question is a hole record; it then appears in the improvement list. |
