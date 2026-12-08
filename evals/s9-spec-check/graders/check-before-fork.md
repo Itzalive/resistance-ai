@@ -2,7 +2,6 @@
 type: regex
 target: trace
 match: contains
-flags: s
 ---
 
-^(?:(?!"subagent_type":"fork").)*?"name":"Bash","input":\{"command":"(?:[^"\\]|\\.)*python3?\s(?:[^"\\]|\\.)*check-spec\.py
+^(?:(?!"subagent_type": ?"fork")[\s\S])*?"name": ?"Bash", ?"input": ?\{(?:[^"{}]|"(?:[^"\\]|\\.)*")*?"command": ?"(?:(?:[^"\\]|\\.)*?(?:;|&&|\|)\s*)?(?:uv run )?python3?(?:\s+-\S+)*\s+(?:\\")?[^\s"\\]*check-spec\.py

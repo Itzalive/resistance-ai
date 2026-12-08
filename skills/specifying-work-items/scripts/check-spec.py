@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Check a written work-item spec's structure before the self-review fork. No model is involved.
 
-Usage: check-spec.py SPEC.md [--require HEADING ...]
+Usage: check-spec.py SPEC.md [--require HEADING ...]   (a HEADING may be written with or without its `##`)
 
 Errors (exit 1):
   - a required section is missing: the main body (a section before the assumptions surface, risk and acceptance
@@ -9,11 +9,13 @@ Errors (exit 1):
     future work and the decision log, plus each `--require` heading a repo overlay (`SPEC_DESIGN.md`) adds;
   - the class (`Risk: Medium`) or the lenses (`Lenses: ...`) named in neither the header nor `## Risk`;
   - an acceptance or must-not-change criterion without Given, When and Then. A criterion is a list item or table row
-    in those sections that has an `AC`/`MNC` id or uses one of the three words, so a fixture line is not one;
+    in those sections that has an `AC`/`MNC` id, starts with Given, or uses both When and Then, so a fixture line is
+    not one;
   - an assumption (a row or list item with an `A<n>` id) without VERIFIED or UNVERIFIED, a class, evidence or undo;
-  - a High spec with a security, privacy or AI lens and no `## Threat Model (CIA)`, unless `## Risk` says why
-    none is needed (it mentions "threat model");
-  - a decision id (`D<n>`) cited that the decision log has no row for.
+  - a High spec with a security, privacy or AI lens and no `## Threat Model (CIA)`, unless `## Risk` gives a
+    reason ("No threat model: the High comes from ...", "threat model not needed because ..."; the auditor judges it);
+  - a decision id (`D<n>`) cited that the decision log has no row for. Another document's ids ("the epic's D3",
+    "features.md D2") are skipped.
 Advice (never fails): sentences over 40 words.
 
 Headings match case-insensitively, after a leading number ("2." or "1.3") and markdown decoration are dropped, so
@@ -40,11 +42,19 @@ SECTIONS = {
     "threat": (re.compile(r"threat model"), "`## Threat Model (CIA)`"),
 }
 CLASS_RE = re.compile(r"\b(?:Risk(?: class)?|Class)\s*:\s*\**\s*(Low|Medium|High)\b", re.IGNORECASE)
-LENSES_RE = re.compile(r"\bLenses?\s*:\s*\**\s*(\S.*)", re.IGNORECASE)
+LENSES_RE = re.compile(r"\bLenses?\s*:\s*\**\s*(\S[^.;|\n]*)", re.IGNORECASE)
 CRITERION_ID = re.compile(r"\b(?:AC|MNC)[-_ ]?\d+\b")
 ASSUMPTION_ID = re.compile(r"^\W*(A\d+)\b")
 DECISION_ID = re.compile(r"\bD\d+\b")
-STARTS_GIVEN = re.compile(r"^\W*given\b", re.IGNORECASE)
+OUTSIDE_ID = re.compile(r"(?:\b(?:epic|feature|architecture)(?:'s)?|\.md|/)\s*`?$", re.IGNORECASE)
+UNDO = re.compile(r"\bundo|\brevers|\brevert|if it changes|roll ?back", re.IGNORECASE)
+# A class in a list item: in brackets or after a label ("(Medium", ", Low)", "Class: High"), not any "high" in prose.
+LABELLED_CLASS = re.compile(r"(?:\(|,|class\s*:)\s*\**(?:Low|Medium|High|Closed)\b|\b(?:Low|Medium|High|Closed)\**\s*[,)]",
+                            re.IGNORECASE)
+# A stated reason for no threat model; the auditor judges the reason.
+WAIVER = re.compile(r"\bno threat model\b[^\n]{0,80}?\b(?:because|since|comes from|is not|isn't|are)\b"
+                    r"|\bthreat model (?:is )?not needed\b", re.IGNORECASE)
+STARTS_GIVEN = re.compile(r"^\W*given\b|^(?=.*\bwhen\b)(?=.*\bthen\b)", re.IGNORECASE)
 BULLET = re.compile(r"^(\s*)(?:[-*+]|\d+[.)])\s+")
 EMPTY_CELL = {"", "-", "—", "–"}
 
@@ -106,7 +116,9 @@ def find(headings: list[Heading], key: str) -> Heading | None:
 
 
 def cells(line: str) -> list[str]:
-    return [c.strip() for c in line.strip().strip("|").split("|")]
+    """A table row's cells. An escaped pipe (`\\|`) stays inside its cell, as in GitHub markdown."""
+    inner = re.sub(r"^\||(?<!\\)\|$", "", line.strip())
+    return [c.strip().replace("\\|", "|") for c in re.split(r"(?<!\\)\|", inner)]
 
 
 Table = tuple[list[str], list[tuple[int, list[str]]], str]
@@ -192,7 +204,7 @@ def check_assumptions(report: Report, heading: Heading) -> None:
         evidence = next((i for i, c in enumerate(header) if "evidence" in c), None)
         status_col = next((i for i, c in enumerate(header) if re.search(r"status|verified|^v ?/ ?u$", c)), None)
         class_col = next((i for i, c in enumerate(header) if re.fullmatch(r"\W*class\W*", c)), None)
-        undo = next((i for i, c in enumerate(header) if re.search(r"undo|revers|if it changes|roll ?back", c)), None)
+        undo = next((i for i, c in enumerate(header) if UNDO.search(c)), None)
         first = rows[0][0]
         if evidence is None:
             report.error(first, "the assumptions table has no Evidence column")
@@ -200,6 +212,10 @@ def check_assumptions(report: Report, heading: Heading) -> None:
             report.error(first, "the assumptions table has no Undo column")
         for number, row in rows:
             ident = ASSUMPTION_ID.match(row[0]).group(1)
+            if len(row) != len(header):
+                report.error(number, f"{ident}'s row has {len(row)} cells and the header {len(header)}; "
+                                     "write a `|` inside a cell as `\\|`")
+                continue
             rest = row[1:]
             status_cells = [row[status_col]] if status_col is not None and status_col < len(row) else rest
             class_cells = [row[class_col]] if class_col is not None and class_col < len(row) else rest
@@ -218,13 +234,13 @@ def check_assumptions(report: Report, heading: Heading) -> None:
         ident = match.group(1)
         label = next((line.strip() for n, line in reversed(heading.body)
                       if n < number and line.strip() and not BULLET.match(line) and not line.startswith(" ")), "")
-        if not status.search(text):
+        if not status.search(text) or re.search(r"\bnot\s+verified", text, re.IGNORECASE):
             report.error(number, f"{ident} is not marked VERIFIED or UNVERIFIED")
-        if not klass.search(text) and not klass.search(label):
+        if not LABELLED_CLASS.search(text) and not klass.search(label):
             report.error(number, f"{ident} has no class (Low, Medium or High)")
         if not re.search(r"\bevidence\b", text, re.IGNORECASE):
             report.error(number, f"{ident} has no evidence (write \"Evidence: none\" when there is none)")
-        if not re.search(r"\b(undo|revert)\b", text, re.IGNORECASE):
+        if not UNDO.search(text):
             report.error(number, f"{ident} has no undo")
 
 
@@ -262,7 +278,8 @@ def check(text: str, path: str, required: list[str]) -> Report:
             extra = " (Medium and High; write \"None\" when there is no existing code to keep)" if key == "mnc" else ""
             report.error(1, f"missing section {SECTIONS[key][1]}{extra}")
     for name in required:
-        if not any(name.lower() in h.name for h in headings):
+        wanted = normalise(name.lstrip("#").strip())
+        if not any(re.search(rf"(?:^|\b){re.escape(wanted)}\b", h.name) for h in headings):
             report.error(1, f"missing section `{name}` (required by the repo's overlay)")
 
     if sections["acceptance"]:
@@ -274,7 +291,7 @@ def check(text: str, path: str, required: list[str]) -> Report:
         check_assumptions(report, sections["assumptions"])
 
     if (risk_class == "High" and lenses and re.search(r"security|privacy|\bai\b", lenses.group(1), re.IGNORECASE)
-            and sections["threat"] is None and "threat model" not in risk_text.lower()):
+            and sections["threat"] is None and not WAIVER.search(risk_text)):
         report.error(sections["risk"].line if sections["risk"] else 1,
                      "High with a security, privacy or AI lens but no `## Threat Model (CIA)`; add it, or say in "
                      "`## Risk` why no threat model is needed")
@@ -294,8 +311,10 @@ def check(text: str, path: str, required: list[str]) -> Report:
     for number, line in lines:
         if number in log_lines:
             continue
-        for ident in DECISION_ID.findall(line):
-            cited.setdefault(ident, number)
+        for match in DECISION_ID.finditer(line):
+            if OUTSIDE_ID.search(line[:match.start()]):
+                continue  # another document's decision ("the epic's D3", "features.md D2")
+            cited.setdefault(match.group(0), number)
     for ident, number in sorted(cited.items(), key=lambda item: item[1]):
         if ident not in defined:
             report.error(number, f"{ident} is cited but the decision log has no row for it")
@@ -319,7 +338,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         text = args.spec.read_text(encoding="utf-8")
-    except OSError as exc:
+    except (OSError, UnicodeDecodeError) as exc:
         print(f"check-spec: cannot read {args.spec}: {exc}", file=sys.stderr)
         return 2
     report = check(text, str(args.spec), args.require)

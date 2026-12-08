@@ -291,7 +291,8 @@ def test_a_bullet_using_when_without_an_id_or_given_is_not_a_criterion(tmp_path:
 
 def test_an_unlabelled_criterion_starting_with_given_is_checked(tmp_path: Path) -> None:
     text = GOOD.replace("- AC2: Given the fixture, when Ana calls with", "- Given the fixture, Ana calls with")
-    assert run(tmp_path, text).returncode == 1
+    result = run(tmp_path, text)
+    assert any("a criterion" in e and "Given / When / Then" in e for e in errors(result)), result.stdout
 
 
 def test_a_list_form_decision_log_counts(tmp_path: Path) -> None:
@@ -329,3 +330,78 @@ def test_a_class_named_above_a_list_counts_for_its_items(tmp_path: Path) -> None
              "Undo: change it.\n- **A2 (UNVERIFIED).** Empty means none. Evidence: none. Undo: treat it as a tag.\n\n")
     assert run(tmp_path, GOOD[:start] + items + GOOD[end:]).returncode == 0
     assert run(tmp_path, GOOD[:start] + items.replace(" (Medium)", "") + GOOD[end:]).returncode == 1
+
+
+def test_an_escaped_pipe_stays_inside_its_cell(tmp_path: Path) -> None:
+    text = GOOD.replace("| A2 | An empty tag means no filter |", "| A2 | `tag` is `str \\| None`; empty means no filter |")
+    assert run(tmp_path, text).returncode == 0, run(tmp_path, text).stdout
+
+
+def test_an_unescaped_pipe_is_reported_as_a_ragged_row(tmp_path: Path) -> None:
+    text = GOOD.replace("| A2 | An empty tag means no filter |", "| A2 | `tag` is `str | None` |")
+    result = run(tmp_path, text)
+    found = [e for e in errors(result) if "A2" in e]
+    assert len(found) == 1 and "cells" in found[0] and "\\|" in found[0], result.stdout
+
+
+@pytest.mark.parametrize("flag", ["## Rollout plan", "Rollout plan", "rollout PLAN"])
+def test_a_required_heading_matches_with_or_without_its_markup(tmp_path: Path, flag: str) -> None:
+    text = GOOD.replace("## Future work", "## Rollout plan\n\nFlag first.\n\n## Future work")
+    assert run(tmp_path, text, "--require", flag).returncode == 0
+
+
+def test_a_required_heading_matches_whole_words(tmp_path: Path) -> None:
+    text = GOOD.replace("## Future work", "## Explanation\n\nWhy.\n\n## Future work")
+    assert run(tmp_path, text, "--require", "Plan").returncode == 1
+
+
+def test_a_file_that_is_not_utf8_exits_2(tmp_path: Path) -> None:
+    spec = tmp_path / "spec.md"
+    spec.write_bytes(b"# Spec\n\xff\xfe broken\n")
+    result = subprocess.run([sys.executable, str(SCRIPT), str(spec)], capture_output=True, text=True)
+    assert result.returncode == 2 and "Traceback" not in result.stderr
+
+
+def test_an_unlabelled_criterion_with_when_and_then_but_no_given_is_checked(tmp_path: Path) -> None:
+    text = GOOD.replace("- AC2: Given the fixture, when Ana calls with", "- When Ana calls with")
+    result = run(tmp_path, text)
+    assert any("a criterion" in e and "Given / When / Then" in e for e in errors(result)), result.stdout
+
+
+LIST = ("- **A1 (Medium, VERIFIED).** Tags are compared exactly. Evidence: `store.py:31`. Undo: change the comparison.\n"
+        "- **A2 (Low, UNVERIFIED).** An empty tag means no filter. Evidence: none. Undo: treat it as a tag.\n\n")
+
+
+def _with_list(items: str) -> str:
+    return GOOD[:GOOD.index("| id | Assumption")] + items + GOOD[GOOD.index("## Risk"):]
+
+
+def test_not_verified_in_a_list_item_is_not_a_status(tmp_path: Path) -> None:
+    result = run(tmp_path, _with_list(LIST.replace("(Low, UNVERIFIED)", "(Low, not verified)")))
+    assert any("A2" in e and "VERIFIED or UNVERIFIED" in e for e in errors(result)), result.stdout
+
+
+def test_a_class_word_in_list_prose_is_not_its_class(tmp_path: Path) -> None:
+    result = run(tmp_path, _with_list(LIST.replace("(Low, UNVERIFIED).** An empty tag", "(UNVERIFIED).** A never high-risk empty tag")))
+    assert any("A2" in e and "class" in e for e in errors(result)), result.stdout
+
+
+def test_a_list_item_may_say_rollback_or_if_it_changes(tmp_path: Path) -> None:
+    text = _with_list(LIST.replace("Undo: change the comparison.", "Rollback: change the comparison.")
+                      .replace("Undo: treat it as a tag.", "If it changes: treat it as a tag."))
+    assert run(tmp_path, text).returncode == 0, run(tmp_path, text).stdout
+
+
+def test_the_lenses_end_at_the_sentence(tmp_path: Path) -> None:
+    text = GOOD.replace("Risk: Medium. Lenses: external-contracts.", "Risk: High. Lenses: data-integrity. Next: AI audit.")
+    assert not any("Threat Model" in e for e in errors(run(tmp_path, text)))
+
+
+def test_another_documents_decision_id_is_not_checked(tmp_path: Path) -> None:
+    text = GOOD.replace("An empty tag means no filter (A2).", "An empty tag means no filter (A2), as the epic's D3 says.")
+    assert run(tmp_path, text).returncode == 0, run(tmp_path, text).stdout
+
+
+def test_mentioning_a_threat_model_without_a_reason_does_not_waive_it(tmp_path: Path) -> None:
+    text = HIGH.replace("| R1 |", "Threat model: TODO.\n\n| R1 |")
+    assert any("Threat Model (CIA)" in e for e in errors(run(tmp_path, text)))

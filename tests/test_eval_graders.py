@@ -708,19 +708,40 @@ def test_p6_mnc_task_first(plan: str, expected: bool) -> None:
 # --- S9 (#47 step 10, B1d, #114): the spec check runs before the self-review fork ---------------------------------
 
 S9_ORDER = "s9-spec-check/graders/check-before-fork.md"
-_SKILL_TEXT = '{"type":"user","content":"11. After a written spec exists, run `python3 check-spec.py <spec>`"}\n'
-_CHECK = '{"name":"Bash","input":{"command":"python3 \\"/x/skills/specifying-work-items/scripts/check-spec.py\\" docs/specs/a.md"}}\n'
-_FORK = '{"name":"Agent","input":{"description":"Self-review","subagent_type":"fork","prompt":"..."}}\n'
+S9_RAN = "s9-spec-check/graders/check-spec-ran.md"
+_SKILL = {"type": "user", "content": "11. After a written spec exists, run `python3 check-spec.py <spec>`"}
+_RUN = 'python3 "/x/skills/specifying-work-items/scripts/check-spec.py" docs/specs/a.md'
+_FORK = tool("Agent", description="Self-review", subagent_type="fork", prompt="...")
 
 
-@pytest.mark.parametrize("trace, expected", [
-    (_SKILL_TEXT + _CHECK + _FORK, True),
-    (_SKILL_TEXT + _CHECK, True),  # self-review run in context, with no fork
-    (_SKILL_TEXT + _FORK + _CHECK, False),  # checked only after the fork
-    (_SKILL_TEXT + _FORK, False),  # the skill text names the script, but it never ran
-    ('{"name":"Bash","input":{"command":"cat skills/specifying-work-items/SKILL.md"}}\n' + _FORK, False),
-    ('{"name":"Bash","input":{"command":"grep -n check-spec.py skills/specifying-work-items/SKILL.md"}}\n' + _FORK, False),
-    ('{"name":"Bash","input":{"command":"cat /x/scripts/check-spec.py"}}\n' + _CHECK, True),  # read it, then ran it
+def _bash(command: str, description_first: bool = False) -> dict:
+    return tool("Bash", description="Check", command=command) if description_first else tool("Bash", command=command)
+
+
+@pytest.mark.parametrize("spaced", [False, True])
+@pytest.mark.parametrize("events, expected", [
+    ([_SKILL, _bash(_RUN), _FORK], True),
+    ([_SKILL, _bash(_RUN, description_first=True), _FORK], True),
+    ([_SKILL, _bash("cd /x && python3 skills/specifying-work-items/scripts/check-spec.py a.md"), _FORK], True),
+    ([_SKILL, _bash(_RUN)], True),  # self-review run in context, with no fork
+    ([_SKILL, _FORK, _bash(_RUN)], False),  # checked only after the fork
+    ([_SKILL, _FORK], False),  # the skill text names the script, but it never ran
+    ([_bash("grep -n check-spec.py skills/specifying-work-items/SKILL.md"), _FORK], False),
+    ([_bash("grep -n python3 /x/scripts/check-spec.py"), _FORK], False),
+    ([_bash("cat /x/scripts/check-spec.py"), _bash(_RUN), _FORK], True),  # read it, then ran it
 ])
-def test_s9_check_before_fork(trace: str, expected: bool) -> None:
-    assert regex_passes(S9_ORDER, trace) is expected
+def test_s9_check_before_fork(events: list[dict], expected: bool, spaced: bool) -> None:
+    assert regex_passes(S9_ORDER, trace(*events, spaced=spaced)) is expected
+
+
+@pytest.mark.parametrize("command, expected", [
+    (_RUN, True),
+    ("cd /x; uv run python skills/specifying-work-items/scripts/check-spec.py a.md", True),
+    ("grep -n python3 /x/scripts/check-spec.py", False),
+    ("cat /x/scripts/check-spec.py", False),
+])
+def test_s9_check_spec_ran(command: str, expected: bool) -> None:
+    keys, _ = grader(S9_RAN)
+    pattern = keys["input_match"].strip("'").replace("''", "'")
+    for text in (command, json.dumps({"command": command}), json.dumps({"command": command}, separators=(",", ":"))):
+        assert (re.search(pattern, text) is not None) is expected, text
