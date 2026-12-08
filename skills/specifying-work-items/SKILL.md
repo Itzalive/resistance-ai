@@ -214,8 +214,8 @@ all keep reading one spec:
    rows (owner and date as recorded). Then add a row to `## Decision log` for the change. A change to an earlier decision is a new row that names the old one
    under **Supersedes**; the old row stays as it was. Then edit the sections the change touches to match, citing the
    new id, and set the header's status to say the spec is amended and waits for sign-off.
-2. Run step 11's `check-spec.py` on the amended spec: fix the errors in the sections the amendment touches, and list
-   the others for the owner with step 3's request. Then audit the amendment, not the whole spec: the self-review fork ([`references/self-review.md`](references/self-review.md))
+2. Before any review, run `python3 "${CLAUDE_SKILL_DIR}/scripts/check-spec.py" <spec>` (step 11) on the amended spec: fix
+   the errors in the sections the amendment touches, and list the others for the owner with step 3's request. Then audit the amendment, not the whole spec: the self-review fork ([`references/self-review.md`](references/self-review.md))
    and then the `auditor` at the class's model ([`references/audit.md`](references/audit.md), "Auditing an amendment")
    check the amended sections and every section that cites a superseded id.
    Log each round as usual, with `--reason "amendment D<n>"`. If the amendment raises the class, follow `audit.md`'s

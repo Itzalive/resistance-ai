@@ -401,5 +401,6 @@ def test_an_amendment_runs_the_spec_check_first() -> None:
     # #114 (B1d): S7 showed amendments skipping the check, which only self-review.md named for them.
     skill = " ".join(Path("skills/specifying-work-items/SKILL.md").read_text(encoding="utf-8").split())
     amend = skill.split("## Amending an approved spec", 1)[1].split("## Review and audit gate", 1)[0]
-    assert ("2. Run step 11's `check-spec.py` on the amended spec: fix the errors in the sections the amendment touches, "
-            "and list the others for the owner with step 3's request. Then audit the amendment") in amend
+    assert ('2. Before any review, run `python3 "${CLAUDE_SKILL_DIR}/scripts/check-spec.py" <spec>` (step 11) on the '
+            "amended spec: fix the errors in the sections the amendment touches, and list the others for the owner with "
+            "step 3's request. Then audit the amendment") in amend
