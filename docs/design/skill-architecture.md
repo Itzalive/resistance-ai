@@ -593,7 +593,9 @@ leave-out chosen by hand (the tools rule); the owner shown a summary (what the o
 record (judgement goes into records, and the gap hard rule); a stated target left out, and "the epic run will turn
 it into the target" (a decided target is recorded, which now names the decided-targets answer); `[ARCH-APPROVED]`
 looked for in a file (the later-stage gate); skipping `check` (`check` runs every time); approval after one step
-approval, two steps in one reply, deadline, size and sign-off (the steps' opening paragraph); editing an approved
+approval, two steps in one reply, deadline, size and sign-off (the steps' opening paragraph, worded as the work a
+step keeps: a first wording, "doesn't merge or skip steps", stopped two of three A3 runs at step 2 despite standing
+approval); editing an approved
 record (the change-file rule); a relationship added for the import (the drift rule); a nested baseline asking for
 targets (Handoff); a field list in a decision (the mechanism hard rule); ending with no review (the approval rule);
 "should I fix this?" with no recommendation (a rule: every finding and question carries one); "a baseline adds no
