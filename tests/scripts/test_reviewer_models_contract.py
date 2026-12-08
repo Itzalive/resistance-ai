@@ -1,0 +1,104 @@
+"""Contract tests: which model reviews Medium work (#119, #47 step 10 D9).
+
+The routing is text the skills follow (spec A1), so these tests pin the text: no place states
+Sonnet for the Medium work-item spec audit or plan review, each dispatch site names `opus` and
+the `reviewer_models` override, and the docs agree.
+"""
+
+import json
+import re
+from pathlib import Path
+
+import pytest
+
+REPO = Path(__file__).resolve().parents[2]
+
+SONNET = re.compile(r"sonnet", re.I)
+REVIEWER = re.compile(r"spec audit|risk-assessor|alignment check|plan review", re.I)
+OTHER_AUDITS = re.compile(r"\b(epic|architecture|feature)", re.I)
+OVERRIDE = re.compile(r"reviewer_models\.medium: sonnet", re.I)
+TIERS = ("fast", "standard", "strong")
+
+
+def text(path: str) -> str:
+    return (REPO / path).read_text(encoding="utf-8")
+
+
+def paragraph(path: str, marker: str) -> str:
+    """The blank-line-separated paragraph of `path` that contains `marker`; in a numbered list,
+    only the item that contains it."""
+    for para in re.split(r"\n\s*\n", text(path)):
+        if marker in para:
+            items = re.split(r"\n(?=\d+\. )", para)
+            return next(item for item in items if marker in item)
+    raise AssertionError(f"{path}: no paragraph contains {marker!r}")
+
+
+def stale_sonnet(lines: list[tuple[int, str]]) -> list[int]:
+    """Line numbers that state Sonnet other than as an override value, for the epic,
+    architecture or feature audits, or for executor tiers (spec AC6, D2)."""
+    bad = []
+    for number, line in lines:
+        rest = OVERRIDE.sub("", line)
+        if not SONNET.search(rest):
+            continue
+        if not REVIEWER.search(rest):
+            if OTHER_AUDITS.search(rest) and re.search(r"\baudits?\b", rest, re.I):
+                continue
+            if all(re.search(rf"\b{tier}\b", rest, re.I) for tier in TIERS):
+                continue
+        bad.append(number)
+    return bad
+
+
+@pytest.mark.parametrize(
+    ("line", "flagged"),
+    [
+        ("the `auditor` on Sonnet", True),
+        ("`sonnet` for Medium, `opus` for High", True),
+        ("SONNET for the plan review", True),
+        ("the spec audit runs on Sonnet, like the feature audits", True),
+        ("Plan review on sonnet; epic audits too", True),
+        ("standard = Sonnet", True),
+        ("the `auditor` on Sonnet (see the architecture model)", True),
+        ("Epic, architecture, feature-map and feature audit (`auditor`) | `sonnet`", False),
+        ("set `reviewer_models.medium: sonnet` to turn it back", False),
+        ("on Claude: fast = Haiku, standard = Sonnet, strong = Opus", False),
+        ("the `auditor` on Opus", False),
+    ],
+)
+def test_scanner_flags_and_exempts(line: str, flagged: bool) -> None:
+    assert (stale_sonnet([(1, line)]) == [1]) is flagged
+
+
+# Files AC6 scans. A tuple of row prefixes limits the scan to those rows.
+SCANNED: dict[str, tuple[str, ...] | None] = {
+    "skills/triaging-work/SKILL.md": (
+        "| Spec review |",
+        "| Plan review |",
+        "| Spec audit (`auditor`) |",
+        "| Plan: `risk-assessor` and alignment `auditor` |",
+    ),
+}
+
+
+@pytest.mark.parametrize("path", sorted(SCANNED))
+def test_no_stale_sonnet(path: str) -> None:
+    rows = SCANNED[path]
+    lines = [
+        (n, line)
+        for n, line in enumerate(text(path).splitlines(), 1)
+        if rows is None or line.startswith(rows)
+    ]
+    if rows is not None:
+        assert len(lines) == len(rows), f"{path}: expected rows {rows}"
+    assert stale_sonnet(lines) == [], f"{path}: Medium is Opus for the spec audit and plan review (#119)"
+
+
+def test_triage_reviewer_table() -> None:
+    section = text("skills/triaging-work/SKILL.md").split("## Reviewer models", 1)[1].split("\n## ", 1)[0]
+    assert "| Spec audit (`auditor`) | no spec | `opus` | `opus` |" in section
+    assert "| Epic, architecture, feature-map and feature audit (`auditor`) | `sonnet` | `sonnet` | `opus` |" in section
+    assert "| Plan: `risk-assessor` and alignment `auditor` | not run | `opus` | `opus` |" in section
+    assert "| Code review (`code-reviewer`) | `opus` | `opus` | `opus` |" in section
+    assert "never the code reviewer's" in section
