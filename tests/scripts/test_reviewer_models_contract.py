@@ -89,6 +89,8 @@ SCANNED: dict[str, tuple[str, ...] | None] = {
     "skills/specifying-work-items/references/audit.md": None,
     "skills/writing-plans/SKILL.md": None,
     "skills/writing-plans/references/alignment.md": None,
+    "skills/writing-plans/plan-document-reviewer-prompt.md": None,
+    "skills/design/SKILL.md": None,
 }
 
 
@@ -109,10 +111,12 @@ DISPATCH = {
     "audit": ("skills/specifying-work-items/references/audit.md", "dispatch the `resistance-engine:auditor` agent"),
     "risk-assessor": ("skills/writing-plans/SKILL.md", "dispatch the `resistance-engine:risk-assessor` agent"),
     "alignment": ("skills/writing-plans/references/alignment.md", "**Reviewer:**"),
+    "plan-reviewer-prompt": ("skills/writing-plans/plan-document-reviewer-prompt.md", "**Dispatch:**"),
 }
 
 PASSING = {
     "specifying-work-items": ("skills/specifying-work-items/SKILL.md", "A Medium spec"),
+    "design": ("skills/design/SKILL.md", "| Medium | Written in one pass"),
 }
 
 
@@ -138,6 +142,8 @@ def test_dispatch_site_names_opus_and_the_override(site: str) -> None:
 def test_passing_mention_defers_to_triage(site: str) -> None:
     path, marker = PASSING[site]
     para = paragraph(path, marker)
+    if para.lstrip().startswith("|"):
+        para = next(line for line in para.splitlines() if marker in line)
     assert "`resistance-engine:triaging-work`'s \"Reviewer models\"" in " ".join(para.split()), path
 
 
