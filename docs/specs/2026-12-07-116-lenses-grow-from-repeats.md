@@ -1,13 +1,14 @@
 # Lenses grow only from repeats (#116)
 
 Triage: Work item. Risk: High (`RISK.md`: `skills/assessing-risk/**`). Lenses: correctness, privacy, test-integrity.
-Status: approved. `[SPEC-APPROVED]` by the owner, 2026-12-08, after the changes listed here were shown. Sections 1–5 approved by the owner one at a time, 2026-12-07. Rules 1–5, AC1, AC2, AC5, A3, D3 and
+Status: approved; amendment D6–D9 awaiting the owner's sign-off. `[SPEC-APPROVED]` by the owner, 2026-12-08, after the changes listed here were shown. Sections 1–5 approved by the owner one at a time, 2026-12-07. Rules 1–5, AC1, AC2, AC5, A3, D3 and
 the Evidence section were tightened after section approval, from the grounding report and the self-review. Audit
 rounds 1 and 2 (2026-12-08) found that single-item gaps had no place a retrospective across items could read; the
 owner chose to fix the writers rather than narrow the rule (D4), and to keep the commit step independent of where
 the retrospective runs, so #93 can move it (D5, 2026-12-08). Rules 1, 2, 5, 7 and 8, "What it owns", section 3 and
 section 4 changed with it, and rule 9, R5, R6, AC6, AC7, D4 and D5
-were added.
+were added. Amended 2026-12-08 before planning, at the owner's choice on four questions the audit left open: rules 2,
+8 and 9, AC2, AC4, AC6 and AC7 and the future-work row changed, and R7 and D6–D9 were added; A2, AC5 and "What it owns" name the new writers.
 
 ## 1. Main body
 
@@ -23,17 +24,22 @@ were added.
    what an existing question asks, or a new lens; a wording fix that keeps a question's meaning is not covered.
 2. A **lens gap** is a finding, in a review or after one, that a question in a shipped lens would have raised before
    the stage where it was found, and that the item's risk register did not raise. A finding of kind `wording` or
-   `slip`, or one the register raised and the work then ignored, is not a lens gap. The definition lives in
+   `slip`, or one the register raised and the work then ignored, is not a lens gap. A finding of the author's own
+   self-review counts like any other review's (D9). The definition lives in
    `assessing-risk`'s Lenses section; the other skills cite it. A lens gap seen in only one item stays out of the
    lenses and is recorded where a retrospective across items reads it (D4):
    - **A review or audit rejected over it:** the run record's `rejection` friction note names the gap kind, in rule
      1's one-line form. `recording-runs`' friction table and `ship`'s step 1b say so.
-   - **An approving review raised it:** the per-item retrospective that reviews the item records it (today `ship`'s
-     step 5), which reads that item's finding texts.
+   - **Any other review raised it** (one that didn't reject over it, the author's self-review included): the per-item
+     retrospective that reviews the item records it (today `ship`'s step 5), which reads that item's finding texts.
    - **It was found after the item shipped:** the owner, or a retrospective run on that item's id, records it.
 
-   To record it: where `docs/evidence/assessing-risk/gaps.md` exists (the resistance-engine repository), append one
-   row through `gaps.py append` (rule 9); elsewhere, draft skill feedback, a field report naming the item and the
+   `running-retrospectives`' step 6 one-line report ("no friction and no finding beyond self-review") applies only
+   when no self-review finding is a lens gap either: it checks the self-review finding texts before reporting nothing.
+
+   In every case, record it as follows (for a rejection, the per-item retrospective appends the row besides the note, D7):
+   where `docs/evidence/assessing-risk/gaps.md` exists (the resistance-engine repository), append one row through
+   `gaps.py append` (rule 9); elsewhere, draft skill feedback, a field report naming the item and the
    gap kind. A review finding's text alone is not enough: `gather.py` prints finding texts only for one item.
 3. Exception: a gap whose harm can't be undone (impact 3 on `assessing-risk`'s scale) may be added after one item,
    with the owner's decision recorded (D3), so a serious new kind of failure doesn't wait for a second item. The
@@ -54,11 +60,16 @@ were added.
    run, a synthetic case written by someone who knew the gaps, and the lenses over-producing.
 8. `docs/evidence/assessing-risk/gaps.md` is created as a Markdown table with the columns `kind | item | date |
    source`, seeded with one row per gap kind from the field comparison, its item given as "field comparison, 2026-12,
-   #116" and nothing from the comparison's real item.
+   #116" and nothing from the comparison's real item. The repository's `.gitattributes` marks it `merge=union`, so
+   rows appended on two branches merge without a conflict in a local merge; row order carries no meaning (D8). A line
+   above the table says: on a merge conflict in this file, keep both sides' rows.
 9. `running-retrospectives` still proposes and never applies, with one exception: it may append rows to `gaps.md`
    through `scripts/gaps.py append` (granted in its `allowed-tools`), only when that file exists. The script appends
-   one row per call in rule 8's format, refuses when the file is missing or a field is empty, and edits nothing
-   else. Whoever runs the retrospective commits the rows with its output; rule 9 doesn't tie that to `ship` (D5).
+   one row per call in rule 8's format, refuses when the file is missing, a field is empty, or a field holds `|`, `\n` or
+   `\r` (D6), and edits nothing else. An appended row's `item` is the work item's `item_id`, as in the run records. Whoever runs the retrospective commits the rows with its output; rule 9
+   doesn't tie that to `ship` (D5). `ship`'s step 5 skips only when none of the item's run records has a friction note
+   and none of the item's `.review_log.jsonl` entries, from any run and any layer, has a finding other than `wording`
+   or `slip` (D9); it reads those entries across runs, not only Step 1b's record.
    When `ship`'s step 5 runs it: for Options 2 and 3, step 5 commits the rows on the feature branch before cleanup
    and pushes them when that branch has a PR; for Option 1, it commits them on the base branch as their own commit
    and names that commit in its final message; for Option 4 (discard), step 5 reverts any rows the retrospective
@@ -69,7 +80,8 @@ were added.
 findings are sorted (#117, #118). A repo's own `RISK.md` lenses are the repo's business; the rule covers the shipped
 lenses. Nor `assessing-risk`'s "Commonly missed by AI" list, which is not a lens; how it grows is left to #79. It
 changes the writers and the reader of
-single-item lens gaps: `recording-runs`' friction table, `ship`'s steps 1b and 5, and `running-retrospectives`. Moving
+single-item lens gaps: `recording-runs`' friction table, `ship`'s steps 1b and 5, and `running-retrospectives`
+(steps 5 and 6). Moving
 the retrospective out of `ship` is #93's; that job commits the rows on its own field-report branch.
 
 **Main risk.** The rule is too strict and a real new kind of failure waits for a second item; rule 3 is the guard.
@@ -85,7 +97,7 @@ the retrospective out of `ship` is #93's; that job commits the rows on its own f
 | id | Assumption | Class | Evidence | Undo |
 |---|---|---|---|---|
 | A1 | Today's lenses raise the field comparison's four gaps, so no lens question needs adding | Medium | The lens check (Evidence below) | add the wording later, if a second item shows a miss |
-| A2 | The rule goes in `assessing-risk`'s Lenses section, and `running-retrospectives` proposes a lens question only on two-item evidence; since D4 the writers change too: `recording-runs`' friction table, `ship`'s steps 1b and 5, and the new `running-retrospectives/scripts/gaps.py` | Medium | Grounding report, C6 and C7 | revert |
+| A2 | The rule goes in `assessing-risk`'s Lenses section, and `running-retrospectives` proposes a lens question only on two-item evidence; since D4 the writers change too: `recording-runs`' friction table, `ship`'s steps 1b and 5, `running-retrospectives`' step 6 and the new `running-retrospectives/scripts/gaps.py` | Medium | Grounding report, C6 and C7 | revert |
 
 ## 3. Risk
 
@@ -101,6 +113,7 @@ the class is High only from the floor.
 | R4 | The saved evidence files leak details of the comparison's real item | privacy | 2×1 | Low | They hold only the summarised synthetic case, the agent's report and generic gap kinds; code review checks both files for anything from the real item before merge |
 | R5 | The retrospective's write exception grows into a general write path | test-integrity | 1×2 | Low | Rule 9 limits it to one script that appends to an existing `gaps.md`; a script test pins the refusals and a contract test pins "never applies" with the single exception |
 | R6 | A `gaps.md` commit lands on the base branch unreviewed (Option 1) | test-integrity | 1×1 | Low | The commit holds evidence rows only, `ship` names it in its final message, and a discard keeps no appended rows |
+| R7 | A union merge keeps both copies of a row two branches appended alike, or interleaves rows | correctness | 1×1 | Low | Rule 1 counts work items, not rows, so a duplicate row counts once; row order carries no meaning (D8). GitHub's merge may ignore `merge=union` (UNVERIFIED); `gaps.md` says above its table to keep both sides' rows on a conflict |
 
 ## 4. Acceptance criteria
 
@@ -115,8 +128,9 @@ the class is High only from the floor.
   or more
   items, naming them and the kind of gap they share, to match from `rejection` friction notes and, in the
   resistance-engine repository, `gaps.md` and the field reports, to record a single item's gap as rule 2 says
-  (`gaps.py append` where `gaps.md` exists, skill feedback otherwise; when run on one item's id, for a gap found
-  after it shipped too), to send any single item's lens gap as skill
+  (`gaps.py append` where `gaps.md` exists, skill feedback otherwise; for a gap a review rejected over as well as for
+  one any other review raised, the author's self-review included; when run on one item's id, for a gap found after
+  it shipped too), to check self-review finding texts for lens gaps before step 6's one-line report, to send any single item's lens gap as skill
   feedback in another repository, and to leave the decision to the owner; and it still says it never applies, except
   for rule 9. Checked by AC5's contract test; no eval covers it.
 - **AC3.** **Given** the lens files under `assessing-risk/lenses/`, **when** the change is applied, **then** none of
@@ -124,27 +138,32 @@ the class is High only from the floor.
 - **AC4.** **Given** `docs/evidence/assessing-risk/2026-12-07-lens-check.md`, **when** it is read, **then** it holds
   the synthetic case, the four gaps mapped to the risks the lenses raised, and the caveats; and
   `docs/evidence/assessing-risk/gaps.md` exists in rule 8's table format with one row per gap kind from the
-  comparison, its item given as rule 8 says.
+  comparison, its item given as rule 8 says; and `.gitattributes` holds
+  `docs/evidence/assessing-risk/gaps.md merge=union`, and `gaps.md` says above its table to keep both sides' rows on a
+  merge conflict.
 - **AC5.** **Given** the repository, **when** the contract tests run, **then** a test pins AC1's elements in
   `assessing-risk`'s Lenses section and AC2's in `running-retrospectives`; a test pins each shipped lens file's
-  question names, failing with a message that asks for the two-item evidence or D3's owner decision; a test pins
-  AC6's writer wording and rule 9's commit step in `tests/scripts/test_run_record_contract.py`; and
+  question names, failing with a message that asks for the two-item evidence or D3's owner decision; a test pins AC4's
+  files, the `.gitattributes` line and `gaps.md`'s conflict line; a test pins AC6 in full, step 5's skip condition
+  included, and rule 9's commit step in `tests/scripts/test_run_record_contract.py`; and
   `uv run pytest -q` passes.
 - **AC6.** **Given** `recording-runs`' friction-kind table and `ship`'s step 1b, **when** they are read, **then** both
   say, citing `assessing-risk`'s definition, that a `rejection` note names the gap kind in one line when the
   rejection was over a lens gap; and `ship`'s step 5 states rule 9's commit step for each option and names the
   `gaps.md` exception next to "It applies nothing"; for Option 4, it reverts appended rows and reports
-  them.
+  them; and step 5 skips only when none of the item's run records has a friction note and none of the item's review
+  entries, from any run and any layer, has a finding other than `wording` or `slip`, reading them across runs.
 - **AC7.** **Given** `running-retrospectives/scripts/gaps.py`, **when** its tests run, **then** `append` with kind,
   item, date and source adds exactly one row in rule 8's format to an existing `gaps.md` and changes nothing else; it
   exits non-zero
-  and writes nothing when the file is missing or any field is empty; and the skill's `allowed-tools` grants it.
+  and writes nothing when the file is missing, any field is empty, or any field holds `|`, `\n` or `\r`; the
+  appended row's `item` is the `item_id` given; and the skill's `allowed-tools` grants it.
 
 ## 5. Future work
 
 | Item | Priority | Effort |
 |---|---|---|
-| The check's over-production (19 risks, 63 questions, High for a bug fix) goes to #79 (D6) as evidence, as a comment | Medium | small |
+| The check's over-production (19 risks, 63 questions, High for a bug fix) goes to #79 (#47 step 10 D6) as evidence, as a comment | Medium | small |
 | If a second item shows side effects before a later failure, widen data-integrity's "Atomicity" question: the strongest candidate under the rule | Low | small |
 
 ## Evidence
@@ -190,3 +209,7 @@ risks, 63 questions, class High).
 | D3 | An impact-3 gap may be added after one item, with the owner's decision recorded | No exception: a serious new kind of failure would wait for a second item | Owner, 2026-12-07 (proposed as a Medium default, approved with section 1) | Impact 3 (harm a revert can't undo) is the threshold | — |
 | D4 | Single-item lens gaps are recorded by the writers: a `rejection` note names the gap kind, and the per-item retrospective appends to `gaps.md` through a script (rule 9) | Narrow the rule so the retrospective only proposes and the owner commits: simpler, but the record depends on someone acting on the report | Owner, 2026-12-08 | The retrospective's "never applies" gains one exception, limited to appending to an existing `gaps.md` | — |
 | D5 | Whoever runs the retrospective commits the `gaps.md` rows; `ship`'s step 5 does so per option, and a discard keeps no appended rows | Commit only in `ship`'s step 5: it would land unreviewed on the base branch after a merge or discard, miss gaps found after ship, and fight #93's scheduled job | Owner, 2026-12-08 | — | — |
+| D6 | `gaps.py append` refuses a field holding `\|`, `\n` or `\r`, as it refuses an empty one | Escape them: always appends, but the stored text differs from what was passed | Owner, 2026-12-08 | A field with `\|`, `\n` or `\r`: exit non-zero, nothing written | — |
+| D7 | A gap a review rejected over also gets a `gaps.md` row, besides the `rejection` note | The note alone: two places to match from in this repository | Owner, 2026-12-08 | A note and a row for one item count as one item (rule 1) | Refines D4's rejection case |
+| D8 | `.gitattributes` marks `gaps.md` `merge=union` | The logs' manual rule (default branch's lines first): conflicts still stop the merge | Owner, 2026-12-08 | A duplicated row counts once (R7); GitHub's merge may ignore it (UNVERIFIED), so `gaps.md` says to keep both sides' rows on a conflict | — |
+| D9 | A lens gap the author's own self-review found is recorded like any other review's | Record only independent reviews and later finds: less noise, but misses gaps the self-review caught late | Owner, 2026-12-08 | `ship`'s step 5 runs unless no run record of the item has friction and no review entry of the item, from any run, has a finding other than `wording` or `slip`; it will rarely skip, so the retrospective runs on most `ship`s | — |
