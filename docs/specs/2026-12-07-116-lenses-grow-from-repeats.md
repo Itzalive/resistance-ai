@@ -21,7 +21,10 @@ AC1, AC2, AC4 and AC5. All shown to the owner at `[SPEC-APPROVED]`. Awaiting aud
 2. A gap seen in only one item stays out of the lenses and is written where a retrospective across items reads it:
    when a review rejected over it, in that run's `rejection` friction note, naming the gap kind; otherwise, in the
    resistance-engine repository, one line in `docs/evidence/assessing-risk/gaps.md`, and in any other repository,
-   `running-retrospectives`' skill feedback: a field report naming the item and the gap kind. A review finding's text
+   `running-retrospectives`' skill feedback: a field report naming the item and the gap kind. In any other repository
+   the retrospective that reports a single item's gap also sends it as skill feedback, whichever way it was recorded,
+   so a repeat across repositories can be matched. A gap raised in an approving review is written by the per-item
+   retrospective `ship` starts, which reads that item's finding texts. A review finding's text
    alone is not enough, because `gather.py` prints finding texts only for one item, and friction kinds are a closed
    list with no kind for a gap raised in an approving review.
 3. Exception: a gap whose harm can't be undone (impact 3 on `assessing-risk`'s scale) may be added after one item,
@@ -87,7 +90,7 @@ the class is High only from the floor.
   `gather.py --all` before proposing, to propose only with two or more items, naming them and the kind of gap they
   share, to look for single-item gaps where rule 2 writes them (a `rejection` friction note naming the gap kind;
   `gaps.md` and the field reports in the resistance-engine repository), to send the proposal, or a single item's gap,
-  as skill feedback in any other repository, and to leave the decision to the owner. This is checked by AC5's contract test on
+  as skill feedback in any other repository, however it was recorded, and to leave the decision to the owner. This is checked by AC5's contract test on
   the retrospective's wording; no eval covers it.
 - **AC3.** **Given** the lens files under `assessing-risk/lenses/`, **when** the change is applied, **then** none of
   their questions change.
