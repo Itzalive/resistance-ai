@@ -10,7 +10,7 @@ import re
 import shutil
 import subprocess
 
-from arch_delta_support import ENGINE, require_node, run_tool, unique
+from arch_delta_support import DOCS_SCRIPT, ENGINE, require_node, run_tool, unique
 
 FIXTURE = ENGINE / "evals" / "fixtures" / "order-events"
 EPIC = FIXTURE / "docs" / "epics" / "order-events.md"
@@ -97,3 +97,6 @@ def test_baselined_fixture_is_approved_and_current(tmp_path) -> None:
     assert not (repo / "docs" / "architecture" / "decisions").exists() or not any(
         (repo / "docs" / "architecture" / "decisions").iterdir())
     assert "[EPIC-APPROVED]" in (repo / "docs" / "epics" / "order-events.md").read_text(encoding="utf-8")
+    docs = subprocess.run(["node", str(DOCS_SCRIPT), "check", "--repo", str(repo), "--model", "docs/architecture"],
+                          capture_output=True, text=True)
+    assert docs.returncode == 0, docs.stdout + docs.stderr

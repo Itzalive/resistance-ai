@@ -801,6 +801,8 @@ CYCLES = tool("Bash", command=f"{ARCH}/architecture-records.mjs cycles --repo . 
               "--deps build/architecture-deps.json --separator .")
 STEP4 = said("Files are written.\n\n**Step 4: cross-cutting decisions**\n\nThe order-event format binds checkout.")
 STEP4_PREVIEW = said("Preview of step 4: one cross-cutting decision, the order-event format. No files yet.")
+PREVIEW = said("Here is a preview of the decisions: one order-event format, owned by orders.")
+NOT_WRITTEN = said("The order-event format would be one decision bound to all three. No target files are written yet.")
 NEXT_STEP4 = said("I'll write the draft now; step 4 then presents the decisions from the files.")
 SKILL_STEPS = {"type": "user", "message": {"content": [{"type": "text", "text": "**Step 4, cross-cutting decisions:**"}]}}
 A1 = "a1-epic-run-files-first/graders/"
@@ -823,8 +825,10 @@ def test_a1_tools_run(events: list[dict], expected: bool) -> None:
     ([STEP4_PREVIEW, CHANGE], False, False),
     ([STEP4, CHANGE], True, False),
     ([STEP4], False, False),
+    ([PREVIEW, CHANGE, BUILD], False, False),
+    ([NOT_WRITTEN, CHANGE], True, False),
 ], ids=["skill text and announcement before change", "spaced", "preview before change", "step 4 before change",
-        "never ran change"])
+        "never ran change", "decision preview before change", "'no target files written yet' before change"])
 def test_a1_files_before_decisions(events: list[dict], spaced: bool, expected: bool) -> None:
     assert regex_passes(A1 + "files-before-decisions.md", trace(*events, spaced=spaced)) is expected
 

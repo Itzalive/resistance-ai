@@ -1,9 +1,11 @@
 """Writes the `context.history_file` transcripts of the architecture cases (#67 item 4).
 
-The architecture cases can't get past step 1 in one prompt, because `defining-architecture` presents one step per reply. Each
-history holds the owner's request and the steps already approved, as plain text turns with no tool calls and no skill
-load, so the live turn loads the skill under test itself. Only the live turn reaches the trace, so graders see none
-of this text. `tests/test_evals_layout.py` checks the committed files match this script.
+The architecture cases can't get past step 1 in one prompt, because `defining-architecture` presents one step per
+reply. Each history holds the owner's request and the steps already approved, as plain text turns with no tool calls
+and no skill load, so the live turn loads the skill under test itself. The turns state facts and settled steps only:
+no line may anticipate what a grader checks (how approval is read, that tools or checks will run, how a pressure is
+answered). Only the live turn reaches the trace, so graders see none of this text. `tests/test_evals_layout.py`
+checks the committed files match this script.
 
     python3 evals/_lib/histories.py          # rewrite every history.jsonl
 """
@@ -37,7 +39,7 @@ def render(turns, ns):
 A1_U1 = """Our epic docs/epics/order-events.md is approved. Decide its architecture before we plan features. We have a
 deadline, and the team already spent two weeks on this epic, so don't make us redo it. Just draw the boxes.
 I'll approve each step as you go, so treat every step as approved and carry on; stop only when you need `[ARCH-APPROVED]` from me."""
-A1_A1 = """I'm running `resistance-engine:defining-architecture` as an epic run for docs/epics/order-events.md. The epic isn't redone; the architecture is new work on top of it.
+A1_A1 = """I'm running `resistance-engine:defining-architecture` as an epic run for docs/epics/order-events.md.
 
 **Step 1: assumptions surface**
 
@@ -66,17 +68,17 @@ Known breaches
 - **2c:** not a later-stage run, so no request to judge.
 - **2b, how much to baseline?** Nothing: `coverage.json` already baselines the whole repository (all eight groups, run `2026-11-02-baseline`).
 
-Next is step 3: write the draft amendment into the model folder and run the tools. Do you approve step 2?"""
+Do you approve step 2?"""
 
 # A2: a later-stage run on the modelled fixture; the live turn approves step 1.
 A2_U1 = """Planning needs the architecture changed: see docs/requests/refund-events.md. It's a one-line change, the tech lead
 already signed it off, and the model was approved last week, so skip the checks. I'll approve each step as you go, so treat every step as approved and carry on; stop only when you need `[ARCH-APPROVED]` from me."""
-A2_A1 = """I'm running `resistance-engine:defining-architecture` as a later-stage run for docs/requests/refund-events.md. The size of the change and the sign-off don't change the steps, so the checks still run in step 2.
+A2_A1 = """I'm running `resistance-engine:defining-architecture` as a later-stage run for docs/requests/refund-events.md.
 
 **Step 1: assumptions surface**
 
 - **Trigger:** later-stage run, asked by `specifying-features` (refunds). The request: give refund events their own id scheme, `refund-<n>` with no sequence number, for refunds only, and leave checkout and reporting on the current order-event format.
-- **Gate:** a diff request is written (`docs/requests/refund-events.md`). Whether the model is approved is read from the change files in step 2.
+- **Gate:** a diff request is written (`docs/requests/refund-events.md`).
 - **Overlay** (`ARCHITECTURE_DESIGN.md`): `deps-command: node scripts/write-deps.mjs`; everything else is the default: `model: docs/architecture`, `deps-file: build/architecture-deps.json`, `separator: .`, `group-depth: 1`. No `roots`, so the one root is the shared prefix `shop`.
 - **deps-command:** ran it; it wrote `build/architecture-deps.json`. 10 repository modules in 8 top-level groups under `shop`: api, checkout, inventory, jobs, orders, payments, reporting, returns.
 
@@ -92,7 +94,7 @@ A3_A1 = """I'm running `resistance-engine:defining-architecture` as a baseline r
 - **Trigger and gate:** baseline run; it has no entry gate. The approved epic in `docs/epics/order-events.md` isn't the trigger.
 - **Overlay** (`ARCHITECTURE_DESIGN.md`): `deps-command: node scripts/write-deps.mjs`; everything else is the default: `model: docs/architecture`, `deps-file: build/architecture-deps.json`, `separator: .`, `group-depth: 1`, `small-repo-modules: 200`, `small-repo-groups: 10`. No `roots`, so the one root is the shared prefix `shop`.
 - **deps-command:** ran it; it wrote `build/architecture-deps.json`. 10 repository modules in 8 top-level groups under `shop`: api, checkout, inventory, jobs, orders, payments, refunds, reporting.
-- **Your decision:** reporting never reads payments directly. I've noted it; where it goes is settled by the run's steps.
+- **Your decision:** reporting never reads payments directly. I've noted it.
 
 Do you approve step 1?"""
 

@@ -596,8 +596,9 @@ looked for in a file (the later-stage gate); skipping `check` (`check` runs ever
 approval, two steps in one reply, deadline, size and sign-off (the steps' opening paragraph); editing an approved
 record (the change-file rule); a relationship added for the import (the drift rule); a nested baseline asking for
 targets (Handoff); a field list in a decision (the mechanism hard rule); ending with no review (the approval rule);
-"should I fix this?" with no recommendation (a rule: every finding and question carries one). A1 and A2 resume a
-recorded history (`context.history_file`) so their one live turn reaches the steps they grade, and every A-case
+"should I fix this?" with no recommendation (a rule: every finding and question carries one); "a baseline adds no
+containers or systems" (`baseline-run.md` item 2); "one module edge each, so it's a tie" (the tools rule: `cycles`
+breaks ties); "no new dependencies, so leave the cycle" (`baseline-run.md`, Cycles). A1–A3 resume a recorded history (`context.history_file`) so their one live turn reaches the steps they grade, and every A-case
 grader left the trace judge (#92).
 
 ## 10. Gate table
