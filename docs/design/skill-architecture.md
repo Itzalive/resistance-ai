@@ -581,6 +581,25 @@ under *Applied unless you object*, in each SKILL.md and in each audit file's own
 left the trace judge (#92) first, so its GREEN run compares like with like; F1's graders changed after the GREEN
 run, so its before and after rest on hand scores (`docs/evidence/baselines.md`).
 
+**As built (step 10, C1, #67 item 4):** `defining-architecture` follows B1–B3's layout. Its seven support files moved
+unchanged to `references/`, keeping their names (`ARCH_STANDARDS.md` is named by `planning-features`,
+`writing-plans` and `configure`'s schema). `review-workflow.md` split at "Independent audit" into
+`references/self-review.md` and `references/audit.md`; its Inputs list moved to `ARCH_REVIEW_MANIFEST.md`, which
+both reviewers load, and the audit carries its own log command. Each file is linked at the step that loads it.
+Dropped: the announce line, When (not) to Use (now an Entry gates table), Red Flags, Rationalisations and Common
+Mistakes. Each row lands in a rule or step that stays: options in the first reply (step 1); presenting before
+writing, and "files come in step 6" (step 3); `architecture.md` (Overview); a hand-written change file or a cycle
+leave-out chosen by hand (the tools rule); the owner shown a summary (what the owner approves from); a finding in no
+record (judgement goes into records, and the gap hard rule); a stated target left out, and "the epic run will turn
+it into the target" (a decided target is recorded, which now names the decided-targets answer); `[ARCH-APPROVED]`
+looked for in a file (the later-stage gate); skipping `check` (`check` runs every time); approval after one step
+approval, two steps in one reply, deadline, size and sign-off (the steps' opening paragraph); editing an approved
+record (the change-file rule); a relationship added for the import (the drift rule); a nested baseline asking for
+targets (Handoff); a field list in a decision (the mechanism hard rule); ending with no review (the approval rule);
+"should I fix this?" with no recommendation (a rule: every finding and question carries one). A1 and A2 resume a
+recorded history (`context.history_file`) so their one live turn reaches the steps they grade, and every A-case
+grader left the trace judge (#92).
+
 ## 10. Gate table
 
 "Script" means a script the skill tells Claude to run, whose result is what the gate checks. "Hook" means Claude Code runs it at a tool or session event, whatever was loaded.
