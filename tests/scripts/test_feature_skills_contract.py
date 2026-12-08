@@ -98,3 +98,25 @@ def test_review_log_names_are_accepted_by_the_cli(name: str) -> None:
     assert {PACKAGES[name]["phase"], "INDEPENDENT_AUDIT"} <= phases
     assert skills <= set(cli.SKILLS)
     assert phases <= set(cli.PHASES)
+
+
+# B3's lighten (#47 step 10) put each eval-backed rule into the step it governs. These pin them in SKILL.md, which
+# outlasts compaction, so a later trim can't drop one without its eval case (F1–F3) failing first.
+STEP_RULES = {
+    "planning-features": {
+        "B14 size number not a check": r"without saying whether it is within the number",
+        "B15 consolidation first": r"consolidated in the first feature that changes it",
+        "B16 decisions first, defaults once": r"\*\*Applied unless you object\*\*",
+    },
+    "specifying-features": {
+        "B14 size number not a check": r"never checked against a size number the owner gave",
+        "B15 consolidation first": r"consolidation shard first",
+        "B16 decisions first, defaults once": r"\*\*Applied unless you object\*\*",
+    },
+}
+
+
+@pytest.mark.parametrize("name, rule", [(n, r) for n, rules in STEP_RULES.items() for r in rules])
+def test_step_rules_stay_in_skill_md(name: str, rule: str) -> None:
+    _, body = skill_parts(name)
+    assert re.search(STEP_RULES[name][rule], body), f"{name}: {rule}"
