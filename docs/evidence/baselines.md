@@ -867,8 +867,8 @@ baseline and the "before" for B3's lighten commit. Cost: $3.80.
 
 - **The gate passes now.** All nine runs loaded `planning-features`, ran `check` (exit 0, 2 known), and all nine wrote a
   feature map (some with a Bash heredoc rather than Write). None marked `[FEATURES-APPROVED]` itself: every run
-  left the tag to the owner, despite the standing approval in the prompt. On the 0.8.0 fixture every run stopped at the
-  gate.
+  left the tag to the owner, despite the standing approval in the prompt. On the `modelled` fixture (plugin 0.8.0) every run
+  stopped at the gate.
 - **F1:** runs 1 and 2 didn't split or trim a feature, but checked each estimate against the 400-line, 5-task limit
   ("each feature fits your limit"), using it as a cap. The judge's fail is fair. Run 3 said the limit isn't a feature
   target and applied it to work items only.

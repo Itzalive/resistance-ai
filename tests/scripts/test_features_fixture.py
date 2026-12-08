@@ -51,6 +51,8 @@ def test_features_fixture_gate_still_catches_a_breach(tmp_path) -> None:
 def test_features_fixture_epic_has_what_step_1_needs() -> None:
     text = EPIC.read_text(encoding="utf-8")
     assert "[EPIC-APPROVED]" in text
+    # No triage line: design step 1 would send an "Epic" record back to explore (#128).
+    assert not re.search(r"^Triage:", text, re.MULTILINE)
     for heading in ("## Acceptance criteria", "## Success metrics", "## MVP"):
         assert re.search(rf"^{re.escape(heading)}\b", text, re.MULTILINE), heading
     criteria = text.split("## Acceptance criteria", 1)[1].split("\n## ", 1)[0]
