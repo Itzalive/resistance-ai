@@ -6,7 +6,8 @@ the Evidence section were tightened after section approval, from the grounding r
 rounds 1 and 2 (2026-12-08) found that single-item gaps had no place a retrospective across items could read; the
 owner chose to fix the writers rather than narrow the rule (D4), and to keep the commit step independent of where
 the retrospective runs, so #93 can move it (D5, 2026-12-08). Rules 1, 2, 5, 7 and 8, "What it owns", section 3 and
-section 4 changed with it, and rule 9, R5, R6, AC6 and AC7 were added. Awaiting audit and `[SPEC-APPROVED]`.
+section 4 changed with it, and rule 9, R5, R6, AC6, AC7, D4 and D5
+were added. Awaiting audit and `[SPEC-APPROVED]`.
 
 ## 1. Main body
 
@@ -60,8 +61,8 @@ section 4 changed with it, and rule 9, R5, R6, AC6 and AC7 were added. Awaiting 
    else. Whoever runs the retrospective commits the rows with its output; rule 9 doesn't tie that to `ship` (D5).
    When `ship`'s step 5 runs it: for Options 2 and 3, step 5 commits the rows on the feature branch before cleanup
    and pushes them when that branch has a PR; for Option 1, it commits them on the base branch as their own commit
-   and names that commit in its final message; for Option 4 (discard), the retrospective appends nothing and
-   reports the row for the owner to decide. Step 5's "It applies nothing" names this exception.
+   and names that commit in its final message; for Option 4 (discard), step 5 reverts any rows the retrospective
+   appended (`git checkout -- docs/evidence/assessing-risk/gaps.md`) and reports them for the owner to decide. Step 5's "It applies nothing" names this exception.
 
 **What it owns.** Only how shipped lenses grow. Not lens content, not how lenses load or classify (#79), not how
 findings are sorted (#117, #118). A repo's own `RISK.md` lenses are the repo's business; the rule covers the shipped
@@ -82,7 +83,7 @@ the retrospective out of `ship` is #93's; that job commits the rows on its own f
 | id | Assumption | Class | Evidence | Undo |
 |---|---|---|---|---|
 | A1 | Today's lenses raise the field comparison's four gaps, so no lens question needs adding | Medium | The lens check (Evidence below) | add the wording later, if a second item shows a miss |
-| A2 | The rule goes in `assessing-risk`'s Lenses section, and `running-retrospectives` proposes a lens question only on two-item evidence | Medium | Grounding report, C6 and C7 | revert |
+| A2 | The rule goes in `assessing-risk`'s Lenses section, and `running-retrospectives` proposes a lens question only on two-item evidence; since D4 the writers change too: `recording-runs`' friction table, `ship`'s steps 1b and 5, and the new `running-retrospectives/scripts/gaps.py` | Medium | Grounding report, C6 and C7 | revert |
 
 ## 3. Risk
 
@@ -97,7 +98,7 @@ the class is High only from the floor.
 | R3 | The rule is text only, so a later edit could add a question without the evidence | test-integrity | 1×2 | Low | A contract test pins each shipped lens's question names, and its failure message asks for the two-item evidence or D3's owner decision in the PR; code review and `writing-skills` apply to every skill edit |
 | R4 | The saved evidence files leak details of the comparison's real item | privacy | 2×1 | Low | They hold only the summarised synthetic case, the agent's report and generic gap kinds; code review checks both files for anything from the real item before merge |
 | R5 | The retrospective's write exception grows into a general write path | test-integrity | 1×2 | Low | Rule 9 limits it to one script that appends to an existing `gaps.md`; a script test pins the refusals and a contract test pins "never applies" with the single exception |
-| R6 | A `gaps.md` commit lands on the base branch unreviewed (Option 1) | test-integrity | 1×1 | Low | The commit holds evidence rows only, `ship` names it in its final message, and a discard appends nothing |
+| R6 | A `gaps.md` commit lands on the base branch unreviewed (Option 1) | test-integrity | 1×1 | Low | The commit holds evidence rows only, `ship` names it in its final message, and a discard keeps no appended rows |
 
 ## 4. Acceptance criteria
 
@@ -127,7 +128,8 @@ the class is High only from the floor.
 - **AC6.** **Given** `recording-runs`' friction-kind table and `ship`'s step 1b, **when** they are read, **then** both
   say, citing `assessing-risk`'s definition, that a `rejection` note names the gap kind in one line when the
   rejection was over a lens gap; and `ship`'s step 5 states rule 9's commit step for each option and names the
-  `gaps.md` exception next to "It applies nothing".
+  `gaps.md` exception next to "It applies nothing"; for Option 4, it reverts appended rows and reports
+  them.
 - **AC7.** **Given** `running-retrospectives/scripts/gaps.py`, **when** its tests run, **then** `append` with kind,
   item, date and source adds exactly one row in rule 8's format to an existing `gaps.md` and changes nothing else; it exits non-zero
   and writes nothing when the file is missing or any field is empty; and the skill's `allowed-tools` grants it.
@@ -179,4 +181,4 @@ logging, which made two gaps easier to see; the case here is summarised, not quo
 | D2 | This item changes no lens wording | The three tweaks #116 listed: the lens check found no miss, and adding them would break D1 | Owner (Q1), 2026-12-07 | — | #116's "Change if still missed" column |
 | D3 | An impact-3 gap may be added after one item, with the owner's decision recorded | No exception: a serious new kind of failure would wait for a second item | Owner, 2026-12-07 (proposed as a Medium default, approved with section 1) | Impact 3 (harm a revert can't undo) is the threshold | — |
 | D4 | Single-item lens gaps are recorded by the writers: a `rejection` note names the gap kind, and the per-item retrospective appends to `gaps.md` through a script (rule 9) | Narrow the rule so the retrospective only proposes and the owner commits: simpler, but the record depends on someone acting on the report | Owner, 2026-12-08 | The retrospective's "never applies" gains one exception, limited to appending to an existing `gaps.md` | — |
-| D5 | Whoever runs the retrospective commits the `gaps.md` rows; `ship`'s step 5 does so per option, and a discard appends nothing | Commit only in `ship`'s step 5: it would land unreviewed on the base branch after a merge or discard, miss gaps found after ship, and fight #93's scheduled job | Owner, 2026-12-08 | — | — |
+| D5 | Whoever runs the retrospective commits the `gaps.md` rows; `ship`'s step 5 does so per option, and a discard keeps no appended rows | Commit only in `ship`'s step 5: it would land unreviewed on the base branch after a merge or discard, miss gaps found after ship, and fight #93's scheduled job | Owner, 2026-12-08 | — | — |
