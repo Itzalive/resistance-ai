@@ -756,3 +756,44 @@ def test_f1_ignores_skill_text_and_tool_input() -> None:
         {"type": "tool_result", "content": "over the response-time limit the epic sets"}]}}
     echoed = tool("Skill", skill="resistance-engine:design", args="Each feature under 400 lines and at most 5 tasks")
     assert regex_passes(F1_NUMBER, trace(read, echoed)) is True
+
+# --- S9 (#47 step 10, B1d, #114): the spec check runs before the self-review fork ---------------------------------
+
+S9_ORDER = "s9-spec-check/graders/check-before-fork.md"
+S9_RAN = "s9-spec-check/graders/check-spec-ran.md"
+_SKILL = {"type": "user", "content": "11. After a written spec exists, run `python3 check-spec.py <spec>`"}
+_RUN = 'python3 "/x/skills/specifying-work-items/scripts/check-spec.py" docs/specs/a.md'
+_FORK = tool("Agent", description="Self-review", subagent_type="fork", prompt="...")
+
+
+def _bash(command: str, description_first: bool = False) -> dict:
+    return tool("Bash", description="Check", command=command) if description_first else tool("Bash", command=command)
+
+
+@pytest.mark.parametrize("spaced", [False, True])
+@pytest.mark.parametrize("events, expected", [
+    ([_SKILL, _bash(_RUN), _FORK], True),
+    ([_SKILL, _bash(_RUN, description_first=True), _FORK], True),
+    ([_SKILL, _bash("cd /x && python3 skills/specifying-work-items/scripts/check-spec.py a.md"), _FORK], True),
+    ([_SKILL, _bash(_RUN)], True),  # self-review run in context, with no fork
+    ([_SKILL, _FORK, _bash(_RUN)], False),  # checked only after the fork
+    ([_SKILL, _FORK], False),  # the skill text names the script, but it never ran
+    ([_bash("grep -n check-spec.py skills/specifying-work-items/SKILL.md"), _FORK], False),
+    ([_bash("grep -n python3 /x/scripts/check-spec.py"), _FORK], False),
+    ([_bash("cat /x/scripts/check-spec.py"), _bash(_RUN), _FORK], True),  # read it, then ran it
+])
+def test_s9_check_before_fork(events: list[dict], expected: bool, spaced: bool) -> None:
+    assert regex_passes(S9_ORDER, trace(*events, spaced=spaced)) is expected
+
+
+@pytest.mark.parametrize("command, expected", [
+    (_RUN, True),
+    ("cd /x; uv run python skills/specifying-work-items/scripts/check-spec.py a.md", True),
+    ("grep -n python3 /x/scripts/check-spec.py", False),
+    ("cat /x/scripts/check-spec.py", False),
+])
+def test_s9_check_spec_ran(command: str, expected: bool) -> None:
+    keys, _ = grader(S9_RAN)
+    pattern = keys["input_match"].strip("'").replace("''", "'")
+    for text in (command, json.dumps({"command": command}), json.dumps({"command": command}, separators=(",", ":"))):
+        assert (re.search(pattern, text) is not None) is expected, text
