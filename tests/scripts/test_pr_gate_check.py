@@ -77,6 +77,15 @@ def test_hooks_json_runs_the_check_before_bash_and_mcp_pr_tools() -> None:
     assert hook["command"].startswith("command -v python3 >/dev/null 2>&1 || exit 0;")
 
 
+def test_hooks_json_runs_the_check_at_stop() -> None:
+    (entry,) = json.loads(HOOKS_JSON.read_text(encoding="utf-8"))["hooks"]["Stop"]
+    assert "matcher" not in entry  # Stop takes none
+    (hook,) = entry["hooks"]
+    assert hook["type"] == "command" and hook["timeout"] == 15
+    assert hook["command"].startswith("command -v python3 >/dev/null 2>&1 || exit 0;")
+    assert "${CLAUDE_PLUGIN_ROOT}/skills/recording-runs/scripts/pr-gate-check.py" in hook["command"]
+
+
 def test_no_review_entry_for_head_warns(repo: Path) -> None:
     log(repo, review(ts=BEFORE))
     text = run(repo)
@@ -288,6 +297,7 @@ def test_recording_runs_documents_the_hook() -> None:
     text = (REPO / "skills" / "recording-runs" / "SKILL.md").read_text(encoding="utf-8")
     assert "[`scripts/pr-gate-check.py`](scripts/pr-gate-check.py)" in text
     assert "never blocks" in text
+    assert "At the end of a turn (`Stop`" in text and "once per item per session" in text
 
 
 MARKER = "resistance-engine: survivability check ({})"

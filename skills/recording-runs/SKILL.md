@@ -195,7 +195,7 @@ through `build`, for example:
 | `surviving-mutants` | Survivability left mutants alive in its first run. The CLI refuses survivability findings without it |
 | `silent-child-session` | A child session didn't report back |
 
-## The check before a PR opens
+## The checks before a PR opens and at turn end
 
 The plugin's `PreToolUse` hook runs [`scripts/pr-gate-check.py`](scripts/pr-gate-check.py) on each call that opens a pull request (`gh pr create`, a `gh api` POST to `repos/<owner>/<repo>/pulls` or a `graphql` `createPullRequest`, an MCP `create_pull_request` tool). It reads `.review_log.jsonl` at the root of the checkout it runs in (in a worktree, the worktree's own log, #82), so it sees only what was logged there, and adds a warning to the call when:
 
@@ -203,6 +203,8 @@ The plugin's `PreToolUse` hook runs [`scripts/pr-gate-check.py`](scripts/pr-gate
 - that entry records the item as Medium or High and the log has no `SURVIVABILITY` entry for the item.
 
 It is advisory: it never blocks the call, and it says nothing outside a git repository, with no log, or when the class is unknown. When it warns, run the missing step and log it, or say in the PR why it didn't run.
+
+At the end of a turn (`Stop`, the main agent only) the plugin runs the same script for the survivability half alone (#109). When the last `CODE_REVIEW` since the branch's last commit is `APPROVED`, records Medium or High, and has no `SURVIVABILITY` entry for its item, it blocks the stop once per item per session: Claude continues one turn with the reason, which says to run survivability at plan end and otherwise to tell the user in one line that it hasn't run. It is silent while Claude is already continuing from a stop hook, and once the session's transcript holds its reason for that item. It fails open: any error means no output.
 
 ## Reading older entries
 
