@@ -69,7 +69,7 @@ Searched: `skills/`, `agents/`, `hooks/`, `tests/`, `evals/`, `docs/design/`, `R
 | same | `skills/specifying-work-items/SKILL.md:98` | passing mention | 2 | `its audit (on the model \`resistance-engine:triaging-work\`'s "Reviewer models" names) pass` |
 | same | `tests/scripts/test_assessing_risk_contract.py:164` asserts "`sonnet` for Medium, `opus` for High" | assert | 2 | `assert "\`opus\` for Medium and High" in workflow` |
 | same | `tests/test_review_contexts.py:73` asserts `` `sonnet` `` and `` `opus` `` in each split audit.md | assert | 2 | split by skill (Task 2 code) |
-| same | `skills/writing-plans/SKILL.md:29` step 9 | dispatch site | 3 | `` (`model`: `opus` for Medium and High, or `reviewer_models` in `.claude/resistance-engine.json` for the class) `` |
+| same | `skills/writing-plans/SKILL.md:29` step 9 | dispatch site | 3 | `` (`model`: `opus` for Medium and High, or `reviewer_models` in `.claude/resistance-engine.json`) `` |
 | same | `skills/writing-plans/references/alignment.md:11-13` | dispatch site | 3 | `` (`opus` for Medium and High, or `reviewer_models` in `.claude/resistance-engine.json` for the class) `` |
 | same | `skills/writing-plans/plan-document-reviewer-prompt.md:11-12` | dispatch site | 4 | `` (`opus` for Medium and High, unless `reviewer_models` in `.claude/resistance-engine.json` sets a model for the class) `` |
 | same | `skills/writing-plans/plan-document-reviewer-prompt.md:18` | dispatch block | 4 | `  model: [opus, or the class's reviewer_models value]` |
