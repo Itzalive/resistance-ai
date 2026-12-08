@@ -192,3 +192,22 @@ def test_readme_defaults() -> None:
     assert OLD_AUDITS not in readme
     assert "Opus for High and for the Medium work-item spec audit and plan review" in readme
     assert DEFAULTS in readme and "code review is always Opus" in readme
+
+
+def design_section(number: str) -> str:
+    doc = text("docs/design/skill-architecture.md")
+    return " ".join(doc.split(f"\n## {number}. ", 1)[1].split("\n## ", 1)[0].split())
+
+
+def test_design_doc_sections() -> None:
+    s1, s7, s10, s15, s20 = (design_section(n) for n in ("1", "7", "10", "15", "20"))
+    assert "Opus for High and for the Medium work-item spec audit and plan review" in s1
+    assert "Sonnet for Medium, Opus for High" not in s1 and "Sonnet for Medium, Opus for High" not in s20
+    assert "independent audit on **Sonnet**" not in s7 and "alignment and risk register on Sonnet" not in s7
+    assert "independent audit on **Opus** for a work-item spec" in s7
+    assert "tracks findings per audit by model and class" in s7
+    assert "ahead of this data (2026-12-08, #119)" in s7
+    assert "Medium (Sonnet)" not in s10
+    assert "Medium (Opus for the work-item spec; Sonnet for epic, architecture and feature audits)" in s10
+    assert "then a Sonnet `auditor`" not in s15 and "then an Opus `auditor`" in s15
+    assert "Amended 2026-12-08 (#119): Opus for High and for the Medium work-item spec audit and plan review" in s20

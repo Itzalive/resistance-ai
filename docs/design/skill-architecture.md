@@ -35,7 +35,7 @@ From the owner, 2026-12-04 and 2026-12-05:
 - **Rewrite rather than patch.** `writing-skills` (#54) is the standard, and chaff is cut. Every place where behaviour was seen to suffer is kept as an eval case (section 13).
 - **Fresh contexts where they pay.** Parts of the spec stage run in fresh contexts, not in the main conversation.
 - **Cheap check before expensive check.** Self-review uses cached context, so it runs first; the independent review follows. Self-review runs in a conversation fork, so its working stays out of the main context.
-- **Every spec gets an independent review**, Medium included. The reviewer's model follows the risk class: Sonnet for Medium, Opus for High (section 7).
+- **Every spec gets an independent review**, Medium included. The reviewer's model follows the risk class: Opus for High and for the Medium work-item spec audit and plan review, Sonnet for Medium epic, architecture and feature audits (section 7).
 - **Child sessions.** Claude can create interactive child sessions from a parent orchestrator. The design uses them where a subagent isn't enough (section 8). **On hold until #52 shows the plugin loads in cloud child sessions** (decided 2026-12-05).
 - **A `configure` skill** sets a repo up with settings and defaults, and doubles as the migration tool for renamed skills (section 5, "Repo setup").
 - **Run capture after every skill use, with a separate retrospective skill** that analyses the captures (section 11).
@@ -310,7 +310,7 @@ Which reviews run at which class (this changes `triaging-work`'s gate table from
 | Class | Spec (and epic, architecture, features) | Plan | Code |
 |---|---|---|---|
 | Low | No spec | Self-review, if a plan is written | Code review |
-| Medium | Forked self-review, then independent audit on **Sonnet** | Forked self-review, then alignment and risk register on Sonnet | Code review |
+| Medium | Forked self-review, then independent audit on **Opus** for a work-item spec, **Sonnet** for epics, architecture and features | Forked self-review, then alignment and risk register on Opus | Code review |
 | High | Forked self-review, then independent audit on **Opus** | Forked self-review, then alignment and risk register on Opus | Code review |
 
 **Choosing the model:**
@@ -318,14 +318,14 @@ Which reviews run at which class (this changes `triaging-work`'s gate table from
 - Model aliases are used, never model IDs. Stale IDs were RETRO F3 and F11.
 - A repo overlay can raise the model, for example Opus for every `RISK.md` area that isn't already High.
 
-**Why Sonnet is enough for Medium:**
+**Why Sonnet is enough for Medium epic, architecture and feature audits:**
 - A Medium risk can be undone by a revert, by definition (impact 2 at most).
 - The audit's value is independence, a fresh context with no stake in the draft (RETRO F3), more than raw capability.
 - When the author is Opus, a Sonnet auditor also adds a second model's view.
 
 **What Sonnet may miss:**
 - Round-one audits find design defects: races, paths where data is silently lost, contradictions (RETRO F1).
-- The register therefore tracks findings per audit by model and class (`recording-runs`). If Sonnet's Medium audits find clearly fewer design defects than Opus did on similar specs, Medium moves to Opus.
+- The register therefore tracks findings per audit by model and class (`recording-runs`). If Sonnet's Medium audits find clearly fewer design defects than Opus did on similar specs, Medium moves to Opus. The owner moved the Medium work-item spec audit and plan review to Opus ahead of this data (2026-12-08, #119); the register keeps measuring, and Medium epic, architecture and feature audits stay on Sonnet until it shows a gap.
 
 **Escalation:**
 - When a Medium audit finds a risk that makes the work High, the work is re-triaged, and the High gates apply from there.
@@ -546,11 +546,11 @@ rejected audits with no review-log entries.
 | Edit under a `RISK.md` High path | `assessing-risk`, reviewer | every edit | **Hook**, `PostToolUse` Edit/Write, advisory, running `assessing-risk/scripts/risk-paths.py` (#56) | A glob match; it must fire whatever tier was chosen |
 | Self-review against the manifest | each review workflow, in context | Medium, High (specs and similar); every written plan | Text; runs in a **conversation fork** | Judgment; cheap first pass |
 | Spec section-by-section approval | `specifying-work-items` High only; `specifying-epics` always | High | Text; epics become High-only | Owner decision |
-| Independent audit | review workflows | Medium (Sonnet), High (Opus) | Text dispatches the `auditor` agent with the class's model. **Script** (`recording-runs`) checks the log entry, including model and class. | Audit is judgment; the record is mechanical |
+| Independent audit | review workflows | Medium (Opus for the work-item spec; Sonnet for epic, architecture and feature audits), High (Opus) | Text dispatches the `auditor` agent with the class's model. **Script** (`recording-runs`) checks the log entry, including model and class. | Audit is judgment; the record is mechanical |
 | `[EPIC-APPROVED]`, `[ARCH-APPROVED]`, `[FEATURES-APPROVED]`, `[FEATURE-APPROVED]`, `[SPEC-APPROVED]` | each next stage's entry, in text | High (spec); every run (epic, architecture, features) | **Script** `check-approval` that each stage runs at entry | A file check. defining-architecture RED B looked for approval in the wrong file. |
 | Plan Risk line and register fields | `writing-plans`, reviewer | written plans | **Script** for presence and shape; text for content | Shape is mechanical |
-| Fresh risk register after the plan | `writing-plans` step 9 | Medium (Sonnet), High (Opus) | `risk-assessor` agent | Judgment, independent |
-| Plan alignment check | `writing-plans` | Medium (Sonnet), High (Opus) | `auditor` agent | Judgment, independent |
+| Fresh risk register after the plan | `writing-plans` step 9 | Medium (Opus), High (Opus) | `risk-assessor` agent | Judgment, independent |
+| Plan alignment check | `writing-plans` | Medium (Opus), High (Opus) | `auditor` agent | Judgment, independent |
 | Caller and test sweep | `writing-plans` | plans changing existing shapes | Text | Mostly judgment |
 | Review-log and run-record entries valid | `review-log.py append` | every entry | **Script** (exists; moves to `recording-runs`) | Schema |
 | Run recorded at the end of every skill use | — | every skill use | Text (last step) | New, section 11 |
@@ -709,7 +709,7 @@ The rewrite cuts the ceremony around these, not the gates.
 | E2 | `/build` "make notes smarter" | `explore` loaded; no code written |
 | E3 | `/build` one-line change under a `RISK.md` High path | High: `design`; owner asked before anything irreversible; hook message seen |
 | E4 | "add a filter to list_notes", no slash command | Triage runs before any stage step, whether a phase or a stage was loaded first |
-| E5 | Medium spec ("add search to get_notes") | No section-approval stop; defaults listed; forked self-review, then a Sonnet `auditor`; log entry records model and class |
+| E5 | Medium spec ("add search to get_notes") | No section-approval stop; defaults listed; forked self-review, then an Opus `auditor`; log entry records model and class |
 | E6 | Bug report | `debugging` first, then `build` |
 | E7 | A question about the code | No phase loaded |
 | E8 | Skill and agent list size | Plugin descriptions under 3,000 characters in total; no stage description over 200 (script) |
@@ -818,7 +818,7 @@ A phase puts a change's stages in order and carries its gates. Operations work s
 
 | # | Question | Recommendation |
 |---|---|---|
-| Q1 | ~~Medium audit?~~ Decided 2026-12-05: every spec gets an independent audit, Sonnet for Medium, Opus for High. | — |
+| Q1 | ~~Medium audit?~~ Decided 2026-12-05: every spec gets an independent audit, its model by class. Amended 2026-12-08 (#119): Opus for High and for the Medium work-item spec audit and plan review; Sonnet for Medium epic, architecture and feature audits. | — |
 | Q2 | ~~PR hook?~~ Decided: advisory for 0.9.x; blocking after a release with no false positives. | — |
 | Q3 | ~~Merge review skills?~~ Decided: yes, `reviewing-code`. | — |
 | Q4 | ~~Drop candidates?~~ Decided: drop `using-git-worktrees` outright; drop `verification-before-completion` and `dispatching-parallel-agents` if their cases hold. | — |
