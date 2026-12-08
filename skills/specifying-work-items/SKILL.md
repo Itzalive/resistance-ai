@@ -95,9 +95,10 @@ assume hidden privacy, auth, or dependency risk.
 6. Planning gate, by the risk class recorded at triage
    (`resistance-engine:triaging-work`). A High spec proceeds to `writing-plans`
    only with `APPROVED - INDEPENDENT AUDIT` and `[SPEC-APPROVED]`. A Medium spec
-   proceeds once its self-review and its Sonnet audit pass and its *applied unless
-   you object* list is in front of the owner; it doesn't wait for an answer. With no triage
-   record, classify the work item first.
+   proceeds once its self-review and its audit (on the model
+   `resistance-engine:triaging-work`'s "Reviewer models" names) pass and its
+   *applied unless you object* list is in front of the owner; it doesn't wait for
+   an answer. With no triage record, classify the work item first.
 
 **No implementation before the gate.** Don't invoke any implementation skill, write any code, scaffold any project, or take any implementation action until you have presented a design and its risk class's gate has passed. This applies to every project, however simple it looks: simple-looking requests are where hidden auth, privacy and dependency assumptions get through.
 In this skill, that design is the reviewed spec. For High, `writing-plans` requires `APPROVED - INDEPENDENT AUDIT` and the user's `[SPEC-APPROVED]`. For Medium, it requires a passed self-review, `APPROVED - INDEPENDENT AUDIT` and the presented *applied unless you object* list.

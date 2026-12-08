@@ -79,6 +79,8 @@ SCANNED: dict[str, tuple[str, ...] | None] = {
         "| Spec audit (`auditor`) |",
         "| Plan: `risk-assessor` and alignment `auditor` |",
     ),
+    "skills/specifying-work-items/SKILL.md": None,
+    "skills/specifying-work-items/references/audit.md": None,
 }
 
 
@@ -93,6 +95,32 @@ def test_no_stale_sonnet(path: str) -> None:
     if rows is not None:
         assert len(lines) == len(rows), f"{path}: expected rows {rows}"
     assert stale_sonnet(lines) == [], f"{path}: Medium is Opus for the spec audit and plan review (#119)"
+
+
+DISPATCH = {
+    "audit": ("skills/specifying-work-items/references/audit.md", "dispatch the `resistance-engine:auditor` agent"),
+}
+
+PASSING = {
+    "specifying-work-items": ("skills/specifying-work-items/SKILL.md", "A Medium spec"),
+}
+
+
+@pytest.mark.parametrize("site", sorted(DISPATCH))
+def test_dispatch_site_names_opus_and_the_override(site: str) -> None:
+    path, marker = DISPATCH[site]
+    para = " ".join(paragraph(path, marker).split())
+    assert "`opus` for Medium" in para, f"{path}: the dispatch sentence names `opus` for Medium"
+    assert "reviewer_models" in para and ".claude/resistance-engine.json" in para, (
+        f"{path}: the dispatch sentence names the override, because triaging-work may not be loaded"
+    )
+
+
+@pytest.mark.parametrize("site", sorted(PASSING))
+def test_passing_mention_defers_to_triage(site: str) -> None:
+    path, marker = PASSING[site]
+    para = paragraph(path, marker)
+    assert "`resistance-engine:triaging-work`'s \"Reviewer models\"" in " ".join(para.split()), path
 
 
 def test_triage_reviewer_table() -> None:
