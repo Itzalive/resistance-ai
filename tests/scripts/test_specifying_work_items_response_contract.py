@@ -377,3 +377,19 @@ def test_must_not_change_section() -> None:
     rubric = " ".join((REFS / "SPEC_RUBRIC.md").read_text(encoding="utf-8").split())
     assert "that the grounding report confirms today's code has" in rubric
     assert "each must-not-change criterion as a claim about today's behaviour" in (REFS / "grounding.md").read_text()
+
+
+def test_the_spec_check_runs_before_the_self_review_fork() -> None:
+    # #114 (B1d): a no-model structure check, granted in the frontmatter and run at step 11 before the fork.
+    skill = Path("skills/specifying-work-items/SKILL.md").read_text(encoding="utf-8")
+    assert 'allowed-tools: Bash(python3 "${CLAUDE_SKILL_DIR}/scripts/check-spec.py" *)' in skill
+    step = " ".join(skill.split("\n11. ", 1)[1].split("\n## ", 1)[0].split())
+    assert step.index("check-spec.py") < step.index("references/self-review.md")
+    assert 'with `--require "<heading>"` for each section the overlay adds' in step
+    assert "fix every error it reports before the fork (its advice is optional)" in step
+    review = " ".join((REFS / "self-review.md").read_text(encoding="utf-8").split())
+    assert review.index("## Spec check, before the fork") < review.index("## Self-review, in a fork")
+    assert "an overlay can't remove one of the script's sections" in review
+    assert "Fix every error and run it again until it reports none" in review
+    assert ("For an amendment, fix the errors in the sections the amendment touches, and list the others for the owner "
+            "with the sign-off request rather than fixing them in the amendment.") in review
