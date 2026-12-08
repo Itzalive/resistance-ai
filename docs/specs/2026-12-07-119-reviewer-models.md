@@ -92,7 +92,7 @@ reaches a prompt, no new data goes to a provider, and no agent gains tools.
   any of these files, `sonnet` appears in any case (`sonnet` or `Sonnet`) other than as an override value
   (`reviewer_models.medium: sonnet`) or on a line that names the epic, architecture or feature audits and none of the
   spec audit, risk-assessor, alignment check or plan review, or on a line about executor tiers (it names `fast`,
-  `standard` and `strong`; D2): `triaging-work/SKILL.md` (its spec-review, plan-review,
+  `standard` and `strong`, and none of the spec audit, risk-assessor, alignment check or plan review; D2): `triaging-work/SKILL.md` (its spec-review, plan-review,
   spec-audit and plan rows only), `design/SKILL.md`, `specifying-work-items/SKILL.md`,
   `specifying-work-items/references/audit.md`, `writing-plans/SKILL.md`, `writing-plans/references/alignment.md` and
   `plan-document-reviewer-prompt.md`. Run against today's tree it must fail on each of `triaging-work/SKILL.md:41,43,56,58`,
