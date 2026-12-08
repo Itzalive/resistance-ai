@@ -62,11 +62,13 @@ were added. Awaiting audit and `[SPEC-APPROVED]`.
    When `ship`'s step 5 runs it: for Options 2 and 3, step 5 commits the rows on the feature branch before cleanup
    and pushes them when that branch has a PR; for Option 1, it commits them on the base branch as their own commit
    and names that commit in its final message; for Option 4 (discard), step 5 reverts any rows the retrospective
-   appended (`git checkout -- docs/evidence/assessing-risk/gaps.md`) and reports them for the owner to decide. Step 5's "It applies nothing" names this exception.
+   appended (`git checkout -- docs/evidence/assessing-risk/gaps.md`) and reports them for the owner to decide. Step
+   5's "It applies nothing" names this exception.
 
 **What it owns.** Only how shipped lenses grow. Not lens content, not how lenses load or classify (#79), not how
 findings are sorted (#117, #118). A repo's own `RISK.md` lenses are the repo's business; the rule covers the shipped
-lenses. Nor `assessing-risk`'s "Commonly missed by AI" list, which is not a lens; how it grows is left to #79. It changes the writers and the reader of
+lenses. Nor `assessing-risk`'s "Commonly missed by AI" list, which is not a lens; how it grows is left to #79. It
+changes the writers and the reader of
 single-item lens gaps: `recording-runs`' friction table, `ship`'s steps 1b and 5, and `running-retrospectives`. Moving
 the retrospective out of `ship` is #93's; that job commits the rows on its own field-report branch.
 
@@ -104,10 +106,13 @@ the class is High only from the floor.
 
 - **AC1.** **Given** `assessing-risk/SKILL.md`, **when** it is read, **then** its Lenses section states that a
   shipped lens gains a question only when the same kind of gap is found in two or more work items, with rule 1's
-  meaning of a work item, of the same kind and of gaining a question; rule 2's definition of a lens gap; the impact-3 exception and where its decision is recorded; that
+  meaning of a work item, of the same kind and of gaining a question; rule 2's definition of a lens gap; the impact-3
+  exception and where its decision is recorded; that
   questions stay general; and that the rule doesn't cover a repo's own `RISK.md` lenses.
-- **AC2.** **Given** `running-retrospectives`, **when** it meets a lens gap, **then** its text cites `assessing-risk`'s
-  definition of a lens gap, says to run `gather.py --all` before proposing a lens question, to propose only with two or more
+- **AC2.** **Given** `running-retrospectives`, **when** it meets a lens gap, **then** its text cites
+  `assessing-risk`'s
+  definition of a lens gap, says to run `gather.py --all` before proposing a lens question, to propose only with two
+  or more
   items, naming them and the kind of gap they share, to match from `rejection` friction notes and, in the
   resistance-engine repository, `gaps.md` and the field reports, to record a single item's gap as rule 2 says
   (`gaps.py append` where `gaps.md` exists, skill feedback otherwise; when run on one item's id, for a gap found
@@ -131,7 +136,8 @@ the class is High only from the floor.
   `gaps.md` exception next to "It applies nothing"; for Option 4, it reverts appended rows and reports
   them.
 - **AC7.** **Given** `running-retrospectives/scripts/gaps.py`, **when** its tests run, **then** `append` with kind,
-  item, date and source adds exactly one row in rule 8's format to an existing `gaps.md` and changes nothing else; it exits non-zero
+  item, date and source adds exactly one row in rule 8's format to an existing `gaps.md` and changes nothing else; it
+  exits non-zero
   and writes nothing when the file is missing or any field is empty; and the skill's `allowed-tools` grants it.
 
 ## 5. Future work
@@ -157,7 +163,8 @@ integration tests wait a fixed time and assert that no derived record appears. I
 | A "nothing happened" test with no positive control | R4 (integration tests pass even if the bad batch is stored) | test-integrity |
 
 Caveats: one run; the case was written by someone who knew the gaps, and it stated the config edits and the per-item
-logging, which made two gaps easier to see; the case here is summarised, not quoted; the lenses over-produced (19 risks, 63 questions, class High).
+logging, which made two gaps easier to see; the case here is summarised, not quoted; the lenses over-produced (19
+risks, 63 questions, class High).
 
 **Grounding report (Explore subagent, 2026-12-07), claims C6–C9:**
 
@@ -166,7 +173,8 @@ logging, which made two gaps easier to see; the case here is summarised, not quo
   (`grep -niE 'add (a )?question|new question|gains|grow'` over SKILL.md, lenses and why.md: unrelated hits only).
 - **C7, confirmed.** `running-retrospectives/SKILL.md` (51 lines) has one `## Steps` section; nothing on lens
   questions. Step 1 reads `.run_records.jsonl` and `.review_log.jsonl` through `gather.py`; step 5 (`:44-47`) sends
-  proposals out (overlay patch, issue, skill feedback) and already requires two or more runs for a pattern. Records have
+  proposals out (overlay patch, issue, skill feedback) and already requires two or more runs for a pattern. Records
+  have
   no lens field.
 - **C8, confirmed.** `docs/evidence/` holds per-skill folders (`writing-plans/`, `specifying-work-items/`, …);
   `docs/evidence/assessing-risk/` doesn't exist yet.
