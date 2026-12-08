@@ -26,10 +26,12 @@ Use `--independence cross-family` when the reviewer is from another model family
 
 ## Owner approval
 
-Once the audit passes, present the owner with:
+Once the audit passes, present the owner with, in this order:
+- their decisions: the questions only they can answer, each with what changes at each answer;
 - the feature ACs and the shard map;
 - the delta's quoted output and the decision on each item;
 - the cost estimate and what it was fitted from;
+- **Applied unless you object**: every other answer once, one line each, with the default applied;
 - both review verdicts.
 
 Ask for `[FEATURE-APPROVED]`. Only the owner gives it. The run is not finished until they do. If the owner asks for changes, make them and go back through self-review and the audit.

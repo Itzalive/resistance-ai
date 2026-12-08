@@ -26,9 +26,9 @@ Use `--independence cross-family` when the reviewer is from another model family
 
 ## Owner approval
 
-Once the audit passes, present the owner with:
-- the features in order, with the reasoning per rule;
-- the questions and where each is answered;
+Once the audit passes, present the owner with, in this order:
+- their decisions: the feature order, with the reasoning per rule, and each split-out question with what changes at each answer;
+- **Applied unless you object**: every other question once, one line each, with the default applied and the feature that answers it;
 - both review verdicts.
 
 Ask for `[FEATURES-APPROVED]`. Only the owner gives it. The run is not finished until they do. If the owner asks for changes, make them and go back through self-review and the audit.
