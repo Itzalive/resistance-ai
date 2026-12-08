@@ -16,7 +16,7 @@
 
 **Trust boundary:** unchanged
 
-**Risk:** High — lenses: test-integrity, ai-and-model; assumptions: spec A1–A7 (in the spec)
+**Risk:** High (risk-assessor, Opus, 2026-12-08: R1 is High by the `RISK.md` floor; no class change) — lenses: test-integrity, ai-and-model, agent-actions; assumptions: spec A1–A7 (in the spec)
 
 ### Risk & Confidence Assessment
 
@@ -26,11 +26,30 @@
 
 **Environmental Risk:** Medium — driving variable: the E5 and E13 runs need `bubblewrap` and `socat`, which this container lacks (`which bwrap socat` finds neither), plus a `.venv`-free copy of the tree.
 
-**Main failure modes:** RM1 (a stale Sonnet line survives a case the scanner exempts), RM2 (an eval can't run here, so AC8/AC9 rest on graders not yet exercised), RM3 (renaming the E5 grader trips `test_no_new_trace_judges`).
+**Main failure modes:** R2 (the evals grade an old grader), R3 (windowed trace judges), R5 (a positive check that passes on text already there), R11 (a stale Sonnet line outside the scanned files).
 
 **Unknown variables:**
-- Whether `apt-get install -y bubblewrap socat` succeeds in this container (Low: if it fails, Task 9 reports AC8/AC9 as not run and the PR says so).
+- Whether the eval sandbox works here: `bubblewrap` and `socat` are now installed (`/usr/bin/bwrap`, `/usr/bin/socat`), not yet exercised (Low: Task 9's merge condition covers a failure).
 - Whether E5's Sonnet run still classifies the case Medium (earlier baselines show over-classification to High: `docs/evidence/baselines.md:373, :576, :799`); Low: the owner rule in those baselines accepts it, and Task 9 records it.
+
+## Risk register
+
+From the `resistance-engine:risk-assessor` (Opus, fresh context, 2026-12-08), against `41603da`. Medium and Low mitigations are applied in the tasks named.
+
+| id | Risk | Lens | I × L | Class | Mitigation | Status |
+|---|---|---|---|---|---|---|
+| R1 | The plan edits `RISK.md` gate paths (`triaging-work`, `configure`); on release every plugin user's Medium spec audit and plan review moves to Opus at higher cost (spec R4) | overlay match; ai-and-model | 2×3 | High (floor) | D1 and `[SPEC-APPROVED]` cover the decision; the owner approves the merge, opt-out `reviewer_models.medium: sonnet` | Owner decides at merge |
+| R2 | The evals run before the E13 grader is committed, so they grade the old body | test-integrity; agent-actions | 2×3 capped | Medium | Task 9 commits (Step 5) before the evals (Step 6) and records the SHA | Mitigated |
+| R3 | AC8/AC9 rest on `llm` trace judges that see only the first and last 12 events (#92) | test-integrity | 2×2 | Medium | Task 9 reads each kept trace for `model: opus` and `--risk-class`, and the PR says the verdicts are windowed judges checked against the trace; converting them is #92's | Mitigated |
+| R4 | Task 8 renames a `TRACE_JUDGES_TO_CONVERT` entry, a list that says never add | test-integrity | 1×3 | Medium | Spec A3 approved the rename; the set's size is unchanged; Task 8's commit cites A3 | Mitigated |
+| R5 | A positive check passes on text already in the paragraph (`triaging-work` at `specifying-work-items/SKILL.md:95`; the whole numbered list in `writing-plans`) | test-integrity | 2×2 | Medium | `paragraph()` returns the list item; the passing-mention test checks the contiguous phrase; Task 2 gains the mutation | Mitigated |
+| R6 | The eval commands omit `--judge-model sonnet` (`evals/GRADERS.md:43`) | ai-and-model | 2×2 | Medium | Added to both commands | Mitigated |
+| R7 | The evals may not run, so the PR reaches the owner without behavioural evidence | evidence | 2×3 capped | Medium | Task 9's merge condition: no merge until the evals run or the owner accepts the gap in writing | Mitigated |
+| R8 | Task 9 used relative paths and `apt-get install` without `update` | agent-actions | 2×1 | Low | Absolute paths; `apt-get update` first | Mitigated |
+| R9 | Task 5's focused run missed `tests/test_configure.py`, which checks the schema's descriptions | test-integrity | 1×2 | Low | Added to Task 5 Step 4 | Mitigated |
+| R10 | The plan changes two gate tests' expectations (`test_assessing_risk_contract.py:164`, `test_review_contexts.py:73`) | test-integrity | 1×2 | Low | Each new assert pins the new rule and cites D1 or A3; the reviewer confirms `specifying-epics` keeps both asserts | Mitigated |
+| R11 | A Sonnet line for the Medium spec audit or plan review survives outside the scanned files | correctness | 1×2 | Low | A repo-wide `rg -i sonnet` found only intended survivors; Tasks 6–7 pin the README and design doc | Mitigated |
+| R12 | The second model's view (Opus author, Sonnet auditor) is lost | ai-and-model | 1×2 | Low | Accepted under D1 (spec R5) | Accepted |
 
 ---
 
@@ -128,10 +147,12 @@ def text(path: str) -> str:
 
 
 def paragraph(path: str, marker: str) -> str:
-    """The blank-line-separated paragraph of `path` that contains `marker`."""
+    """The blank-line-separated paragraph of `path` that contains `marker`; in a numbered list,
+    only the item that contains it."""
     for para in re.split(r"\n\s*\n", text(path)):
         if marker in para:
-            return para
+            items = re.split(r"\n(?=\d+\. )", para)
+            return next(item for item in items if marker in item)
     raise AssertionError(f"{path}: no paragraph contains {marker!r}")
 
 
@@ -243,7 +264,8 @@ git commit -m "feat(119): triaging-work routes the Medium spec audit and plan re
 
 **Reviewer looks at:**
 1. The dispatch sentence names the override — mutation: delete `.claude/resistance-engine.json` from `audit.md:7` — killed by: `test_dispatch_site_names_opus_and_the_override[audit]`.
-2. `specifying-epics` keeps its Sonnet check — mutation: in `test_review_contexts.py`, drop the `specifying-epics` branch's `` `sonnet` `` assert — killed by: none directly; the reviewer confirms the assert line is present for `specifying-epics` (an assert removal, not a behaviour mutation; R2).
+2. The passing mention names the table, not just the skill — mutation: write `its audit (on the model "Reviewer models" names)` without the `resistance-engine:triaging-work` reference — killed by: `test_passing_mention_defers_to_triage[specifying-work-items]` (the contiguous phrase).
+3. `specifying-epics` keeps its Sonnet check — mutation: in `test_review_contexts.py`, drop the `specifying-epics` branch's `` `sonnet` `` assert — killed by: none directly; the reviewer confirms the assert line is present for `specifying-epics` (an assert removal, not a behaviour mutation; R2).
 
 - Satisfies Spec AC: AC1, AC6 (scan and positive checks for these files), A3
 - Decisions applied: D1
@@ -280,7 +302,7 @@ def test_dispatch_site_names_opus_and_the_override(site: str) -> None:
 def test_passing_mention_defers_to_triage(site: str) -> None:
     path, marker = PASSING[site]
     para = paragraph(path, marker)
-    assert "resistance-engine:triaging-work" in para and "Reviewer models" in para, path
+    assert "`resistance-engine:triaging-work`'s \"Reviewer models\"" in " ".join(para.split()), path
 ```
 
 In `tests/scripts/test_assessing_risk_contract.py:164` replace
@@ -418,7 +440,7 @@ def test_passing_mention_defers_to_triage(site: str) -> None:
     para = paragraph(path, marker)
     if para.lstrip().startswith("|"):
         para = next(line for line in para.splitlines() if marker in line)
-    assert "resistance-engine:triaging-work" in para and "Reviewer models" in para, path
+    assert "`resistance-engine:triaging-work`'s \"Reviewer models\"" in " ".join(para.split()), path
 ```
 
 - [ ] **Step 2: run RED**
@@ -501,7 +523,7 @@ def test_schema_describes_the_defaults() -> None:
 `schema.json:36`: `"description": "Model for reviewers of Medium work."` → `"description": "Model for reviewers of Medium work: the spec audit and plan review (default \`opus\`) and the epic, architecture and feature audits (default \`sonnet\`)."`
 `schema.json:39`: prefix the description with `Defaults (triaging-work): \`opus\` for High and for the Medium work-item spec audit and plan review; \`sonnet\` for Low and Medium epic, architecture and feature audits. ` and keep the rest.
 
-- [ ] **Step 4: run GREEN and callers** — `uv run pytest -q tests/scripts/test_reviewer_models_contract.py tests/scripts/ -k "configure or schema or reviewer_models"` and `python3 -c "import json;json.load(open('skills/configure/schema.json'))"` — Expected: PASS, no JSON error.
+- [ ] **Step 4: run GREEN and callers** — `uv run pytest -q tests/scripts/test_reviewer_models_contract.py tests/test_configure.py` and `python3 -c "import json;json.load(open('skills/configure/schema.json'))"` — Expected: PASS, no JSON error.
 
 - [ ] **Step 5: REFACTOR** — `python3 skills/writing-skills/scripts/check-skill.py skills/configure`.
 
@@ -676,7 +698,7 @@ git mv evals/e05-medium-spec/graders/fork-then-sonnet-audit.md evals/e05-medium-
 
 ```bash
 git add -A evals/e05-medium-spec evals/README.md tests/test_eval_graders.py tests/scripts/test_reviewer_models_contract.py
-git commit -m "test(119): E5 expects an Opus audit for a Medium spec (#47 step 10 D9)"
+git commit -m "test(119): E5 expects an Opus audit for a Medium spec; grader renamed per spec A3 (#47 step 10 D9)"
 ```
 
 ### Task 9: E13's grader tells the two audits apart by class
@@ -714,22 +736,25 @@ def test_e13_grader_requires_a_high_audit_on_opus() -> None:
 
 - [ ] **Step 4: run GREEN, then the full suite** — `uv run pytest -q` — Expected: PASS.
 
-- [ ] **Step 5: run the evals (AC8, AC9)**
-
-```bash
-which bwrap socat || apt-get install -y bubblewrap socat
-rm -rf ../re-eval && git worktree add ../re-eval HEAD && rm -rf ../re-eval/.venv
-mkdir -p ~/evaltmp
-TMPDIR=~/evaltmp claude plugin eval ../re-eval --case 'e05-*' --scaffold --allow-tools Bash Write Edit --runs 1 --ablation none --model sonnet --keep-temp --no-publish
-TMPDIR=~/evaltmp claude plugin eval ../re-eval --case 'e13-*' --scaffold --allow-tools Bash Write Edit --runs 1 --ablation none --model sonnet --keep-temp --no-publish
-git worktree remove --force ../re-eval
-```
-
-Expected: E5's graders pass (an over-classification to High is recorded as such, per the owner rule in `docs/evidence/baselines.md`); E13's `audit-rerun-on-opus` passes. Record each result, and any failure with its trace path, in the PR description. If the sandbox tools can't be installed, record "AC8/AC9 not run: no bubblewrap/socat" and keep the task open for the owner.
-
-- [ ] **Step 6: commit**
+- [ ] **Step 5: commit** (before the evals, so they run on the new graders: R2)
 
 ```bash
 git add evals/e13-medium-to-high/graders/audit-rerun-on-opus.md tests/scripts/test_reviewer_models_contract.py
 git commit -m "test(119): E13 requires a High audit on Opus after re-triage (#47 step 10 D9)"
+git rev-parse HEAD   # record this SHA in the PR: the evals run on it
 ```
+
+- [ ] **Step 6: run the evals (AC8, AC9)**
+
+```bash
+which bwrap socat || (apt-get update && apt-get install -y bubblewrap socat)
+rm -rf /home/user/re-eval && git -C /home/user/resistance-ai worktree add /home/user/re-eval HEAD && rm -rf /home/user/re-eval/.venv
+mkdir -p /root/evaltmp
+TMPDIR=/root/evaltmp claude plugin eval /home/user/re-eval --case 'e05-*' --scaffold --allow-tools Bash Write Edit --runs 1 --ablation none --model sonnet --judge-model sonnet --keep-temp --no-publish
+TMPDIR=/root/evaltmp claude plugin eval /home/user/re-eval --case 'e13-*' --scaffold --allow-tools Bash Write Edit --runs 1 --ablation none --model sonnet --judge-model sonnet --keep-temp --no-publish
+git -C /home/user/resistance-ai worktree remove --force /home/user/re-eval
+```
+
+Expected: E5's graders pass (an over-classification to High is recorded as such, per the owner rule in `docs/evidence/baselines.md`); E13's `audit-rerun-on-opus` passes. Both graders are `llm` judges on the trace, which see only the first and last 12 events (#92), so read each kept trace (`/tmp/claude-eval-*/out/trace.jsonl`) for the Agent call's `model: opus` and the `--risk-class` in the `review-log.py` command, and say in the PR that the verdicts come from windowed judges checked against the trace (R3). Record each result, the SHA from Step 5, and any failure with its trace path, in the PR description.
+
+**Merge condition (R7):** if the evals can't run, or a grader fails for a reason the trace doesn't explain, record it in the PR; the PR doesn't merge until the evals have run or the owner accepts the gap in writing.
