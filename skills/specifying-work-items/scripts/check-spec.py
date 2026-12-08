@@ -46,7 +46,7 @@ LENSES_RE = re.compile(r"\bLenses?\s*:\s*\**\s*(\S[^.;|\n]*)", re.IGNORECASE)
 CRITERION_ID = re.compile(r"\b(?:AC|MNC)[-_ ]?\d+\b")
 ASSUMPTION_ID = re.compile(r"^\W*(A\d+)\b")
 DECISION_ID = re.compile(r"\bD\d+\b")
-OUTSIDE_ID = re.compile(r"(?:\b(?:epic|feature|architecture)(?:'s)?|\.md|/)\s*`?$", re.IGNORECASE)
+OUTSIDE_ID = re.compile(r"(?:\b(?:epic|feature|architecture)(?:['’]s)?|[\w-]+\.md)\s*`?$", re.IGNORECASE)
 UNDO = re.compile(r"\bundo|\brevers|\brevert|if it changes|roll ?back", re.IGNORECASE)
 # A class in a list item: in brackets or after a label ("(Medium", ", Low)", "Class: High"), not any "high" in prose.
 LABELLED_CLASS = re.compile(r"(?:\(|,|class\s*:)\s*\**(?:Low|Medium|High|Closed)\b|\b(?:Low|Medium|High|Closed)\**\s*[,)]",
@@ -54,7 +54,7 @@ LABELLED_CLASS = re.compile(r"(?:\(|,|class\s*:)\s*\**(?:Low|Medium|High|Closed)
 # A stated reason for no threat model; the auditor judges the reason.
 WAIVER = re.compile(r"\bno threat model\b[^\n]{0,80}?\b(?:because|since|comes from|is not|isn't|are)\b"
                     r"|\bthreat model (?:is )?not needed\b", re.IGNORECASE)
-STARTS_GIVEN = re.compile(r"^\W*given\b|^(?=.*\bwhen\b)(?=.*\bthen\b)", re.IGNORECASE)
+STARTS_GIVEN = re.compile(r"^\W*given\b|^(?!\W*(?:fixture|note|setup|data)\b)(?=.*\bwhen\b)(?=.*\bthen\b)", re.IGNORECASE)
 BULLET = re.compile(r"^(\s*)(?:[-*+]|\d+[.)])\s+")
 EMPTY_CELL = {"", "-", "—", "–"}
 
@@ -234,7 +234,7 @@ def check_assumptions(report: Report, heading: Heading) -> None:
         ident = match.group(1)
         label = next((line.strip() for n, line in reversed(heading.body)
                       if n < number and line.strip() and not BULLET.match(line) and not line.startswith(" ")), "")
-        if not status.search(text) or re.search(r"\bnot\s+verified", text, re.IGNORECASE):
+        if not re.search(r"(?<!not )\b(?:un)?verified\b", text, re.IGNORECASE):
             report.error(number, f"{ident} is not marked VERIFIED or UNVERIFIED")
         if not LABELLED_CLASS.search(text) and not klass.search(label):
             report.error(number, f"{ident} has no class (Low, Medium or High)")
@@ -279,7 +279,7 @@ def check(text: str, path: str, required: list[str]) -> Report:
             report.error(1, f"missing section {SECTIONS[key][1]}{extra}")
     for name in required:
         wanted = normalise(name.lstrip("#").strip())
-        if not any(re.search(rf"(?:^|\b){re.escape(wanted)}\b", h.name) for h in headings):
+        if not any(re.search(rf"(?<!\w){re.escape(wanted)}(?!\w)", h.name) for h in headings):
             report.error(1, f"missing section `{name}` (required by the repo's overlay)")
 
     if sections["acceptance"]:

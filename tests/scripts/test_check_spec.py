@@ -344,9 +344,9 @@ def test_an_unescaped_pipe_is_reported_as_a_ragged_row(tmp_path: Path) -> None:
     assert len(found) == 1 and "cells" in found[0] and "\\|" in found[0], result.stdout
 
 
-@pytest.mark.parametrize("flag", ["## Rollout plan", "Rollout plan", "rollout PLAN"])
+@pytest.mark.parametrize("flag", ["## Rollout plan", "Rollout plan", "rollout PLAN", "## Rollout plan (v2)"])
 def test_a_required_heading_matches_with_or_without_its_markup(tmp_path: Path, flag: str) -> None:
-    text = GOOD.replace("## Future work", "## Rollout plan\n\nFlag first.\n\n## Future work")
+    text = GOOD.replace("## Future work", "## Rollout plan (v2)\n\nFlag first.\n\n## Future work")
     assert run(tmp_path, text, "--require", flag).returncode == 0
 
 
@@ -405,3 +405,23 @@ def test_another_documents_decision_id_is_not_checked(tmp_path: Path) -> None:
 def test_mentioning_a_threat_model_without_a_reason_does_not_waive_it(tmp_path: Path) -> None:
     text = HIGH.replace("| R1 |", "Threat model: TODO.\n\n| R1 |")
     assert any("Threat Model (CIA)" in e for e in errors(run(tmp_path, text)))
+
+
+def test_an_id_after_a_slash_is_still_checked(tmp_path: Path) -> None:
+    result = run(tmp_path, GOOD.replace("takes an optional `tag` (D1)", "takes an optional `tag` (D1/D9)"))
+    assert any("D9" in e for e in errors(result)), result.stdout
+
+
+def test_a_typographic_apostrophe_marks_another_documents_id(tmp_path: Path) -> None:
+    text = GOOD.replace("An empty tag means no filter (A2).", "An empty tag means no filter (A2), as the epic’s D3 says.")
+    assert run(tmp_path, text).returncode == 0, run(tmp_path, text).stdout
+
+
+def test_not_verified_elsewhere_in_a_list_item_keeps_its_status(tmp_path: Path) -> None:
+    text = _with_list(LIST.replace("Tags are compared exactly.", "Tags are compared exactly; the caller side is not verified by tests."))
+    assert run(tmp_path, text).returncode == 0, run(tmp_path, text).stdout
+
+
+def test_a_labelled_fixture_bullet_with_when_and_then_is_not_a_criterion(tmp_path: Path) -> None:
+    text = GOOD.replace("Fixture: Ana has", "- Fixture: when the store is empty, then the seed adds Ana's notes. Ana has")
+    assert run(tmp_path, text).returncode == 0, run(tmp_path, text).stdout
