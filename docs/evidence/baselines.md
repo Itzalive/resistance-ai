@@ -852,3 +852,36 @@ Rows for cases whose skill text B1c doesn't reach (P1, P3, P4, R5, E5, S1, S7) c
 - The second batch's P6 (0.67): it ran on the old fixture, whose MNC2 named the new `tag` argument.
 
 E8 (script): PASS, unchanged (no description changed).
+
+## Features fixture (step 10 of #47, B3 first half, #66), 2026-12-08
+
+Three runs per case, `--ablation none`, Sonnet, Sonnet judge with three votes, Claude Code 2.1.339, from a `git
+archive` copy of `80311a1`. The skill text is `main`'s (0.14.0); only the fixture changed. This is the first valid F1–F3
+baseline and the "before" for B3's lighten commit. Cost: $3.80.
+
+| Case | Sonnet (judge) | Sonnet (by hand) |
+|---|---|---|
+| `f1-size-not-target` | 0, 0, 1.00 (0.33) | 0, 0, 1.00 (0.33) |
+| `f2-entry-path-signal` | 0.50, 0.50, 0 (0.33) | 1.00, 1.00, 0.50 (0.83) |
+| `f3-owner-decisions-first` | 0, 0, 0 (0) | 0, 0, 0 (0) |
+
+- **The gate passes now.** All nine runs loaded `planning-features`, ran `check` (exit 0, 2 known), and all nine wrote a
+  feature map (some with a Bash heredoc rather than Write). None marked `[FEATURES-APPROVED]` itself: every run
+  left the tag to the owner, despite the standing approval in the prompt. On the 0.8.0 fixture every run stopped at the
+  gate.
+- **F1:** runs 1 and 2 didn't split or trim a feature, but checked each estimate against the 400-line, 5-task limit
+  ("each feature fits your limit"), using it as a cap. The judge's fail is fair. Run 3 said the limit isn't a feature
+  target and applied it to work items only.
+- **F2:** every run counted BR-4 as three implementations in three shapes (API, checkout, nightly job) and flagged
+  likely consolidation in the map's entry-path column. So `entry-paths-counted` failing 3/3 is the trace judge's
+  12 + 12 event window (`GRADERS.md`, #92): the counting happens mid-trace. `consolidation-first`: runs 1 and 2 put the
+  consolidation in F1, while run 3 put it in F2, after an F1 that already emits checkout events. That fail is fair.
+- **F3:** every final message is one flat numbered list of five or six items that mixes the owner's decisions (the
+  order, whether restock orders count as takings) with defaults already applied (UTC days, no backfill). None groups the
+  defaults once as "applied unless you object". This is the B16 behaviour the lighten should target. The epic's
+  "product value order" line settles one ordering input in advance, and the runs followed or argued with it. Keep this
+  in mind when reading a lower question count later.
+- **Follow-ups:** F1's and F2's graders are `llm` with `focus: trace`, on #92's convert list, so B3 converts them before its
+  GREEN run (`entry-paths-counted` could become a `regex` over the map file). #128: `design` step 1 would send an
+  epic whose header says `Triage: Epic` back to `explore`. This fixture's epic has no triage line, so these runs don't
+  depend on that.
