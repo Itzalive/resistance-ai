@@ -731,7 +731,7 @@ The rewrite cuts the ceremony around these, not the gates.
 Decided 2026-12-05 (owner): evals run on the owner's subscription, with no API key, so they share its usage windows.
 
 - **Arms:** the baseline runs both arms, with and without the plugin, so it shows what the plugin adds on 0.8.0. Later runs use one arm, the plugin under test (`--ablation none`): the comparison that matters then is the working tree against the last release.
-- **Models:** every case on Sonnet. Opus runs a subset tagged `opus` (`--tag opus`): the cases where triage puts Opus to work in the field (High specs and their audits, code review on every class) and the cases where Opus behaved differently before (B23, #57). A case joins the subset when a Sonnet run can't show the behaviour.
+- **Models:** every case on Sonnet. Opus runs a subset tagged `opus` (`--tag opus`): the cases where triage puts Opus to work in the field (High specs and their audits, Medium work-item spec audits, code review on every class) and the cases where Opus behaved differently before (B23, #57). A case joins the subset when a Sonnet run can't show the behaviour.
 - **Baseline:** on 0.8.0, as far as one day's usage allows, recorded in `docs/evidence/baselines.md`. Cases not reached are baselined just in time, in the PR that rewrites their skill, which runs them anyway.
 - **Each PR:** the cases for the skills it touches, once, on the models above. The working tree is compared with a checkout of the last release (`claude plugin eval .` against `claude plugin eval <release worktree>`), so it doesn't wait for #52.
 - **Before 1.0.0 only:** the full suite, three runs per model, concurrency 1. Other version bumps need only the PR's own cases.

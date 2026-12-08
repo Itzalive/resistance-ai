@@ -58,7 +58,7 @@ Self-review runs in a conversation fork (the Agent tool with `subagent_type: for
 | Plan: `risk-assessor` and alignment `auditor` | not run | `opus` | `opus` |
 | Code review (`code-reviewer`) | `opus` | `opus` | `opus` |
 
-Use these aliases, never model IDs. Where `.claude/resistance-engine.json` sets `reviewer_models.<class>` (`low`, `medium` or `high`), that model replaces the audit, risk-assessor and alignment model for its class, never the code reviewer's. Medium work-item specs and plans moved to Opus on 2026-12-08 (#119); Medium epic, architecture and feature audits stay on Sonnet. Log every independent review with `--risk-class`, so findings can be compared by model and class.
+Use these aliases, never model IDs. Where `.claude/resistance-engine.json` sets `reviewer_models.<class>` (`low`, `medium` or `high`), that model replaces the audit, risk-assessor and alignment model for its class, never the code reviewer's. Log every independent review with `--risk-class`, so findings can be compared by model and class.
 
 When an audit finds a risk above the recorded class, re-triage (below) and run the audit again with the new class's model.
 
