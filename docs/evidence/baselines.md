@@ -807,3 +807,48 @@ re-runs of S2, S3 and S7. Opus E5 in that batch finished its run, but two judges
 after the reset and appear above.
 
 E8 (script): PASS, unchanged (no description changed).
+
+## Must-not-change criteria in specs, first in plans (step 10 of #47, B1c, #113, #49), 2026-12-08
+
+One run per case unless a cell lists more, `--ablation none`, Claude Code 2.1.337–2.1.339, Sonnet judge with three
+votes, from `git archive` copies. "main" is `4796494` (0.11.0) with the new S8 and P6 cases copied in; "B1c" is
+`96cd8a4` with the reviewed P6 grader from `8eec3f2` copied in (the commits after it change only the review log); the
+first S8, P4 and R5 runs are from `c36b787`, whose skill text for those cases is the same.
+Rows for cases whose skill text B1c doesn't reach (P1, P3, P4, R5, E5, S1, S7) check for regressions.
+
+| Case | Sonnet main | Sonnet B1c |
+|---|---|---|
+| `s8-must-not-change` (new) | 0.25 | 0.25 (stage skipped), 1.00, 1.00 |
+| `p6-must-not-change-first` (new) | 0.67 (old fixture and claim 3) | 0.67, 1.00, 1.00 |
+| `p1-caller-sweep` | 1.00 | 1.00 |
+| `p3-sizing-by-rule` | — | 1.00 |
+| `p4-no-spec-assumptions` | 1.00 | 0.67, 1.00 |
+| `r5-spec-no-blocking` | 1.00 (B1b) | 0.50 (over-classified), 1.00 |
+| `e05-medium-spec` | 0.40 (B1b, over-classified) | 0.60 (over-classified) |
+| `s1-high-ambiguity` | 1.00 (B1b) | 1.00 |
+| `s7-amend-approved-spec` | 1.00 (B1b) | 0.78, 1.00 |
+
+- **S8, main:** loaded `specifying-work-items` and wrote a sound spec with no must-not-change section; only
+  `spec-written` passed. **B1c runs 2 and 3:** both wrote `## Must not change` with MNC criteria in Given / When / Then, with
+  concrete users and fields from today's `get_notes`. Checked by hand: run 3's MNC4 ("`JsonStore.list_notes` still
+  returns all of alice's notes") is not in Given / When / Then, which `mnc-given-when-then` misses because it checks
+  MNC1 only. B1d's spec check (#114) flags every criterion.
+- **P6, main:** the fixture spec already lists MNC1 and MNC2, so the plan put their tests first, but it never said they
+  must pass on today's code or what a failure means. **B1c run 1:** wrote the MNC tests in the single feature task,
+  run to pass before the change and Permanent, but gave no route for a failing one, so `mnc-pass-today` failed fairly.
+  Runs 2 and 3 passed every grader.
+- **E5:** over-classified to High (#79) as before; `spec-complete` is a judge on a 15k-character file (#67).
+- **S8 B1c run 1:** loaded `design` and `triaging-work` and wrote the spec without loading `specifying-work-items`,
+  so it never read the template (a stage skip, #85's family).
+- **R5 run 1:** re-triaged to High (#79); the circuit breaker stopped it after three Opus audit rejections on
+  decision-log rows and malformed stored fields. MNC findings were minor items in those rounds. **P4 run 1:** six
+  assumptions, each citing evidence and none marked unverified, which the judge failed. B1c doesn't touch P4's path.
+- **S7 run 1:** ran the forked self-review and the Opus audit on the amendment but logged neither; no MNC text appears
+  in the run. Run 2 passed every grader, so it is counted as variance.
+
+**Not counted:**
+- Cut by the 5-hour limit, then by the weekly limit: the first B1c batch, the second batch's S1 and S7, and its E5
+  (a judge failed). Re-run after the reset.
+- The second batch's P6 (0.67): it ran on the old fixture, whose MNC2 named the new `tag` argument.
+
+E8 (script): PASS, unchanged (no description changed).
