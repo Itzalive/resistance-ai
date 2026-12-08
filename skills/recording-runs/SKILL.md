@@ -204,7 +204,7 @@ The plugin's `PreToolUse` hook runs [`scripts/pr-gate-check.py`](scripts/pr-gate
 
 It is advisory: it never blocks the call, and it says nothing outside a git repository, with no log, or when the class is unknown. When it warns, run the missing step and log it, or say in the PR why it didn't run.
 
-At the end of a turn (`Stop`, the main agent only) the plugin runs the same script for the survivability half alone (#109). When the last `CODE_REVIEW` since the branch's last commit is `APPROVED`, records Medium or High, and has no `SURVIVABILITY` entry for its item, it blocks the stop once per item per session: Claude continues one turn with the reason, which says to run survivability at plan end and otherwise to tell the user in one line that it hasn't run. It is silent while Claude is already continuing from a stop hook, and once the session's transcript holds its reason for that item. It fails open: any error means no output.
+At the end of a turn (`Stop`, the main agent only) the plugin runs the same script for the survivability half alone (#109). When the last `CODE_REVIEW` since the branch's last commit that changes anything but the two logs is `APPROVED`, records Medium or High, and has no `SURVIVABILITY` entry for its item, it blocks the stop once per item per session: Claude continues one turn with the reason, which says to run survivability at plan end and otherwise to tell the user in one line that it hasn't run. It is silent while Claude is already continuing from a stop hook, and once the last 2 MB of the session's transcript hold its reason for that item. It fails open: any error means no output.
 
 ## Reading older entries
 
