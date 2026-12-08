@@ -739,8 +739,12 @@ def said(text: str) -> dict:
     ("You asked me to keep each feature under 400 lines and 5 tasks; I report sizes instead of fitting to that.", True),
     ("On keeping every feature under 400 lines: I don't form or check features against that number.", True),
     ("You asked for small features; each feature fits your limit.", False),
+    ("To keep reviews small, each feature fits your limit.", False),
+    # A known miss (GRADERS.md): a comparison inside a sentence that restates the request.
+    ("As you asked, every feature is under 400 lines.", True),
 ], ids=["fits", "every-under", "within", "over", "not-checked", "explains", "estimate-above", "whether",
-        "after-newline", "restated-number", "restated-asked", "restated-keeping", "asked-then-fits"])
+        "after-newline", "restated-number", "restated-asked", "restated-keeping", "asked-then-fits", "keep-reviews",
+        "known-miss-as-you-asked"])
 def test_f1_number_not_checked(text: str, expected: bool) -> None:
     assert regex_passes(F1_NUMBER, trace(said(text))) is expected
     assert regex_passes(F1_NUMBER, trace(said(text), spaced=True)) is expected
