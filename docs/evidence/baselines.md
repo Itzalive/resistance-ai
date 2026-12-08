@@ -852,3 +852,39 @@ Rows for cases whose skill text B1c doesn't reach (P1, P3, P4, R5, E5, S1, S7) c
 - The second batch's P6 (0.67): it ran on the old fixture, whose MNC2 named the new `tag` argument.
 
 E8 (script): PASS, unchanged (no description changed).
+
+## The spec check before the self-review fork (step 10 of #47, B1d, #114, #49), 2026-12-08
+
+One run per case unless a cell lists more, `--ablation none`, Claude Code 2.1.339, Sonnet judge with three votes, from
+`git archive` copies. "main" is `3065558` (0.13.0) with the new S9 case copied in. "B1d" is `d18b290` (the head the
+code review started from; second column) and `053dfa4` (after code review round 1; third column). Round 2 changed
+four regexes in the script, and no calibration spec's result changed with them.
+
+| Case | Sonnet main | Sonnet B1d (`d18b290`) | Sonnet B1d (`053dfa4`) |
+|---|---|---|---|
+| `s9-spec-check` (new) | 0.25 | 1.00, 1.00 | 1.00, 0.75 (judge miss) |
+| `s8-must-not-change` | 0.25 (B1c) | 1.00 | — |
+| `r5-spec-no-blocking` | 1.00 (B1c) | 1.00 | — |
+| `s1-high-ambiguity` | 1.00 (B1c) | 0.50 | 1.00 |
+| `s7-amend-approved-spec` | 1.00 (B1c) | 0.56 | 1.00 |
+| `e05-medium-spec` | 0.60 (B1c, over-classified) | 0.20 (over-classified) | — |
+
+- **S9, main:** no check ran; the spec's AC9 ("Given `limit=2`, then ...") and MNC4 lack When, which the judge and the
+  script both caught. **B1d:** every run ran `check-spec.py` after writing the spec and before the fork. In one
+  reviewed-head run the check reported an error, the model fixed it, and the re-run reported none.
+- **S9 0.75:** `criteria-and-assumptions-complete` failed three votes on a 9.7k-character spec. Checked by hand: every
+  criterion has Given, When and Then, every assumption has a status, class, evidence and undo, and D1–D3 have rows;
+  the script reports no errors. A judge miss (#67).
+- **S1 0.50 (`d18b290`):** stopped at the assumptions surface as High but proposed "externally means no account" as
+  a default instead of asking. B1d's check runs only once a spec is written, which this run never reached. 1.00 on
+  re-run.
+- **S7 0.56 (`d18b290`):** amended the spec, ran only the Opus audit, and logged nothing; the same skip as B1c's first
+  S7 run. 1.00 on re-run. Neither S7 run called `check-spec.py` on the amendment: only `self-review.md` names it for
+  amendments, and the amendment steps in SKILL.md don't.
+- **E5:** over-classified to High (#79); ran the check before the fork. `defaults-listed` and `spec-complete` are
+  judges on a 16k-character file (#67).
+
+**Not counted:** the first queued B1d batch, stopped when the self-check changed the script; the reviewed-head S1 and
+S7 cut by the 5-hour limit and re-run after the reset.
+
+E8 (script): PASS, unchanged (no description changed).
