@@ -154,3 +154,24 @@ def test_triage_reviewer_table() -> None:
     assert "| Plan: `risk-assessor` and alignment `auditor` | not run | `opus` | `opus` |" in section
     assert "| Code review (`code-reviewer`) | `opus` | `opus` | `opus` |" in section
     assert "never the code reviewer's" in section
+
+
+DEFAULTS = "`opus` for High and for the Medium work-item spec audit and plan review"
+OLD_AUDITS = "`sonnet` for Low and Medium audits"
+
+
+def test_configure_defaults_text() -> None:
+    row = next(l for l in text("skills/configure/SKILL.md").splitlines() if l.lstrip().startswith("| `reviewer_models` |"))
+    assert DEFAULTS in row
+    assert "`sonnet` for Low and Medium epic, architecture and feature audits" in row
+    assert "never code review" in row
+    assert OLD_AUDITS not in row
+    assert "lowering Medium to `sonnet` is the owner's own edit" in row
+
+
+def test_schema_describes_the_defaults() -> None:
+    models = json.loads(text("skills/configure/schema.json"))["keys"]["reviewer_models"]
+    assert DEFAULTS in models["description"]
+    assert "code review stays on Opus" in models["description"]
+    medium = models["properties"]["medium"]["description"]
+    assert "default `opus`" in medium and "default `sonnet`" in medium
