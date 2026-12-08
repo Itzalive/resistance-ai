@@ -323,7 +323,7 @@ def test_amendment_path() -> None:
                                      "Amending an approved spec").split())
     assert "A change to an earlier decision is a new row that names the old one under **Supersedes**" in section
     assert "the old row stays as it was" in section
-    assert "Audit the amendment, not the whole spec" in section
+    assert "Then audit the amendment, not the whole spec" in section
     assert '`--reason "amendment D<n>"`' in section
     assert "Ask the owner to sign off the amended spec" in section
     assert "The owner having decided the change isn't the sign-off" in section
@@ -395,3 +395,11 @@ def test_the_spec_check_runs_before_the_self_review_fork() -> None:
     assert "An error only the owner can settle (a decision id cited before they decide) goes in the open questions" in review
     assert ("For an amendment, fix the errors in the sections the amendment touches, and list the others for the owner "
             "with the sign-off request rather than fixing them in the amendment.") in review
+
+
+def test_an_amendment_runs_the_spec_check_first() -> None:
+    # #114 (B1d): S7 showed amendments skipping the check, which only self-review.md named for them.
+    skill = " ".join(Path("skills/specifying-work-items/SKILL.md").read_text(encoding="utf-8").split())
+    amend = skill.split("## Amending an approved spec", 1)[1].split("## Review and audit gate", 1)[0]
+    assert ("2. Run step 11's `check-spec.py` on the amended spec: fix the errors in the sections the amendment touches, "
+            "and list the others for the owner with step 3's request. Then audit the amendment") in amend
