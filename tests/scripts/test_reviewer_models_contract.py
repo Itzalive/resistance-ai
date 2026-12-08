@@ -175,3 +175,11 @@ def test_schema_describes_the_defaults() -> None:
     assert "code review stays on Opus" in models["description"]
     medium = models["properties"]["medium"]["description"]
     assert "default `opus`" in medium and "default `sonnet`" in medium
+
+
+def test_readme_defaults() -> None:
+    readme = " ".join(text("README.md").split())
+    assert "Sonnet for Medium, Opus for High" not in readme
+    assert OLD_AUDITS not in readme
+    assert "Opus for High and for the Medium work-item spec audit and plan review" in readme
+    assert DEFAULTS in readme and "code review is always Opus" in readme
