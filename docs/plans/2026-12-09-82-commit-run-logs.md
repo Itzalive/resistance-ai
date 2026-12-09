@@ -163,7 +163,7 @@ This is one atomic task across three core files: `test_each_named_reader_reads_t
 - Satisfies Spec AC: AC20. **Test retention:** Permanent.
 
 - [ ] **Step 1:** `git mv` the draft into `tests/scripts/` and run it. Expected: it fails (no warning).
-- [ ] **Step 2: GREEN.** Under `committed` in a linked worktree (`checkout_root != main_checkout_root`), after a successful write, read the other folder's log of the same name. If it has a line with this `item_id` whose text, after `rstrip()`, matches no `rstrip()`ed line of the written log (spec rule 1; the test's shared line ends in ` \r` in one log only), print `review-log: <other path> also holds lines for <item_id> that this worktree's log lacks (#82)` to stderr. One line; the exit code is unchanged.
+- [ ] **Step 2: GREEN.** In a linked worktree (`checkout_root != main_checkout_root`), after a successful write, read the log of the same name in the folder not written to (the main checkout's under `committed`, the worktree's own under `main-checkout`; code review round 1 found the plan had narrowed spec rule 1 to `committed` only). If it has a line with this `item_id` whose text, after `rstrip()`, matches no `rstrip()`ed line of the written log (spec rule 1; the test's shared line ends in ` \r` in one log only), print `review-log: <other path> also holds lines for <item_id> that <written path> lacks (#82)` to stderr. One line; the exit code is unchanged.
 - [ ] **Step 3:** run the Task 2–3 tests. Expected: pass. Commit `feat(#82): split-log warning (#82 task 3)`.
 
 ### Task 4: When `commit` makes no commit

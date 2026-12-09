@@ -417,16 +417,17 @@ def log_path(command: str, given: str | None) -> Path:
 
 
 def split_warning(command: str, entry: dict[str, object], written: Path) -> str | None:
-    """Rule 1: in a linked worktree under committed, name the main checkout's log when it holds lines of this
-    item that the written log lacks (a branch made before run_logs changed can split an item's log)."""
+    """Rule 1: in a linked worktree, name the log in the folder not written to (the main checkout's under committed,
+    the worktree's own under main-checkout) when it holds lines of this item that the written log lacks: a branch
+    made before run_logs changed can split an item's log, in either direction."""
     item_id = entry.get("item_id")
     root = checkout_root(Path.cwd())
-    if root is None or not isinstance(item_id, str) or run_logs_mode(root)[0] != "committed":
+    if root is None or not isinstance(item_id, str):
         return None
     main = main_checkout_root(root)
     if main is None or main == root:
         return None
-    other = main / LOG_NAMES[command]
+    other = (root if written.resolve().parent == main.resolve() else main) / LOG_NAMES[command]
     try:
         mine = {line.rstrip() for line in written.read_text(encoding="utf-8").splitlines()}
         theirs = other.read_text(encoding="utf-8").splitlines()
@@ -438,7 +439,7 @@ def split_warning(command: str, entry: dict[str, object], written: Path) -> str 
         except ValueError:
             continue
         if isinstance(record, dict) and record.get("item_id") == item_id and line.rstrip() not in mine:
-            return f"review-log: {other} also holds lines for {item_id} that this worktree's log lacks (#82)"
+            return f"review-log: {other} also holds lines for {item_id} that {written} lacks (#82)"
     return None
 
 

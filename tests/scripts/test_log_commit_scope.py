@@ -90,3 +90,4 @@ def test_a_failed_status_exits_1_rather_than_nothing_to_commit(repo: Path) -> No
     assert result.returncode == 1, result.stdout + result.stderr
     assert "nothing to commit" not in result.stdout
     assert "git status" in result.stderr
+    assert not (repo / ".gitattributes").exists(), "a failed status is not a clean .gitattributes"

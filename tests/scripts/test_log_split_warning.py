@@ -31,6 +31,18 @@ def test_split_warning_strips_the_other_logs_lines_too(repo: Path, worktree: Pat
     assert append(worktree, item="x").stderr == "", "the main log's line also compares after rstrip() (spec rule 1)"
 
 
+def test_split_warning_after_a_move_to_main_checkout(repo: Path, worktree: Path) -> None:
+    # Spec rule 1, the other direction: the worktree's own log holds lines the main checkout's log lacks.
+    line = json.dumps({"ts": "2026-01-01T00:00:00Z", "item_id": "x", "phase": "CODE_REVIEW"})
+    (worktree / ".review_log.jsonl").write_text(line + "\n", encoding="utf-8")
+    set_mode(worktree, "main-checkout")
+    result = append(worktree, item="x")
+    assert result.returncode == 0
+    assert items(repo / ".review_log.jsonl") == ["x"]
+    assert str(worktree / ".review_log.jsonl") in result.stderr and "lines for x " in result.stderr
+    assert append(worktree, item="y").stderr == ""
+
+
 def test_an_explicit_log_skips_the_split_warning(repo: Path, worktree: Path) -> None:
     line = json.dumps({"ts": "2026-01-01T00:00:00Z", "item_id": "x", "phase": "CODE_REVIEW"})
     (repo / ".review_log.jsonl").write_text(line + "\n", encoding="utf-8")

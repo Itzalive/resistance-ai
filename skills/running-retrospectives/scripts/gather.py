@@ -353,7 +353,7 @@ def main(argv: list[str] | None = None) -> int:
         print("gather: --item must not be empty", file=sys.stderr)
         return 2
 
-    folder = log_dir(Path.cwd())
+    folder = log_dir(Path.cwd()) if args.runs is None or args.log is None else None  # MNC3: no git when both given
     runs_path = Path(args.runs) if args.runs is not None else folder / ".run_records.jsonl"
     log_path = Path(args.log) if args.log is not None else folder / ".review_log.jsonl"
     raw_runs, bad_runs, run_lines = read_lines(runs_path)
