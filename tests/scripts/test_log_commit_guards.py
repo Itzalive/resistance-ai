@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import json
+import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -92,3 +94,21 @@ def test_an_ignored_log_not_yet_written_is_not_refused(repo: Path) -> None:
     result = cli(repo, "commit")
     assert result.returncode == 0, result.stderr
     assert ".review_log.jsonl" in changed_in(repo)
+
+
+def test_a_failed_ls_files_counts_as_untracked(repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    (repo / ".gitignore").write_text(".run_records.jsonl\n", encoding="utf-8")
+    git(repo, "add", ".gitignore")
+    git(repo, "commit", "-qm", "ignore")
+    run_record(repo)
+    shim = tmp_path / "bin"
+    shim.mkdir()
+    (shim / "git").write_text(f'#!/bin/sh\nfor a in "$@"; do [ "$a" = ls-files ] && exit 128; done\n'
+                              f'exec {shutil.which("git")} "$@"\n', encoding="utf-8")
+    (shim / "git").chmod(0o755)
+    monkeypatch.setenv("PATH", f"{shim}{os.pathsep}{os.environ['PATH']}")
+    before = head(repo)
+    result = cli(repo, "commit")
+    assert result.returncode == 1
+    assert ".gitignore" in result.stderr and "main-checkout" in result.stderr
+    assert head(repo) == before

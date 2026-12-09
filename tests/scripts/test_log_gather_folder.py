@@ -35,3 +35,15 @@ def test_gather_reads_the_review_log_in_the_log_folder_by_default(repo: Path, wo
     assert result.returncode == 0, result.stderr
     assert [entry["item_id"] for entry in json.loads(result.stdout)["reviews"]] == ["82-x"]
 
+
+
+def test_gather_reads_the_run_records_in_the_log_folder_when_only_log_is_given(repo: Path, worktree: Path,
+                                                                                tmp_path: Path) -> None:
+    set_mode(worktree, "main-checkout")
+    assert run_record(worktree).returncode == 0
+    empty = tmp_path / "empty.jsonl"
+    empty.write_text("", encoding="utf-8")
+    result = subprocess.run([sys.executable, str(GATHER), "--item", "82-x", "--log", str(empty)], cwd=worktree,
+                            capture_output=True, text=True, encoding="utf-8")
+    assert result.returncode == 0, result.stderr
+    assert [run["item_id"] for run in json.loads(result.stdout)["runs"]] == ["82-x"]
