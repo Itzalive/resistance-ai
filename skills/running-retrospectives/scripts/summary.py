@@ -51,7 +51,7 @@ CLOSER = "-->"
 CHANGE = re.compile(r"[0-9a-f]{40}([0-9a-f]{24})?(\.\.\.[0-9a-f]{40}([0-9a-f]{24})?)?")
 ITEM = re.compile(r"[\w.#/-]{1,80}")
 LENS = re.compile(r"[a-z][a-z0-9-]*")
-CONTROL = re.compile("[\x00-\x1f\x7f‪-‮⁦-⁩]")
+CONTROL = re.compile("[\x00-\x1f\x7f-\x9f\u061c\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]")
 QUESTION_MAX = 200
 
 

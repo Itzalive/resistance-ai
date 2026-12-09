@@ -147,7 +147,10 @@ def test_rejected_blocks_the_other_checks_miss(tmp_path: Path, fields: dict, nee
     ({"items": ["x\n"]}, "is not an item id"),
     ({"lens_gaps": [{"lens": "ab\n", "question": "Why?"}]}, "is not a lowercase lens name"),
     ({"lens_gaps": [{"lens": "security", "question": "Is ‮ reversed?"}]}, "control character"),
-], ids=["item newline", "lens newline", "bidi override"])
+    ({"lens_gaps": [{"lens": "security", "question": "Is a​hidden?"}]}, "control character"),
+    ({"lens_gaps": [{"lens": "security", "question": "Is a‏mark?"}]}, "control character"),
+    ({"lens_gaps": [{"lens": "security", "question": "Is a\x85C1?"}]}, "control character"),
+], ids=["item newline", "lens newline", "bidi override", "zero width", "directional mark", "C1 control"])
 def test_trailing_newlines_and_control_characters_are_rejected(tmp_path: Path, fields: dict, needle: str) -> None:
     result = run(report(block(**fields)), tmp_path)
     assert result.returncode == 2, result.stdout
