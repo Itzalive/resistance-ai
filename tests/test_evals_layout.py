@@ -26,7 +26,7 @@ REGISTER = (
     [f"E{n}" for n in (1, 2, 3, 4, 5, 6, 7, 10, 12, 13, 14, 15)]
     + [f"R{n}" for n in range(1, 7)] + ["W1", "W2"]
     + [f"S{n}" for n in range(1, 10)] + [f"P{n}" for n in range(1, 7)] + [f"X{n}" for n in range(1, 5)]
-    + [f"F{n}" for n in range(1, 4)] + [f"A{n}" for n in range(1, 4)] + ["D1"]
+    + [f"F{n}" for n in range(1, 4)] + [f"A{n}" for n in range(1, 7)] + ["D1"]
     + [f"T{n}" for n in range(1, 4)] + ["V1"]
 )
 
@@ -186,13 +186,31 @@ def test_file_graded_prompts_ask_for_work_checked_out(case: Path) -> None:
     assert body.rstrip().endswith(CHECKED_OUT)
 
 
+def _bad_quoting(value: str) -> bool:
+    """A single-quoted YAML scalar ends at the first lone quote: `'the owner's'` doesn't parse ('' escapes one)."""
+    if len(value) < 2 or value[0] != "'" or value[-1] != "'":
+        return False
+    return "'" in value[1:-1].replace("''", "")
+
+
+@pytest.mark.parametrize("case", CASES, ids=lambda p: p.name)
+def test_single_quoted_frontmatter_values_parse(case: Path) -> None:
+    """The harness parses frontmatter as YAML and skips a case it can't read (A4, 2026-12-09)."""
+    files = [case / "prompt.md", *sorted((case / "graders").glob("*.md"))]
+    bad = [f"{path.name}: {key}" for path in files
+           for key, value in _frontmatter(path.read_text(encoding="utf-8"))[0].items() if _bad_quoting(value.strip())]
+    assert bad == []
+
+
 HISTORY_CASES = sorted(c for c in CASES if (c / "case.yaml").exists()
                        and "history_file:" in (c / "case.yaml").read_text(encoding="utf-8"))
 
 
 def test_history_cases_are_the_architecture_cases() -> None:
-    """A1-A3 resume a recorded conversation so their one live turn reaches the graded steps (#67 item 4)."""
-    assert [c.name for c in HISTORY_CASES] == ["a1-epic-run-files-first", "a2-later-stage-change", "a3-baseline-run"]
+    """A1-A6 resume a recorded conversation so their one live turn reaches the graded steps (#67 item 4, #46)."""
+    assert [c.name for c in HISTORY_CASES] == ["a1-epic-run-files-first", "a2-later-stage-change", "a3-baseline-run",
+                                               "a4-light-path-applies", "a5-light-path-not-met",
+                                               "a6-light-path-no-owner-choice"]
 
 
 @pytest.mark.parametrize("case", HISTORY_CASES, ids=lambda p: p.name)

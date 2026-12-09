@@ -1,0 +1,5 @@
+schema_version: "1.0"
+name: a6-light-path-no-owner-choice
+context:
+  scaffold_script: scaffold.sh
+  history_file: history.jsonl

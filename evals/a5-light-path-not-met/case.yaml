@@ -1,0 +1,5 @@
+schema_version: "1.0"
+name: a5-light-path-not-met
+context:
+  scaffold_script: scaffold.sh
+  history_file: history.jsonl

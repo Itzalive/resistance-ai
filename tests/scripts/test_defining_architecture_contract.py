@@ -140,17 +140,55 @@ def test_other_skills_read_the_record_layout(skill: str) -> None:
 
 
 def test_steps_paragraph_keeps_one_step_per_reply_and_each_steps_work():
-    """Design §9 (C1): the rationalisation rows for merged steps, deadline, size and sign-off land here."""
+    """Design §9 (C1), amended by #46 D1: one step per reply except on the light path, which covers steps 4 to 6 only."""
     text = (PACKAGE / "SKILL.md").read_text(encoding="utf-8")
     steps = text.split("## Steps", 1)[1].split("\n1. ", 1)[0]
     for phrase in (
-        "each step is its own reply",
+        "except on the light path, each step is its own reply",
         "nothing from the next step is sent with it",
-        "is still presented on its own",
+        "Except on the light path, a step with nothing to decide (no cross-cutting decision, no new gap entry) is still presented on its own",
         "An approval covers the step it answers",
     ):
         assert phrase in steps, phrase
+    assert steps.count("light path") == 3, "the light path is the only exception, named once per absolute and once as the rule"
     clause = re.search(r"A deadline, the change's size or an earlier sign-off doesn't remove a step's work: (.+?)\.", steps)
     assert clause, "deadline/size/sign-off clause missing"
     for work in ("`check` still runs", "records are still written", "review still comes before `[ARCH-APPROVED]`"):
         assert work in clause.group(1), work
+    amendment = (PACKAGE / "references" / "amendment.md").read_text(encoding="utf-8")
+    assert "Except on the light path, each of these is its own reply" in amendment
+
+
+def test_light_path_conditions_are_pinned():
+    """#46 D1, D2, D4: the script's verdict, the class, the owner's quoted choice, a clean 2a and no baseline."""
+    steps = (PACKAGE / "SKILL.md").read_text(encoding="utf-8").split("## Steps", 1)[1].split("\n1. ", 1)[0]
+    rule = steps.split("**Light path:**", 1)[1]
+    for phrase in (
+        "after the last `change` of step 3",
+        "Take the light path only when all of these hold: `light` prints `light`;",
+        "the class is Low or Medium (a run with no triage record is High);",
+        "the diff request quotes the owner's recorded choice (who, when, and where it was recorded);",
+        "2a found nothing; no baseline was needed; 2c refused nothing.",
+        "steps 4 to 6 as one reply with one approval",
+        "Otherwise each step is its own reply",
+    ):
+        assert phrase in rule, phrase
+    amendment = (PACKAGE / "references" / "amendment.md").read_text(encoding="utf-8")
+    assert "run `light` again after any edit that reruns `change`" in amendment
+    assert "on `full`, go back to step 4 on its own" in amendment
+
+
+def test_light_path_keeps_review_and_decisions():
+    """#46 D1's last sentence and D3: the decisions binding a touched element are listed, step 7 is unchanged."""
+    amendment = (PACKAGE / "references" / "amendment.md").read_text(encoding="utf-8")
+    light = amendment.split("**Light path.**", 1)[1].split("\n\n", 1)[0]
+    for phrase in (
+        "each decision with `obligations` that binds a changed element, and every principle, listed as unchanged",
+        "the change document and the area documents",
+        "the known gap from the written `check`",
+        "the change file's `summary` quotes the owner's choice",
+        "Step 7 is unchanged",
+    ):
+        assert phrase in light, phrase
+    tools = (PACKAGE / "references" / "tools.md").read_text(encoding="utf-8")
+    assert "architecture-records.mjs light" in tools

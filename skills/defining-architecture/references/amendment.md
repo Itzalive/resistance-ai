@@ -26,17 +26,19 @@ The before copy first (`records.md`). Then write the diff into the files:
 - decisions and holes in `decisions/<group>.json`; contracts in `contracts/<group>.json`; every improvement seen and not made as a hole or a proposed decision;
 - gap entries in `known-gap.json`.
 
-Then run, in order: `change`; the coverage entries; `export`; `check`; `architecture-docs build`. Nothing is presented before this has run, and each later step is presented from what it wrote.
+Then run, in order: `change`; the coverage entries; `export`; `check`; `architecture-docs build`; in a later-stage run, `light` (`SKILL.md`, Light path). When the diff request quotes the owner's choice, `change --summary` quotes it too. Nothing is presented before this has run, and each later step is presented from what it wrote.
 
 ## Steps 4 to 6
 
-Each of these is its own reply, ending in its own approval question; send nothing from the next step with it, and present an empty step ("no cross-cutting decision in scope: approve?") on its own too.
+Except on the light path, each of these is its own reply, ending in its own approval question; send nothing from the next step with it, and present an empty step ("no cross-cutting decision in scope: approve?") on its own too.
 
 - **Step 4, cross-cutting decisions:** each decision with `obligations` that binds a changed element (one the change file lists under `elements`, or an end of a relationship it lists under `relationships`), and every principle, with options and a recommendation, presented from its record and approved separately.
 - **Step 5, the diff:** presented from the change document (`generated/changes/<id>.md`) and the area documents it touches, with the elements' `rules` as the rule map. A diff that needs an edge node's inside goes back to 2b for that area.
 - **Step 6, the known gap:** from the written `check`: each breach the diff adds with a proposed reason, closed entries removed, renamed ends re-keyed. The owner accepts or rejects each.
 
-Whatever the owner changes in steps 4 to 6 is edited into the files, and `change` (same `--name` and `--date`), `check` and `build` run again.
+**Light path.** When the light-path conditions in `SKILL.md` hold, steps 4 to 6 are one reply ending in one approval question. It holds, in order: each decision with `obligations` that binds a changed element, and every principle, listed as unchanged (none can change on this path); the diff, from the change document and the area documents it touches; the known gap from the written `check` (no entry is added, removed or reworded on this path); and the owner's choice as the diff request quotes it, and the change file's `summary` quotes the owner's choice too, with who made it and when, so a later reader sees what stood in for the separate approvals. An empty step is a line in this reply, not a question of its own. Step 7 is unchanged: the self-review, the audit and the owner's `[ARCH-APPROVED]` follow as on any run.
+
+Whatever the owner changes in steps 4 to 6 is edited into the files, and `change` (same `--name` and `--date`), `check` and `build` run again. On the light path, run `light` again after any edit that reruns `change`; on `full`, go back to step 4 on its own.
 
 ## What the owner is shown
 

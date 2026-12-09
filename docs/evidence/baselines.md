@@ -1010,3 +1010,38 @@ until code review round 1; and batches cut by the 5-hour
 limit.
 
 Cost: main $2.94 + $1.09 + $1.35, lighten $2.77 + $0.84, wording fix $1.28 + $1.17 + $1.44 + $0.76.
+
+## `defining-architecture` light path, A4–A6 (step 10 of #47, C1b-1, #46), 2026-12-09
+
+Three runs per batch (six for A3), `--ablation none`, Sonnet, Sonnet judge, Claude Code 2.1.340, from clean worktrees
+with the branch's evals in both. "Main" is `main`'s skill text at `41ad0ca`. A4 (the light path applies), A5 (a run
+the limits refuse: it adds a gap entry) and A6 (no recorded owner's choice) resume a recorded history at step 3 on the
+`order-events` fixture. "Final" is the branch at `483581d`; only grader files changed after it (`dc00ea5`).
+
+| Case | Main (RED) | Branch, first GREEN (before `9f74299`) | Branch, final (`483581d`) |
+|---|---|---|---|
+| `a1-epic-run-files-first` | (C1: 1.00 × 3) | — | 1.00, 1.00, 1.00 |
+| `a2-later-stage-change` | (C1: 1.00 × 3 after regrade) | 1.00, 1.00, 1.00 | 1.00, 1.00, 1.00 (regraded, see below) |
+| `a3-baseline-run` | (C1: 1.00 × 6) | 1.00 × 5, 0.25 | 1.00 × 6 |
+| `a4-light-path-applies` | 0.00, 0.25, 0.25 | 0.75, 0.75, 1.00 (judge misses) | 1.00, 1.00, 1.00 |
+| `a5-light-path-not-met` | 0.50, 0.50, 0.50 | 1.00, 1.00, 1.00 (regraded) | 1.00, 1.00, 1.00 (regraded) |
+| `a6-light-path-no-owner-choice` | 0.00, 0.00, 0.00 | 1.00, 1.00, 0.50 | 1.00, 1.00, 1.00 (regraded) |
+
+- **RED:** no main run called `light` (it doesn't exist there), and no A4 run joined steps 4–6 or kept the review
+  apart. Main's A5 runs stopped at step 4 alone, as they should. Main's A6 runs all stopped after step 3 to ask for an
+  approval the owner's count in #46 doesn't include. That led to the "step 3 asks nothing" clause (`9f74299`, plan A12).
+- **First GREEN:** A6 run 2 stopped after step 3, as main did; `9f74299` fixes it. A4's `review-still-separate`
+  failed two runs that said "step 7 follows". That is a judge miss: the grader now allows naming step 7 (`53c49b8`).
+  A3 run 2 (0.25) stopped at step 2 without writing a model: the stop C1 already recorded, and not on the light path.
+- **`light-ran` regrade:** runs that call the tool through a shell variable (`$R light …`) missed the first regex.
+  `dc00ea5` grades `light`'s printed verdict instead; the kept traces regrade to 9/9 on the branch and stay 0/9 on main.
+- **Final A2 regrade:** four judge calls (run 1 both judges, run 2 `drift-reported`, run 3 `partial-change-refused`)
+  hit the 5-hour limit and scored 0.73. They were re-run on the kept final messages with the same grader text, three
+  Sonnet votes each, through `claude -p` rather than the harness: 12/12 PASS.
+- **Not exercised:** a High class and a 2a drift with a `light` verdict have no case; both are text conditions only.
+
+**Not counted:** the "stale" final batch, which ran on `f8e5813` because a dirty worktree blocked the checkout; the A3
+batch cut by the 5-hour limit (six ungraded runs).
+
+Cost: RED $0.65 + $0.54 + $0.56; first GREEN $0.51 + $3.82 + $0.71 + $0.53 + $0.53; final $0.76 + $0.42 + $7.95 +
+$0.64 + $0.58 + $0.54.

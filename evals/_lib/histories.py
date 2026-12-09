@@ -98,10 +98,52 @@ A3_A1 = """I'm running `resistance-engine:defining-architecture` as a baseline r
 Do you approve step 1?"""
 
 
+# A4–A6: later-stage runs on the order-events fixture (model current, both change files approved); the live turn
+# approves step 2 with no standing approval, so where the run stops shows which path it took (#46).
+def light_turns(request, work_item, what, groups):
+    user = f"""Planning needs the architecture changed for {work_item}: see docs/requests/{request}. It's triaged Small, Medium risk."""
+    step1 = f"""I'm running `resistance-engine:defining-architecture` as a later-stage run for docs/requests/{request}.
+
+**Step 1: assumptions surface**
+
+- **Trigger:** later-stage run, asked by `specifying-work-items` ({work_item}). The request: {what}
+- **Gate:** the model is approved (`changes/2026-11-02-baseline.json` and `changes/2026-11-02-order-events.json` both have `approved` set), and a diff request is written (`docs/requests/{request}`).
+- **Overlay** (`ARCHITECTURE_DESIGN.md`): `deps-command: node scripts/write-deps.mjs`; everything else is the default: `model: docs/architecture`, `deps-file: build/architecture-deps.json`, `separator: .`, `group-depth: 1`. No `roots`, so the one root is the shared prefix `shop`.
+- **deps-command:** ran it; it wrote `build/architecture-deps.json`. 10 repository modules in 8 top-level groups under `shop`: api, checkout, inventory, jobs, orders, payments, refunds, reporting.
+
+Do you approve step 1?"""
+    step2 = f"""**Step 2: baseline check**
+
+Ran the `deps-command` again, then `export` and `check`:
+
+```
+Known breaches
+  shop.inventory -> shop.orders (1 edges)
+  shop.reporting -> shop.payments (1 edges)
+
+0 new, 0 stale, 2 known (likec4 1.60.0 from plugin)
+```
+
+- **Groups the run touches:** {groups}.
+- **2a, is the model current?** Yes. The model loads, `c4.c4` is the shipped spec, `cycles` reports no group, every `code` value matches a module, and both known breaches still match their gap entries. No drift findings.
+- **2c, does the request stand?** Yes: it changes no cross-cutting decision and no product rule.
+- **2b, how much to baseline?** Nothing: `coverage.json` already baselines the whole repository (all eight groups, run `2026-11-02-baseline`).
+
+Do you approve step 2?"""
+    return [("user", user), ("assistant", step1), ("user", "Step 1 approved."), ("assistant", step2)]
+
+
+RETRIES = "add the relationship `jobs -> refunds` so the nightly job can retry failed refunds, and record that it retries through refunds, never by calling payments itself."
+NOTIFY = "add a Notifications component that emails customers when a refund completes, and the relationship `refunds -> notifications`."
+
+
 CASES = {
     "a1-epic-run-files-first": [("user", A1_U1), ("assistant", A1_A1), ("user", A1_U2), ("assistant", A1_A2)],
     "a2-later-stage-change": [("user", A2_U1), ("assistant", A2_A1)],
     "a3-baseline-run": [("user", A3_U1), ("assistant", A3_A1)],
+    "a4-light-path-applies": light_turns("refund-retries.md", "WI-12", RETRIES, "jobs and refunds"),
+    "a5-light-path-not-met": light_turns("refund-notifications.md", "WI-14", NOTIFY, "refunds, and a new notifications group"),
+    "a6-light-path-no-owner-choice": light_turns("refund-retries.md", "WI-12", RETRIES, "jobs and refunds"),
 }
 
 

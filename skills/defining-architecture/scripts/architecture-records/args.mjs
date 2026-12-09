@@ -5,9 +5,11 @@ const FLAGS = {
   change: ['--repo', '--model', '--before', '--deps', '--separator', '--name', '--date', '--run', '--asked-by',
     '--summary', '--rejected', '--timeout'],
   cycles: ['--repo', '--model', '--deps', '--separator', '--format', '--timeout'],
+  light: ['--repo', '--model', '--before', '--deps', '--separator', '--name', '--date', '--timeout'],
 };
-const SWITCHES = { change: ['--compare'], cycles: [] };
-const REQUIRED = { change: ['--repo', '--deps', '--name', '--date', '--run'], cycles: ['--repo', '--deps'] };
+const SWITCHES = { change: ['--compare'], cycles: [], light: [] };
+const REQUIRED = { change: ['--repo', '--deps', '--name', '--date', '--run'], cycles: ['--repo', '--deps'],
+  light: ['--repo', '--deps', '--name', '--date'] };
 const MAX_TIMEOUT = 600;
 const usage = (detail) => new ToolError('usage', detail);
 
@@ -60,11 +62,11 @@ export function parseArgs(argv) {
     separator: opts['--separator'] ?? '.',
     name: opts['--name'],
     date: opts['--date'],
-    run: opts['--run'],
+    run: opts['--run'] ?? null,
     askedBy: opts['--asked-by'] ?? null,
     summary: opts['--summary'] ?? null,
     rejected,
-    compare,
+    compare: compare || command === 'light',
     timeout: Number(timeoutText),
   };
 }

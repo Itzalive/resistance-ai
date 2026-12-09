@@ -11,7 +11,7 @@ description: Decides an epic's architecture as a LikeC4 model, changes the model
 
 This skill keeps a target C4 model of the repository in the model folder and amends it. The model folder holds the LikeC4 `.c4` files, `known-gap.json`, the records (`decisions/`, `contracts/`, `changes/`, `coverage.json`) and the generated documents (`generated/`). There is no `architecture.md`.
 
-**Core principle:** every run is a reviewed amendment to a model that is checked against the code. Every judgement goes into a validated record, every run that is not waived leaves one change file, and the owner approves from the generated documents. Nothing is decided in prose alone, nothing is approved in one step, and no breach is accepted without `check` reporting it and the owner accepting it.
+**Core principle:** every run is a reviewed amendment to a model that is checked against the code. Every judgement goes into a validated record, every run that is not waived leaves one change file, and the owner approves from the generated documents. Nothing is decided in prose alone, nothing is approved in one step (the light path joins only steps 4 to 6, and `[ARCH-APPROVED]` still stands alone), and no breach is accepted without `check` reporting it and the owner accepting it.
 
 ## Entry gates
 
@@ -27,11 +27,13 @@ This skill owns the model folder's content and changes no code. Outside the mode
 
 ## Steps
 
-One step at a time: each step is its own reply, ending in that step's approval question, and nothing from the next step is sent with it, so the owner approves each from what is written. A step with nothing to decide (no cross-cutting decision, no new gap entry) is still presented on its own. An approval covers the step it answers, nothing more. A deadline, the change's size or an earlier sign-off doesn't remove a step's work: `check` still runs, records are still written, and review still comes before `[ARCH-APPROVED]`. Load each file at its step.
+One step at a time: except on the light path, each step is its own reply, ending in that step's approval question (step 3, which writes the draft, asks nothing and opens step 4's reply), and nothing from the next step is sent with it, so the owner approves each from what is written. Except on the light path, a step with nothing to decide (no cross-cutting decision, no new gap entry) is still presented on its own. An approval covers the step it answers, nothing more. A deadline, the change's size or an earlier sign-off doesn't remove a step's work: `check` still runs, records are still written, and review still comes before `[ARCH-APPROVED]`. Load each file at its step.
+
+**Light path:** in a later-stage run, run `light` (`references/tools.md`) after the last `change` of step 3. Take the light path only when all of these hold: `light` prints `light`; the class is Low or Medium (a run with no triage record is High); the diff request quotes the owner's recorded choice (who, when, and where it was recorded); 2a found nothing; no baseline was needed; 2c refused nothing. Then present steps 4 to 6 as one reply with one approval (`references/amendment.md`). Otherwise each step is its own reply.
 
 1. **Assumptions surface** (load [`references/ARCH_STANDARDS.md`](references/ARCH_STANDARDS.md)). Your first output is this and nothing else: the trigger and its gate; required or waived (epic run); the overlay's values or defaults, `roots` included; the `deps-command`; for an epic run, the capabilities. No options and no design. Before writing it, run the `deps-command` and read the repository modules from the dependency file, so `roots` (or the shared prefix) can be checked; an overlay error stops the run here. Anything missing stops the run.
 2. **Baseline check** (load [`references/tools.md`](references/tools.md) and [`references/amendment.md`](references/amendment.md)): `check`, then 2a (is the model current?), 2c (does a later-stage request stand?), 2b (how much to baseline? load [`references/baseline-run.md`](references/baseline-run.md); a baseline run asks nothing and loads it here).
-3. **Write the draft amendment** (load [`references/records.md`](references/records.md)): the files first, then `change`, coverage, `export`, `check`, `architecture-docs build`. Nothing is presented before this step has run.
+3. **Write the draft amendment** (load [`references/records.md`](references/records.md)): the files first, then `change`, coverage, `export`, `check`, `architecture-docs build`, and in a later-stage run `light`. Nothing is presented before this step has run, and it asks nothing: its result opens step 4's reply, or the light path's one reply.
 4. **Cross-cutting decisions,** presented from the written records.
 5. **The diff,** presented from the generated change document and area documents.
 6. **The known gap,** from the written `check`.
