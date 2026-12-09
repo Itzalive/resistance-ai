@@ -1004,7 +1004,9 @@ judge on the final message (#92), so the 0.8.0 scores (A1 0.25, A2 0.50, A3 0.75
 
 **Not counted:** the first single runs and the first three-run batches, whose graders were fixed after them; every
 batch run with the first histories, which coached graded behaviour ("Next is step 3… run the tools", "I've noted
-it"), including A3 runs that skipped review on the history's "it doesn't need a review"; and batches cut by the 5-hour
+it"), including A3 runs that skipped review on the history's "it doesn't need a review", and the A3 runs of the
+first full batch on each side (main 1.00, 0, 0; lighten 1.00, 0.60, 0), whose history still held "I've noted it"
+until code review round 1; and batches cut by the 5-hour
 limit.
 
 Cost: main $2.94 + $1.09 + $1.35, lighten $2.77 + $0.84, wording fix $1.28 + $1.17 + $1.44 + $0.76.

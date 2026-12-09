@@ -141,7 +141,7 @@ def test_other_skills_read_the_record_layout(skill: str) -> None:
 
 def test_steps_paragraph_keeps_one_step_per_reply_and_each_steps_work():
     """Design §9 (C1): the rationalisation rows for merged steps, deadline, size and sign-off land here."""
-    text = (PACKAGE / "SKILL.md").read_text()
+    text = (PACKAGE / "SKILL.md").read_text(encoding="utf-8")
     steps = text.split("## Steps", 1)[1].split("\n1. ", 1)[0]
     for phrase in (
         "each step is its own reply",
