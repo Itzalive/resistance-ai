@@ -34,7 +34,8 @@ hook, and `gather.py`. Each first works out the **log folder**; nothing else in 
    imported by `review-log.py` and `pr-gate-check.py`. `gather.py` is in another skill and keeps a copy of the
    function; a test runs both on the same fixtures and requires the same answer.
 3. **`review-log.py commit`** (A7) stages and commits both logs. It always works on the log folder; it takes no
-   path option.
+   path option. Its checks run in this order: outside git or `main-checkout`, the default branch, an operation in
+   progress, a detached `HEAD`, ignored logs, the union lines, then staging and the commit.
    - Under `main-checkout`, or outside git, it prints `review-log: run_logs is main-checkout; nothing to commit` (or
      `not a git repository`) and exits 0.
    - If either log is untracked and `git check-ignore` reports it as ignored, it exits 1 naming `.gitignore` and saying to remove the
@@ -42,10 +43,11 @@ hook, and `gather.py`. Each first works out the **log folder**; nothing else in 
    - First, on the default branch (the branch `origin/HEAD` names, else `main` when it exists, else `master` when it exists) it
      makes no commit, prints `review-log: on the default branch; the logs stay uncommitted and go into the next branch's
      commit`, and exits 0 (D8). This check comes before every other, so a repository that ignores the logs is not
-     refused on its default branch. Next (D11), when `HEAD` is detached or a rebase, cherry-pick, revert, bisect or
-     merge is in progress (`git rev-parse --git-path` finds `rebase-merge`, `rebase-apply`, `CHERRY_PICK_HEAD`,
-     `REVERT_HEAD`, `BISECT_LOG` or `MERGE_HEAD`), it makes no commit, prints `review-log: HEAD is detached` (or
-     `review-log: a <operation> is in progress`) `; the logs stay uncommitted`, and exits 0: a commit there could
+     refused on its default branch. Next (D11), when a rebase, cherry-pick, revert, bisect or merge is in progress, and
+     then when `HEAD` is detached (`git -C <checkout root> rev-parse --git-path <name>`, resolved against that root,
+     finds `rebase-merge`, `rebase-apply`, `CHERRY_PICK_HEAD`,
+     `REVERT_HEAD`, `BISECT_LOG` or `MERGE_HEAD`), it makes no commit, prints `review-log: a <operation> is in progress` (or
+     `review-log: HEAD is detached`; a stopped rebase, which also detaches `HEAD`, names the rebase) `; the logs stay uncommitted`, and exits 0: a commit there could
      leave the branch and take the lines with it. With no commit yet (an unborn `HEAD`), it commits as below: the first commit holds
      the logs.
    - **The union lines** (A9, D3). For each log, `git check-attr merge -- <log>` gives its `merge` attribute. When it
@@ -61,11 +63,11 @@ hook, and `gather.py`. Each first works out the **log folder**; nothing else in 
      `.gitattributes` when it changed, so nothing else staged goes in and an untracked log is added. When none of
      those paths differ from `HEAD`, it commits nothing and exits 0 with `nothing to commit`.
    - `--message` defaults to `chore(log): run logs`; skills pass `chore(log): <item_id> run logs`.
-   - A failed `git add` or `git commit` (a hook refused it, no identity, a merge in progress, which refuses a
-     partial commit) exits 1 with git's message; the logs stay on disk, and the run says so in its final message.
+   - A failed `git add` or `git commit` (a hook refused it, no identity) exits 1 with git's message; the logs stay on disk, and the run says so in its final message.
      Before it exits, it undoes its own steps (D11): `.gitattributes` gets back the bytes it had before the run (or is
-     removed if the run created it), and only the paths it staged are unstaged (`git reset -q -- <paths>`, or
-     `git rm -q --cached -- <paths>` on an unborn `HEAD`), so nothing else in the index changes. On an unborn `HEAD`
+     removed if the run created it), and the paths it passed to `git add` are unstaged (`git reset -q -- <paths>`, which also works on an unborn
+     `HEAD`), so nothing else in the index changes. A log the owner had staged before the run is unstaged too;
+     accepted, since the logs' only writer is this script and their contents stay on disk. A failed undo prints git's message and still exits 1. On an unborn `HEAD`
      it never commits the index as a fallback.
 4. **Who commits** (A8). Every run that writes a run record runs `review-log.py commit` right after it
    (`recording-runs`, "Run record"). `ship` Step 1b says so where it writes the record, so the change's own commits
