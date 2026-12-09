@@ -16,6 +16,8 @@
 
 **Trust boundary:** unchanged
 
+**Conventions:** `AGENTS.md`'s Architecture bullet on `review-log.py` gains "; its `commit` subcommand commits both logs with the work (#82)" in Task 3
+
 **Risk:** High (R1, carried from plan 1). Lenses: data-integrity, test-integrity, availability (the hook).
 
 ### Risk & Confidence Assessment
@@ -47,6 +49,7 @@
 | `pr-gate-check.py` reads `folder_for(root)` | `tests/scripts/test_pr_gate_check.py`: every test `git init`s its own folder with no config, so the folder is the root as today. `test_stop_git_calls_time_out_at_5_seconds` is unchanged (`[5, 5]`); if it changes, the implementation is wrong | none |
 | `head()` also excludes `.gitattributes` | `test_committing_only_the_logs_keeps_the_review_for_head` | none (still true) |
 | `gather.py --runs/--log` default | `tests/scripts/test_retrospective_gather.py` runs in a non-git `tmp_path` | Task 2: add `from log_support import isolated  # noqa: F401` |
+| step 7 text | `tests/scripts/test_run_record_contract.py::test_the_marker_carries_the_gathers_cutoff` asserts "default branch" and "conflict" in step 7 | none: Task 4's text keeps both words |
 | schema description gains a reader | `tests/test_configure.py::test_each_named_reader_reads_the_key_from_the_defaults_file` | Task 3: running-retrospectives names `resistance-engine.json` and `` `run_logs` `` in the same edit |
 
 ## Checkpoints
@@ -66,9 +69,9 @@
 - Stop path. Mutation: keep `Path(root) / LOG` in `stop_reason()`. Killed by: `test_stop_reads_the_main_checkout_log`.
 - `head()`'s exclusion. Mutation: drop `.gitattributes`. Killed by: `test_a_gitattributes_commit_does_not_stale_the_review`.
 
-- Satisfies Spec AC: AC9, AC13, AC16; MNC2 (re-run); R6. **Test retention:** Permanent.
+- Satisfies Spec AC: AC9, AC13, AC16; MNC2 (re-run); R6; rule 1's unknown-value case (`test_hook_ignores_an_unknown_run_logs`). **Test retention:** Permanent.
 
-- [ ] **Step 1:** run the file. Expected: `test_hook_reads_the_main_checkout_log`, `test_stop_reads_the_main_checkout_log`, `test_a_gitattributes_commit_does_not_stale_the_review` and `test_hook_without_log_paths_fails_open` fail. `test_hook_imports_log_paths_when_loaded_by_importlib` passes today and guards AC16.
+- [ ] **Step 1:** run the file. Expected: `test_hook_reads_the_main_checkout_log`, `test_stop_reads_the_main_checkout_log`, `test_a_gitattributes_commit_does_not_stale_the_review` and `test_hook_without_log_paths_fails_open` fail. `test_hook_imports_log_paths_when_loaded_by_importlib` and `test_hook_ignores_an_unknown_run_logs` pass today and guard AC16 and the warning's channel.
 - [ ] **Step 2: GREEN.**
   - At module level, add `sys.path.insert(0, str(Path(__file__).resolve().parent))`.
   - Add a helper:
@@ -79,7 +82,7 @@
     ```
   - `warnings()` uses `log_path(root)` and `stop_reason()` uses `log_path(root, STOP_TIMEOUT)`, each in place of `Path(root) / LOG`.
   - `head()` excludes `.gitattributes` as well as `LOGS`: `*(f":(exclude){name}" for name in (*LOGS, ".gitattributes"))`.
-  - Docstring: replace "reads `.review_log.jsonl` at the root of the checkout it\nruns in" with "reads `.review_log.jsonl` in the log\nfolder (`log_paths.py`: the checkout's root, or the main checkout's under `run_logs: main-checkout`)".
+  - Docstring: replace "reads `.review_log.jsonl` at the root of the checkout it\nruns in" with "reads `.review_log.jsonl` in the\nlog folder (`log_paths.py`: the checkout's root, or the main checkout's under `run_logs: main-checkout`)", keeping "log folder" on one line.
   - Docstring: replace "last commit that changes\n     anything but the two logs" with "last commit that changes\n     anything but the two logs and `.gitattributes`", re-wrapping to fit.
 - [ ] **Step 3:** run `uv run pytest -q tests/scripts/test_log_hook_folder.py tests/scripts/test_pr_gate_check.py tests/scripts/test_log_folder_mnc.py`. Expected: pass, with `test_stop_git_calls_time_out_at_5_seconds` unedited.
 - [ ] **Step 4:** commit `feat(#82): the hook reads the log folder (#82 plan 2 task 1)`.
@@ -106,7 +109,7 @@
 
 **Tier:** standard. Skill text, pinned by contract tests.
 
-**Files:** Modify `skills/recording-runs/SKILL.md`, `skills/configure/schema.json` (the description's reader list), `skills/running-retrospectives/SKILL.md` (one reader sentence). Test: `tests/scripts/test_log_folder_contract.py` (written in full), `-k "recording_runs or hook_section or running_retrospectives_reads"`.
+**Files:** Modify `skills/recording-runs/SKILL.md`, `AGENTS.md` (one clause), `skills/configure/schema.json` (the description's reader list), `skills/running-retrospectives/SKILL.md` (one reader sentence). Test: `tests/scripts/test_log_folder_contract.py` (written in full), `-k "recording_runs or hook_section or running_retrospectives_reads"`.
 
 **Reviewer looks at:**
 - The commit rule. Mutation: delete the `review-log.py" commit` sentence. Killed by: `test_recording_runs_commits_after_a_run_record_and_never_pushes`.
@@ -135,7 +138,7 @@
     ```
   - Hook section: replace "It reads `.review_log.jsonl` at the root of the checkout it runs in (in a worktree, the worktree's own log, #82), so it" with "It reads `.review_log.jsonl` in the log folder, by the same rule as `review-log.py` (under `main-checkout`, a worktree's PR is checked against the main checkout's log), so it". Replace "the branch's last commit that changes anything but the two logs;" with "the branch's last commit that changes anything but the two logs and `.gitattributes`;".
   - In `schema.json`, `run_logs.description`: "Read by recording-runs." → "Read by recording-runs and running-retrospectives."
-  - In `running-retrospectives/SKILL.md`, after step 1's code block: "`gather.py` reads both logs in the log folder recording-runs describes, which `run_logs` in `.claude/resistance-engine.json` chooses."
+  - In `running-retrospectives/SKILL.md`, after step 1's code block, indented as a continuation of step 1 (three spaces) so the numbered list stays whole: "`gather.py` reads both logs in the log folder recording-runs describes, which `run_logs` in `.claude/resistance-engine.json` chooses."
 - [ ] **Step 3:** run the selection and `tests/test_configure.py`, then `python3 skills/writing-skills/scripts/check-skill.py skills/recording-runs skills/running-retrospectives`. Expected: pass. Commit `docs(#82): recording-runs: the log folder and commit (#82 plan 2 task 3)`.
 
 ### Task 4: ship, the retrospective marker and this repository's attributes
@@ -155,7 +158,7 @@
   - `ship` Step 1b, after the paragraph that ends "not in a second record.": "Then commit the logs with the work: `python <skills-dir>/recording-runs/scripts/review-log.py commit --message "chore(log): <item_id> run logs"`. It makes no commit, and says why, under `main-checkout`, on the default branch, on a detached HEAD or mid-operation. When it exits 1, say so in your final message (recording-runs)."
   - `ship` Step 5: replace "Before any cleanup, while the logs are still in this working tree (a worktree's logs go\nwith it), load" with "Before any cleanup (Step 1b committed the logs with the work), load".
   - `ship` Option 1, after its code block: "If `git checkout`, `git pull` or `git merge` refuses because it would overwrite `.review_log.jsonl` or `.run_records.jsonl` (logs left uncommitted on the base branch), stop the option. Tell the owner the two ways out: commit them on the default branch, or move them aside and append their lines after the merge. Never run `git checkout -- <logs>`, `git stash drop` or `git clean` on them: each discards records."
-  - `running-retrospectives` step 7: replace from "The cut-off is a line count" through "put the incoming lines after them." with: "The cut-off is a line count, so it holds only while the lines above it stay where they are. Run a retrospective across items on a fresh branch from the up-to-date default branch, and commit the marker there with `review-log.py commit` (recording-runs). It then reaches the default branch with that branch's merge, and both logs merge by union (`merge=union` in `.gitattributes`). If the checkout or pull of the default branch refuses because it would overwrite the logs, stop and tell the owner the two ways out: commit them on the default branch, or move them aside and append their lines after the merge. Never run `git checkout -- <logs>`, `git stash drop` or `git clean` on them."
+  - `running-retrospectives` step 7: replace from "The cut-off is a line count" through "put the incoming lines after them." with: "The cut-off is a line count, so it holds only while the lines above it stay where they are. Run a retrospective across items on a fresh branch from the up-to-date default branch, and commit the marker there with `review-log.py commit` (recording-runs). It then reaches the default branch with that branch's merge, and both logs merge by union (`merge=union` in `.gitattributes`), so a merge no longer conflicts in them. If the checkout or pull of the default branch refuses because it would overwrite the logs, stop and tell the owner the two ways out: commit them on the default branch, or move them aside and append their lines after the merge. Never run `git checkout -- <logs>`, `git stash drop` or `git clean` on them."
   - `.gitattributes`: append `.review_log.jsonl merge=union` and `.run_records.jsonl merge=union`.
 - [ ] **Step 3:** run `uv run pytest -q tests/scripts/test_log_folder_contract.py tests/scripts/test_run_record_contract.py`, then `python3 skills/writing-skills/scripts/check-skill.py skills/ship skills/running-retrospectives`. Expected: pass. Commit `docs(#82): ship and step 7 commit the logs; union merges (#82 plan 2 task 4)`.
 - [ ] **Step 4: plan end.** Run the full suite (`uv run pytest -q`), then `reviewing-code`, `survivability` and `ship`, as `executing-plans` says, over both plans together.
