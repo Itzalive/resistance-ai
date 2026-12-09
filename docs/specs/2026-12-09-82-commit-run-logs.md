@@ -1,7 +1,7 @@
 # Commit the run logs with the work (#82)
 
 Triage: Work item. Risk: High (`RISK.md`: `skills/configure/**`, for the new `schema.json` key; data floor: the logs' write path moves). Lenses: data-integrity, test-integrity, agent-actions.
-Status: assumptions surface approved by the owner, 2026-12-09 (D4). Self-review round 1 rejected (9 findings, fixed: D5, D6, rules 1, 3, 4, 8, AC13–AC16); round 2 approved with 5 minor findings, applied. Audit round 1 rejected (5 important, 4 minor): fixed, with the owner's D7 and D8 (2026-12-09); self-review round 3 rejected (2 important, 3 minor): fixed; round 4 rejected (1 important, 1 minor): fixed. Awaiting audit round 2 and `[SPEC-APPROVED]`.
+Status: assumptions surface approved by the owner, 2026-12-09 (D4). Self-review round 1 rejected (9 findings, fixed: D5, D6, rules 1, 3, 4, 8, AC13–AC16); round 2 approved with 5 minor findings, applied. Audit round 1 rejected (5 important, 4 minor): fixed, with the owner's D7 and D8 (2026-12-09); audit round 2 rejected (D8's merge cost): owner decided D9 (2026-12-09), minors fixed; self-review round 3 rejected (2 important, 3 minor): fixed; round 4 rejected (1 important, 1 minor): fixed. Awaiting audit round 2 and `[SPEC-APPROVED]`.
 
 ## 1. Main body
 
@@ -39,9 +39,10 @@ hook, and `gather.py`. Each first works out the **log folder**; nothing else in 
      `not a git repository`) and exits 0.
    - If either log is untracked and `git check-ignore` reports it as ignored, it exits 1 naming `.gitignore` and saying to remove the
      entry or set `run_logs: main-checkout` (D6). It never forces an ignored file in.
-   - On the default branch (the branch `origin/HEAD` names, else `main` or `master` when it exists) it makes no
-     commit, prints `review-log: on the default branch; the logs stay uncommitted and go into the next branch's
-     commit`, and exits 0 (D8). With no commit yet (an unborn `HEAD`), it commits as below: the first commit holds
+   - First, on the default branch (the branch `origin/HEAD` names, else `main` when it exists, else `master`) it
+     makes no commit, prints `review-log: on the default branch; the logs stay uncommitted and go into the next branch's
+     commit`, and exits 0 (D8). This check comes before every other, so a repository that ignores the logs is not
+     refused on its default branch. With no commit yet (an unborn `HEAD`), it commits as below: the first commit holds
      the logs.
    - **The union lines** (A9, D3). For each log, `git check-attr merge -- <log>` gives its `merge` attribute. When it
      is `union` (set by any line, a glob such as `*.jsonl` included), nothing is added. When it is `unspecified`, the
@@ -89,6 +90,14 @@ hook, and `gather.py`. Each first works out the **log folder**; nothing else in 
    `KEYS` gains the key, and its readers test requires `recording-runs/SKILL.md` and
    `running-retrospectives/SKILL.md` to name `.claude/resistance-engine.json` and `` `run_logs` ``.
 
+10. **Merging into the default branch with dirty logs** (D9). Because of D8, a run on the default branch leaves the
+    logs modified there, and `git merge` or `git pull` refuses to overwrite them. So `ship` Option 1 (and
+    `running-retrospectives` step 7 when it updates the default branch) runs `git stash push -- .review_log.jsonl
+    .run_records.jsonl` before `git pull` and `git merge`, and `git stash pop` after; the pop merges with `union`, so
+    both sides' lines stay. When there is nothing to stash it skips the pop. `recording-runs` says that runs for work
+    meant for a branch start on that branch, since lines left on the default branch reach a change only through the
+    next commit made from that checkout.
+
 **What it owns.** Where the logs live and how they get into commits. Not what the retrospectives read from them
 (#80, #93, #132), and not the line-count `cutoff` marker, which #132 replaces (A10).
 
@@ -132,6 +141,7 @@ so no threat model: no new input reaches a shell (git is called with an argument
 | R3 | Union merges reorder lines when the default branch is merged into a branch, moving `cutoff` line numbers | data-integrity | 2×2 | Medium | A10; `running-retrospectives` step 7 runs on a fresh branch from the up-to-date default branch (rule 8); #132 replaces the marker |
 | R4 | `commit` fails (pre-commit hook, no git identity) and the run ends with uncommitted logs | data-integrity | 2×2 | Medium | Exit 1 with git's message; the logs stay on disk; the skills say to report it in the final message |
 | R5 | Existing tests that run `review-log.py` in a temp folder outside git change behaviour, or, with `TMPDIR` inside a checkout, append to that checkout's real log | test-integrity | 2×2 | Medium | Outside git the folder is the cwd, as today (MNC1); the CLI and `gather.py` tests set `GIT_CEILING_DIRECTORIES` to their temp folder's parent (the `pr-gate-check` tests `git init` their own folders and need nothing) so "outside git" holds wherever `TMPDIR` is |
+| R10 | Dirty logs on the default branch block `git merge`/`git pull` there (D8) | data-integrity | 2×3 | Medium | D9: `ship` Option 1 stashes the two logs around pull and merge; AC21 |
 | R9 | The logs of a run that ends in a container without a push are lost, as today | data-integrity | 2×2 | Medium | D7: `recording-runs` says the logs leave with the branch's push; automatic push is future work |
 | R6 | The hook's import of `log_paths` fails when it is loaded another way (tests load it with `importlib`) and the hook errors | availability | 2×2 | Medium | The script puts its own folder on `sys.path` before the import; the import sits inside the fail-open path (MNC2); AC16 |
 | R7 | Leaving `.gitattributes` out of the hook's "last commit" lets a real `.gitattributes` change after review pass unwarned | test-integrity | 1×2 | Low | D5; the code reviewer still sees the diff; the hook is advisory |
@@ -188,6 +198,10 @@ so no threat model: no new input reaches a shell (git is called with an argument
 - **AC18.** **Given** HEAD on `main` in a repository with no `origin` remote, or `origin/HEAD` naming `trunk` and HEAD on `trunk`, **when** `commit` runs, **then** no commit is made, the
   message names the default branch, and it exits 0. **Given** a repository with no commit yet, **then** the first
   commit holds the logs.
+- **AC21.** **Given** a repository on `main` with uncommitted lines in both logs, and a branch that appended other
+  lines to both, **when** `ship` Option 1's sequence runs (`git stash push -- <logs>`, `git merge <branch>`,
+  `git stash pop`), **then** the merge succeeds and both logs hold the branch's lines and the uncommitted ones.
+  (A test of the sequence `ship` names, with the union lines in `.gitattributes`.)
 - **AC19.** **Given** `tests/test_configure.py`, **when** it runs, **then** `run_logs` is in `KEYS`, the schema's
   description names its readers, and `configure` step 4's table has its row.
 
@@ -234,3 +248,4 @@ which is not a git repository.
 | D6 | `commit` refuses gitignored logs with a message, rather than forcing them in | `git add -f`: overrides the repository's stated wish silently | default, Medium, A12 | R8 | — |
 | D7 | `commit` never pushes; the logs survive a container once the branch is pushed by `ship` Option 2 or the session's completion step | `commit` pushes when the branch has an upstream: a push is an outward action on every run | Owner, 2026-12-09 | R9; auto-push in Future work | — |
 | D8 | On the default branch `commit` makes no commit and says so; the logs go into the next branch's commit | Commit on the default branch: unpushable where it is protected, and the next pull merges or fails | Owner, 2026-12-09 | — | — |
+| D9 | Keep D8; `ship` Option 1 and step 7 stash the two logs around pull and merge into the default branch, and pop them after (union merge) | A side branch for default-branch logs: its lines sit outside any change; committing on the default branch: D8's reasons; accepting the failure | Owner, 2026-12-09 | R10 | — |
