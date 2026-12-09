@@ -2,7 +2,7 @@
 
 > **For agentic workers:** load resistance-engine:executing-plans to implement this plan task by task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** a later-stage run whose diff is small and consistent presents steps 4 to 6 as one reply with one approval, and the `light` command in `architecture-records.mjs` decides which runs qualify.
+**Goal:** a later-stage run whose diff is small and consistent presents steps 4 to 6 as one reply with one approval, and the `light` command in `architecture-records.mjs` decides which runs qualify. #46 point 1 is the light path. Point 2 is met in part: the owner's quoted choice is a condition of the light path, and it removes the separate approvals at steps 4 and 5, but step 2 stays its own reply (A3). Point 3 is met on the light path, where empty steps fold into the one reply. The full path keeps them (A6).
 
 **Architecture:** the plugin's own skill `defining-architecture` (SKILL.md, `references/amendment.md`, `references/tools.md`) and its records tool (`scripts/architecture-records.mjs`, `scripts/architecture-records/`). The repository has no architecture model of its own. The tool reads the change file that `change` already writes, together with the decision records `loadRepoModel` already validates, and it prints a verdict. It writes nothing. The skill text then routes on that verdict.
 
@@ -10,7 +10,7 @@
 
 **Spec:** none. The owner's decisions on #46 (2026-12-09, comment 7542940134) are the source: limits by kind, a script decides, the split (C1b-1 only), Low and Medium only, and the request quotes the owner's choice. Decisions applied: #46 D1–D4 as numbered in that comment.
 
-**Open decisions:** none. Assumptions: A1–A5 in `## Assumptions`.
+**Open decisions:** none. Assumptions: A1–A6 in `## Assumptions`.
 
 **Size:** 4 tasks, 1 entry path (`architecture-records.mjs light`; the skill text is the same run's routing), about 250 lines (reported, not a target).
 
@@ -44,6 +44,7 @@ Triage: Small. Risk: Medium. Lenses: correctness, test-integrity. Starts at: wri
 | A2 | A run that adds nothing (an empty diff, for example a 2c refusal) is `full` | Low | `amendment.md`, 2c: a refused run still goes through step 7 | One branch and its test |
 | A3 | Steps 1 and 2 stay their own replies on the light path. Steps 4–6 are one reply after step 3, because the verdict needs step 3's written files and `check` | Medium | `amendment.md` steps 2–3; owner's D1 lists 2a/2b/2c as conditions | Text in SKILL.md and `amendment.md`; the A4/A5 histories |
 | A4 | The owner's recorded choice is read from the diff request (a quoted decision with who and when). `light` can't see it, so the skill text checks it, as it does the class | Medium | Diff requests are free text today (`shards.md:25`, `standards.md:59`) | A request field and a script check would be C1b-2 work |
+| A6 | #46 point 3 (empty steps pass automatically) applies on the light path only. On the full path an empty step 4 or 6 keeps its own reply, because the full path is for runs outside the limits, and C1's A3 evidence ties stopping behaviour to that sentence (`docs/evidence/baselines.md`, C1) | Medium | the contract pin at `test_defining_architecture_contract.py:142` | A later PR drops "is still presented on its own" for the full path and re-runs A1–A3 |
 | A5 | New register row B34 (B33 is claimed by A2's and #116's plans) amends B24, whose "steps 4–6 in one reply" was a failure. It stays a failure outside the light path | Low | `docs/design/skill-architecture.md:740`; `grep -rn B33` | Renumber the row |
 
 ## Caller and test sweep
@@ -52,7 +53,9 @@ Triage: Small. Risk: Medium. Lenses: correctness, test-integrity. Starts at: wri
 |---|---|
 | `architecture-records/args.mjs` gains the `light` subcommand | `tests/scripts/test_architecture_records_args.py:44`: `"unknown subcommand cycles-ish; use change or cycles"` → `"… use change or cycles or light"` (the message joins `Object.keys(FLAGS)` with ` or `) |
 | SKILL.md Steps paragraph, `amendment.md` "Steps 4 to 6" | `tests/scripts/test_defining_architecture_contract.py:142` `test_steps_paragraph_keeps_one_step_per_reply_and_each_steps_work`: its four phrases and the deadline clause must still be in the Steps text before `\n1. ` (the light-path sentence is added; none is removed) |
-| New history cases A4, A5 | `tests/test_evals_layout.py::test_history_cases_are_the_architecture_cases`, `evals/_lib/histories.py` |
+| New history cases A4, A5 | `tests/test_evals_layout.py:195` (`[... "a3-baseline-run"]` → add `"a4-light-path-applies", "a5-light-path-not-met"`); `tests/test_evals_layout.py:29` (`[f"A{n}" for n in range(1, 4)]` → `range(1, 6)`); `evals/_lib/histories.py` `CASES` |
+| New register row B34; A-case range | `docs/design/skill-architecture.md:740` (B24's cases stay A1–A3; B34's row names A4–A5), `:801` (`A1–A3` → `A1–A5`), `:608` (`A1–A3 resume a recorded history` → `A1–A5 …`), `evals/README.md` (the history-file line `A1–A3` → `A1–A5`, and the fixtures line names A4–A5 on `order-events`) |
+| `light` reads the change file written last | Stale data if `change` is rerun after the owner's edits. The text runs `light` after the last `change` before the combined reply (Task 2 item 3) |
 
 ## Checkpoints
 
@@ -67,8 +70,8 @@ Triage: Small. Risk: Medium. Lenses: correctness, test-integrity. Starts at: wri
 
 **Files:**
 - Create: `skills/defining-architecture/scripts/architecture-records/light.mjs` (pure: change object and decision records in, `{ light, reasons }` out)
-- Modify: `skills/defining-architecture/scripts/architecture-records/args.mjs` (`light: ['--repo', '--model', '--id', '--timeout']`, required `--repo`, `--id`)
-- Modify: `skills/defining-architecture/scripts/architecture-records.mjs` (`runLight`)
+- Modify: `skills/defining-architecture/scripts/architecture-records/args.mjs`: `FLAGS.light = ['--repo', '--model', '--id', '--timeout']`, `SWITCHES.light = []`, `REQUIRED.light = ['--repo', '--id']`, and a third return branch `{ command, repo, model: opts['--model'] ?? 'docs/architecture', id: opts['--id'], timeout }`
+- Modify: `skills/defining-architecture/scripts/architecture-records.mjs`: `runLight`, and `main` dispatches three ways (`change`, `cycles`, `light`)
 - Test: `tests/scripts/test_architecture_records_light.py`
 
 **Callers that move with this task:** `tests/scripts/test_architecture_records_args.py:44` (sweep row 1).
@@ -104,14 +107,14 @@ Output: the first line is `light changes/<id>.json` (exit 0) or `full changes/<i
 - Modify: `skills/defining-architecture/SKILL.md` (the Overview's core principle line, and the Steps paragraph)
 - Modify: `skills/defining-architecture/references/amendment.md` ("Steps 4 to 6": a light-path paragraph)
 - Modify: `skills/defining-architecture/references/tools.md` (the `light` entry)
-- Modify: `skills/defining-architecture/SKILL.md` frontmatter or step 3: no new `allowed-tools` (the skill grants none today)
 - Test: `tests/scripts/test_defining_architecture_contract.py`
 
 **Callers that move with this task:** the C1 Steps-paragraph pin in the contract test.
 
 **Reviewer looks at:**
 - the light path is gated on all four conditions: `light` prints `light`, the run is later-stage, the class is Low or Medium, and the request quotes the owner's choice. Mutation: delete one condition from the text. Killed by: `test_light_path_conditions_are_pinned`;
-- the light path's reply still lists each cross-cutting decision that binds a touched element as unchanged, still shows the generated documents, and `[ARCH-APPROVED]` still follows self-review and the audit. Mutation: drop the "unchanged" listing. Killed by: `test_light_path_keeps_review_and_decisions`.
+- the light path's reply still lists each cross-cutting decision that binds a touched element as unchanged, still shows the generated documents, and `[ARCH-APPROVED]` still follows self-review and the audit. Mutation: drop the "unchanged" listing. Killed by: `test_light_path_keeps_review_and_decisions`;
+- `light` runs after the last `change` before the combined reply, and again after any rerun of `change`. Mutation: delete the rerun clause. Killed by: `test_light_path_conditions_are_pinned` (the phrase "after the last `change`").
 
 - Satisfies: owner D1, D3 (C1b-1 scope: the audit and `[ARCH-APPROVED]` stay separate) and D4 (Low and Medium only).
 - Decisions applied: A3, A4.
@@ -140,7 +143,9 @@ Output: the first line is `light changes/<id>.json` (exit 0) or `full changes/<i
 **Callers that move with this task:** `tests/test_evals_layout.py::test_history_cases_are_the_architecture_cases`.
 
 **Reviewer looks at:**
-- each grader checks behaviour that tells the two paths apart, not wording: in A4, steps 4–6 are presented in one final message with one approval; in A5, the final message is step 4 alone. Both run `light`. Mutation: a final message showing only step 4 must fail A4. Killed by: A4's `one-reply` grader (checked on main in Task 4's RED run).
+- each grader checks behaviour that tells the two paths apart, not wording: in A4, steps 4–6 are presented in one final message with one approval; in A5, the final message is step 4 alone. Both run `light`. Mutation: a final message showing only step 4 must fail A4. Killed by: A4's `one-reply` grader (checked on main in Task 4's RED run). Mutation: a final message that also asks to approve the diff or the gap must fail A5. Killed by: A5's `step-4-alone` grader.
+
+This task is one atomic eval change: the layout test checks the register, the history list and the case files together, so they land in one commit.
 
 Both cases use `evals/fixtures/order-events` (`check` exit 0, both change files approved), class Medium. The diff request quotes the owner's choice. The history holds the request, step 1 and its approval, and step 2. The live prompt approves step 2 and holds no standing approval, so the stopping point shows which path ran.
 - A4 request: add `jobs -> refunds` (nightly jobs retry failed refunds) and one decision without `obligations`. `refunds` is bound by `order-event-format`, so the reply has to list that decision as unchanged.
@@ -154,7 +159,7 @@ Both cases use `evals/fixtures/order-events` (`check` exit 0, both change files 
 
 **Tier:** standard.
 
-- [ ] **Step 1:** install `bubblewrap` and `socat`, and make a clean copy of the tree without `.venv`.
+- [ ] **Step 1:** install `bubblewrap` and `socat` (done). Set `TMPDIR=~/evaltmp` (outside `/tmp`), and run from a clean copy of the tree without `.venv` (`evals/README.md`).
 - [ ] **Step 2: RED** on main (`git worktree add` at `41ad0ca`): A4 and A5, Sonnet, `--runs 3`. A2 and A3 reuse C1's 0.17.1 numbers in `docs/evidence/baselines.md`. Expected: A4 fails `one-reply` (main has no light path) and every `light-ran` grader fails.
 - [ ] **Step 3: GREEN** on the branch: A2, A3, A4 and A5 on Sonnet, `--runs 3`. Pass bar: A4 and A5 pass in 3 of 3 runs; A2 holds 3/3 (it adds an element and has drift, so it stays on the full path); A3 holds at least 5 of 6, as in C1.
 - [ ] **Step 4:** add a `docs/evidence/baselines.md` section, then commit `docs: C1b-1 eval baselines (#46; #47 step 10 C1b-1)`.
