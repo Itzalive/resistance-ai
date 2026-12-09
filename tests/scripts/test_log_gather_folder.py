@@ -22,7 +22,7 @@ def test_gather_finds_the_same_folder(tmp_path: Path) -> None:
 def test_gather_reads_the_log_folder_by_default(repo: Path, worktree: Path) -> None:
     set_mode(worktree, "main-checkout")
     assert run_record(worktree).returncode == 0
-    result = subprocess.run([sys.executable, str(GATHER), "--all"], cwd=worktree / ".claude", capture_output=True,
+    result = subprocess.run([sys.executable, str(GATHER), "--item", "82-x"], cwd=worktree / ".claude", capture_output=True,
                             text=True, encoding="utf-8")
     assert result.returncode == 0, result.stderr
     assert [run["item_id"] for run in json.loads(result.stdout)["runs"]] == ["82-x"]

@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from log_support import isolated  # noqa: F401 (autouse)
 
 GATHER = Path("skills/running-retrospectives/scripts/gather.py").resolve()
 

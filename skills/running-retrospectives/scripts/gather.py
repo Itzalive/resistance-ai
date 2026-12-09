@@ -3,6 +3,9 @@
 
   gather.py [--item ID | --all] [--runs PATH] [--log PATH]
 
+  --runs, --log  the log files; by default the run logs in the folder #82 names (the checkout root, or the
+                 main checkout's root under run_logs "main-checkout"), found from the cwd
+
   --item ID  one work item's records, whenever they were written
   (default)  every record since the last retrospective across items: the last run record
              whose skill is running-retrospectives and whose item_id is "all"
@@ -26,9 +29,71 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import subprocess
 import sys
 from collections import Counter, defaultdict
 from pathlib import Path
+
+# A copy of recording-runs/scripts/log_paths.py (#82 rule 2); tests/scripts/test_log_gather_folder.py holds them equal.
+CONFIG = Path(".claude") / "resistance-engine.json"
+MODES = ("committed", "main-checkout")
+
+
+def git(cwd: Path | str, *args: str, timeout: float | None = None) -> str | None:
+    """Stripped stdout of a git command, or None when it fails, times out or git can't run."""
+    try:
+        result = subprocess.run(["git", "-C", str(cwd), *args], capture_output=True, text=True, timeout=timeout)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return result.stdout.strip() if result.returncode == 0 else None
+
+
+def checkout_root(cwd: Path | str, timeout: float | None = None) -> Path | None:
+    """The root of the checkout holding cwd, or None outside git."""
+    top = git(cwd, "rev-parse", "--show-toplevel", timeout=timeout)
+    return Path(top) if top else None
+
+
+def run_logs_mode(root: Path) -> tuple[str, str | None]:
+    """The run_logs mode set at root, and a warning when the value is not a known mode."""
+    try:
+        config = json.loads((root / CONFIG).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return "committed", None
+    if not isinstance(config, dict) or "run_logs" not in config:
+        return "committed", None
+    value = config["run_logs"]
+    if value in MODES:
+        return value, None
+    return "committed", f"review-log: run_logs '{value}' is not committed or main-checkout; using committed"
+
+
+def main_checkout_root(root: Path, timeout: float | None = None) -> Path | None:
+    """The main checkout's root: the first worktree entry, or None when it is bare or can't be resolved."""
+    listing = git(root, "worktree", "list", "--porcelain", timeout=timeout)
+    if not listing:
+        return None
+    stanza = listing.split("\n\n", 1)[0].splitlines()
+    if not stanza or not stanza[0].startswith("worktree ") or "bare" in stanza:
+        return None
+    # In a submodule the first entry is its git directory under the superproject's .git/modules (spec D13).
+    top = git(stanza[0][len("worktree "):], "rev-parse", "--show-toplevel", timeout=timeout)
+    return Path(top) if top else None
+
+
+def folder_for(root: Path, timeout: float | None = None) -> tuple[Path, str | None]:
+    """The folder the logs of the checkout at root go to, and a warning about the setting if any."""
+    mode, warning = run_logs_mode(root)
+    if mode == "main-checkout":
+        return main_checkout_root(root, timeout) or root, warning
+    return root, warning
+
+
+def log_dir(cwd: Path | str, timeout: float | None = None) -> Path:
+    """The folder the logs go to from cwd: the cwd itself outside git."""
+    root = checkout_root(cwd, timeout)
+    return Path(cwd) if root is None else folder_for(root, timeout)[0]
+
 
 RETROSPECTIVE = "running-retrospectives"
 CLASSES = ("low", "medium", "high")
@@ -280,15 +345,18 @@ def main(argv: list[str] | None = None) -> int:
     scope = parser.add_mutually_exclusive_group()
     scope.add_argument("--item")
     scope.add_argument("--all", action="store_true")
-    parser.add_argument("--runs", default=".run_records.jsonl")
-    parser.add_argument("--log", default=".review_log.jsonl")
+    parser.add_argument("--runs")
+    parser.add_argument("--log")
     args = parser.parse_args(argv)
     if args.item is not None and not args.item.strip():
         print("gather: --item must not be empty", file=sys.stderr)
         return 2
 
-    raw_runs, bad_runs, run_lines = read_lines(Path(args.runs))
-    raw_reviews, bad_reviews, review_lines = read_lines(Path(args.log))
+    folder = log_dir(Path.cwd())
+    runs_path = Path(args.runs) if args.runs is not None else folder / ".run_records.jsonl"
+    log_path = Path(args.log) if args.log is not None else folder / ".review_log.jsonl"
+    raw_runs, bad_runs, run_lines = read_lines(runs_path)
+    raw_reviews, bad_reviews, review_lines = read_lines(log_path)
     runs = [(n, *normalise_run(record)) for n, record in raw_runs]
     reviews = [(n, *normalise_review(entry)) for n, entry in raw_reviews]
     malformed = bad_runs + bad_reviews + sum(not well_formed_run(r) for _, r, _ in runs)
