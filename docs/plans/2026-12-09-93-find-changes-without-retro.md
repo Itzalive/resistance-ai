@@ -8,13 +8,15 @@
 
 **Tech Stack:** Python 3 standard library, git (notes, rev-list, fetch, push), pytest.
 
-**Spec:** `docs/specs/2026-12-09-93-find-changes-without-retro.md` — decisions applied: D1, D2, D4, D5, D6; assumptions A4–A8. **Plan 2** (`docs/plans/2026-12-09-93-find-changes-without-retro-skill.md`) carries the skill text, `references/hosts.md`, `ship`, the `code_host` key and eval E17 (D7, D8, A9–A13), and depends on this plan.
+**Spec:** `docs/specs/2026-12-09-93-find-changes-without-retro.md` — decisions applied: D1, D2, D4, D5, D6; assumptions A4–A8. **Plan 2** (`docs/plans/2026-12-09-93-find-changes-without-retro-skill.md`) carries the skill text, `references/hosts.md`, `ship`, the `code_host` key and eval E17 (D7, D8, A9–A13), and depends on this plan. **Must not change:** MNC1 is kept here (`changes.py` imports `gather.py` and changes none of it; see **Pinned by** below) and again in plan 2, which edits the skill's scope text; MNC2 is plan 2's.
+
+**Pinned by (MNC1):** `tests/scripts/test_retrospective_gather.py::test_one_item_reads_only_that_items_records`, `::test_across_items_starts_after_the_last_retrospective` and `::test_all_runs_ignores_the_marker`, which assert the item, since-last and `--all` scopes' records and counts. Each task's Step 3 runs that file.
 
 **Open decisions:** none — assumptions: B1–B10 in `## Assumptions`.
 
 **Test drafts:** the RED tests are drafted in full in `docs/plans/2026-12-09-93-tests/test_retrospective_changes.py`, outside pytest's `testpaths`, so every commit stays green. Task 1 moves the file into `tests/scripts/` with `git mv` and marks the Task 2 and Task 3 sections `xfail(strict=True)`. Each later task removes its own section's marks.
 
-**Size:** 3 tasks, 1 entry path (the `changes.py` CLI and its five subcommands), ~1,000 lines including the 540-line test draft (reported, not a target).
+**Size:** 3 tasks, 1 entry path (the `changes.py` CLI and its five subcommands), ~1,000 lines including the 560-line test draft (reported, not a target).
 
 **Trust boundary:** changed — see Trust-boundary table.
 
@@ -44,20 +46,20 @@
 |---|---|---|---|---|
 | B1 | `pending` prints an extra's `change` as `<merge base>...<head>` (full ids), the pair `gather.py --change` resolves to, so the marker #80 writes for it equals `record`'s argument | Medium | `gather.py` `change_range`: the marker's change is `change.base...change.head` (#80 SKILL.md) | Task 2's extra test and plan 2's skill text; a note already recorded keeps its pair |
 | B2 | Notes are stored with git's default cleanup: trailing spaces are removed and runs of blank lines collapse to one. `--no-stripspace` needs git 2.42 | Low | probed on git 2.43: headings and `<!-- -->` lines are kept | Task 1 adds `--no-stripspace` and a git version floor |
-| B3 | Messages and exit codes: 0 done, 1 a git write refused or failed (an existing note, a failed fetch or push), 2 bad input (an id, `--max`, `--report -`, a report `summary.py` rejects, no default branch, main-checkout, a shallow clone, the first run with no `--since`). Every message starts `changes:`, apart from `summary.py`'s and `gather.py`'s lines, which are passed through as they are | Low | `gather.py` and `review-log.py` use the same split | the tests' `rc` and message asserts |
+| B3 | Messages and exit codes: 0 done (also `fetch` or `push` with no `origin`, and `push` with no local notes), 1 a git write refused or failed (an existing note, a failed fetch or push, a failed `git log`), 2 the routine can't go on as asked (an id, `--max`, `--report -`, an unknown `--since`, a report `summary.py` rejects, no default branch, main-checkout, a shallow clone, `refs/remotes/origin/<default>` missing before a fetch, the first run with no `--since`). Every message starts `changes:`, apart from `summary.py`'s and `gather.py`'s lines, which are passed through as they are | Low | `gather.py` and `review-log.py` use the same split | the tests' `rc` and message asserts |
 | B4 | `--since <rev>` is resolved with `rev-parse --verify --end-of-options <rev>^{commit}` and must be on the walked ref's first-parent line, else exit 2 | Low | spec: "the list starts at `<rev>`" | Task 2's since test |
 | B5 | `push` retries once when git's output contains `[rejected]`; any other failure is reported at once | Low | probed: a non-fast-forward notes push prints `! [rejected] … (fetch first)` | Task 3's push code |
 | B6 | A commit that adds lines only to the logs is "marker-only" when every added `.run_records.jsonl` line parses as an object with `item_id` `all` and `skill` `running-retrospectives`, no `.review_log.jsonl` line is added, at least one line is added, and `git diff-tree --name-only` lists no file but the two logs | Medium | A4; `gather.py` `is_marker` | Task 2's marker tests; a commit wrongly skipped is never retrospected unless `--since` reaches it again |
 | B7 | `fetch` names each dropped note with its blob, `(git cat-file -p <blob>)`, so this clone's report can be read back after `-s theirs` drops it from the ref | Medium | the blob stays reachable from the notes ref's earlier commit (risk register R1) | Task 3's dropped-note line and test; the text is shown only to the person running it |
-| B8 | `pending`'s JSON also carries `start` (the first candidate's commit, or `null` when nothing is selected) and `walked` (the ref walked), so the report can say where the list began. Spec step 2 names `changes` and `remaining`; these two are added beside them | Medium | risk register R7 | Task 2's JSON and two tests; plan 2's skill text reads them |
+| B8 | `pending`'s JSON also carries `start` (the start point's commit: the `--since` commit, the oldest noted commit, or the first log-adding commit; `null` only when no commit adds log lines) and `walked` (the ref walked), so the report can say where the list began. Spec step 2 names `changes` and `remaining`; these two are added beside them | Medium | risk register R7 | Task 2's JSON and two tests; plan 2's skill text reads them |
 | B9 | `pending` lists the first-parent line and each commit's changed files in one call, `git log --first-parent --diff-merges=first-parent --root --name-only --format=%x00%H <walked>` (git 2.31+), and reads `gather.change_range`/`changed_lines` only for commits that touch a log, and `log_lines` only for the entries it prints and for the first-run search. Every other commit has `log_lines` 0 | Low | risk register R4; probed: git 2.43 | Task 2's listing code; on an older git the call exits non-zero and `pending` exits 1 with git's message |
-| B10 | `fetch`, `ls-remote` and `push` run with `GIT_TERMINAL_PROMPT=0`, `GIT_SSH_COMMAND` set to `ssh -o BatchMode=yes` unless already set, and a 120-second timeout; a timeout exits 1 with `changes: git <command> timed out` | Low | risk register R5; AGENTS.md "Non-interactive shell commands" | Task 3's `run` calls; survivability's chaos lane probes the timeout |
+| B10 | `fetch`, `ls-remote` and `push` run with `GIT_TERMINAL_PROMPT=0` and a 120-second timeout. `GIT_SSH_COMMAND=ssh -o BatchMode=yes` is set only when `GIT_SSH_COMMAND` and `GIT_SSH` are both unset and `git config core.sshCommand` prints nothing, so a deploy key set through any of them still works; otherwise SSH is left alone and the timeout bounds it; a timeout exits 1 with `changes: git <command> timed out` | Low | risk register R5; AGENTS.md "Non-interactive shell commands" | Task 3's `run` calls; survivability's chaos lane probes the timeout |
 
 ## Caller and test sweep
 
 | Changed | Caller or test | Moves in |
 |---|---|---|
-| none: `changes.py` is new, and `gather.py` and `summary.py` are imported or run unchanged | `tests/scripts/test_retrospective_change.py`, `test_retrospective_summary.py` and `test_log_gather_folder.py` must still pass | — |
+| none: `changes.py` is new, and `gather.py` and `summary.py` are imported or run unchanged | `tests/scripts/test_retrospective_change.py`, `test_retrospective_summary.py`, `test_retrospective_gather.py` (MNC1) and `test_log_gather_folder.py` must still pass | — |
 
 ## Trust-boundary table
 
@@ -66,6 +68,7 @@
 | `record`/`show` `<change>` | the skill, from `pending`'s output or a person (`comment <change>`) | `git rev-parse`, `git notes` | Only `[0-9a-f]{40}([0-9a-f]{24})?` or two such joined by `...` (`fullmatch`), else exit 2 before any git call; the target is then checked with `rev-parse --verify --end-of-options <id>^{commit}` | `test_record_refuses_ids_that_are_not_full_hex`, `test_show_refuses_ids_that_are_not_full_hex` |
 | `pending --extra` | the skill, from a code host's listing (plan 2) | `gather.change_range`, `git merge-base`, `git diff` | The same pattern as a pair only, else exit 2 | `test_extra_that_is_not_two_full_ids_exits_2` |
 | `pending --since` | the owner | `git rev-parse` | `--end-of-options`; on the first-parent line (B4) | `test_since_off_the_first_parent_line_exits_2` |
+| `<default>`, the default branch's name | `origin/HEAD`, which the remote sets | the fetch refspec, `git log` | git's refname rules (no `:`, no leading `-`, no `..`); `git log … <walked> --` ends the revisions | `test_its_default_branch_matches_log_paths` (the copy behaves as `log_paths`) |
 | The report file | a model's report (#80) | the note, later posted by plan 2 | `summary.py` passes it, and the marker's change equals `<change>` (AC7) | `test_record_refuses_a_report_summary_rejects`, `test_record_refuses_a_report_for_another_change` |
 | Notes fetched from `origin` | another clone | the local notes ref, then `show` | `fetch` merges them (`-s theirs`); `show` passes a note through `summary.py` before printing it | `test_fetch_keeps_origins_note_whole_and_names_the_dropped_one`, `test_show_refuses_a_note_summary_rejects` |
 
@@ -94,7 +97,7 @@ Closed: a forced push (`test_push_after_origin_moved_fetches_merges_and_pushes_o
 
 | Checkpoint | After task | Tasks covered | Reviewer looks at |
 |---|---|---|---|
-| C1 | 3 | 1–3 | Task 1 items 1–4; Task 2 items 1–5; Task 3 items 1–4; the focused tests (`test_retrospective_changes.py`, `test_retrospective_change.py`, `test_retrospective_summary.py`, `test_log_gather_folder.py`); `grep -c xfail tests/scripts/test_retrospective_changes.py` prints 0 |
+| C1 | 3 | 1–3 | Task 1 items 1–4; Task 2 items 1–5; Task 3 items 1–4; the focused tests (`test_retrospective_changes.py`, `test_retrospective_change.py`, `test_retrospective_summary.py`, `test_retrospective_gather.py`, `test_log_gather_folder.py`); `grep -c xfail tests/scripts/test_retrospective_changes.py` prints 0 |
 
 ### Task 1: `changes.py` with `record`, `show` and the id checks
 
@@ -107,8 +110,8 @@ Closed: a forced push (`test_push_after_origin_moved_fetches_merges_and_pushes_o
 **Callers that move with this task:** none.
 
 **Reviewer looks at:**
-- The full-id check. Mutation: `FULL.match` in place of `fullmatch`, or accept `HEAD`. Killed by: `test_record_refuses_ids_that_are_not_full_hex[HEAD]` and `[--upload-pack=x]`. The `[--upload-pack=x]` cases of both id tests keep their `"full commit id"` assert unchanged: an executor that can't reach it stops with PLAN_HOLE (register R3).
-- Never overwrite. Mutation: `git notes add -f`. Killed by: `test_record_writes_the_note_once`.
+- The full-id check. Mutation: `FULL.match` in place of `fullmatch`, or accept `HEAD`. Killed by: the `"a" * 41` and `"a" * 40 + "--upload-pack=x"` cases of `test_record_refuses_ids_that_are_not_full_hex` and the `"a" * 41` case of `test_show_refuses_ids_that_are_not_full_hex` (under `match` they reach `rev-parse` and say "unknown commit"); accepting `HEAD` is killed by the `HEAD` cases. The 64-hex form is accepted: `test_record_accepts_a_sha256_id`. The `[--upload-pack=x]` cases of both id tests keep their `"full commit id"` assert unchanged: an executor that can't reach it stops with PLAN_HOLE (register R3).
+- Never overwrite. Mutation: drop step 3's existing-note check (git's own refusal without `-f` doesn't say "already"). Killed by: `test_record_writes_the_note_once`. Adding `-f` as well is checked by reading `record` at C1.
 - The marker's change equals the argument. Mutation: drop the comparison. Killed by: `test_record_refuses_a_report_for_another_change`.
 - `--report -` refused. Mutation: accept `-`. Killed by: `test_record_refuses_a_report_on_stdin`.
 
@@ -138,11 +141,11 @@ Expected: the Task 1 section fails (`can't open file … changes.py`), and every
     - `FULL = re.compile(r"[0-9a-f]{40}(?:[0-9a-f]{24})?")` and `PAIR = re.compile(rf"({FULL.pattern})\.\.\.({FULL.pattern})")`.
     - `SUMMARY = Path(__file__).resolve().parent / "summary.py"`.
   - **`default_branch(root, timeout=None)`.** Copied from `skills/recording-runs/scripts/log_paths.py` `default_branch`, calling `gather.git`.
-  - **`run(root, *args, network=False) -> subprocess.CompletedProcess`.** `git -C <root> <args>` with stdout and stderr captured as UTF-8 text. Use it for every git call whose failure or stderr is reported (`notes add`, and in Task 3 `fetch`, `ls-remote`, `notes merge`, `push`); keep `gather.git` for reads. With `network=True` (Task 3, B10) it sets `GIT_TERMINAL_PROMPT=0`, sets `GIT_SSH_COMMAND=ssh -o BatchMode=yes` when the environment has none, and passes `timeout=120`; `subprocess.TimeoutExpired` becomes a `CompletedProcess` with return code 1 and stderr `changes: git <args[0]> timed out`.
+  - **`run(root, *args, network=False) -> subprocess.CompletedProcess`.** `git -C <root> <args>` with stdout and stderr captured as UTF-8 text. Use it for every git call whose failure or stderr is reported (`notes add`, and in Task 3 `fetch`, `ls-remote`, `notes merge`, `push`); keep `gather.git` for reads. With `network=True` (Task 3, B10) it sets `GIT_TERMINAL_PROMPT=0`, sets `GIT_SSH_COMMAND=ssh -o BatchMode=yes` only when the environment has neither `GIT_SSH_COMMAND` nor `GIT_SSH` and `gather.git(root, "config", "core.sshCommand")` is empty, and passes `timeout=120`; `subprocess.TimeoutExpired` becomes a `CompletedProcess` with return code 1 and stderr `changes: git <args[0]> timed out`.
   - **`target_of(change) -> str | None`.** `change` when `FULL.fullmatch(change)`; else group 2 when `PAIR.fullmatch(change)`; else `None`.
   - **`full_ids(change)`.** Exit 2 with `changes: <change> is not a full commit id or a <base>...<head> pair of them` when `target_of` is `None`. For each id in the change, run `gather.git(root, "rev-parse", "--verify", "--quiet", "--end-of-options", f"{id}^{{commit}}")`; a miss exits 2 with `changes: unknown commit <id>`.
   - **`check_report(text_path, change)`.**
-    - Run `[sys.executable, str(SUMMARY), str(text_path)]` with stdout and stderr captured. Discard its stdout (the block it prints on success). A non-zero exit prints its stderr and exits 2.
+    - Run `[sys.executable, str(SUMMARY), "--", str(text_path)]` (`--` so a path like `--help` is read as a file) with stdout and stderr captured. Discard its stdout (the block it prints on success). A non-zero exit prints its stderr and exits 2.
     - Then read the file's first line. Its marker change (`summary.MARKER` is not imported; match `<!-- resistance-engine:retrospective change=(\S+) -->` here) must equal `change`. Otherwise exit 2 with `changes: the report is for <marker change>, not <change>`.
     - `summary.py` already holds the block's `change` equal to the marker's.
   - **`note_text(root, target) -> str | None`.** `git notes --ref retrospectives show <target>` through `gather.git_utf8`.
@@ -158,13 +161,14 @@ Expected: the Task 1 section fails (`can't open file … changes.py`), and every
     3. Write the note to a temporary file (`tempfile.mkstemp`, written and closed before `summary.py` reads it, removed in a `finally`) and run `check_report` on it against `change`.
     4. Print the note with `end=""`.
   - **The root.** Every subcommand starts with `root = gather.checkout_root(Path.cwd())`. `None` exits 2 with `changes: needs a git repository`.
+  - **The entry point.** `def main(argv=None) -> int`, and at the end `if __name__ == "__main__": sys.exit(main())`, so the parity test can import the module with `load()`.
   - **Argument parsing.** argparse subparsers `fetch`, `pending`, `record`, `push` and `show`.
     - `pending` gets its whole argument list now (register R9): `--since`, `--max` as a string with default `"5"`, and `--extra` with `action="append"`. `pending`, `fetch` and `push` print `changes: not implemented yet` and exit 2 until Tasks 2–3; the xfail marks hold their tests.
     - A change that starts with `-` (`--upload-pack=x`) must reach `full_ids` and get its message (register R3). Parse with `parser.parse_known_args(argv)`. For `record` and `show`, the `change` positional is `nargs="?"`; when it is missing, take the first leftover argument that starts with `-` as the change, and pass it to `full_ids`, which exits 2 with the `full commit id` message. Any other leftover argument, or a missing change with none left over, exits 2 through `parser.error`. Never rewrite the id tests to pass `--` first.
 - [ ] **Step 3: run the task's tests and the tests of the modules it imports.**
 
-Run: `uv run pytest -q -p no:cacheprovider tests/scripts/test_retrospective_changes.py tests/scripts/test_retrospective_change.py tests/scripts/test_retrospective_summary.py`
-Expected: PASS. The 20 Task 1 tests pass, among them `test_outside_git_exits_2`, which also runs `pending`, `fetch` and `push` and passes because the git-repository check comes before the not-implemented line. The 31 Task 2 and 11 Task 3 tests xfail. An XPASS is a plan hole: report it, never remove the mark early or loosen the test.
+Run: `uv run pytest -q -p no:cacheprovider tests/scripts/test_retrospective_changes.py tests/scripts/test_retrospective_change.py tests/scripts/test_retrospective_summary.py tests/scripts/test_retrospective_gather.py`
+Expected: PASS. The 24 Task 1 tests pass, among them `test_outside_git_exits_2`, which also runs `pending`, `fetch` and `push` and passes because the git-repository check comes before the not-implemented line. The 32 Task 2 and 11 Task 3 tests xfail. An XPASS is a plan hole: report it, never remove the mark early or loosen the test.
 
 - [ ] **Step 4: REFACTOR.** One `fail(code, *lines)` helper prints to stderr and returns the code. Keep `default_branch` a verbatim copy, and keep the parity test. Rerun Step 3's command.
 - [ ] **Step 5: commit.**
@@ -198,7 +202,7 @@ git commit -m "feat(#93): changes.py records and shows a change's retrospective 
 - [ ] **Step 1: remove the Task 2 xfail marks (RED).**
 
 Run: `uv run pytest -q -p no:cacheprovider tests/scripts/test_retrospective_changes.py`
-Expected: the 31 Task 2 tests FAIL (`not implemented yet`), the Task 1 tests pass, the Task 3 tests xfail.
+Expected: the 32 Task 2 tests FAIL (`not implemented yet`), the Task 1 tests pass, the Task 3 tests xfail.
 
 - [ ] **Step 2: GREEN.** `pending [--since REV] [--max N] [--extra PAIR ...]`, `--extra` with `action="append"`. In order:
   1. Exit 2 with `changes: --max must be a whole number of at least 1` when `--max` doesn't parse as an int ≥ 1 (parse it as a string yourself, not with argparse's `type=int`, so the message is this one). Each `--extra` that isn't `PAIR.fullmatch` exits 2 with the `full_ids` message.
@@ -208,11 +212,11 @@ Expected: the 31 Task 2 tests FAIL (`not implemented yet`), the Task 1 tests pas
   5. The walked ref:
      - when `gather.git(root, "remote")` lists `origin` (one name per line): `refs/remotes/origin/<default>`, which must resolve, else exit 2 with `changes: refs/remotes/origin/<default> is missing; run changes.py fetch first`;
      - else `refs/heads/<default>`.
-  6. **The line, in one call (B9).** `run(root, "log", "--first-parent", "--diff-merges=first-parent", "--root", "--name-only", "--format=%x00%H", "--reverse", walked)` (`--root` so a `log.showRoot=false` config still lists the root commit's files). A non-zero exit exits 1 with git's stderr. Split stdout on `"\x00"` and skip empty chunks; each chunk's first line is the commit, the other non-empty lines are its changed files. `line` is the commits in order; `files[sha]` is the set of its files. `noted` is the set of the second fields of `git notes --ref retrospectives list` (empty when it fails).
+  6. **The line, in one call (B9).** `run(root, "log", "--first-parent", "--diff-merges=first-parent", "--root", "--name-only", "--format=%x00%H", "--reverse", walked, "--")` (`--` ends the revisions; `--root` so a `log.showRoot=false` config still lists the root commit's files). A non-zero exit exits 1 with git's stderr. Split stdout on `"\x00"` and skip empty chunks; each chunk's first line is the commit, the other non-empty lines are its changed files. `line` is the commits in order; `files[sha]` is the set of its files. `noted` is the set of the second fields of `git notes --ref retrospectives list` (empty when it fails).
   7. **`log_lines(spec)`**, memoised per spec. Through `gather.change_range(root, spec)` and `gather.changed_lines` on both logs: the number of added lines and the two added-line lists. A `gather.ChangeError` exits 2 with its message. For a commit of `line` whose `files` holds neither log, it is 0 lines without any call.
   8. **Marker-only (B6):** `files[sha]` is non-empty and a subset of the two logs, and its added lines (step 7) are at least one, none in `.review_log.jsonl`, and every `.run_records.jsonl` line a retrospective marker.
   9. **The start index:**
-     - `--since` resolves (B4) and must be in `line`, else exit 2 with `changes: <since> is not on <walked>'s first-parent line`;
+     - `--since` resolves (B4), else exit 2 with `changes: unknown commit <since>`; it must be in `line`, else exit 2 with `changes: <since> is not on <walked>'s first-parent line`;
      - else the index of the first commit of `line` in `noted`;
      - else the index of the first commit whose `log_lines` > 0, reading only commits that touch a log. If none, print `{"changes": [], "remaining": 0, "start": null, "walked": <walked>}` and exit 0. Otherwise exit 2 with `changes: no retrospective is recorded on <walked> yet. The first change with log lines is <sha>, with <n> candidates from it; pass --since <rev> to choose where to start (D4)`, where n is the candidate count from that index on (step 10's filter, which reads lines only for log-only commits).
   10. **Candidates** are `line[start:]` minus `noted`, minus marker-only commits. Each is `{"change": sha, "target": sha}`.
@@ -221,7 +225,7 @@ Expected: the 31 Task 2 tests FAIL (`not implemented yet`), the Task 1 tests pas
       - `change_range` gives the merge base;
       - the entry is `{"change": f"{base}...{head}", "target": head}` (B1).
   12. Fill `log_lines` for the first `max` entries only (step 7), and print `json.dumps({"changes": shown, "remaining": max(0, len(all) - max), "start": line[start], "walked": walked})`, each entry's keys in the order `change`, `target`, `log_lines`. `--max` defaults to 5 (D5).
-- [ ] **Step 3:** run Step 1's command, then `tests/scripts/test_retrospective_change.py`. Expected: PASS, the 11 Task 3 tests still xfailing.
+- [ ] **Step 3:** run Step 1's command, then `tests/scripts/test_retrospective_change.py` and `tests/scripts/test_retrospective_gather.py`. Expected: PASS, the 11 Task 3 tests still xfailing.
 - [ ] **Step 4: REFACTOR.**
   - Move the start-point rules into one `start_index(...)`.
   - Keep `log_lines` memoised: the first-run search, the marker filter and the printed entries share it.
@@ -276,7 +280,7 @@ Expected: FAIL (`not implemented yet`).
     4. On failure with `[rejected]` in its stderr (B5), run `fetch` once (its failure exits 1) and push again.
     5. A failure after that, or any other failure, exits 1 with git's stderr and `changes: the push failed; the notes stay local and the next run pushes them`.
     6. On success, print `changes: pushed the retrospective notes`.
-- [ ] **Step 3:** run the whole file, `tests/scripts/test_retrospective_change.py` and `tests/scripts/test_log_gather_folder.py`. Expected: PASS, the file's 62 tests passing and none xfailed. Then `grep -c xfail tests/scripts/test_retrospective_changes.py` prints 0 (register R12).
+- [ ] **Step 3:** run the whole file, `tests/scripts/test_retrospective_change.py`, `tests/scripts/test_retrospective_gather.py` and `tests/scripts/test_log_gather_folder.py`. Expected: PASS, the file's 67 tests passing and none xfailed. Then `grep -c xfail tests/scripts/test_retrospective_changes.py` prints 0 (register R12).
 - [ ] **Step 4: REFACTOR.**
   - `fetch`'s steps become a function, `fetch_notes(root) -> int`, which `push` reuses.
   - Remove the `not implemented yet` branch.

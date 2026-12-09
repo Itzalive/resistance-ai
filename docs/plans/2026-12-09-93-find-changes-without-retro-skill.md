@@ -12,6 +12,8 @@
 
 **Open decisions:** none — assumptions: C1–C9 in `## Assumptions`.
 
+**Must not change:** MNC1 (Task 3 edits the scope text: the item, since-last and `--all` scopes stay as they are, pinned by `tests/scripts/test_retrospective_gather.py::test_one_item_reads_only_that_items_records`, `::test_across_items_starts_after_the_last_retrospective` and `::test_all_runs_ignores_the_marker`, and by `test_the_scope_names_pending_and_comment`'s `A work item id means that item only` assert); MNC2 (Task 4: `ship` Steps 1–4 and 6 as #82 leaves them, pinned by the `ship` rows of the sweep table).
+
 **Drafts:** the new and replaced text is drafted in full in `docs/plans/2026-12-09-93-tests/`: `hosts.md`, `finished-changes.md`, `ship-step-5.md` and `test_retrospective_pending_contract.py`. Applied to a scratch copy of the tree, the contract file's 19 tests fail on today's skills and pass with the drafts, and the existing skill contract tests, `test_skill_map.py`, `test_check_skill_all.py` and `check-skill.py` on both skills still pass (144 passed). Task 1 moves the test file into `tests/scripts/` and marks the Task 3 and Task 4 sections `xfail(strict=True)`; each later task removes its own section's marks.
 
 **Size:** 5 tasks, 2 entry paths (`running-retrospectives` with `pending` or `comment <change>`; `ship` Option 1), ~650 lines including the drafts (reported, not a target).
@@ -196,7 +198,7 @@ git commit -m "feat(#93): configure's code_host key (#93 plan 2 task 2)"
 - The first run asks the owner. Mutation: replace "never choose one yourself" with "start from the commit it printed". Killed by: `test_the_first_run_asks_the_owner_for_a_start_point`.
 - No host CLI granted. Mutation: add `Bash(gh api *)` to `allowed-tools`. Killed by: `test_the_frontmatter_takes_pending_and_comment_and_grants_changes_py`.
 
-- Satisfies Spec AC: AC10 (the routine half), AC16 (the skill half).
+- Satisfies Spec AC: AC10 (the routine half), AC16 (the skill half); keeps MNC1.
 - Decisions applied: D1, D2, D4, D7, D8, A10, A12, A13, C8.
 - **Test retention:** Permanent.
 
@@ -218,7 +220,7 @@ Expected: the 9 Task 3 tests FAIL; the 7 Task 1 tests pass; the 3 Task 4 tests x
   4. In the "It **proposes and never applies**" paragraph, after "because these proposals change which gates later work gets." add:
      " The `pending` and `comment` routines also record each change's report as a git note, push it, and post it as a comment where a code host or tracker is set: that is the record the owner chose (#93 D1, D2). They still apply no proposal."
   5. Append a blank line and the whole of `docs/plans/2026-12-09-93-tests/finished-changes.md` at the end of the file, then `git rm -q docs/plans/2026-12-09-93-tests/finished-changes.md`.
-- [ ] **Step 3:** run `uv run pytest -q -p no:cacheprovider tests/scripts/test_retrospective_pending_contract.py tests/scripts/test_retrospective_change_contract.py tests/scripts/test_run_record_contract.py tests/scripts/test_log_ship_contract.py tests/scripts/test_log_folder_contract.py tests/test_skill_map.py tests/test_check_skill_all.py`, and `python3 skills/writing-skills/scripts/check-skill.py skills/running-retrospectives` and `python3 evals/e08-description-budget/check.py`. Expected: PASS (the pending contract file: 16 passed, 3 xfailed); `running-retrospectives: ok`; the budget check passes (the description is unchanged).
+- [ ] **Step 3:** run `uv run pytest -q -p no:cacheprovider tests/scripts/test_retrospective_pending_contract.py tests/scripts/test_retrospective_change_contract.py tests/scripts/test_run_record_contract.py tests/scripts/test_log_ship_contract.py tests/scripts/test_log_folder_contract.py tests/scripts/test_retrospective_gather.py tests/test_skill_map.py tests/test_check_skill_all.py`, and `python3 skills/writing-skills/scripts/check-skill.py skills/running-retrospectives` and `python3 evals/e08-description-budget/check.py`. Expected: PASS (the pending contract file: 16 passed, 3 xfailed); `running-retrospectives: ok`; the budget check passes (the description is unchanged).
 - [ ] **Step 4: REFACTOR.** Read the new section beside `## A change's report` for repeated rules; a rule stated in both keeps its full text in one place and a reference in the other. Rerun Step 3.
 - [ ] **Step 5: commit.**
 

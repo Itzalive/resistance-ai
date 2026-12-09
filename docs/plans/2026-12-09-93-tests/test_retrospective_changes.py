@@ -167,12 +167,27 @@ def test_record_refuses_a_report_summary_rejects(main_repo: Path, tmp_path: Path
     assert note(main_repo, rev) is None
 
 
-@pytest.mark.parametrize("change", ["HEAD", "--upload-pack=x", "abc123", "main...HEAD", "a" * 39])
+@pytest.mark.parametrize("change", ["HEAD", "--upload-pack=x", "abc123", "main...HEAD", "a" * 39, "a" * 41,
+                                    "a" * 40 + "--upload-pack=x"])
 def test_record_refuses_ids_that_are_not_full_hex(main_repo: Path, tmp_path: Path, change: str) -> None:
     path = write_report(tmp_path, report(git(main_repo, "rev-parse", "HEAD")))
     out = changes(main_repo, "record", change, "--report", str(path), rc=2)
     assert "full commit id" in out
     assert git(main_repo, "notes", "--ref", "retrospectives", "list", check=False) == ""
+
+
+def test_record_accepts_a_sha256_id(tmp_path: Path) -> None:
+    repo = tmp_path / "sha256"
+    git(tmp_path, "init", "-q", "--object-format=sha256", "-b", "main", str(repo))
+    for key, value in (("user.name", "t"), ("user.email", "t@example.com"), ("commit.gpgsign", "false")):
+        git(repo, "config", key, value)
+    (repo / "app.py").write_text("x = 1\n", encoding="utf-8")
+    git(repo, "add", "app.py")
+    git(repo, "commit", "-qm", "first")
+    rev = git(repo, "rev-parse", "HEAD")
+    assert len(rev) == 64
+    path = write_report(tmp_path, report(rev))
+    assert f"recorded retrospective {rev} on {rev}" in changes(repo, "record", rev, "--report", str(path))
 
 
 def test_record_refuses_an_unknown_commit(main_repo: Path, tmp_path: Path) -> None:
@@ -212,7 +227,7 @@ def test_show_refuses_a_note_summary_rejects(main_repo: Path) -> None:
     assert "summary:" in changes(main_repo, "show", rev, rc=2)
 
 
-@pytest.mark.parametrize("change", ["HEAD", "--upload-pack=x"])
+@pytest.mark.parametrize("change", ["HEAD", "--upload-pack=x", "a" * 41])
 def test_show_refuses_ids_that_are_not_full_hex(main_repo: Path, change: str) -> None:
     assert "full commit id" in changes(main_repo, "show", change, rc=2)
 
@@ -412,7 +427,7 @@ def test_max_counts_extras_too(main_repo: Path) -> None:
 
 
 @pytest.mark.parametrize("extra", ["--upload-pack=x", "HEAD", "main...HEAD", "a" * 40, f"{'a' * 40}..{'b' * 40}",
-                                   f"{'a' * 39}...{'b' * 40}"])
+                                   f"{'a' * 39}...{'b' * 40}", f"{'a' * 40}...{'b' * 40}x"])
 def test_extra_that_is_not_two_full_ids_exits_2(main_repo: Path, extra: str) -> None:
     rev = branch_merge(main_repo, "a")
     assert "full commit id" in changes(main_repo, "pending", "--since", rev, f"--extra={extra}", rc=2)
