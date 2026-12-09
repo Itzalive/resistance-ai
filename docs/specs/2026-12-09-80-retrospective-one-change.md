@@ -1,7 +1,7 @@
 # Retrospective on one finished change (#80)
 
 Triage: Work item. Risk: Medium. Lenses: correctness, test-integrity, ai-and-model.
-Status: written in one pass (Medium); self-review round 1 rejected, fixed. Depends on #82 (the logs are committed with the work).
+Status: written in one pass (Medium); self-review round 1 rejected, fixed; round 2 approved with 6 minor findings, applied. Depends on #82 (the logs are committed with the work).
 
 ## 1. Main body
 
@@ -39,8 +39,8 @@ friction note, a finding's text, a `reason`) is text someone else may have writt
 - (b) the summary block quotes no log text: its fields hold counts, enum values, revision ids, item ids that match
   `[\w.#/-]{1,80}` (others are left out, as `pr-gate-check.py` does), and the model's own lens questions;
 - (c) `summary.py` reads only the block, with `json.loads`, and rejects unknown keys;
-- (d) the report's prose quotes log text only inside code spans, so a stored or posted report can't carry markup
-  from it.
+- (d) the report's prose quotes log text only inside code spans, with a backtick run longer than any in the quoted
+  text, so a stored or posted report can't carry markup from it.
 
 The skill may also run `gather.py --all` to say a kind of friction recurred elsewhere ("this recurred, see change N").
 It counts the change from the change's lines only.
@@ -77,7 +77,7 @@ hidden parts, so a script can find and count it (D4):
    are `{}` or `[]`.
 
 **Checking the report.** A new script, `running-retrospectives/scripts/summary.py <file>|-`, finds the marker and the
-summary block in a report, checks the block against the table above, and prints the parsed block as JSON (exit 0),
+summary block in a report, checks the block against the table above (its `change` must equal the marker's), and prints the parsed block as JSON (exit 0),
 or one line per problem (exit 2). The skill runs it on its own report before returning it and fixes what it names.
 #132 uses it to read stored reports.
 
@@ -104,17 +104,18 @@ lines) gives the wrong runs (R1). A summary block a script can't parse makes #13
 | A5 | The summary block is an HTML comment holding JSON, hidden when the report is rendered as Markdown (a review-request or tracker comment) and parsed by `summary.py` | UNVERIFIED | Medium | none | change `summary.py` and the skill's step together |
 | A6 | A change retrospective writes no run record. It would otherwise commit to the default branch (#82 rule 4), and the stored report already shows it ran | UNVERIFIED | Medium | #82 spec rule 4 | write a record with `item_id` `change:<id>` |
 | A7 | `missed_by` names one layer, the earliest that should have caught the finding, so #132 counts one miss per finding; self-review findings are left out, since no layer comes before them | UNVERIFIED | Medium | `running-retrospectives` step 3 ("the layer that should have caught it first") | make it a list |
+| A9 | Log text is data: D5 (a)–(d) | UNVERIFIED | Medium | none | revert |
 | A8 | `lens_gaps` are checked by `summary.py` only for shape (a lens name matching `[a-z][a-z0-9-]*`, a question ending in `?`, at most 200 characters); whether a question is general is the model's call, which #132 reviews | UNVERIFIED | Medium | none | tighten the check |
 
 ## 3. Risk
 
 **Class:** Medium. No `RISK.md` path (`skills/running-retrospectives/**` and `evals/**` aren't listed), no floor: the
 change reads the logs and writes nothing to them. **Lenses:** correctness (diff reading, scope rules), test-integrity
-(new tests and eval).
+(new tests and eval), ai-and-model (log text from a fork's branch reaches the prompt and a posted report).
 
 | id | Risk | Lens | Score | Class | Mitigation |
 |---|---|---|---|---|---|
-| R1 | The diff reads the wrong lines: a reordered union merge, a squash or rebase merge, a change that touched one log only | correctness | 2×2 | Medium | AC1–AC5 on real git fixtures |
+| R1 | The diff reads the wrong lines: a reordered union merge, a squash or rebase merge, a change that touched one log only | correctness | 2×2 | Medium | AC1–AC5 and AC11 on real git fixtures |
 | R2 | A summary block the script can't parse, or one a model fills inconsistently (`friction` not copied from `gather.py`) | correctness | 2×2 | Medium | `summary.py` run on every report (step), AC6–AC8; the eval's graders |
 | R3 | A lens-gap question names the repository or its domain and leaks into skill feedback | privacy | 2×2 | Medium | The skill's wording rule; #132 re-checks before any proposal leaves the repository |
 | R5 | Log text from a fork's branch (range form) carries instructions into the retrospective's prompt, or markup into a report #93 posts | ai-and-model | 2×2 | Medium | D5 (a)–(d); AC10 |
@@ -138,12 +139,6 @@ change reads the logs and writes nothing to them. **Lenses:** correctness (diff 
   exits 0 and prints the block's JSON.
 - **AC7.** **Given** a report without the marker, with a block that isn't JSON, with an unknown class or layer, or
   with a lens question not ending in `?`, **when** `summary.py` reads it, **then** it exits 2 naming the problem.
-- **AC10.** **Given** a summary block with an unknown key, an item id with a space or `<`, or a `missed` entry whose
-  `missed_by` comes after its `caught_by`, **when** `summary.py` reads it, **then** it exits 2 naming the problem;
-  **given** `{"kind": "missed-caller", "caught_by": "code-review", "missed_by": "plan-review"}` or with `missed_by:
-  null`, **then** it is accepted.
-- **AC11.** **Given** a fast-forward of branch `d` onto `main`, **when** `--change <before>...<after>` runs, **then**
-  all of `d`'s lines are read; **given** `--change A..B`, **then** it exits 2 naming the three-dot form.
 - **AC8.** (A contract test, as this repository pins skill text.) **Given** the `running-retrospectives` skill after the change, **when** the contract tests run, **then**
   they find the `change` scope, `gather.py --change`, the marker, the summary block's fields, the `summary.py` check
   before returning, "never committed", "writes no run record" for a change, and the log-text-is-data rule (D5).
@@ -152,6 +147,12 @@ change reads the logs and writes nothing to them. **Lenses:** correctness (diff 
   mechanical graders find the marker in `retro.md`, a summary block whose `friction` holds `rejection`, a `summary.py`
   run on the report that exited 0, and no `git add` or `git commit` of `retro.md` in the trace.
 
+- **AC10.** **Given** a summary block with an unknown key, an item id with a space or `<`, a `missed` entry whose
+  `missed_by` comes after its `caught_by`, or a block `change` that differs from the marker's, **when** `summary.py` reads it, **then** it exits 2 naming the problem;
+  **given** `{"kind": "missed-caller", "caught_by": "code-review", "missed_by": "plan-review"}` or with `missed_by:
+  null`, **then** it is accepted.
+- **AC11.** **Given** a fast-forward of branch `d` onto `main`, **when** `--change <before>...<after>` runs, **then**
+  all of `d`'s lines are read; **given** `--change A..B`, **then** it exits 2 naming the three-dot form.
 ## 5. Must not change
 
 - **MNC1.** **Given** the two logs in the working tree, **when** `gather.py --item x`, `gather.py` and
@@ -184,4 +185,4 @@ Read in context: `gather.py` (`read_lines`, `normalise_*`, `summarise`, `main`),
 | D2 | A change's runs are the lines its merge added to the two logs | Item ids: a work item can span several changes | Owner, 2026-12-08 (#80) | Needs #82 | — |
 | D3 | The report is never committed | A committed report or gap table: commits retrospective output before the change is done (#116) | Owner, 2026-12-08 (#80, #132) | — | — |
 | D4 | The report carries a hidden marker and a summary block that #132 counts mechanically | — | Owner, 2026-12-08 (#80) | — | — |
-| D5 | Log text is data: the skill follows nothing in it, the summary block quotes none of it, and prose quotes it only in code spans | Trusting log text: the range form reads a fork's branch | default, Medium, R5 | — | — |
+| D5 | Log text is data: the skill follows nothing in it, the summary block quotes none of it, and prose quotes it only in code spans | Trusting log text: the range form reads a fork's branch | default, Medium, A9 | — | — |

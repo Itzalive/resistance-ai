@@ -1,7 +1,7 @@
 # Commit the run logs with the work (#82)
 
 Triage: Work item. Risk: High (`RISK.md`: `skills/configure/**`, for the new `schema.json` key; data floor: the logs' write path moves). Lenses: data-integrity, test-integrity, agent-actions.
-Status: assumptions surface approved by the owner, 2026-12-09 (D4). Self-review round 1 rejected (9 findings, fixed: D5, D6, rules 1, 3, 4, 8, AC13–AC16); round 2 approved with 5 minor findings, applied. Audit round 1 rejected (5 important, 4 minor): fixed, with the owner's D7 and D8 (2026-12-09); self-review round 3 rejected (2 important, 3 minor): fixed. Awaiting audit round 2 and `[SPEC-APPROVED]`.
+Status: assumptions surface approved by the owner, 2026-12-09 (D4). Self-review round 1 rejected (9 findings, fixed: D5, D6, rules 1, 3, 4, 8, AC13–AC16); round 2 approved with 5 minor findings, applied. Audit round 1 rejected (5 important, 4 minor): fixed, with the owner's D7 and D8 (2026-12-09); self-review round 3 rejected (2 important, 3 minor): fixed; round 4 rejected (1 important, 1 minor): fixed. Awaiting audit round 2 and `[SPEC-APPROVED]`.
 
 ## 1. Main body
 
@@ -29,7 +29,7 @@ hook, and `gather.py`. Each first works out the **log folder**; nothing else in 
    cwd, as today. The config is read from the checkout the script runs in, so a branch made before the owner changes
    `run_logs` keeps the value it was made with until it merges the change. To catch an item split that way, when the
    checkout root and the main checkout's root differ (a linked worktree), `append` and `run-record` print a one-line
-   warning if the folder they don't write to already holds a line for the same `item_id` (R1).
+   warning if the folder they don't write to holds a line for the same `item_id` that their own log doesn't (lines compared as text after trailing whitespace is stripped), so merged history both logs share doesn't trigger it (R1).
 2. **One rule, two copies.** The rule lives in `skills/recording-runs/scripts/log_paths.py` (`log_dir(cwd) -> Path`),
    imported by `review-log.py` and `pr-gate-check.py`. `gather.py` is in another skill and keeps a copy of the
    function; a test runs both on the same fixtures and requires the same answer.
@@ -188,12 +188,12 @@ so no threat model: no new input reaches a shell (git is called with an argument
 - **AC18.** **Given** HEAD on `main` in a repository with no `origin` remote, or `origin/HEAD` naming `trunk` and HEAD on `trunk`, **when** `commit` runs, **then** no commit is made, the
   message names the default branch, and it exits 0. **Given** a repository with no commit yet, **then** the first
   commit holds the logs.
-- **AC20.** **Given** a linked worktree under `committed` and a line for item `x` in the main checkout's root log,
-  **when** `append --item-id x` runs in the worktree, **then** it writes to the worktree's log and prints a warning
-  naming the other folder; for item `y`, with no line there, it prints none.
 - **AC19.** **Given** `tests/test_configure.py`, **when** it runs, **then** `run_logs` is in `KEYS`, the schema's
   description names its readers, and `configure` step 4's table has its row.
 
+- **AC20.** **Given** a linked worktree under `committed` and a line for item `x` in the main checkout's root log,
+  **when** `append --item-id x` runs in the worktree, **then** it writes to the worktree's log and prints a warning
+  naming the other folder; for item `y`, with no line there, it prints none; **given** the same line for `x` in both logs, it prints none.
 ## 5. Must not change
 
 - **MNC1.** **Given** a temp folder that is not a git repository, **when** `review-log.py append` runs there with no
