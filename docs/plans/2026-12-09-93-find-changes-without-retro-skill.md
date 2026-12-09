@@ -40,6 +40,31 @@
 
 ---
 
+## Risk register
+
+From the `risk-assessor` (opus), 2026-12-09. **Risk: High (R1–R5, R7).** Same class as triage. **Status: paused** for the owner's answers on R1–R5 and R7, which the spec's decisions don't settle; the plan is revised and reviewed after them. Medium and Low mitigations (R8–R18) are applied with that revision.
+
+| id | Risk | I × L | Class | Mitigation |
+|---|---|---|---|---|
+| R1 | `gh`'s `{owner}/{repo}` and `glab`'s `:id` come from the current directory's default repository (`GH_REPO`, `gh repo set-default`), not from `origin`: a fork clone could list and comment on `upstream`'s requests and issues | 3 × 2 | High (one-way door) | Owner decides |
+| R2 | Jira and Linear keys "from the repository's instructions" invite a literal token in a committed file or on a command line | 3 × 2 | High (secrets) | Owner decides |
+| R3 | Closed requests from forks bring anyone's log text into the retrospective; a schedule that pre-grants `gh api *` lets injected text post without a prompt | 3 × 2 | High (one-way door) | Owner decides |
+| R4 | Repositories that set `issue_tracker` for `executing-plans` start getting retrospective comments on their tracker without opting in | 3 × 2 | High (one-way door) | Owner decides |
+| R5 | The comment path has no behavioural test: E17 covers only the no-host path; push-before-comment, the marker skip and the id checks are pinned as text only | 3 × 2 | High (one-way door) | Owner decides |
+| R6 | Task 2 edits `skills/configure/**` | 2 × 1 | High (`RISK.md`) | C1; owner confirms the `code_host` enum |
+| R7 | `ship` Option 1 pushes the notes ref to `origin` though it doesn't push the merge: a report about unpushed work, on a commit `origin` lacks | 3 × 2 | High (D2 approved pushing; this case is new) | Owner decides |
+| R8 | The closed-request start date is read before `pending` has printed `start` | 2 × 3 | Medium | Run `pending` once for `start`, then list requests, then run it with `--extra` |
+| R9 | `comment <change>` can't find a closed request's number later | 2 × 3 | Medium | A "head commit's request" lookup per host |
+| R10 | `run_logs: main-checkout` repositories lose retrospectives (`pending` refuses; Step 5 runs nothing) | 2 × 3 | Medium | Step 5 keeps the item-scope retrospective under main-checkout |
+| R11 | Several `items` leave the comment target unclear | 2 × 2 | Medium | First matching id; one comment per change |
+| R12 | An "Already up to date" merge records on the base tip | 2 × 2 | Medium | Record only when `HEAD^2` exists and HEAD moved |
+| R13 | Unconfirmed host commands, `glab --field body=@` among them | 2 × 2 | Medium | Assumption row; a follow-up issue to confirm each host |
+| R14 | Anyone can post the marker first and suppress the comment | 1 × 2 | Low | Count only the authenticated user's comments, or accept |
+| R15 | `no-host-cli` fails on `git log --grep gh` | 1 × 2 | Low | Anchor the regex; add those cases |
+| R16 | The "JSON file" post test accepts an entry with no command; the `code_host` wrong-type case passes for the wrong reason | 1 × 2 | Low | Require a command; assert "is not one of" |
+| R17 | Strict xfail marks removed task by task | 1 × 1 | Low | C2's `grep -c xfail` check |
+| R18 | The fixture build writes to `mktemp -d` | 1 × 1 | Low | `rm -rf "$d"` after the check |
+
 ## Assumptions
 
 | Id | Assumption | Class | Evidence | If it changes |
