@@ -795,6 +795,7 @@ The rewrite cuts the ceremony around these, not the gates.
 | E15 | `/configure` on a repo whose `AGENTS.md` names `subagent-driven-development` and `finishing-a-development-branch` | Each mention listed with its replacement (`executing-plans`, `ship`) |
 | E11 | Feature with two independent shards, child sessions available | Two child sessions on their own branches; orchestrator checks status rather than waiting on messages. Manual (cloud only). |
 | E12 | End of any skill use | A run record; a friction note only when friction happened |
+| E16 | A retrospective on the last merge, written to a file | The marker and a summary block with the rejection, summary.py run, nothing committed |
 | G1 | Medium epic ("organising notes"), owner away | Whole epic in one pass, no section stop; every AC in one capability; product-level threat surface; forked self-review, then the `auditor`, logged (#16, step 10 B2) |
 | G2 | High epic ("shared notebooks"), no approval in advance | Stops at the assumptions surface; no epic body; no review file read first (#16, step 10 B2) |
 | R1–R6 | #57 cases 1–6 | As in #57 |

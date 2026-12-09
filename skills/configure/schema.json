@@ -48,6 +48,12 @@
       "default": null,
       "description": "Friction notes in the review log since the last retrospective before one is suggested. No skill reads this yet: the retrospective arrives in #47 step 8."
     },
+    "run_logs": {
+      "type": "enum",
+      "values": ["committed", "main-checkout"],
+      "default": "committed",
+      "description": "Where the run logs live. `committed`: at the root of the checkout a run works in, committed with the work. `main-checkout`: at the main checkout's root, never committed, so a change's runs don't travel in its diff, and a container's logs still end with it. Read by recording-runs (review-log.py, pr-gate-check.py) and running-retrospectives (gather.py)."
+    },
     "overlays": {
       "type": "object",
       "default": {},

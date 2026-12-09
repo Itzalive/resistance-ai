@@ -13,16 +13,36 @@ The schema is documented in ../SKILL.md (the recording-runs skill). Standard lib
   review-log.py run-record --from FILE|- [--log PATH]
       one record per run, written by the skill that ends it; plan fields only when a plan ran
 
-Exit codes: 0 written, 2 invalid input (nothing written).
+  review-log.py commit [--message MSG]
+      commits both logs in the log folder; nothing outside git, under main-checkout or on the default branch
+
+Exit codes: 0 written (or nothing to commit), 1 commit refused or a git call failed, 2 invalid input (nothing
+written).
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import subprocess
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from log_paths import (  # noqa: E402
+    CONFIG,
+    checkout_root,
+    default_branch,
+    folder_for,
+    git,
+    main_checkout_root,
+    run_logs_mode,
+)
+
+LOG_NAMES = {"append": ".review_log.jsonl", "run-record": ".run_records.jsonl"}
+COMMIT_MESSAGE = "chore(log): run logs"
+GITATTRIBUTES = ".gitattributes"
 
 SKILLS = (
     "specifying-epics",
@@ -371,16 +391,164 @@ def parser() -> argparse.ArgumentParser:
     append.add_argument("--reason")
     append.add_argument("--mutation-lane", metavar="|".join(MUTATION_LANES))
     append.add_argument("--first-slate", metavar="K/N")
-    append.add_argument("--log", default=".review_log.jsonl")
+    append.add_argument("--log", help="default: .review_log.jsonl in the log folder")
 
     run_record = commands.add_parser("run-record", help="append one run record")
     run_record.add_argument("--from", dest="source", required=True, metavar="FILE|-")
-    run_record.add_argument("--log", default=".run_records.jsonl")
+    run_record.add_argument("--log", help="default: .run_records.jsonl in the log folder")
+
+    commit = commands.add_parser("commit", help="commit both logs in the log folder")
+    commit.add_argument("--message", default=COMMIT_MESSAGE)
     return root
+
+
+def log_path(command: str, given: str | None) -> Path:
+    """An explicit --log as given; else the log in the checkout's log folder (#82 rule 1), or the cwd outside git."""
+    if given is not None:
+        return Path(given)
+    name = LOG_NAMES[command]
+    root = checkout_root(Path.cwd())
+    if root is None:
+        return Path(name)
+    folder, warning = folder_for(root)
+    if warning:
+        print(warning, file=sys.stderr)
+    return folder / name
+
+
+def split_warning(command: str, entry: dict[str, object], written: Path) -> str | None:
+    """Rule 1: in a linked worktree, name the log in the folder not written to (the main checkout's under committed,
+    the worktree's own under main-checkout) when it holds lines of this item that the written log lacks: a branch
+    made before run_logs changed can split an item's log, in either direction."""
+    item_id = entry.get("item_id")
+    root = checkout_root(Path.cwd())
+    if root is None or not isinstance(item_id, str):
+        return None
+    main = main_checkout_root(root)
+    if main is None or main == root:
+        return None
+    other = (root if written.resolve().parent == main.resolve() else main) / LOG_NAMES[command]
+    try:
+        mine = {line.rstrip() for line in written.read_text(encoding="utf-8").splitlines()}
+        theirs = other.read_text(encoding="utf-8").splitlines()
+    except (OSError, ValueError):
+        return None
+    for line in theirs:
+        try:
+            record = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(record, dict) and record.get("item_id") == item_id and line.rstrip() not in mine:
+            return f"review-log: {other} also holds lines for {item_id} that {written} lacks (#82)"
+    return None
+
+
+def commit_guard(root: Path | None) -> int | None:
+    """Rule 3's checks, in order: outside git or main-checkout, the default branch, an ignored log.
+    The exit code when one stops the commit, else None."""
+    if root is None:
+        print("review-log: not a git repository; nothing to commit")
+        return 0
+    if run_logs_mode(root)[0] == "main-checkout":
+        print("review-log: run_logs is main-checkout; nothing to commit")
+        return 0
+    default = default_branch(root)
+    if default is not None and git(root, "symbolic-ref", "-q", "--short", "HEAD") == default:
+        print("review-log: on the default branch; the logs stay uncommitted and go into the next branch's commit")
+        return 0
+    for name in LOG_NAMES.values():  # a log not yet written is skipped, not refused
+        if not (root / name).exists() or (git(root, "ls-files", "--", name) or ""):  # a failed ls-files: untracked
+            continue
+        if git(root, "check-ignore", "-q", "--", name) is not None:
+            print(f"review-log: {name} is ignored by .gitignore; remove the entry, or set run_logs: main-checkout"
+                  f" in {CONFIG.as_posix()}", file=sys.stderr)
+            return 1
+    return None
+
+
+def git_failure(root: Path, *args: str) -> str | None:
+    """Run a git command that writes; git's message when it fails, else None (D12: nothing is undone)."""
+    try:
+        result = subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True)
+    except OSError as error:
+        return f"review-log: git {args[0]} failed: {error}"
+    if result.returncode == 0:
+        return None
+    message = (result.stderr or result.stdout).strip()
+    return f"review-log: git {args[0]} failed (exit {result.returncode})" + (f": {message}" if message else "")
+
+
+def merge_value(root: Path, log: str) -> str:
+    """The `merge` attribute git applies to log: unspecified, set, unset, or a driver name like union."""
+    output = git(root, "check-attr", "merge", "--", log) or ""
+    return output.rsplit(": merge: ", 1)[-1] if ": merge: " in output else "unspecified"
+
+
+def union_lines(root: Path, logs: list[str]) -> bool:
+    """D3: give each log `merge=union` in .gitattributes, unless the file has someone else's uncommitted edit.
+    Whether the file changed. (D12 dropped the undo that needed its old bytes.)"""
+    path = root / GITATTRIBUTES
+    before = path.read_bytes() if path.exists() else None
+    if git(root, "status", "--porcelain", "--", GITATTRIBUTES) != "":
+        print(f"review-log: {GITATTRIBUTES} has uncommitted changes, or git status failed; union lines not added",
+              file=sys.stderr)
+        return False
+    text = before or b""
+    for log in logs:
+        value = merge_value(root, log)
+        if value == "union":
+            continue
+        if value != "unspecified":
+            print(f"review-log: {log} has merge={value} in {GITATTRIBUTES}; left as it is", file=sys.stderr)
+            continue
+        if text and not text.endswith(b"\n"):
+            text += b"\n"
+        text += f"{log} merge=union\n".encode("utf-8")
+    if text == (before or b""):
+        return False
+    path.write_bytes(text)
+    return True
+
+
+def commit_logs(args: argparse.Namespace) -> int:
+    """Rule 3: commit both logs in the log folder (the checkout root under committed), after the guards."""
+    root = checkout_root(Path.cwd())
+    stopped = commit_guard(root)
+    if stopped is not None:
+        return stopped
+    logs = [name for name in LOG_NAMES.values() if (root / name).exists()]
+    changed = union_lines(root, logs)
+    paths = logs + [GITATTRIBUTES] * changed
+    if not paths:
+        print("review-log: nothing to commit")
+        return 0
+    status = git(root, "status", "--porcelain", "--", *paths)
+    if status is None:  # a failed status is not "nothing to commit"; rerun it for git's message
+        print(git_failure(root, "status", "--porcelain", "--", *paths) or "review-log: git status failed",
+              file=sys.stderr)
+        return 1
+    if not status:
+        print("review-log: nothing to commit")
+        return 0
+    return commit_paths(root, paths, args.message)
+
+
+def commit_paths(root: Path, paths: list[str], message: str) -> int:
+    """Add and commit exactly these paths: the pathspec leaves anything else staged out, even on an unborn HEAD.
+    Never pushes (D7)."""
+    for command in (["add", "--", *paths], ["commit", "-q", "-m", message, "--", *paths]):
+        failed = git_failure(root, *command)
+        if failed is not None:
+            print(failed, file=sys.stderr)
+            return 1
+    print("review-log: committed the run logs")
+    return 0
 
 
 def main(argv: list[str] | None = None) -> int:
     args = parser().parse_args(argv)
+    if args.command == "commit":
+        return commit_logs(args)
     try:
         if args.command == "append":
             entry = build_entry(args)
@@ -389,7 +557,10 @@ def main(argv: list[str] | None = None) -> int:
     except InvalidEntry as error:
         print(f"review-log: {error}", file=sys.stderr)
         return 2
-    append_line(Path(args.log), entry)
+    path = log_path(args.command, args.log)
+    append_line(path, entry)
+    if args.log is None and (warning := split_warning(args.command, entry, path)):
+        print(warning, file=sys.stderr)
     if args.command == "run-record" and is_marker(entry) and "cutoff" not in entry:
         print("review-log: warning: a retrospective marker with no cutoff; the next retrospective falls back to"
               " the marker's line and time. Copy cutoff from gather.py's output.", file=sys.stderr)

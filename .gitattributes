@@ -1,1 +1,3 @@
 *.c4 text eol=lf
+.review_log.jsonl merge=union
+.run_records.jsonl merge=union

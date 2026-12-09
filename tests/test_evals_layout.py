@@ -23,7 +23,7 @@ PROMPT_KEYS = {
 GRADER_TYPES = {"regex", "tool_order", "tool_used", "file_exists", "llm", "baseline"}
 # Design §15 and §13: each id must be named at the start of one case's description.
 REGISTER = (
-    [f"E{n}" for n in (1, 2, 3, 4, 5, 6, 7, 10, 12, 13, 14, 15)]
+    [f"E{n}" for n in (1, 2, 3, 4, 5, 6, 7, 10, 12, 13, 14, 15, 16)]
     + [f"R{n}" for n in range(1, 7)] + ["W1", "W2"]
     + [f"S{n}" for n in range(1, 10)] + [f"P{n}" for n in range(1, 7)] + [f"X{n}" for n in range(1, 5)]
     + [f"F{n}" for n in range(1, 4)] + [f"A{n}" for n in range(1, 7)] + ["D1"]

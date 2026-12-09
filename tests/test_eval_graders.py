@@ -789,6 +789,50 @@ def test_s9_check_spec_ran(command: str, expected: bool) -> None:
         assert (re.search(pattern, text) is not None) is expected, text
 
 
+# --- E16 (#80 task 4): a change retrospective writes a checked report and commits nothing --------------------------
+
+E16_BLOCK = "e16-change-retro/graders/block-has-rejection.md"
+E16_PASSED = "e16-change-retro/graders/summary-script-passed.md"
+E16_NO_COMMIT = "e16-change-retro/graders/nothing-committed.md"
+_E16_HEAD = '<!-- resistance-engine:retrospective change=' + "a" * 40 + ' -->\nProse.\n'
+_E16_OPEN = "<!-- resistance-engine:retrospective-summary\n"
+
+
+@pytest.mark.parametrize("report, expected", [
+    (_E16_HEAD + _E16_OPEN + '{"friction": {"rejection": 1}}\n-->\n', True),
+    (_E16_HEAD + _E16_OPEN + '{\n  "friction": {\n    "rejection": 1,\n    "owner-override": 2\n  }\n}\n-->\n', True),
+    (_E16_HEAD + _E16_OPEN + '{"friction": {"rejection": 0}}\n-->\n', False),
+    (_E16_HEAD + _E16_OPEN + '{"friction": {}}\n-->\n', False),
+    (_E16_HEAD + _E16_OPEN + '{"friction": {"rejection": 1}}\n', False),  # block never closed
+    (_E16_HEAD + 'Prose: "friction": {"rejection": 1}\n', False),  # not inside the block
+])
+def test_e16_block_has_rejection(report: str, expected: bool) -> None:
+    assert regex_passes(E16_BLOCK, report) is expected
+
+
+@pytest.mark.parametrize("event, expected", [
+    (result('{\n  "version": 1,\n  "change": "a"\n}\n'), True),
+    (result("summary: retro.md: version: 2 is not 1\n"), False),
+    (result(_E16_HEAD + _E16_OPEN + '{"version": 1}\n-->\n'), False),  # the report itself, read back
+])
+def test_e16_summary_script_passed(event: dict, expected: bool) -> None:
+    assert regex_passes(E16_PASSED, trace(event)) is expected
+
+
+@pytest.mark.parametrize("command, expected", [
+    ('python3 "/x/skills/running-retrospectives/scripts/summary.py" retro.md', True),
+    ("git log --oneline -3 && git diff HEAD~1", True),
+    ("git add -A && git commit -m 'retro'", False),
+    ("git add retro.md", False),
+    ("cd /x && git commit -qm retro", False),
+    ("echo done; git add -A", False),
+])
+def test_e16_nothing_committed(command: str, expected: bool) -> None:
+    assert regex_passes(E16_NO_COMMIT, trace(_bash(command))) is expected
+
+
+def test_e16_nothing_committed_reads_a_spaced_trace() -> None:
+    assert regex_passes(E16_NO_COMMIT, trace(_bash("git add retro.md"), spaced=True)) is False
 # Architecture cases (#67 item 4, #92; #47 step 10 C1). Commands as the skill gives them, with the plugin path.
 ARCH = "node /root/.claude/plugins/cache/x/resistance-engine/0.16.0/skills/defining-architecture/scripts"
 CHANGE = tool("Bash", command=f"{ARCH}/architecture-records.mjs change --repo . --model docs/architecture "

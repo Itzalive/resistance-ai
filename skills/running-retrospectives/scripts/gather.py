@@ -2,11 +2,21 @@
 """Gather the run records and review entries a retrospective reads, and count them.
 
   gather.py [--item ID | --all] [--runs PATH] [--log PATH]
+  gather.py --change <rev> | --change <base>...<head>
+
+  --runs, --log  the log files; by default the run logs in the folder #82 names (the checkout root, or the
+                 main checkout's root under run_logs "main-checkout"), found from the cwd
 
   --item ID  one work item's records, whenever they were written
   (default)  every record since the last retrospective across items: the last run record
              whose skill is running-retrospectives and whose item_id is "all"
   --all      every record, ignoring that marker
+  --change   the log lines one finished change added, read from git (#80): for <rev>, its diff against its
+             first parent (the empty tree for a root commit); for <base>...<head>, head against their merge
+             base. A line both added and removed counts as neither. Prints the item scope's shape plus
+             `change`, `items`, `log_lines` and `removed`, with no `since` or `cutoff`. Needs run_logs
+             "committed", and takes no --runs, --log, --item or --all. Exits 2 in a shallow clone that lacks
+             <rev>'s first parent.
 
 The output's `cutoff` (printed except under --item) is the number of complete lines in each log when they
 were read. The marker copies it, and in the default scope the next retrospective starts each log after those
@@ -26,9 +36,72 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import subprocess
 import sys
 from collections import Counter, defaultdict
 from pathlib import Path
+
+# A copy of recording-runs/scripts/log_paths.py (#82 rule 2); tests/scripts/test_log_gather_folder.py checks that
+# both find the same folder, not that the text matches: edit both together.
+CONFIG = Path(".claude") / "resistance-engine.json"
+MODES = ("committed", "main-checkout")
+
+
+def git(cwd: Path | str, *args: str, timeout: float | None = None) -> str | None:
+    """Stripped stdout of a git command, or None when it fails, times out or git can't run."""
+    try:
+        result = subprocess.run(["git", "-C", str(cwd), *args], capture_output=True, text=True, timeout=timeout)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return result.stdout.strip() if result.returncode == 0 else None
+
+
+def checkout_root(cwd: Path | str, timeout: float | None = None) -> Path | None:
+    """The root of the checkout holding cwd, or None outside git."""
+    top = git(cwd, "rev-parse", "--show-toplevel", timeout=timeout)
+    return Path(top) if top else None
+
+
+def run_logs_mode(root: Path) -> tuple[str, str | None]:
+    """The run_logs mode set at root, and a warning when the value is not a known mode."""
+    try:
+        config = json.loads((root / CONFIG).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return "committed", None
+    if not isinstance(config, dict) or "run_logs" not in config:
+        return "committed", None
+    value = config["run_logs"]
+    if value in MODES:
+        return value, None
+    return "committed", f"review-log: run_logs '{value}' is not committed or main-checkout; using committed"
+
+
+def main_checkout_root(root: Path, timeout: float | None = None) -> Path | None:
+    """The main checkout's root: the first worktree entry, or None when it is bare or can't be resolved."""
+    listing = git(root, "worktree", "list", "--porcelain", timeout=timeout)
+    if not listing:
+        return None
+    stanza = listing.split("\n\n", 1)[0].splitlines()
+    if not stanza or not stanza[0].startswith("worktree ") or "bare" in stanza:
+        return None
+    # In a submodule the first entry is its git directory under the superproject's .git/modules (spec D13).
+    top = git(stanza[0][len("worktree "):], "rev-parse", "--show-toplevel", timeout=timeout)
+    return Path(top) if top else None
+
+
+def folder_for(root: Path, timeout: float | None = None) -> tuple[Path, str | None]:
+    """The folder the logs of the checkout at root go to, and a warning about the setting if any."""
+    mode, warning = run_logs_mode(root)
+    if mode == "main-checkout":
+        return main_checkout_root(root, timeout) or root, warning
+    return root, warning
+
+
+def log_dir(cwd: Path | str, timeout: float | None = None) -> Path:
+    """The folder the logs go to from cwd: the cwd itself outside git."""
+    root = checkout_root(cwd, timeout)
+    return Path(cwd) if root is None else folder_for(root, timeout)[0]
+
 
 RETROSPECTIVE = "running-retrospectives"
 CLASSES = ("low", "medium", "high")
@@ -66,16 +139,10 @@ LAYER_OF = {
 }
 
 
-def read_lines(path: Path) -> tuple[list[tuple[int, dict]], int, int]:
-    """Rows with their 1-based line numbers, the malformed count, and the number of complete lines.
-
-    Lines split on "\n" only: a JSON string may hold U+2028 and the like raw. A last line with no newline
-    yet is still being written, so it is numbered past the complete-line count."""
-    if not path.exists():
-        return [], 0, 0
-    text = path.read_text(encoding="utf-8")
+def parse_lines(texts: list[str]) -> tuple[list[tuple[int, dict]], int]:
+    """Rows with their 1-based positions in texts, and the malformed count; blank lines are skipped."""
     rows, malformed = [], 0
-    for number, line in enumerate(text.split("\n"), start=1):
+    for number, line in enumerate(texts, start=1):
         if not line.strip():
             continue
         try:
@@ -87,7 +154,29 @@ def read_lines(path: Path) -> tuple[list[tuple[int, dict]], int, int]:
             rows.append((number, row))
         else:
             malformed += 1
+    return rows, malformed
+
+
+def read_lines(path: Path) -> tuple[list[tuple[int, dict]], int, int]:
+    """Rows with their 1-based line numbers, the malformed count, and the number of complete lines.
+
+    Lines split on "\n" only: a JSON string may hold U+2028 and the like raw. A last line with no newline
+    yet is still being written, so it is numbered past the complete-line count."""
+    if not path.exists():
+        return [], 0, 0
+    text = path.read_text(encoding="utf-8")
+    rows, malformed = parse_lines(text.split("\n"))
     return rows, malformed, text.count("\n")
+
+
+def clean(raw_runs: list[tuple[int, dict]], raw_reviews: list[tuple[int, dict]]) -> tuple[list, list, int]:
+    """Normalised (line, row, legacy) runs and reviews that the counts can read, and how many weren't."""
+    runs = [(n, *normalise_run(record)) for n, record in raw_runs]
+    reviews = [(n, *normalise_review(entry)) for n, entry in raw_reviews]
+    malformed = sum(not well_formed_run(r) for _, r, _ in runs) + sum(not well_formed_review(r) for _, r, _ in reviews)
+    runs = [row for row in runs if well_formed_run(row[1])]
+    reviews = [row for row in reviews if well_formed_review(row[1])]
+    return runs, reviews, malformed
 
 
 def normalise_run(record: dict) -> tuple[dict, bool]:
@@ -275,26 +364,153 @@ def friction_notes(runs: list[dict]) -> list[dict]:
     ]
 
 
+class ChangeError(Exception):
+    """A --change spec that can't be read; the message is the one line printed."""
+
+
+def git_utf8(root: Path, *args: str) -> str | None:
+    """Unstripped stdout of a git command decoded as UTF-8, or None when it fails."""
+    try:
+        result = subprocess.run(["git", "-C", str(root), *args], capture_output=True)
+    except OSError:
+        return None
+    return result.stdout.decode("utf-8", errors="replace") if result.returncode == 0 else None
+
+
+def resolve(root: Path, rev: str) -> str:
+    commit = git(root, "rev-parse", "--verify", "--quiet", "--end-of-options", f"{rev}^{{commit}}")
+    if not commit:
+        raise ChangeError(f"gather: unknown revision {rev}")
+    return commit
+
+
+def change_range(root: Path, spec: str) -> dict:
+    """The change's {spec, base, head} (and parents for a single revision), as full ids (A1)."""
+    if "..." in spec:
+        base_rev, head_rev = spec.split("...", 1)
+        if not base_rev or not head_rev:
+            raise ChangeError(f"gather: {spec} has an empty side; name both commits")
+        base, head = resolve(root, base_rev), resolve(root, head_rev)
+        merge_base = git(root, "merge-base", base, head)
+        if not merge_base:
+            raise ChangeError(f"gather: {base_rev} and {head_rev} share no history")
+        return {"spec": spec, "base": merge_base, "head": head}
+    if ".." in spec:
+        raise ChangeError("gather: use <base>...<head> (three dots), not two")
+    head = resolve(root, spec)
+    parents = len((git(root, "rev-list", "--parents", "-n", "1", head) or head).split()) - 1
+    if git(root, "rev-parse", "--is-shallow-repository") == "true":
+        # A shallow clone grafts its boundary commits to no parents; the commit object still names them.
+        header = (git(root, "cat-file", "-p", head) or "").split("\n\n", 1)[0]
+        parents = sum(line.startswith("parent ") for line in header.split("\n"))
+        if parents and not git(root, "rev-parse", "--verify", "--quiet", f"{head}^1^{{commit}}"):
+            raise ChangeError(f"gather: {spec}'s parent isn't in this shallow clone; "
+                              "fetch more history (git fetch --deepen=1)")
+    # The first parent is the line the change was merged into; a root commit adds to the empty tree.
+    base = resolve(root, f"{head}^1") if parents else git(root, "hash-object", "-t", "tree", "/dev/null")
+    if not base:
+        raise ChangeError("gather: can't find the empty tree")
+    return {"spec": spec, "base": base, "head": head, "parents": parents}
+
+
+def changed_lines(root: Path, base: str, head: str, name: str) -> tuple[list[str], int]:
+    """The non-blank lines the change added to one log, in order, and how many it removed.
+
+    A line both added and removed (moved, or rewritten unchanged) counts as neither; lines are compared
+    without a trailing carriage return, so a change of line endings alone counts as neither too."""
+    diff = git_utf8(root, "diff", "--no-color", "--no-ext-diff", "--no-textconv", "--text", "--unified=0", base, head,
+                    "--", f":(top){name}")
+    if diff is None:
+        raise ChangeError(f"gather: git diff of {name} failed")
+    added, removed, in_hunk = [], [], False
+    for line in diff.split("\n"):
+        if line.startswith("@@"):
+            in_hunk = True
+        elif in_hunk and line[:1] in ("+", "-") and line[1:].strip():
+            (added if line[0] == "+" else removed).append(line[1:])
+    removed_keys = Counter(line.rstrip("\r") for line in removed)
+    moved = Counter(line.rstrip("\r") for line in added) & removed_keys
+    gone = removed_keys - moved
+    kept = []
+    for line in added:
+        if moved[line.rstrip("\r")]:
+            moved[line.rstrip("\r")] -= 1
+        else:
+            kept.append(line)
+    return kept, sum(gone.values())
+
+
+def first_seen(rows: list[dict]) -> list[str]:
+    return list(dict.fromkeys(row["item_id"] for row in rows if isinstance(row.get("item_id"), str)))
+
+
+def gather_change(spec: str) -> tuple[dict | None, str | None]:
+    """The report on one change's log lines, or the one-line refusal."""
+    root = checkout_root(Path.cwd())
+    if root is None:
+        return None, "gather: --change needs a git repository"
+    if run_logs_mode(root)[0] == "main-checkout":
+        return None, "gather: run_logs is main-checkout, so the logs aren't in the change's commits (#82 rule 7)"
+    try:
+        change = change_range(root, spec)
+        run_texts, removed_runs = changed_lines(root, change["base"], change["head"], ".run_records.jsonl")
+        review_texts, removed_reviews = changed_lines(root, change["base"], change["head"], ".review_log.jsonl")
+    except ChangeError as error:
+        return None, str(error)
+    raw_runs, bad_runs = parse_lines(run_texts)
+    raw_reviews, bad_reviews = parse_lines(review_texts)
+    runs, reviews, malformed = clean(raw_runs, raw_reviews)
+    legacy = {"runs": sum(flag for _, _, flag in runs), "reviews": sum(flag for _, _, flag in reviews)}
+    runs = [r for _, r, _ in runs]
+    reviews = [r for _, r, _ in reviews]
+    return {
+        "scope": f"change:{spec}",
+        "change": change,
+        "items": list(dict.fromkeys(first_seen(runs) + first_seen(reviews))),
+        "log_lines": len(run_texts) + len(review_texts),
+        "removed": removed_runs + removed_reviews,
+        "counts": summarise(runs, reviews),
+        "friction_notes": friction_notes(runs),
+        "legacy": legacy,
+        "malformed": malformed + bad_runs + bad_reviews,
+        "runs": runs,
+        "reviews": reviews,
+    }, None
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     scope = parser.add_mutually_exclusive_group()
     scope.add_argument("--item")
     scope.add_argument("--all", action="store_true")
-    parser.add_argument("--runs", default=".run_records.jsonl")
-    parser.add_argument("--log", default=".review_log.jsonl")
+    parser.add_argument("--runs")
+    parser.add_argument("--log")
+    parser.add_argument("--change")
     args = parser.parse_args(argv)
     if args.item is not None and not args.item.strip():
         print("gather: --item must not be empty", file=sys.stderr)
         return 2
+    if args.change is not None:
+        refusal = None
+        if args.runs is not None or args.log is not None:
+            refusal = "gather: --runs and --log don't apply to --change"
+        elif args.item is not None or args.all:
+            refusal = "gather: --change can't be combined with --item or --all"
+        else:
+            summary, refusal = gather_change(args.change)
+        if refusal:
+            print(refusal, file=sys.stderr)
+            return 2
+        print(json.dumps(summary, ensure_ascii=False, indent=2))
+        return 0
 
-    raw_runs, bad_runs, run_lines = read_lines(Path(args.runs))
-    raw_reviews, bad_reviews, review_lines = read_lines(Path(args.log))
-    runs = [(n, *normalise_run(record)) for n, record in raw_runs]
-    reviews = [(n, *normalise_review(entry)) for n, entry in raw_reviews]
-    malformed = bad_runs + bad_reviews + sum(not well_formed_run(r) for _, r, _ in runs)
-    malformed += sum(not well_formed_review(r) for _, r, _ in reviews)
-    runs = [row for row in runs if well_formed_run(row[1])]
-    reviews = [row for row in reviews if well_formed_review(row[1])]
+    folder = log_dir(Path.cwd()) if args.runs is None or args.log is None else None  # MNC3: no git when both given
+    runs_path = Path(args.runs) if args.runs is not None else folder / ".run_records.jsonl"
+    log_path = Path(args.log) if args.log is not None else folder / ".review_log.jsonl"
+    raw_runs, bad_runs, run_lines = read_lines(runs_path)
+    raw_reviews, bad_reviews, review_lines = read_lines(log_path)
+    runs, reviews, malformed = clean(raw_runs, raw_reviews)
+    malformed += bad_runs + bad_reviews
 
     since = None
     ignored: list[str] = []

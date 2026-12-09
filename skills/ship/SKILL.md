@@ -68,6 +68,12 @@ present options until the record is written. Anything that goes wrong after this
 (a Step 1c breach, the owner's choice of option) goes in the retrospective's report and
 your final message, not in a second record.
 
+Then commit the logs with the work:
+`python <skills-dir>/recording-runs/scripts/review-log.py commit --message "chore(log): <item_id> run logs"`.
+It makes no commit, and says why, under `main-checkout` or on the default branch. When it
+exits 1, git's message says why: fix it and rerun, or say so in your final message
+(recording-runs).
+
 Continue to Step 1c.
 
 ### Step 1c: Architecture Check
@@ -130,6 +136,12 @@ gap entries, shown above the options.
 Don't force-push unless the owner asks for it: it rewrites history others may have.
 
 #### Option 1: Merge Locally
+
+If `git checkout`, `git pull` or `git merge` below refuses because it would overwrite
+`.review_log.jsonl` or `.run_records.jsonl` (logs left uncommitted on the base branch),
+stop the option. Tell the owner the two ways out: commit them on the default branch, or
+move them aside and append their lines after the merge. Never run
+`git checkout -- <logs>`, `git stash drop` or `git clean` on them: each discards records.
 
 ```bash
 # Switch to base branch
@@ -205,8 +217,8 @@ Then: Retrospective (Step 5) and cleanup (Step 6)
 
 ### Step 5: Retrospective
 
-Before any cleanup, while the logs are still in this working tree (a worktree's logs go
-with it), load `resistance-engine:running-retrospectives` with this item's id as its argument.
+Before any cleanup (Step 1b committed the logs with the work), load
+`resistance-engine:running-retrospectives` with this item's id as its argument.
 It runs in a fork, reads this item's records and returns what went wrong and what it proposes; show that to the owner. It applies nothing.
 
 Skip it when the run record from Step 1b has no friction and no findings beyond self-review:

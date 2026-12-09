@@ -16,7 +16,7 @@ CHECK = SKILL / "scripts" / "check-defaults.py"
 SCAN = SKILL / "scripts" / "find-old-names.py"
 
 KEYS = {"test_command", "issue_tracker", "epics_dir", "specs_dir", "plans_dir", "reviewer_models",
-        "inline_max_tasks", "friction_threshold", "overlays"}
+        "inline_max_tasks", "friction_threshold", "run_logs", "overlays"}
 OVERLAY_DEFAULTS = {"risk": "RISK.md", "spec_design": "SPEC_DESIGN.md", "plan_writing": "PLAN_WRITING.md",
                     "architecture_design": "ARCHITECTURE_DESIGN.md"}
 
@@ -216,7 +216,7 @@ def _readers() -> list[tuple[str, str]]:
 def test_every_key_with_a_reader_names_one() -> None:
     keyed = {k for k, _ in _readers()}
     assert keyed == {"test_command", "issue_tracker", "epics_dir", "specs_dir", "plans_dir", "inline_max_tasks",
-                     "overlays.risk", "overlays.spec_design", "overlays.plan_writing",
+                     "run_logs", "overlays.risk", "overlays.spec_design", "overlays.plan_writing",
                      "overlays.architecture_design"}
 
 
