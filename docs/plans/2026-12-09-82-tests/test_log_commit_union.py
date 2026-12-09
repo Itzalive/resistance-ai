@@ -46,14 +46,21 @@ def test_commit_warns_on_another_merge_value(repo: Path) -> None:
         ".review_log.jsonl -merge\n.run_records.jsonl merge=union\n")
 
 
-def test_commit_never_commits_someone_elses_gitattributes_edit(repo: Path) -> None:
+@pytest.mark.parametrize("staged", [False, True], ids=["unstaged", "staged"])
+def test_commit_never_commits_someone_elses_gitattributes_edit(repo: Path, staged: bool) -> None:
     (repo / ".gitattributes").write_text("*.png binary\n", encoding="utf-8")
+    git(repo, "add", ".gitattributes")
+    git(repo, "commit", "-qm", "attrs")
+    (repo / ".gitattributes").write_text("*.png binary\n*.jpg binary\n", encoding="utf-8")
+    if staged:
+        git(repo, "add", ".gitattributes")
     append(repo)
     result = cli(repo, "commit")
     assert result.returncode == 0
     assert ".gitattributes" in result.stderr
     assert changed_in(repo) == {".review_log.jsonl"}
-    assert (repo / ".gitattributes").read_text(encoding="utf-8") == "*.png binary\n"
+    assert (repo / ".gitattributes").read_text(encoding="utf-8") == "*.png binary\n*.jpg binary\n"
+    assert git(repo, "status", "--porcelain", "--", ".gitattributes").strip()
 
 
 def test_an_untracked_gitattributes_is_someone_elses(repo: Path) -> None:

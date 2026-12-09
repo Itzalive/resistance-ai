@@ -20,5 +20,5 @@ def test_split_warning_only_for_lines_this_log_lacks(repo: Path, worktree: Path)
     assert str(repo) in result.stderr and "lines for x " in result.stderr
     assert append(worktree, item="y").stderr == ""
     shared = worktree / ".review_log.jsonl"
-    shared.write_text(line + "\n" + shared.read_text(encoding="utf-8"), encoding="utf-8")
-    assert append(worktree, item="x").stderr == ""
+    shared.write_text(line + " \r\n" + shared.read_text(encoding="utf-8"), encoding="utf-8")
+    assert append(worktree, item="x").stderr == "", "lines compare after rstrip() (spec rule 1)"

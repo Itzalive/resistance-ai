@@ -82,6 +82,12 @@ def test_main_checkout_in_a_submodule(tmp_path: Path) -> None:
     set_mode(mod, "main-checkout")
     assert append(mod).returncode == 0
     assert items(mod / ".review_log.jsonl") == ["82-x"]
+    wt = tmp_path / "wt-mod"
+    git(mod, "worktree", "add", "-q", "-b", "feat2", str(wt))
+    set_mode(wt, "main-checkout")
+    assert append(wt, item="y").returncode == 0
+    assert items(mod / ".review_log.jsonl") == ["82-x", "y"]
+    assert not (wt / ".review_log.jsonl").exists()
     assert not list((outer / ".git").rglob(".review_log.jsonl"))
 
 

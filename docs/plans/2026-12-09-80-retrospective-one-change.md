@@ -12,6 +12,8 @@
 
 **Open decisions:** none. Assumptions: A1 in `## Assumptions`.
 
+**Test drafts:** the RED tests are drafted in full in `docs/plans/2026-12-09-80-tests/`, outside pytest's `testpaths`, so every commit stays green; each task's Step 1 moves its own file into `tests/scripts/` with `git mv`.
+
 **Size:** 4 tasks, 2 entry paths (`gather.py --change`, `summary.py`), ~600 lines (reported, not a target)
 
 **Trust boundary:** log text from a fork's branch reaches the model's prompt (range form). Spec D5 holds the controls. No log text reaches a shell, because git gets argument lists and `--change` is resolved by `git rev-parse --verify`.
@@ -78,7 +80,7 @@ From the plan-stage `risk-assessor` (opus, 2026-12-09). `Risk: Medium (R1–R6)`
 
 **Tier:** standard. A validator with a full test file.
 
-**Files:** Create `skills/running-retrospectives/scripts/summary.py`. Test: `tests/scripts/test_retrospective_summary.py` (written in full in the working tree).
+**Files:** Create `skills/running-retrospectives/scripts/summary.py`. Test: `tests/scripts/test_retrospective_summary.py` (drafted in `docs/plans/2026-12-09-80-tests/`).
 
 **Reviewer looks at:**
 - The comment-closing check. Mutation: drop `--` from the forbidden strings. Killed by: `test_rejected_reports_name_the_problem[comment close]`.
@@ -86,7 +88,7 @@ From the plan-stage `risk-assessor` (opus, 2026-12-09). `Risk: Medium (R1–R6)`
 
 - Satisfies Spec AC: AC6, AC7, AC10, AC12 (unit half). Decisions: D4, D5 (c), A5, A7, A8. **Test retention:** Permanent.
 
-- [ ] **Step 1:** run the file. Expected: every test fails (no `summary.py`).
+- [ ] **Step 1:** `git mv` the draft into `tests/scripts/` and run it. Expected: every test fails (no `summary.py`).
 - [ ] **Step 2: GREEN.**
   - Constants copied from `review-log.py`, with `test_its_kinds_and_layers_match_review_log` holding them equal: `FRICTION_KINDS` (plus `other`), `KINDS` and `LAYERS`. Also `CLASSES = ("environmental", "logical", "ambiguity", "procedural", "unclassified")`.
   - Read the file argument, or stdin for `-`. An unreadable file prints `summary: cannot read <path>` and exits 2.
@@ -109,7 +111,7 @@ From the plan-stage `risk-assessor` (opus, 2026-12-09). `Risk: Medium (R1–R6)`
 
 **Tier:** strong. It parses diffs, and a wrong line is a wrong retrospective (R1).
 
-**Files:** Modify `skills/running-retrospectives/scripts/gather.py`. Test: `tests/scripts/test_retrospective_change.py` (written in full).
+**Files:** Modify `skills/running-retrospectives/scripts/gather.py`. Test: `tests/scripts/test_retrospective_change.py` (drafted in `docs/plans/2026-12-09-80-tests/`).
 
 **Reviewer looks at:**
 - The first-parent diff. Mutation: diff against `<rev>^2`, or use `git show`'s combined diff. Killed by: `test_only_the_branchs_lines_are_read_after_union_merges`.
@@ -118,7 +120,7 @@ From the plan-stage `risk-assessor` (opus, 2026-12-09). `Risk: Medium (R1–R6)`
 
 - Satisfies Spec AC: AC1–AC5, AC11, AC13; MNC1 (re-run). Decisions: D2, A2, A3, A4, A1 (plan). **Test retention:** Permanent.
 
-- [ ] **Step 1:** run the file. Expected: it fails (`unrecognized arguments: --change`).
+- [ ] **Step 1:** `git mv` the draft into `tests/scripts/` and run it. Expected: it fails (`unrecognized arguments: --change`).
 - [ ] **Step 2: GREEN.**
   - **Arguments.** Add `--change` outside the scope group, and check its combinations by hand so each refusal is one line. `--runs`/`--log` given with it exits 2: `gather: --runs and --log don't apply to --change` (they default to `None` since #82). `--item` or `--all` given with it exits 2: `gather: --change can't be combined with --item or --all`.
   - **Root and mode.** The root is `checkout_root(cwd)`; outside git it exits 2: `gather: --change needs a git repository`. Under `run_logs_mode(root)[0] == "main-checkout"` it exits 2: `gather: run_logs is main-checkout, so the logs aren't in the change's commits (#82 rule 7)`.
@@ -135,14 +137,14 @@ From the plan-stage `risk-assessor` (opus, 2026-12-09). `Risk: Medium (R1–R6)`
 
 **Tier:** standard. Skill text, pinned by a contract test.
 
-**Files:** Modify `skills/running-retrospectives/SKILL.md`. Test: `tests/scripts/test_retrospective_change_contract.py` (written in full).
+**Files:** Modify `skills/running-retrospectives/SKILL.md`. Test: `tests/scripts/test_retrospective_change_contract.py` (drafted in `docs/plans/2026-12-09-80-tests/`).
 
 **Reviewer looks at:**
 - The check before returning. Mutation: delete the `summary.py` sentence. Killed by: `test_the_report_is_checked_before_it_is_returned`.
 
 - Satisfies Spec AC: AC8, AC12 (skill half). Decisions: D3, D4, D5 (a), (b), (d), A6. **Test retention:** Permanent.
 
-- [ ] **Step 1:** run the file. Expected: it fails.
+- [ ] **Step 1:** `git mv` the draft into `tests/scripts/` and run it. Expected: it fails.
 - [ ] **Step 2: GREEN.**
   - **Frontmatter.** `argument-hint: "[work item id; change <rev> or change <base>...<head>; or nothing for every item since the last retrospective]"`. Add the two `summary.py` grants beside `gather.py`'s.
   - **Scope.** Append to the `**Scope:**` paragraph, with no blank line: "``change <rev>`` or ``change <base>...<head>`` means one finished change (merged, or a review request closed without merging): `gather.py --change <rev>`, reading the lines the change added to the two logs. The caller passes `<base>...<head>` with both commits present locally."

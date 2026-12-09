@@ -151,6 +151,12 @@ def folders(tmp_path: Path) -> dict[str, Path]:
     bad = tmp_path / "wt-bad"
     git(repo, "worktree", "add", "-q", "-b", "feat4", str(bad))
     set_mode(bad, None, raw="{not json")
+    odd = tmp_path / "wt-odd"
+    git(repo, "worktree", "add", "-q", "-b", "feat5", str(odd))
+    set_mode(odd, "elsewhere")
+    wt_sub = wt / "sub"
+    wt_sub.mkdir()
     plain = tmp_path / "plain"
     plain.mkdir()
-    return {"sub": sub, "worktree": wt, "main-checkout": main, "bad config": bad, "outside git": plain}
+    return {"sub": sub, "worktree": wt, "worktree sub": wt_sub, "main-checkout": main, "bad config": bad,
+            "unknown value": odd, "outside git": plain}

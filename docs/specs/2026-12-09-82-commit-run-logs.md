@@ -1,7 +1,7 @@
 # Commit the run logs with the work (#82)
 
-Triage: Work item. Risk: High (`RISK.md`: `skills/configure/**`, for the new `schema.json` key; data floor: the logs' write path moves). Lenses: data-integrity, test-integrity, agent-actions.
-Status: `APPROVED - INDEPENDENT AUDIT` (round 4, 2026-12-09); `[SPEC-APPROVED]` by the owner, 2026-12-09. Amended: D11 (plan-stage risks), superseded by D12 (owner, 2026-12-09: the agent handles git states from context; losing log lines is accepted). The owner approved the assumptions surface (D4) and decided D7, D8, D9 and D10 during review. Self-review took five rounds and the audit four; each round's findings are in `.review_log.jsonl`.
+Triage: Work item. Risk: High (`RISK.md`: `skills/configure/**`, for the new `schema.json` key; the logs' write path moves, Medium by D13). Lenses: data-integrity, test-integrity, agent-actions.
+Status: `APPROVED - INDEPENDENT AUDIT` (round 4, 2026-12-09); `[SPEC-APPROVED]` by the owner, 2026-12-09. Amended: D11 (plan-stage risks), superseded by D12 (owner, 2026-12-09: the agent handles git states from context; losing log lines is accepted); D13 (plan alignment: the `main-checkout` folder in a submodule, and R1's class under D12), waits for sign-off. The owner approved the assumptions surface (D4) and decided D7, D8, D9 and D10 during review. Self-review took five rounds and the audit four; each round's findings are in `.review_log.jsonl`.
 
 ## 1. Main body
 
@@ -18,9 +18,11 @@ hook, and `gather.py`. Each first works out the **log folder**; nothing else in 
 
 1. **The log folder** (A6). With no explicit `--log`/`--runs`, the scripts read and write both logs in:
    - the checkout root, `git rev-parse --show-toplevel` from the cwd, when `run_logs` is unset or `committed` (D1);
-   - the main checkout's root when `run_logs` is `main-checkout` (D2): the path on the first `worktree` line of
-     `git worktree list --porcelain` (the main worktree; it works in submodules and on git before 2.31, where
-     `--git-common-dir` does not), else the checkout root, which is also used when that entry is marked `bare`;
+   - the main checkout's root when `run_logs` is `main-checkout` (D2, D13): take the path on the first `worktree`
+     line of `git worktree list --porcelain` (the main worktree; on git before 2.31 `--git-common-dir` can't find
+     it), then resolve it with `git -C <path> rev-parse --show-toplevel`, because in a submodule that line names the
+     git directory under the superproject's `.git/modules`, not the working tree. When the entry is marked `bare`, or
+     the resolve fails, the folder is the checkout root;
    - the cwd only when `--show-toplevel` fails, that is outside a git repository (today's behaviour there).
 
    `run_logs` is read from `.claude/resistance-engine.json` at the checkout root (A4). A missing, unreadable or
@@ -140,13 +142,13 @@ The owner's decision (#82, 2026-12-08) is D1–D3. The surface below was approve
 
 ## 3. Risk
 
-**Class:** High, by the `RISK.md` floor (`skills/configure/schema.json`) and the data floor (the write path of both
-logs moves). **Lenses:** data-integrity, test-integrity, agent-actions. No security, privacy or AI-and-model finding,
+**Class:** High, by the `RISK.md` floor (`skills/configure/schema.json`). The write path of both logs moves, but
+the owner accepts losing log lines (D12), so the data floor doesn't apply to them (D13). **Lenses:** data-integrity, test-integrity, agent-actions. No security, privacy or AI-and-model finding,
 so no threat model: no new input reaches a shell (git is called with an argument list), and nothing leaves the machine.
 
 | id | Risk | Lens | Score | Class | Mitigation |
 |---|---|---|---|---|---|
-| R1 | The log folder is wrong (a subdirectory cwd, a worktree, `main-checkout`), so records land where the readers don't look, or one item's log splits in two (a branch made before `run_logs` changed) | data-integrity | 3×2 | High (data floor) | Rule 1 resolved by one function; tests for a subdirectory cwd, a worktree, `main-checkout` from a worktree, outside git, and a bad config; the parity test for `gather.py`'s copy; the split warning (rule 1, AC20). Owner decides at `[SPEC-APPROVED]` |
+| R1 | The log folder is wrong (a subdirectory cwd, a worktree, `main-checkout`), so records land where the readers don't look, or one item's log splits in two (a branch made before `run_logs` changed) | data-integrity | 3×2 | Medium (D13: log loss accepted, D12) | Rule 1 resolved by one function; tests for a subdirectory cwd, a worktree, `main-checkout` from a worktree, outside git, and a bad config; the parity test for `gather.py`'s copy; the split warning (rule 1, AC20). |
 | R11 | `commit` on a detached `HEAD` or mid-operation puts the log lines on a commit that a later checkout orphans | data-integrity | 2×2 | Medium (accepted, D12: losing log lines isn't data the owner needs protected) | The agent handles the state from context; `recording-runs` says so |
 | R12 | A failed `commit` leaves its `.gitattributes` edit and the staged logs behind | data-integrity | 2×2 | Medium (accepted, D12) | Exit 1 with git's message; the agent cleans up from context |
 | R2 | `commit` puts other staged work, or someone's uncommitted `.gitattributes` edit, into a log commit, or commits on the default branch | agent-actions | 2×2 | Medium | `git commit -- <paths>` with only the log paths, and `.gitattributes` only when the script wrote its only change; nothing on the default branch (D8); AC3, AC17, AC18 |
@@ -269,3 +271,4 @@ which is not a git repository.
 | D10 | Keep D8 and drop the stash: a pull or merge into the default branch that refuses over dirty logs stops `ship` Option 1, which tells the owner to commit them there or move them aside and append them after; nothing discards them | D9's stash (misses untracked logs and the other checkout); a park/unpark script; committing on the default branch (D8's reasons) | Owner, 2026-12-09 (audit circuit breaker) | R10 | D9 |
 | D11 | `commit` makes no commit on a detached `HEAD` or while a rebase, cherry-pick, revert, bisect or merge is in progress, and says so (exit 0); a failed `commit` undoes its own `.gitattributes` edit and staging; an untracked `.gitattributes` counts as someone else's; a missing final newline is added before a union line; on an unborn `HEAD` it never commits the index as a fallback | Commit anyway: the lines can leave every branch; exit 1: a run in a rebase would report a failure for a safe state | default, High (data floor), closed by its tests; owner signs off the amendment (plan-stage risk assessment: plan R14, R12, R13, R16, R17); no assumption row applies, undo: revert D11 | R11, R12 | — |
 | D12 | Drop D11's guards and undo: `commit` doesn't special-case a detached `HEAD`, an operation in progress or a failed commit's leftovers; the agent handles them from context, and losing log lines that way is accepted. Kept from D11: the newline before a union line, an untracked `.gitattributes` counting as someone else's, no index fallback on an unborn `HEAD` | D11: script logic for states the agent can read from git and fix; the logs aren't data worth that protection | Owner, 2026-12-09 | R11, R12 accepted; class stays High only for the `RISK.md` path (`skills/configure/**`) | D11 |
+| D13 | The `main-checkout` folder resolves the first worktree entry with `git -C <path> rev-parse --show-toplevel` (a submodule lists its git directory there); R1 is Medium, not High by the data floor, since D12 accepts losing log lines | Use the listed path as is: wrong in every submodule. Keep R1 High: D12 already says the logs aren't data the floor protects | default, Medium (plan alignment review, round 2), owner signs off the amendment | R1; the work stays High for the `RISK.md` path | — |
