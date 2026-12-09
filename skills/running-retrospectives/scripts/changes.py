@@ -148,6 +148,8 @@ def record(root: Path, change: str, report: str) -> int:
         code = check_report(copy or report, change)
         if code is not None:
             return code
+        if copy is None:
+            return fail(2, f"changes: cannot read {report}")
         if note_text(root, target) is not None:
             return fail(1, f"changes: {target} already has a retrospective note; not overwritten")
         result = run(root, "notes", "--ref", "retrospectives", "add", "-F", copy, target)
@@ -332,13 +334,10 @@ def pending(root: Path, since: str | None, max_text: str, extras: list[str]) -> 
         start, code = start_index(root, since, walked, line, noted, log_lines, candidates)
         if code is not None:
             return code
-        if start is None:
-            print(json.dumps({"changes": [], "remaining": 0, "start": None, "walked": walked}))
-            return 0
-        entries = [{"change": sha, "target": sha} for sha in candidates(start)]
+        entries = [] if start is None else [{"change": sha, "target": sha} for sha in candidates(start)]
         for extra in extras:
             head = PAIR.fullmatch(extra).group(2)
-            if head in noted:
+            if head in noted or any(entry["target"] == head for entry in entries):
                 continue
             span = gather.change_range(root, extra)
             entries.append({"change": f"{span['base']}...{span['head']}", "target": span["head"]})
@@ -347,8 +346,8 @@ def pending(root: Path, since: str | None, max_text: str, extras: list[str]) -> 
             entry["log_lines"] = log_lines(entry["change"])[0]
     except gather.ChangeError as error:
         return fail(2, str(error))
-    print(json.dumps({"changes": shown, "remaining": max(0, len(entries) - cap), "start": line[start],
-                      "walked": walked}))
+    print(json.dumps({"changes": shown, "remaining": max(0, len(entries) - cap),
+                      "start": None if start is None else line[start], "walked": walked}))
     return 0
 
 

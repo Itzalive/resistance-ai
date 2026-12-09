@@ -455,6 +455,24 @@ def test_extra_pairs_come_after_merged_changes_with_their_merge_base(main_repo: 
                               {"change": f"{split}...{head}", "target": head, "log_lines": 1}]
 
 
+def test_extras_are_listed_when_the_line_adds_no_log_lines(main_repo: Path) -> None:
+    base = git(main_repo, "rev-parse", "HEAD")
+    git(main_repo, "checkout", "-q", "-b", "closed")
+    head = add(main_repo, ".run_records.jsonl", run_line("closed"))
+    git(main_repo, "checkout", "-q", "main")
+    code(main_repo, "only-code")
+    out = changes(main_repo, "pending", "--extra", f"{base}...{head}")
+    assert out == {"changes": [{"change": f"{base}...{head}", "target": head, "log_lines": 1}], "remaining": 0,
+                   "start": None, "walked": "refs/heads/main"}
+
+
+def test_an_extra_whose_head_is_already_listed_is_not_listed_twice(main_repo: Path) -> None:
+    base = git(main_repo, "rev-parse", "HEAD")
+    head = add(main_repo, ".run_records.jsonl", run_line("fast-forward"))
+    out = changes(main_repo, "pending", "--since", head, "--extra", f"{base}...{head}")
+    assert [c["change"] for c in out["changes"]] == [head]
+
+
 def test_an_extra_whose_head_has_a_note_is_skipped(main_repo: Path) -> None:
     base = git(main_repo, "rev-parse", "HEAD")
     git(main_repo, "checkout", "-q", "-b", "closed")
