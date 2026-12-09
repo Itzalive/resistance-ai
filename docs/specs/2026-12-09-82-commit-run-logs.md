@@ -1,7 +1,7 @@
 # Commit the run logs with the work (#82)
 
 Triage: Work item. Risk: High (`RISK.md`: `skills/configure/**`, for the new `schema.json` key; data floor: the logs' write path moves). Lenses: data-integrity, test-integrity, agent-actions.
-Status: assumptions surface approved by the owner, 2026-12-09 (D4). Self-review round 1 rejected (9 findings, fixed: D5, D6, rules 1, 3, 4, 8, AC13–AC16); round 2 approved with 5 minor findings, applied. Audit round 1 rejected (5 important, 4 minor): fixed, with the owner's D7 and D8 (2026-12-09). Awaiting audit round 2 and `[SPEC-APPROVED]`.
+Status: assumptions surface approved by the owner, 2026-12-09 (D4). Self-review round 1 rejected (9 findings, fixed: D5, D6, rules 1, 3, 4, 8, AC13–AC16); round 2 approved with 5 minor findings, applied. Audit round 1 rejected (5 important, 4 minor): fixed, with the owner's D7 and D8 (2026-12-09); self-review round 3 rejected (2 important, 3 minor): fixed. Awaiting audit round 2 and `[SPEC-APPROVED]`.
 
 ## 1. Main body
 
@@ -27,7 +27,9 @@ hook, and `gather.py`. Each first works out the **log folder**; nothing else in 
    malformed file, or a value outside the enum, means `committed`; `review-log.py` prints a one-line warning for a
    value outside the enum, the hook stays silent. An explicit `--log`/`--runs` path is used as given, relative to the
    cwd, as today. The config is read from the checkout the script runs in, so a branch made before the owner changes
-   `run_logs` keeps the value it was made with until it merges the change; that split is accepted (R1).
+   `run_logs` keeps the value it was made with until it merges the change. To catch an item split that way, when the
+   checkout root and the main checkout's root differ (a linked worktree), `append` and `run-record` print a one-line
+   warning if the folder they don't write to already holds a line for the same `item_id` (R1).
 2. **One rule, two copies.** The rule lives in `skills/recording-runs/scripts/log_paths.py` (`log_dir(cwd) -> Path`),
    imported by `review-log.py` and `pr-gate-check.py`. `gather.py` is in another skill and keeps a copy of the
    function; a test runs both on the same fixtures and requires the same answer.
@@ -58,8 +60,8 @@ hook, and `gather.py`. Each first works out the **log folder**; nothing else in 
    (`recording-runs`, "Run record"). `ship` Step 1b says so where it writes the record, so the change's own commits
    hold its logs before any merge, PR or cleanup. A review entry alone is not committed at once; it is committed with
    the run's record. `commit` never pushes (D7): the logs leave the machine with the branch, when `ship` Option 2 or
-   the session's own completion step pushes it. `recording-runs` says so, so a run that ends in a container knows to
-   push. On the default branch it commits nothing (D8, rule 3).
+   the session's own completion step pushes it. `recording-runs` says the logs survive a container only once the
+   branch is pushed; whether and when to push follows the repository's own instructions. On the default branch it commits nothing (D8, rule 3).
 5. **Merges** (D3). `.gitattributes` gives both logs `merge=union`: each line stands alone, so two branches that both
    appended merge with both sides' lines and no conflict. This repository gets the two lines in this change.
 6. **The hook** reads the log from the log folder (rule 1), so under `main-checkout` a worktree's PR is checked
@@ -78,8 +80,9 @@ hook, and `gather.py`. Each first works out the **log folder**; nothing else in 
    finds the folder itself), its hook section ("at the root of the checkout it runs in (in a worktree, the
    worktree's own log, #82)"), and `ship` Step 5 ("while the logs are still in this working tree (a worktree's logs
    go with it)"). `running-retrospectives` step 7's sentence on resolving a log conflict by hand becomes "With
-   `merge=union` (#82) the logs merge without conflicts"; its rule to run across items on an up-to-date default
-   branch stays (A10).
+   `merge=union` (#82) the logs merge without conflicts"; and, since `commit` makes no commit on the default branch
+   (D8), its rule becomes: run a retrospective across items on a fresh branch from the up-to-date default branch, and
+   commit the marker there with `review-log.py commit` (A10).
 9. **The `configure` schema and its readers.** `schema.json` gains `run_logs` (enum, default `committed`, with the
    cost of `main-checkout` in its description and "Read by recording-runs (review-log.py, pr-gate-check.py) and
    running-retrospectives (gather.py)"). `configure` step 4's key table gains a row. `tests/test_configure.py`'s
@@ -112,7 +115,7 @@ The owner's decision (#82, 2026-12-08) is D1–D3. The surface below was approve
 | A7 | Staging is a script step (`review-log.py commit`), not prose: a model told "stage both files" can sweep in other files or forget one | UNVERIFIED | Medium | `configure` step 7 keeps logs out of the proposal commit by hand | revert |
 | A8 | Every run that writes a run record commits the logs (rule 4), not only `ship`: a `design` run that stops for approval otherwise leaves its audit entries uncommitted | UNVERIFIED | Medium | `design` "Throughout"; `recording-runs` "Run record" | narrow the rule to `ship` |
 | A9 | `commit` adds the `merge=union` lines to `.gitattributes` when missing, so other repositories get union merges without `configure` | UNVERIFIED | Medium | none (new behaviour) | drop the step; `configure` proposes the lines |
-| A10 | Union merges keep ours first. Merging the default branch into a feature branch puts the branch's lines first, which moves the line numbers `cutoff` counts on. Accepted: #80 reads a change's lines from its diff and #132 replaces the marker; until then `running-retrospectives` keeps its rule to run across items on an up-to-date default branch | VERIFIED | Medium | `gather.py` docstring; `running-retrospectives` step 7 | revert the `.gitattributes` lines |
+| A10 | Union merges keep ours first. Merging the default branch into a feature branch puts the branch's lines first, which moves the line numbers `cutoff` counts on. Accepted: #80 reads a change's lines from its diff and #132 replaces the marker; until then `running-retrospectives` runs across items on a fresh branch from the up-to-date default branch (rule 8) | VERIFIED | Medium | `gather.py` docstring; `running-retrospectives` step 7 | revert the `.gitattributes` lines |
 | A12 | `commit` refuses an untracked ignored log rather than forcing it in | UNVERIFIED | Medium | none | switch to `git add -f` |
 | A11 | Option 4 (discard) loses the branch's logs with the branch, as today | VERIFIED | Low | `ship` Option 4 | revisit in #80 |
 
@@ -124,11 +127,11 @@ so no threat model: no new input reaches a shell (git is called with an argument
 
 | id | Risk | Lens | Score | Class | Mitigation |
 |---|---|---|---|---|---|
-| R1 | The log folder is wrong (a subdirectory cwd, a worktree, `main-checkout`), so records land where the readers don't look, or one item's log splits in two | data-integrity | 3×2 | High (data floor) | Rule 1 resolved by one function; tests for a subdirectory cwd, a worktree, `main-checkout` from a worktree, outside git, and a bad config; the parity test for `gather.py`'s copy |
+| R1 | The log folder is wrong (a subdirectory cwd, a worktree, `main-checkout`), so records land where the readers don't look, or one item's log splits in two (a branch made before `run_logs` changed) | data-integrity | 3×2 | High (data floor) | Rule 1 resolved by one function; tests for a subdirectory cwd, a worktree, `main-checkout` from a worktree, outside git, and a bad config; the parity test for `gather.py`'s copy; the split warning (rule 1, AC20). Owner decides at `[SPEC-APPROVED]` |
 | R2 | `commit` puts other staged work, or someone's uncommitted `.gitattributes` edit, into a log commit, or commits on the default branch | agent-actions | 2×2 | Medium | `git commit -- <paths>` with only the log paths, and `.gitattributes` only when the script wrote its only change; nothing on the default branch (D8); AC3, AC17, AC18 |
-| R3 | Union merges reorder lines when the default branch is merged into a branch, moving `cutoff` line numbers | data-integrity | 2×2 | Medium | A10; the rule in `running-retrospectives` step 7 stays; #132 replaces the marker |
+| R3 | Union merges reorder lines when the default branch is merged into a branch, moving `cutoff` line numbers | data-integrity | 2×2 | Medium | A10; `running-retrospectives` step 7 runs on a fresh branch from the up-to-date default branch (rule 8); #132 replaces the marker |
 | R4 | `commit` fails (pre-commit hook, no git identity) and the run ends with uncommitted logs | data-integrity | 2×2 | Medium | Exit 1 with git's message; the logs stay on disk; the skills say to report it in the final message |
-| R5 | Existing tests that run `review-log.py` in a temp folder outside git change behaviour, or, with `TMPDIR` inside a checkout, append to that checkout's real log | test-integrity | 2×2 | Medium | Outside git the folder is the cwd, as today (MNC1); the CLI tests set `GIT_CEILING_DIRECTORIES` to their temp folder's parent so "outside git" holds wherever `TMPDIR` is |
+| R5 | Existing tests that run `review-log.py` in a temp folder outside git change behaviour, or, with `TMPDIR` inside a checkout, append to that checkout's real log | test-integrity | 2×2 | Medium | Outside git the folder is the cwd, as today (MNC1); the CLI and `gather.py` tests set `GIT_CEILING_DIRECTORIES` to their temp folder's parent (the `pr-gate-check` tests `git init` their own folders and need nothing) so "outside git" holds wherever `TMPDIR` is |
 | R9 | The logs of a run that ends in a container without a push are lost, as today | data-integrity | 2×2 | Medium | D7: `recording-runs` says the logs leave with the branch's push; automatic push is future work |
 | R6 | The hook's import of `log_paths` fails when it is loaded another way (tests load it with `importlib`) and the hook errors | availability | 2×2 | Medium | The script puts its own folder on `sys.path` before the import; the import sits inside the fail-open path (MNC2); AC16 |
 | R7 | Leaving `.gitattributes` out of the hook's "last commit" lets a real `.gitattributes` change after review pass unwarned | test-integrity | 1×2 | Low | D5; the code reviewer still sees the diff; the hook is advisory |
@@ -167,7 +170,7 @@ so no threat model: no new input reaches a shell (git is called with an argument
 - **AC12.** **Given** the skills after the change, **when** the contract tests run, **then** they find: in
   `recording-runs`, where the logs live, `run_logs`, `main-checkout` and what it costs, and that a run record is
   followed by `review-log.py commit`, and that its opening names the log folder, not the repository root; in `ship` Step 1b, `review-log.py commit` after the run record, and Step 5 no longer says the logs go with the worktree; in
-  `pr-gate-check.py`'s docstring and `recording-runs`' hook section, the log folder rule; in this repository's
+  `pr-gate-check.py`'s docstring and `recording-runs`' hook section, the log folder rule; in `running-retrospectives` step 7, the fresh branch and `review-log.py commit`; in this repository's
   `.gitattributes`, both union lines.
 
 - **AC13.** **Given** an APPROVED CODE_REVIEW logged after the last code commit, **when** `commit` adds the union
@@ -182,9 +185,12 @@ so no threat model: no new input reaches a shell (git is called with an argument
 
 - **AC17.** **Given** an uncommitted edit to `.gitattributes` and no union lines, **when** `commit` runs, **then** the
   commit holds only the logs, `.gitattributes` keeps its edit uncommitted, and a warning is printed.
-- **AC18.** **Given** HEAD on `main` (the default branch), **when** `commit` runs, **then** no commit is made, the
+- **AC18.** **Given** HEAD on `main` in a repository with no `origin` remote, or `origin/HEAD` naming `trunk` and HEAD on `trunk`, **when** `commit` runs, **then** no commit is made, the
   message names the default branch, and it exits 0. **Given** a repository with no commit yet, **then** the first
   commit holds the logs.
+- **AC20.** **Given** a linked worktree under `committed` and a line for item `x` in the main checkout's root log,
+  **when** `append --item-id x` runs in the worktree, **then** it writes to the worktree's log and prints a warning
+  naming the other folder; for item `y`, with no line there, it prints none.
 - **AC19.** **Given** `tests/test_configure.py`, **when** it runs, **then** `run_logs` is in `KEYS`, the schema's
   description names its readers, and `configure` step 4's table has its row.
 
