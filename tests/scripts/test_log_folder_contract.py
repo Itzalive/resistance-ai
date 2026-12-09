@@ -2,26 +2,16 @@
 from __future__ import annotations
 
 import json
-import re
 from pathlib import Path
 
+from log_support import section
 
 REPO = Path(__file__).resolve().parents[2]
 SKILLS = REPO / "skills"
 RECORDING = (SKILLS / "recording-runs" / "SKILL.md").read_text(encoding="utf-8")
-SHIP = (SKILLS / "ship" / "SKILL.md").read_text(encoding="utf-8")
 RETRO = (SKILLS / "running-retrospectives" / "SKILL.md").read_text(encoding="utf-8")
-CONFIGURE = (SKILLS / "configure" / "SKILL.md").read_text(encoding="utf-8")
 HOOK = (SKILLS / "recording-runs" / "scripts" / "pr-gate-check.py").read_text(encoding="utf-8")
 SCHEMA = json.loads((SKILLS / "configure" / "schema.json").read_text(encoding="utf-8"))
-
-
-def section(text: str, heading: str) -> str:
-    start = text.index(heading)
-    level = len(heading) - len(heading.lstrip("#"))
-    rest = text[start + len(heading):]
-    end = re.search(rf"^#{{1,{level}}} ", rest, re.M)
-    return rest[: end.start()] if end else rest
 
 
 # --- AC19: the second reader ---------------------------------------------------------------------

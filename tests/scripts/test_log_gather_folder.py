@@ -6,8 +6,6 @@ import subprocess
 import sys
 from pathlib import Path
 
-import pytest
-
 from log_support import *  # noqa: F403 (fixtures and helpers)
 from log_support import isolated  # noqa: F401 (autouse)
 
@@ -26,3 +24,14 @@ def test_gather_reads_the_log_folder_by_default(repo: Path, worktree: Path) -> N
                             text=True, encoding="utf-8")
     assert result.returncode == 0, result.stderr
     assert [run["item_id"] for run in json.loads(result.stdout)["runs"]] == ["82-x"]
+
+
+def test_gather_reads_the_review_log_in_the_log_folder_by_default(repo: Path, worktree: Path) -> None:
+    set_mode(worktree, "main-checkout")
+    assert append(worktree).returncode == 0
+    assert not (worktree / ".review_log.jsonl").exists()
+    result = subprocess.run([sys.executable, str(GATHER), "--item", "82-x"], cwd=worktree / ".claude", capture_output=True,
+                            text=True, encoding="utf-8")
+    assert result.returncode == 0, result.stderr
+    assert [entry["item_id"] for entry in json.loads(result.stdout)["reviews"]] == ["82-x"]
+

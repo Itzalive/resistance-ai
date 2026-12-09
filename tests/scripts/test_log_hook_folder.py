@@ -71,3 +71,19 @@ def test_hook_ignores_an_unknown_run_logs(repo: Path) -> None:
     result = hook(repo)
     assert result.returncode == 0
     assert result.stdout == ""
+
+
+def test_main_checkout_git_calls_keep_the_hook_timeouts(repo: Path, worktree: Path,
+                                                        monkeypatch: pytest.MonkeyPatch) -> None:
+    set_mode(worktree, "main-checkout")
+    (repo / ".review_log.jsonl").write_text(code_review("medium"), encoding="utf-8")
+    module, timeouts, real = load(HOOK, "pr_gate_check_82_timeouts"), [], subprocess.run
+    def spy(*args, **kwargs):
+        timeouts.append(kwargs.get("timeout"))
+        return real(*args, **kwargs)
+    monkeypatch.setattr(module.subprocess, "run", spy)
+    assert module.stop_reason({"cwd": str(worktree), "transcript_path": ""}) is not None
+    assert len(timeouts) > 2 and set(timeouts) == {5}  # the log folder's own git calls are bounded too
+    timeouts.clear()
+    assert module.warnings(str(worktree)) != []
+    assert len(timeouts) > 2 and set(timeouts) == {10}

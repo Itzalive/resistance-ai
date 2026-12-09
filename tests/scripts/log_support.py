@@ -115,6 +115,21 @@ GATHER = REPO / "skills" / "running-retrospectives" / "scripts" / "gather.py"
 PAYLOAD = {"hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": {"command": "gh pr create --title x"}}
 
 
+def section(text: str, heading: str) -> str:
+    """The markdown under heading, up to the next heading of its level or higher. A `#` line inside a code
+    fence is not a heading (C3: a fenced `# comment` cut ship's Option 1 short)."""
+    level = len(heading) - len(heading.lstrip("#"))
+    lines = text[text.index(heading) + len(heading):].split("\n")
+    fenced = False
+    for number, line in enumerate(lines):
+        if line.lstrip().startswith("```"):
+            fenced = not fenced
+        elif not fenced and number and line.startswith("#") and len(line) - len(line.lstrip("#")) <= level \
+                and line[len(line) - len(line.lstrip("#")):].startswith(" "):
+            return "\n".join(lines[:number])
+    return "\n".join(lines)
+
+
 def now() -> str:
     from datetime import datetime, timezone
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")

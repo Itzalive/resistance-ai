@@ -34,7 +34,8 @@ import sys
 from collections import Counter, defaultdict
 from pathlib import Path
 
-# A copy of recording-runs/scripts/log_paths.py (#82 rule 2); tests/scripts/test_log_gather_folder.py holds them equal.
+# A copy of recording-runs/scripts/log_paths.py (#82 rule 2); tests/scripts/test_log_gather_folder.py checks that
+# both find the same folder, not that the text matches: edit both together.
 CONFIG = Path(".claude") / "resistance-engine.json"
 MODES = ("committed", "main-checkout")
 
