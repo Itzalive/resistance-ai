@@ -1,7 +1,7 @@
 # Retrospective on one finished change (#80)
 
 Triage: Work item. Risk: Medium. Lenses: correctness, test-integrity, ai-and-model.
-Status: written in one pass (Medium); self-review round 1 rejected, fixed; round 2 approved with 6 minor findings, applied; audit round 1 rejected (5 important, 4 minor), fixed; round 3 approved with 4 minor findings, applied. Depends on #82 (the logs are committed with the work).
+Status: written in one pass (Medium); self-review round 1 rejected, fixed; round 2 approved with 6 minor findings, applied; audit round 1 rejected (5 important, 4 minor), fixed; round 3 approved with 4 minor findings, applied; `APPROVED - INDEPENDENT AUDIT` round 2, 2026-12-09. Depends on #82 (the logs are committed with the work).
 
 ## 1. Main body
 
@@ -17,7 +17,7 @@ from git:
 - `--change <rev>` (a merge commit or a squash commit): the lines added by `git diff <rev>^1 <rev>`, its diff
   against its first parent. A root commit is diffed against the empty tree.
 - `--change <base>...<head>` (three dots): the lines added by `git diff <base>...<head>`, from the merge base to the
-  head. This form reads a review request closed without merging (the code host gives its base and head), and a change
+  head. This form reads a review request closed without merging (the caller supplies its base and head), and a change
   that landed with no merge or squash commit: a fast-forward or a rebase merge, read as the default branch before and
   after it. A two-dot `A..B` exits 2 naming the three-dot form, since the two mean different things to git.
 - A line both removed and added in the same file's diff only moved (a union merge can reorder lines), so it counts
@@ -157,6 +157,8 @@ change reads the logs and writes nothing to them. **Lenses:** correctness (diff 
   exits 0 and prints the block's JSON.
 - **AC7.** **Given** a report without the marker, with a block that isn't JSON, with an unknown class or layer, or
   with a lens question not ending in `?`, **when** `summary.py` reads it, **then** it exits 2 naming the problem.
+- **AC13.** **Given** a change whose diff removes one log line and adds the identical line elsewhere in the same
+  file, **when** `--change` runs, **then** that line counts in neither `log_lines` nor `removed`.
 - **AC12.** **Given** a merge with no log lines, **when** the skill reports on it, **then** the report holds the marker
   and a summary block with `runs: 0` that `summary.py` accepts (checked by the contract test, and by a `summary.py`
   unit test on a zero-count report).
