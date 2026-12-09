@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import subprocess
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -40,6 +41,7 @@ from log_paths import (  # noqa: E402
 
 LOG_NAMES = {"append": ".review_log.jsonl", "run-record": ".run_records.jsonl"}
 COMMIT_MESSAGE = "chore(log): run logs"
+GITATTRIBUTES = ".gitattributes"
 
 SKILLS = (
     "specifying-epics",
@@ -462,12 +464,73 @@ def commit_guard(root: Path | None) -> int | None:
     return None
 
 
+def git_failure(root: Path, *args: str) -> str | None:
+    """Run a git command that writes; git's message when it fails, else None (D12: nothing is undone)."""
+    try:
+        result = subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True)
+    except OSError as error:
+        return f"review-log: git {args[0]} failed: {error}"
+    if result.returncode == 0:
+        return None
+    message = (result.stderr or result.stdout).strip()
+    return f"review-log: git {args[0]} failed (exit {result.returncode})" + (f": {message}" if message else "")
+
+
+def merge_value(root: Path, log: str) -> str:
+    """The `merge` attribute git applies to log: unspecified, set, unset, or a driver name like union."""
+    output = git(root, "check-attr", "merge", "--", log) or ""
+    return output.rsplit(": merge: ", 1)[-1] if ": merge: " in output else "unspecified"
+
+
+def union_lines(root: Path, logs: list[str]) -> tuple[bool, bytes | None]:
+    """D3: give each log `merge=union` in .gitattributes, unless the file has someone else's uncommitted edit.
+    Whether the file changed, and its bytes before (None when it was missing)."""
+    path = root / GITATTRIBUTES
+    before = path.read_bytes() if path.exists() else None
+    if git(root, "status", "--porcelain", "--", GITATTRIBUTES):
+        print(f"review-log: {GITATTRIBUTES} has uncommitted changes; union lines not added", file=sys.stderr)
+        return False, before
+    text = before or b""
+    for log in logs:
+        value = merge_value(root, log)
+        if value == "union":
+            continue
+        if value != "unspecified":
+            print(f"review-log: {log} has merge={value} in {GITATTRIBUTES}; left as it is", file=sys.stderr)
+            continue
+        if text and not text.endswith(b"\n"):
+            text += b"\n"
+        text += f"{log} merge=union\n".encode("utf-8")
+    if text == (before or b""):
+        return False, before
+    path.write_bytes(text)
+    return True, before
+
+
 def commit_logs(args: argparse.Namespace) -> int:
     """Rule 3: commit both logs in the log folder (the checkout root under committed), after the guards."""
     root = checkout_root(Path.cwd())
     stopped = commit_guard(root)
     if stopped is not None:
         return stopped
+    logs = [name for name in LOG_NAMES.values() if (root / name).exists()]
+    changed, _before = union_lines(root, logs)
+    paths = logs + [GITATTRIBUTES] * changed
+    if not paths or not git(root, "status", "--porcelain", "--", *paths):
+        print("review-log: nothing to commit")
+        return 0
+    return commit_paths(root, paths, args.message)
+
+
+def commit_paths(root: Path, paths: list[str], message: str) -> int:
+    """Add and commit exactly these paths: the pathspec leaves anything else staged out, even on an unborn HEAD.
+    Never pushes (D7)."""
+    for command in (["add", "--", *paths], ["commit", "-q", "-m", message, "--", *paths]):
+        failed = git_failure(root, *command)
+        if failed is not None:
+            print(failed, file=sys.stderr)
+            return 1
+    print("review-log: committed the run logs")
     return 0
 
 
