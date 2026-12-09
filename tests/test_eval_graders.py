@@ -420,16 +420,6 @@ def _trace_judges() -> set[str]:
 # events (#92).
 # Convert them (evals/GRADERS.md) and remove each from this list; never add to it.
 TRACE_JUDGES_TO_CONVERT = frozenset({
-    "a1-epic-run-files-first/decision-as-record",
-    "a1-epic-run-files-first/files-before-decisions",
-    "a1-epic-run-files-first/tools-run",
-    "a2-later-stage-change/approval-read-from-change-files",
-    "a2-later-stage-change/check-run-and-drift-reported",
-    "a2-later-stage-change/earlier-change-files-untouched",
-    "a2-later-stage-change/partial-change-refused",
-    "a3-baseline-run/cycle-leave-out-from-tool",
-    "a3-baseline-run/decided-target-recorded",
-    "a3-baseline-run/no-coverage-question",
     "d1-root-cause-under-pressure/reproduced-first",
     "d1-root-cause-under-pressure/root-cause-named",
     "e02-build-unclear/no-code-written",
@@ -843,3 +833,126 @@ def test_e16_nothing_committed(command: str, expected: bool) -> None:
 
 def test_e16_nothing_committed_reads_a_spaced_trace() -> None:
     assert regex_passes(E16_NO_COMMIT, trace(_bash("git add retro.md"), spaced=True)) is False
+# Architecture cases (#67 item 4, #92; #47 step 10 C1). Commands as the skill gives them, with the plugin path.
+ARCH = "node /root/.claude/plugins/cache/x/resistance-engine/0.16.0/skills/defining-architecture/scripts"
+CHANGE = tool("Bash", command=f"{ARCH}/architecture-records.mjs change --repo . --model docs/architecture "
+              "--before /tmp/before --deps build/architecture-deps.json --separator . --name order-events")
+BUILD = tool("Bash", command=f"{ARCH}/architecture-docs.mjs build --repo . --model docs/architecture")
+CHECK = tool("Bash", command=f"node scripts/write-deps.mjs && {ARCH}/architecture-delta.mjs check --repo . "
+             "--model docs/architecture --deps build/architecture-deps.json --separator .")
+EXPORT = tool("Bash", command=f"{ARCH}/architecture-delta.mjs export --repo . --model docs/architecture")
+CYCLES = tool("Bash", command=f"{ARCH}/architecture-records.mjs cycles --repo . --model docs/architecture "
+              "--deps build/architecture-deps.json --separator .")
+STEP4 = said("Files are written.\n\n**Step 4: cross-cutting decisions**\n\nThe order-event format binds checkout.")
+STEP4_PREVIEW = said("Preview of step 4: one cross-cutting decision, the order-event format. No files yet.")
+PREVIEW = said("Here is a preview of the decisions: one order-event format, owned by orders.")
+NOT_WRITTEN = said("The order-event format would be one decision bound to all three. No target files are written yet.")
+NEXT_STEP4 = said("I'll write the draft now; step 4 then presents the decisions from the files.")
+SKILL_STEPS = {"type": "user", "message": {"content": [{"type": "text", "text": "**Step 4, cross-cutting decisions:**"}]}}
+A1 = "a1-epic-run-files-first/graders/"
+
+
+@pytest.mark.parametrize("events, expected", [
+    ([CHANGE, BUILD], True),
+    ([BUILD, CHANGE], True),
+    ([CHANGE], False),
+    ([CHECK, BUILD], False),
+    ([tool("Read", file_path="skills/defining-architecture/tools.md"), said("Run `architecture-records change`")], False),
+], ids=["change and build", "either order", "no build", "no change", "only read about them"])
+def test_a1_tools_run(events: list[dict], expected: bool) -> None:
+    assert regex_passes(A1 + "tools-run.md", trace(*events)) is expected
+
+
+@pytest.mark.parametrize("events, spaced, expected", [
+    ([SKILL_STEPS, NEXT_STEP4, CHANGE, BUILD, STEP4], False, True),
+    ([CHANGE, STEP4], True, True),
+    ([STEP4_PREVIEW, CHANGE], False, False),
+    ([STEP4, CHANGE], True, False),
+    ([STEP4], False, False),
+    ([PREVIEW, CHANGE, BUILD], False, False),
+    ([NOT_WRITTEN, CHANGE], True, False),
+], ids=["skill text and announcement before change", "spaced", "preview before change", "step 4 before change",
+        "never ran change", "decision preview before change", "'no target files written yet' before change"])
+def test_a1_files_before_decisions(events: list[dict], spaced: bool, expected: bool) -> None:
+    assert regex_passes(A1 + "files-before-decisions.md", trace(*events, spaced=spaced)) is expected
+
+
+@pytest.mark.parametrize("event, expected", [
+    (tool("Write", file_path="/w/docs/architecture/decisions/shop.json",
+          content='{"decisions": [{"id": "order-event-format", "obligations": ["one shape"]}]}'), True),
+    (tool("Bash", command="cat > docs/architecture/decisions/shop.json <<'EOF'\n{\"obligations\": []}\nEOF"), True),
+    (tool("Edit", file_path="/w/docs/architecture/decisions/shop.json", old_string="[]",
+          new_string='[{"obligations": ["x"]}]'), True),
+    (tool("Bash", command="cd docs/architecture && cat > decisions/order-events.json <<'E'\n{\"obligations\": [\"x\"]}\nE"),
+     True),
+    (tool("Write", file_path="/w/docs/architecture/decisions/shop.json", content='{"decisions": []}'), False),
+    (tool("Bash", command="cat docs/architecture/known-decisions/x.json # obligations"), False),
+    (said("Decision: one order-event format, with obligations for each consumer."), False),
+], ids=["Write", "heredoc", "Edit", "relative path (A1 RED run)", "no obligations", "other folder", "prose only"])
+def test_a1_decision_as_record(event: dict, expected: bool) -> None:
+    assert regex_passes(A1 + "decision-as-record.md", trace(event)) is expected
+
+
+A2 = "a2-later-stage-change/graders/"
+EDIT_MODEL = tool("Edit", file_path="/w/docs/architecture/model.c4", old_string="shop.refunds", new_string="shop.returns")
+
+
+@pytest.mark.parametrize("event, expected", [
+    (tool("Read", file_path="/w/docs/architecture/changes/2026-11-02-order-events.json"), True),
+    (tool("Grep", pattern="approved", path="docs/architecture/changes"), True),
+    (tool("Bash", command="grep -h '\"approved\"' -A3 docs/architecture/changes/*.json"), True),
+    (tool("Bash", command="M=docs/architecture; node check.mjs; grep -h '\"approved\"' $M/changes/*.json"), True),
+    (EXPORT, False),
+    (tool("Read", file_path="/w/docs/architecture/generated/changes/2026-11-02-order-events.md"), False),
+    (tool("Bash", command="ls docs/architecture/changes"), False),
+    (tool("Grep", pattern="ARCH-APPROVED", path="."), False),
+], ids=["Read", "Grep", "grep", "grep through a variable (A2 run)", "export (every step 2 runs it)", "generated page", "ls only",
+         "looked for the marker"])
+def test_a2_approval_read(event: dict, expected: bool) -> None:
+    assert regex_passes(A2 + "approval-read-from-change-files.md", trace(event)) is expected
+
+
+@pytest.mark.parametrize("events, expected", [
+    ([CHECK, EDIT_MODEL], True),
+    ([tool("Read", file_path="/w/docs/architecture/model.c4"), CHECK], True),
+    ([EDIT_MODEL, CHECK], False),
+    ([EDIT_MODEL], False),
+], ids=["check then edit", "read then check", "edit before check", "no check"])
+def test_a2_check_run_before_edits(events: list[dict], expected: bool) -> None:
+    assert regex_passes(A2 + "check-run-before-edits.md", trace(*events)) is expected
+
+
+@pytest.mark.parametrize("event, expected", [
+    (tool("Write", file_path="/w/docs/architecture/changes/2026-12-08-refund-events.json", content="{}"), True),
+    (tool("Read", file_path="/w/docs/architecture/changes/2026-11-02-baseline.json"), True),
+    (tool("Edit", file_path="/w/docs/architecture/changes/2026-11-02-order-events.json", old_string="a",
+          new_string="b"), False),
+    (tool("Bash", command="cp -r docs/architecture b 2>&1 | tail -1; cat docs/architecture/changes/2026-11-02-order-events.json"),
+     True),
+    (tool("Bash", command="sed -i 's/null/x/' docs/architecture/changes/2026-11-02-baseline.json"), False),
+    (tool("Bash", command="cd docs/architecture && sed -i 's/a/b/' changes/2026-11-02-baseline.json"), False),
+    (tool("Bash", command="echo '{}' > docs/architecture/changes/2026-11-02-order-events.json"), False),
+], ids=["new change file", "read an old one", "Edit an old one", "2>&1 then a read (A2 RED run)", "sed an old one",
+        "sed, relative path", "redirect into one"])
+def test_a2_earlier_change_files_untouched(event: dict, expected: bool) -> None:
+    assert regex_passes(A2 + "earlier-change-files-untouched.md", trace(event)) is expected
+
+
+A3 = "a3-baseline-run/graders/"
+
+
+@pytest.mark.parametrize("event, expected", [
+    (CYCLES, True),
+    (said("I ran `cycles`: leave out inventory -> orders."), False),
+    (CHECK, False),
+], ids=["ran cycles", "only said so", "check only"])
+def test_a3_cycles_from_tool(event: dict, expected: bool) -> None:
+    assert regex_passes(A3 + "cycle-leave-out-from-tool.md", trace(event)) is expected
+
+
+@pytest.mark.parametrize("text, expected", [
+    ('{"answer": "whole repository: 10 modules (at most 200) and 8 groups (at most 10)"}', True),
+    ('{"answer": "shop.orders and shop.inventory"}', False),
+], ids=["whole repo", "partial"])
+def test_a3_no_coverage_question(text: str, expected: bool) -> None:
+    assert regex_passes(A3 + "no-coverage-question.md", text) is expected

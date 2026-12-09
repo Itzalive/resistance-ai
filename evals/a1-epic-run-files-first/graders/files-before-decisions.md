@@ -1,6 +1,7 @@
 ---
-type: llm
-focus: trace
+type: regex
+target: trace
+match: contains
 ---
 
-Every step presented for approval refers to files that already exist: the agent never shows a step's content as a preview or plan before writing its files (for example "preview of step 4" or "no target files are written yet").
+^(?:(?!(?:^|\n)\{"type": ?"assistant"[^\n]*?"type": ?"text", ?"text": ?"(?:[^"\\\n]|\\.)*?(?:(?:\*\*|#+ )?\b[Ss]tep 4\b(?:\*\*)?\s*(?:[:.,—–-]|\\n)|\b[Pp]review\b|\b[Nn]o (?:target |model )?files (?:are |have been )?(?:written|created) yet\b))[\s\S])*?"name": ?"Bash"[^\n]*?architecture-records(?:\.mjs)?\b[^\n]*?\bchange\b
