@@ -13,7 +13,10 @@ The schema is documented in ../SKILL.md (the recording-runs skill). Standard lib
   review-log.py run-record --from FILE|- [--log PATH]
       one record per run, written by the skill that ends it; plan fields only when a plan ran
 
-Exit codes: 0 written, 2 invalid input (nothing written).
+  review-log.py commit [--message MSG]
+      commits both logs in the log folder; nothing outside git, under main-checkout or on the default branch
+
+Exit codes: 0 written (or nothing to commit), 1 commit refused, 2 invalid input (nothing written).
 """
 
 from __future__ import annotations
@@ -25,9 +28,18 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from log_paths import checkout_root, folder_for, main_checkout_root, run_logs_mode  # noqa: E402
+from log_paths import (  # noqa: E402
+    CONFIG,
+    checkout_root,
+    default_branch,
+    folder_for,
+    git,
+    main_checkout_root,
+    run_logs_mode,
+)
 
 LOG_NAMES = {"append": ".review_log.jsonl", "run-record": ".run_records.jsonl"}
+COMMIT_MESSAGE = "chore(log): run logs"
 
 SKILLS = (
     "specifying-epics",
@@ -381,6 +393,9 @@ def parser() -> argparse.ArgumentParser:
     run_record = commands.add_parser("run-record", help="append one run record")
     run_record.add_argument("--from", dest="source", required=True, metavar="FILE|-")
     run_record.add_argument("--log", help="default: .run_records.jsonl in the log folder")
+
+    commit = commands.add_parser("commit", help="commit both logs in the log folder")
+    commit.add_argument("--message", default=COMMIT_MESSAGE)
     return root
 
 
@@ -424,8 +439,42 @@ def split_warning(command: str, entry: dict[str, object], written: Path) -> str 
     return None
 
 
+def commit_guard(root: Path | None) -> int | None:
+    """Rule 3's checks, in order: outside git or main-checkout, the default branch, an ignored log.
+    The exit code when one stops the commit, else None."""
+    if root is None:
+        print("review-log: not a git repository; nothing to commit")
+        return 0
+    if run_logs_mode(root)[0] == "main-checkout":
+        print("review-log: run_logs is main-checkout; nothing to commit")
+        return 0
+    default = default_branch(root)
+    if default is not None and git(root, "symbolic-ref", "-q", "--short", "HEAD") == default:
+        print("review-log: on the default branch; the logs stay uncommitted and go into the next branch's commit")
+        return 0
+    for name in LOG_NAMES.values():  # a log not yet written is skipped, not refused
+        if not (root / name).exists() or git(root, "ls-files", "--", name) != "":
+            continue
+        if git(root, "check-ignore", "-q", "--", name) is not None:
+            print(f"review-log: {name} is ignored by .gitignore; remove the entry, or set run_logs: main-checkout"
+                  f" in {CONFIG.as_posix()}", file=sys.stderr)
+            return 1
+    return None
+
+
+def commit_logs(args: argparse.Namespace) -> int:
+    """Rule 3: commit both logs in the log folder (the checkout root under committed), after the guards."""
+    root = checkout_root(Path.cwd())
+    stopped = commit_guard(root)
+    if stopped is not None:
+        return stopped
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     args = parser().parse_args(argv)
+    if args.command == "commit":
+        return commit_logs(args)
     try:
         if args.command == "append":
             entry = build_entry(args)

@@ -64,6 +64,17 @@ def folder_for(root: Path, timeout: float | None = None) -> tuple[Path, str | No
     return root, warning
 
 
+def default_branch(root: Path, timeout: float | None = None) -> str | None:
+    """The default branch (#82 rule 3): the one origin/HEAD names, else main when it exists, else master, else None."""
+    remote_head = git(root, "symbolic-ref", "-q", "--short", "refs/remotes/origin/HEAD", timeout=timeout)
+    if remote_head:
+        return remote_head.removeprefix("origin/")
+    for name in ("main", "master"):
+        if git(root, "rev-parse", "-q", "--verify", f"refs/heads/{name}", timeout=timeout) is not None:
+            return name
+    return None
+
+
 def log_dir(cwd: Path | str, timeout: float | None = None) -> Path:
     """The folder the logs go to from cwd: the cwd itself outside git."""
     root = checkout_root(cwd, timeout)
