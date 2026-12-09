@@ -1,7 +1,7 @@
 # Find finished changes without a retrospective, without assuming GitHub (#93)
 
 Triage: Work item. Risk: High (one-way door: comments posted to a code host or tracker, a notes ref pushed to `origin`; `RISK.md`: `skills/configure/**` for a new `code_host` key). Lenses: agent-actions, external-contracts, ai-and-model, correctness.
-Status: assumptions surface approved by the owner, 2026-12-09 (whole spec in one pass, then audit, then `[SPEC-APPROVED]`). Depends on #82 and #80.
+Status: assumptions surface approved by the owner, 2026-12-09 (D3). Self-review: 2 rounds; audit round 1 rejected, fixed (D6–D8, AC13–AC16). Depends on #82 and #80.
 
 ## 1. Main body
 
@@ -19,6 +19,7 @@ routine fetches the ref before it selects and pushes it after it records (D2).
 **The routine**, in `running-retrospectives`, step by step:
 
 1. **Fetch the records** (D2). When a remote named `origin` exists: `changes.py fetch`. It runs
+   `git fetch origin <default>` (the default branch, the #82 rule), then
    `git fetch origin +refs/notes/retrospectives:refs/notes/origin-retrospectives` and, when that ref exists,
    `git notes --ref retrospectives merge -s theirs refs/notes/origin-retrospectives`, so notes written elsewhere
    are kept beside local ones, and where both clones recorded the same commit the record on `origin` wins whole (before
@@ -28,12 +29,21 @@ routine fetches the ref before it selects and pushes it after it records (D2).
 2. **Select** with `changes.py pending [--since <rev>] [--max <n>] [--extra <base>...<head> ...]` (A6). It prints a
    JSON object `{"changes": [{change, target, log_lines}, ...], "remaining": n}`: merged changes oldest first,
    then `--extra` changes in the order given, at most `--max` (default 5, D5) of both together:
+   - **The ref walked** is `refs/remotes/origin/<default>` when `origin` exists (fetched in step 1), else the local
+     `<default>`; a local `ship` Option 1 merge not yet pushed is recorded by `ship` itself (below), not selected
+     here. Under `run_logs: main-checkout` (#82) the changes hold no logs, so `pending` exits 2 saying the
+     retrospectives can't read changes under that setting.
    - **Merged changes:** the default branch is the branch `origin/HEAD` names, else `main` when it exists, else
      `master` when it exists (the #82 rule); with none, it exits 2. Its first-parent commits from the start point on (`git rev-list --first-parent --reverse`) are the
-     candidates; a commit whose first-parent diff touches only the two logs is not a change (A4).
+     candidates (A4). A commit that changes only the two logs and whose added lines are all retrospective markers
+     (`running-retrospectives` step 7) is not a change. A branch that landed by fast-forward or rebase puts its
+     commits on the first-parent line one by one: each is a change, its code commits with `log_lines: 0` and its log
+     commit with its runs (accepted; `ship` Option 1 merges with `--no-ff` so the plugin's own merges are one change).
    - **The start point** is `--since <rev>` (inclusive) when given, else the oldest first-parent commit whose diff
-     added a line to either log (A5). With no such commit there is nothing to select. When
-     `refs/notes/retrospectives` holds no note yet and `--since` isn't given, it exits 2 and prints that default
+     added a line to either log (A5), but only on the first run. Once any commit on the walked ref has a note, the
+     default start point is the oldest such noted commit (D6), so changes the owner skipped with `--since` stay
+     skipped. With no log-adding commit there is nothing to select. When `refs/notes/retrospectives` holds no note
+     on the walked ref and `--since` isn't given, it exits 2 and prints that default
      start point and how many candidates follow it, and the skill asks the owner for `--since` (D4): in a repository
      whose logs predate #82 the default would select hundreds of old changes.
    - **Closed review requests:** the skill lists them through the host adapter (below) and passes each as
@@ -51,25 +61,34 @@ routine fetches the ref before it selects and pushes it after it records (D2).
    requires the marker's and the block's `change` to equal `<change>`'s full ids, and writes the note on the target
    with `git notes --ref retrospectives add -F <file> <target>`. It never overwrites: a target that already has a note
    exits 1 naming it. It prints `recorded retrospective <change> on <target>`.
-5. **Comment, where configured** (A9, A10). The skill's reference `references/hosts.md` gives, per `code_host`, how
+5. **Push the records** (D2, D8). When `origin` exists: `changes.py push`. It runs
+   `git push origin refs/notes/retrospectives`; when the push is rejected as not a fast-forward, it runs `fetch`
+   (step 1) once and pushes again. A second rejection, or any other failure, is reported with git's message; the
+   notes stay local and the next run pushes them. Comments come after the push, so a change is commented on only
+   once its note reached `origin` (or when there is no `origin`). When the push fails, no comment is posted: the
+   report lists those changes, and `running-retrospectives comment <change>` posts one later (it reads the note with
+   `git notes --ref retrospectives show`, checks it with `summary.py`, and runs step 6 for that change). Before
+   posting, the skill also checks the target for an existing comment whose first line is this change's marker,
+   and skips it if one is there (two clones running at once).
+6. **Comment, where configured** (A9, A10). The skill's reference `references/hosts.md` gives, per `code_host`, how
    to list review requests closed without merging at or after the start point's committer date and fetch each head (`git fetch origin
    pull/<n>/head` on GitHub; `<base>` is the default branch's current tip), how to find the review request for a
    merge commit, and how to post a comment, and per `issue_tracker` how to comment on a work
    item. Where `code_host` finds a review request, the comment goes there; else, where `issue_tracker` is set and the
-   change's `items` name a work item it holds, on that item; else nowhere. The body is the report file, passed as a
+   change's `items` name a work item it holds, on that item; else nowhere. The work-item id comes only from the `summary.py`-checked block's `items`, and must also
+   match the tracker's id pattern that `hosts.md` lists (`^[0-9]+$` for `github` and `gitlab`,
+   `^[A-Z][A-Z0-9]+-[0-9]+$` for `jira`, and so on), else no comment; a review request number must match
+   `^[0-9]+$` before it goes into any command (D7). The body is the report file, passed as a
    file (`-F body=@<file>` or the tool's equivalent), never on a command line. A failed comment is reported and does
    not undo the note: the note is the record.
-6. **Push the records** (D2). When `origin` exists: `changes.py push`, which runs
-   `git push origin refs/notes/retrospectives`; when the push is rejected as not a fast-forward, it runs `fetch` (step
-   1) once and pushes again. A second rejection, or any other failure, is reported with git's message; the notes stay
-   local and the next run pushes them.
 7. **Report** to the person who started it: each change recorded, each comment posted or failed, `remaining`, and the
    proposals from the reports. The routine writes no run record and commits nothing (#80's A6; #82's no-commit-on-the-default-branch rule).
 
 **`ship`** (A11). Step 5 no longer runs a retrospective on the item: the change isn't finished until it merges or
 closes. For Options 2 and 3 it says the `pending` routine will cover the change once it merges or closes. For
 Option 1, the change is finished at the local merge, so `ship` runs #80's routine on the merge commit and records it
-with `changes.py record` (steps 3–4), then pushes the records when `origin` exists (step 6); it posts no comment,
+with `changes.py record` (steps 3–4), then pushes the records when `origin` exists (step 5). It merges with
+`--no-ff`, so the change is one merge commit, and records only when the base is the default branch; it posts no comment,
 since a local merge has no review request. If that merge commit is rewritten before it is pushed, the note points at a
 commit the remote never sees and `pending` selects the rewritten one again; accepted (R8). Option 4 (discard) gets none.
 
@@ -100,7 +119,7 @@ exists (2026-12-09).
 
 | id | Assumption | Status | Class | Evidence | Undo |
 |---|---|---|---|---|---|
-| A4 | A **change** is a first-parent commit of the default branch after the start point that changes something other than the two logs (a merge, a squash, or a direct commit). Log-only commits, a marker branch's merge among them, are not changes | UNVERIFIED | Medium | none | narrow to merge commits only |
+| A4 | A **change** is a first-parent commit of the default branch from the start point on that changes something other than the two logs (a merge, a squash, or a direct commit). Log-only commits, a marker branch's merge among them, are not changes | UNVERIFIED | Medium | none | narrow to merge commits only |
 | A5 | The **start point** defaults to the first first-parent commit of the default branch whose diff added log lines (before it there are no runs to read); `--since <rev>` overrides it | UNVERIFIED | Medium | #93 "since a start point that added log lines" | change the default |
 | A6 | Selection is a script, `running-retrospectives/scripts/changes.py pending`, git only: it lists changes with no note under `refs/notes/retrospectives`, oldest first, at most `--max` (default 5), with each one's `log_lines` from #80's reading. Review requests closed without merging come from the skill through the host adapter and are passed in as `<base>...<head>` | UNVERIFIED | Medium | #93 "selection is a script" | revert |
 | A7 | Recording is a script step, `changes.py record <rev> --report <file>`: it runs #80's `summary.py` check, refuses a report whose marker names another change, and writes the note with `git notes --ref retrospectives add`. It never overwrites a note. A change with no log lines gets a one-line report and a summary block with zero counts, recorded the same way, so it isn't rechecked and #132 can count skipped `ship`s | UNVERIFIED | Medium | none | revert |
@@ -138,7 +157,8 @@ may have written reaches the prompt.
   logs hold no secrets by rule (`recording-runs`: "Do not put … secret-bearing output in any field"), the report
   quotes log text only in code spans (#80), and nothing is posted where `code_host` and `issue_tracker` are unset.
   Proof: `skills/recording-runs/SKILL.md` Rules. Residual: a secret already in a committed log is already in the
-  repository's history; the comment adds no new reader beyond the repository's own.
+  repository's history; a `code_host` comment adds no new reader beyond the repository's own. A tracker that is a
+  separate system (`jira`, `linear`) has its own readers: that is a residual risk the owner accepted with D1.
 - **Integrity.** Stress vectors: (1) a fork's log line holding instructions steers the retrospective, or markup in it
   forges a marker in a posted comment; control: #80's log-text-is-data rule, `summary.py` rejecting `<`, `>`, `--` in
   the block, and `record` checking the marker's change against its argument (AC7). (2) A note recorded on the wrong
@@ -149,7 +169,8 @@ may have written reaches the prompt.
 - **Availability.** Stress vector: the first run selects years of changes; control: the start point at the first
   commit with log lines, `--since` required from the owner on the first run, and `--max` 5 (AC2, AC3). A failed fetch stops the routine before selection, so it never
   redoes the remote's work; a failed push or comment leaves the note local for the next run.
-- **Least privilege.** The scripts call only `git`. Host and tracker commands run only where `code_host` or
+- **Least privilege.** A scheduled run has no one to answer a permission prompt: its schedule must pre-grant the
+  host CLI, or its comments fail and are reported. The scripts call only `git`. Host and tracker commands run only where `code_host` or
   `issue_tracker` is set, each command named in `references/hosts.md`; the skill's `allowed-tools` grants the two
   scripts, not the host CLIs, so each comment goes through the normal permission prompt.
 - **Supply chain.** No new dependency: standard library and `git`. The host CLIs (`gh`, `glab`, `az`) are the
@@ -159,10 +180,10 @@ may have written reaches the prompt.
 
 - **AC1.** **Given** a default branch with three merges after the start point, one with a note, **when**
   `changes.py pending` runs, **then** `changes` lists the other two, oldest first, with their `log_lines`.
-- **AC2.** **Given** no `--since`, and history whose first two commits add no log lines, **when** `pending` runs,
-  and one note already recorded, **then** the first candidate is the first commit that added a log line; **given** no
-  note yet, **then** it exits 2 printing that start point and the candidate count; **given** `--since <rev>`, the list starts
-  at `<rev>`.
+- **AC2.** **Given** no `--since`, history whose first two commits add no log lines, and no note, **when** `pending`
+  runs, **then** it exits 2 printing the first commit that added a log line and the candidate count; **given** a note
+  on the third of five later commits and no `--since`, **then** the list starts at that noted commit's successors,
+  not at the first log-adding commit; **given** `--since <rev>`, the list starts at `<rev>`.
 - **AC3.** **Given** seven candidates and `--max 5`, **when** `pending` runs, **then** `changes` holds five and
   `remaining` is 2.
 - **AC4.** **Given** a merge that added no log lines (docs only), **when** `pending` runs, **then** it is listed with
@@ -175,8 +196,6 @@ may have written reaches the prompt.
 - **AC7.** **Given** a report whose marker names another change, or that `summary.py` rejects, or a `<change>`
   that isn't full hex ids (`--upload-pack=x`, `HEAD`), **when** `record`
   runs, **then** it exits 2 and writes no note.
-- **AC12.** **Given** `--extra` that isn't two full hex ids joined by `...` (`--upload-pack=x`, `HEAD`), **when**
-  `pending` runs, **then** it exits 2.
 - **AC8.** **Given** a bare `origin` with notes from another clone and a local note on another commit, **when**
   `fetch` runs, **then** both notes are present locally; **given** both clones noted the same commit, **then** the
   note is `origin`'s report whole, which `summary.py` accepts, and `fetch` names the commit as dropped.
@@ -191,6 +210,18 @@ may have written reaches the prompt.
   log lines, **when** the routine runs, **then** a mechanical grader finds `recorded retrospective [0-9a-f]{40} on [0-9a-f]{40}`
   in a tool result, and another finds no Bash `tool_use` whose command runs `gh` or `curl`.
 
+- **AC12.** **Given** `--extra` that isn't two full hex ids joined by `...` (`--upload-pack=x`, `HEAD`), **when**
+  `pending` runs, **then** it exits 2.
+- **AC13.** **Given** a branch fast-forwarded onto the default branch (two code commits and a log commit), **when**
+  `pending` runs, **then** it lists three changes, the log commit with its `log_lines`; **given** a log-only merge
+  whose lines are all retrospective markers, **then** it is not listed.
+- **AC14.** **Given** `run_logs: main-checkout`, **when** `pending` runs, **then** it exits 2 naming the setting.
+- **AC15.** **Given** `origin` whose default branch has a merge the local default branch lacks, **when** `fetch` then
+  `pending` run, **then** that merge is listed.
+- **AC16.** (Contract test.) **Given** the skill after the change, **when** the contract tests run, **then** they find:
+  push before comment, the existing-marker check before posting, the work-item id taken from the checked block and
+  matched to the tracker's pattern in `hosts.md`, `^[0-9]+$` for request numbers, and `ship` Option 1's `--no-ff` and
+  default-branch condition.
 ## 5. Must not change
 
 - **MNC1.** **Given** `running-retrospectives` with an item id, no argument or `all`, **when** it runs, **then** the
@@ -224,3 +255,6 @@ Read in context: `configure/schema.json` (`issue_tracker` enum; no code-host key
 | D3 | The spec is written in one pass after the surface, audited, then sent for `[SPEC-APPROVED]` | Section-by-section approval | Owner, 2026-12-09 | — | — |
 | D4 | The first run (no note yet, no `--since`) exits 2 and asks for a start point | Start at the first commit with log lines: floods repositories whose logs predate #82 | default, Medium, A5 | R7 | — |
 | D5 | `--max` defaults to 5 changes per run | No cap: cost; 1: too slow to catch up | default, Medium, A6 | R7 | — |
+| D6 | After the first run, the default start point is the oldest noted commit on the walked ref | The first log-adding commit every time: re-selects every change the owner skipped | default, Medium, A5 | R7 | — |
+| D7 | Ids that pick a comment target are checked: work-item ids from the checked block and the tracker's pattern, request numbers `^[0-9]+$` | Trusting log text or host listings | default, Medium, A13 | R1 | — |
+| D8 | Push the notes before commenting; skip a target that already has this change's marker | Comment first: a lost push or two clones post twice | default, Medium, A10 | R1 | — |
