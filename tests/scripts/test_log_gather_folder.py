@@ -1,0 +1,28 @@
+"""gather.py's copy of the log-folder rule (#82 rule 2, AC10, Task 8)."""
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from log_support import *  # noqa: F403 (fixtures and helpers)
+from log_support import isolated  # noqa: F401 (autouse)
+
+
+def test_gather_finds_the_same_folder(tmp_path: Path) -> None:
+    shared = load(REPO / "skills" / "recording-runs" / "scripts" / "log_paths.py", "log_paths_82")
+    copy = load(GATHER, "gather_82")
+    for name, cwd in folders(tmp_path).items():
+        assert copy.log_dir(cwd) == shared.log_dir(cwd), name
+
+
+def test_gather_reads_the_log_folder_by_default(repo: Path, worktree: Path) -> None:
+    set_mode(worktree, "main-checkout")
+    assert run_record(worktree).returncode == 0
+    result = subprocess.run([sys.executable, str(GATHER), "--all"], cwd=worktree / ".claude", capture_output=True,
+                            text=True, encoding="utf-8")
+    assert result.returncode == 0, result.stderr
+    assert [run["item_id"] for run in json.loads(result.stdout)["runs"]] == ["82-x"]
