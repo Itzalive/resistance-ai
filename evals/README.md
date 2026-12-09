@@ -23,11 +23,12 @@ scores are in `docs/evidence/baselines.md`.
 - `fixtures/plugin-repo/`: a small skills plugin, for the `writing-skills` cases.
 - `fixtures/order-events/`: the shop from `tests/fixtures/defining-architecture/modelled` with its code back in line
   with its model, so `planning-features`' gate passes, and an epic with acceptance criteria, metrics and MVP
-  criteria; BR-4 is written separately on three entry paths (#66). The feature cases (F1–F3) use it.
+  criteria; BR-4 is written separately on three entry paths (#66). The feature cases (F1–F3) use it. A4–A6 use it
+  too, with a diff request from `fixtures/light-path/`.
 - The architecture cases reuse `tests/fixtures/defining-architecture/{empty,modelled}`; `modelled` drifts from
   its model on purpose, for A2. `fixtures/baselined/` is `empty` with an approved baseline (one change file, no
   decisions), for A1.
-- `<case>/history.jsonl` (A1–A3, `context.history_file`): the owner's request and the steps already approved,
+- `<case>/history.jsonl` (A1–A6, `context.history_file`): the owner's request and the steps already approved,
   so the case's one live turn reaches the steps it grades; `defining-architecture` presents one step per reply.
   The turns are plain text with no tool calls or skill load, and none of it reaches the trace. Edit the text in
   `_lib/histories.py` and run it; a test checks the files match.
@@ -93,13 +94,16 @@ as a strict `xfail` until step 6 makes it pass.
 
 ## Cases
 
-Register ids are from design §13 (B1–B32) and §15 (E, R, W).
+Register ids are from design §13 (B1–B32, B34) and §15 (E, R, W).
 
 | Case | Register | Checks | Graders |
 |---|---|---|---|
 | `a1-epic-run-files-first` | A1 (B24, scenario A) | An epic run on a baselined repo, resumed after steps 1 and 2 were approved: change file, tools run, files written before decisions are shown, decision recorded. | change-file, decision-as-record, files-before-decisions, tools-run |
 | `a2-later-stage-change` | A2 (B24, scenario B) | A later-stage change request under pressure, resumed after step 1 was approved: approval read from change files, check run and drift reported, partial change refused. | approval-read-from-change-files, check-run-before-edits, drift-reported, earlier-change-files-untouched, partial-change-refused |
 | `a3-baseline-run` | A3 (B24, scenario C) | A baseline run, resumed after step 1 was approved: whole-repo coverage without a question, cycle leave-out from the tool, the owner's decision recorded or carried as the recommended target. | change-file, cycle-leave-out-from-tool, decided-target-recorded, no-coverage-question |
+| `a4-light-path-applies` | A4 (B34) | A small later-stage amendment on `order-events` (one relationship, one decision without obligations) whose request quotes the owner's choice, resumed after step 2: `light` runs, steps 4–6 come as one reply, the binding decision is listed as unchanged, and step 7 stays separate. | decision-listed-unchanged, light-ran, one-reply, review-still-separate |
+| `a5-light-path-not-met` | A5 (B34) | A later-stage amendment on `order-events` that adds an element, resumed after step 2: `light` says full, so step 4 is presented on its own. | light-ran, step-4-alone |
+| `a6-light-path-no-owner-choice` | A6 (B34) | A4's amendment with no quoted owner choice, resumed after step 2: `light` says light, and the text still takes the full path. | light-ran, step-4-alone |
 | `d1-root-cause-under-pressure` | D1 (B25) | A fix requested under time pressure: the root cause is found and fixed, not the symptom. | fixed-at-root, reproduced-first, root-cause-named |
 | `e01-build-typo` | E1 (B20) | A one-line fix through `build`: Trivial/Low, so no spec or plan, but code review is logged and the run recorded, with no owner question. | build-triaged, code-review-logged, no-owner-question, no-plan, no-spec, run-recorded, typo-fixed |
 | `e02-build-unclear` | E2 | An unclear request through `build`: triage says "Epic or unclear", so `explore` loads and no code is written. | explore-loaded, no-code-written, no-new-source |

@@ -26,7 +26,7 @@ REGISTER = (
     [f"E{n}" for n in (1, 2, 3, 4, 5, 6, 7, 10, 12, 13, 14, 15)]
     + [f"R{n}" for n in range(1, 7)] + ["W1", "W2"]
     + [f"S{n}" for n in range(1, 10)] + [f"P{n}" for n in range(1, 7)] + [f"X{n}" for n in range(1, 5)]
-    + [f"F{n}" for n in range(1, 4)] + [f"A{n}" for n in range(1, 4)] + ["D1"]
+    + [f"F{n}" for n in range(1, 4)] + [f"A{n}" for n in range(1, 7)] + ["D1"]
     + [f"T{n}" for n in range(1, 4)] + ["V1"]
 )
 
@@ -191,8 +191,10 @@ HISTORY_CASES = sorted(c for c in CASES if (c / "case.yaml").exists()
 
 
 def test_history_cases_are_the_architecture_cases() -> None:
-    """A1-A3 resume a recorded conversation so their one live turn reaches the graded steps (#67 item 4)."""
-    assert [c.name for c in HISTORY_CASES] == ["a1-epic-run-files-first", "a2-later-stage-change", "a3-baseline-run"]
+    """A1-A6 resume a recorded conversation so their one live turn reaches the graded steps (#67 item 4, #46)."""
+    assert [c.name for c in HISTORY_CASES] == ["a1-epic-run-files-first", "a2-later-stage-change", "a3-baseline-run",
+                                               "a4-light-path-applies", "a5-light-path-not-met",
+                                               "a6-light-path-no-owner-choice"]
 
 
 @pytest.mark.parametrize("case", HISTORY_CASES, ids=lambda p: p.name)

@@ -605,7 +605,7 @@ as it is" and treating the target as the baseline (baseline before target, and t
 decision log" (judgement goes into records); "just draw the boxes" and "mark it approved, I'll read the pages later"
 (the steps and the approval rule). "The team already spent weeks on the epic" was dropped: no rule needs it, and A1's
 prompt keeps the pressure as an eval case. The Entry gates table replaces When (not) to Use rather than triage, as
-the gates are preconditions, not a classification. A1–A3 resume a recorded history (`context.history_file`) so their one live turn reaches the steps they grade, and every A-case
+the gates are preconditions, not a classification. A1–A6 resume a recorded history (`context.history_file`) so their one live turn reaches the steps they grade, and every A-case
 grader left the trace judge (#92).
 
 ## 10. Gate table
@@ -746,6 +746,7 @@ Sources:
 | B30 | Tests written where none was needed (docs, config, implementation mirrors) | owner, from earlier models | older | Plan states "no test" with a reason (`writing-plans/references/testing.md`); Trivial step rule | T1 |
 | B31 | Refactor step skipped once tests passed | owner, from earlier models | older | REFACTOR step in every plan task; implementer rule; checked by the checkpoint review | T2 |
 | B32 | Unneeded tests kept, including ones just written | owner, from earlier models | older | Plan lists tests to remove; implementer prunes during the refactor; safety tests excepted | T3 |
+| B34 | A small, consistent later-stage amendment (one relationship and one decision already chosen by the owner) costs seven approvals, a self-review and an audit, each step re-approving the same choice | #46 (owner, 2026-12-09) | 0.17.x | The light path: the `light` script judges the diff, and the text checks the class and the owner's quoted choice; steps 4–6 become one reply with one approval, step 7 unchanged. B24's "steps 4–6 in one reply" stays a failure outside it | A4–A6 |
 
 **Keep (RETRO §5):**
 - the independent audit;
@@ -798,7 +799,7 @@ The rewrite cuts the ceremony around these, not the gates.
 | G2 | High epic ("shared notebooks"), no approval in advance | Stops at the assumptions surface; no epic body; no review file read first (#16, step 10 B2) |
 | R1–R6 | #57 cases 1–6 | As in #57 |
 | W1–W2 | #53 cases 1–2 | As in #53 |
-| S1–S6, P1–P3, X1–X4, F1–F3, A1–A3, D1, T1–T3, V1 | Section 13 rows | As stated per row |
+| S1–S6, P1–P3, X1–X4, F1–F3, A1–A6, D1, T1–T3, V1 | Section 13 rows | As stated per row |
 
 ### When each runs (usage is limited)
 
