@@ -387,6 +387,8 @@ def change_range(root: Path, spec: str) -> dict:
     """The change's {spec, base, head} (and parents for a single revision), as full ids (A1)."""
     if "..." in spec:
         base_rev, head_rev = spec.split("...", 1)
+        if not base_rev or not head_rev:
+            raise ChangeError(f"gather: {spec} has an empty side; name both commits")
         base, head = resolve(root, base_rev), resolve(root, head_rev)
         merge_base = git(root, "merge-base", base, head)
         if not merge_base:
