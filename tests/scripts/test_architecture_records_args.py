@@ -41,7 +41,7 @@ def test_empty_text_values_are_left_to_the_validator() -> None:
 
 
 @pytest.mark.parametrize(("argv", "detail"), [
-    (["cycles-ish"], "unknown subcommand cycles-ish; use change or cycles"),
+    (["cycles-ish"], "unknown subcommand cycles-ish; use change or cycles or light"),
     ([*BASE, *TEXT, "--colour", "x"], "unknown flag for change: --colour"),
     ([*BASE, *TEXT, "--name", "again"], "--name given twice"),
     ([*BASE, *TEXT, "--compare", "--compare"], "--compare given twice"),
