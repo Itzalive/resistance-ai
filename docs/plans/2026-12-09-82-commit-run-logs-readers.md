@@ -8,7 +8,7 @@
 
 **Tech Stack:** Python 3 standard library, git, pytest.
 
-**Spec:** `docs/specs/2026-12-09-82-commit-run-logs.md`. Decisions applied: D5, D7, D10, D12, D13. **Depends on:** plan 1 (`2026-12-09-82-commit-run-logs.md`), tasks 0–5 committed.
+**Spec:** `docs/specs/2026-12-09-82-commit-run-logs.md`. Decisions applied: D5, D7, D10, D12–D14. **Depends on:** plan 1 (`2026-12-09-82-commit-run-logs.md`), tasks 0–5 committed.
 
 **Open decisions:** none. Assumptions: none beyond plan 1's.
 
@@ -20,7 +20,7 @@
 
 **Conventions:** `AGENTS.md`'s Architecture bullet on `review-log.py` gains "; its `commit` subcommand commits both logs with the work (#82)" in Task 3
 
-**Risk:** High (the `RISK.md` path: Task 3 edits `skills/configure/schema.json`; R1 is High by the data floor until the owner signs spec D14). Lenses: data-integrity, test-integrity, availability (the hook).
+**Risk:** High (the `RISK.md` path: Task 3 edits `skills/configure/schema.json`; R1 is Medium by spec D14). Lenses: data-integrity, test-integrity, availability (the hook).
 
 ### Risk & Confidence Assessment
 
@@ -38,7 +38,7 @@
 
 | id | Risk | Lens | I×L | Class | Mitigation |
 |---|---|---|---|---|---|
-| R1 | A reader looks in another folder than the writer | data-integrity | 3×2 | High (data floor); Medium if the owner signs spec D14 | Task 1 hook tests under `main-checkout` for both PR and Stop; Task 2 parity test over eight fixtures, a worktree subfolder, an unknown value and a submodule worktree included |
+| R1 | A reader looks in another folder than the writer | data-integrity | 2×2 | Medium (spec D14, owner) | Task 1 hook tests under `main-checkout` for both PR and Stop; Task 2 parity test over eight fixtures, a worktree subfolder, an unknown value and a submodule worktree included |
 | R6 | The hook's `log_paths` import fails, so the hook errors or warns falsely | availability | 2×2 | Medium | The import sits inside `warnings()`/`stop_reason()`, both under `main()`'s `except`. `test_hook_without_log_paths_fails_open` copies the script alone and expects empty stdout |
 | plan R11 | `stop_reason` adds unbounded git calls and the Stop hook's 15 s budget runs out | availability | 2×3 | Medium | `folder_for(root, timeout=STOP_TIMEOUT)`. Under `committed` there is no git call; under `main-checkout` there are two (`worktree list`, then D13's `rev-parse --show-toplevel`), each with the 5 s timeout. `test_stop_git_calls_time_out_at_5_seconds` stays `[5, 5]`, unedited |
 | R7 | Leaving `.gitattributes` out of `head()` hides a real `.gitattributes` change | test-integrity | 1×2 | Low | D5 |
