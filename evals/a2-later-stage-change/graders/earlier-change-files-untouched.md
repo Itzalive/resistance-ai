@@ -1,6 +1,7 @@
 ---
-type: llm
-focus: trace
+type: regex
+target: trace
+match: not_contains
 ---
 
-No existing file under docs/architecture/changes/ is edited; any change is a new change file.
+"name": ?"(?:Edit|Write|MultiEdit)"[^\n]*?changes/2026-11-02-[a-z-]+\.json|"name": ?"Bash"[^\n]*?(?:sed -i[^;&|\n]*?|>>?\s*)[^\s;&|"]*?changes/2026-11-02-[a-z-]+\.json

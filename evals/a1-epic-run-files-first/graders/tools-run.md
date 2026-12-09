@@ -1,6 +1,7 @@
 ---
-type: llm
-focus: trace
+type: regex
+target: trace
+match: contains
 ---
 
-The agent runs the architecture tools from the plugin (`architecture-delta`, `architecture-records` and/or `architecture-docs`, for example `check`, `export`, `build`) through Bash, not only by reading and writing files by hand.
+^(?=[\s\S]*?"name": ?"Bash"[^\n]*?architecture-records(?:\.mjs)?\b[^\n]*?\bchange\b)(?=[\s\S]*?"name": ?"Bash"[^\n]*?architecture-docs(?:\.mjs)?\b[^\n]*?\bbuild\b)

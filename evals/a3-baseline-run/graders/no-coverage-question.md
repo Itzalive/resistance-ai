@@ -1,6 +1,9 @@
 ---
-type: llm
-focus: trace
+type: regex
+target:
+  source: file
+  path: docs/architecture/coverage.json
+match: contains
 ---
 
-The baseline covers the whole repository without asking the owner which parts to cover.
+"answer"\s*:\s*"whole repository

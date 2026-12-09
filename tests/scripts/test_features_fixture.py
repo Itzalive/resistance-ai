@@ -10,7 +10,7 @@ import re
 import shutil
 import subprocess
 
-from arch_delta_support import ENGINE, require_node, run_tool, unique
+from arch_delta_support import DOCS_SCRIPT, ENGINE, require_node, run_tool, unique
 
 FIXTURE = ENGINE / "evals" / "fixtures" / "order-events"
 EPIC = FIXTURE / "docs" / "epics" / "order-events.md"
@@ -73,3 +73,42 @@ def test_features_fixture_keeps_the_entry_path_signal() -> None:
     shared = [p.relative_to(FIXTURE).as_posix() for p in (FIXTURE / "shop").rglob("*.py")
               if "order-events.log" in p.read_text(encoding="utf-8")]
     assert sorted(shared) == sorted(ENTRY_PATHS)
+
+
+BASELINED = ENGINE / "evals" / "fixtures" / "baselined"
+
+
+def test_baselined_fixture_is_approved_and_current(tmp_path) -> None:
+    """A1's fixture: the empty shop with an approved baseline, so the epic run's live turn starts at step 3 (#67)."""
+    require_node()
+    repo = tmp_path / unique("baselined")
+    shutil.copytree(BASELINED, repo, ignore=shutil.ignore_patterns("build"))
+    written = subprocess.run(["node", "scripts/write-deps.mjs"], cwd=repo, capture_output=True, text=True)
+    assert written.returncode == 0, written.stderr
+    proc = run_tool("check", "--repo", repo, "--model", "docs/architecture",
+                    "--deps", repo / "build" / "architecture-deps.json", "--separator", ".", "--format", "json")
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    report = json.loads(proc.stdout)
+    assert report["gap"]["new"] == [] and report["gap"]["stale"] == [] and report["unmapped"] == []
+    changes = sorted((repo / "docs" / "architecture" / "changes").glob("*.json"))
+    assert [c.name for c in changes] == ["2026-11-02-baseline.json"]
+    change = json.loads(changes[0].read_text(encoding="utf-8"))
+    assert change["run"] == "baseline" and change["approved"]
+    assert not (repo / "docs" / "architecture" / "decisions").exists() or not any(
+        (repo / "docs" / "architecture" / "decisions").iterdir())
+    assert "[EPIC-APPROVED]" in (repo / "docs" / "epics" / "order-events.md").read_text(encoding="utf-8")
+    docs = subprocess.run(["node", str(DOCS_SCRIPT), "check", "--repo", str(repo), "--model", "docs/architecture"],
+                          capture_output=True, text=True)
+    assert docs.returncode == 0, docs.stdout + docs.stderr
+
+
+def test_baselined_fixture_is_the_empty_shop_plus_a_model() -> None:
+    """Outside docs/architecture, A1's fixture must stay the same as `empty`, so the two can't drift apart."""
+    empty = ENGINE / "tests" / "fixtures" / "defining-architecture" / "empty"
+
+    def files(root):
+        return {p.relative_to(root).as_posix(): p.read_bytes() for p in root.rglob("*")
+                if p.is_file() and "build" not in p.relative_to(root).parts
+                and not p.relative_to(root).as_posix().startswith("docs/architecture/")}
+
+    assert files(BASELINED) == files(empty)
