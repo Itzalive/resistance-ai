@@ -73,10 +73,11 @@ async function buildRunChange(args, deadline) {
   deadline.check();
   const check = await runCheck({ deps: args.deps, gap: null, shards: null, scope: null, separator: args.separator, format: 'text' },
     deadline, loaded);
-  const change = buildChange({ before, after: exportJson(loaded.model, loaded.records), beforeGap, afterGap: readGap(loaded), check, flags });
+  const afterGap = readGap(loaded);
+  const change = buildChange({ before, after: exportJson(loaded.model, loaded.records), beforeGap, afterGap, check, flags });
   const problems = changeFileProblems(`${id}.json`, change);
   if (problems.length > 0) throw new ToolError('bad-input', problems);
-  return { loaded, id, rel, existing, change, beforeGap, afterGap: readGap(loaded) };
+  return { loaded, id, rel, existing, change, beforeGap, afterGap };
 }
 
 async function runChange(args, deadline) {

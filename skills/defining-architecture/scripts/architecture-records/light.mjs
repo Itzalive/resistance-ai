@@ -5,7 +5,7 @@
 const pair = (rel) => `${rel.from} -> ${rel.to}`;
 
 // `change` is a change file as `change` writes it; `decisions` are the model's decision records; `gapChanged` lists the
-// [from, to] pairs whose gap entry is in both copies with a different reason (the change file keys entries by pair only).
+// [from, to] pairs whose gap entry is in both copies with a different reason or `close_by` (the change file keys entries by pair only).
 export function lightVerdict(change, decisions, gapChanged = []) {
   const reasons = [];
   if (change.run !== 'later-stage') reasons.push(`run is ${change.run}, not later-stage`);
