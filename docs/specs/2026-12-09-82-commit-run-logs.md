@@ -1,7 +1,7 @@
 # Commit the run logs with the work (#82)
 
 Triage: Work item. Risk: High (`RISK.md`: `skills/configure/**`, for the new `schema.json` key; data floor: the logs' write path moves). Lenses: data-integrity, test-integrity, agent-actions.
-Status: assumptions surface approved by the owner, 2026-12-09 (D4). Self-review round 1 rejected (9 findings, fixed: D5, D6, rules 1, 3, 4, 8, AC13–AC16); round 2 approved with 5 minor findings, applied. Audit round 1 rejected (5 important, 4 minor): fixed, with the owner's D7 and D8 (2026-12-09); audit round 2 rejected (D8's merge cost): owner decided D9 (2026-12-09), minors fixed; self-review round 3 rejected (2 important, 3 minor): fixed; round 4 rejected (1 important, 1 minor): fixed; round 5 approved with 4 minor findings, applied. Awaiting audit round 2 and `[SPEC-APPROVED]`.
+Status: assumptions surface approved by the owner, 2026-12-09 (D4). Self-review round 1 rejected (9 findings, fixed: D5, D6, rules 1, 3, 4, 8, AC13–AC16); round 2 approved with 5 minor findings, applied. Audit round 1 rejected (5 important, 4 minor): fixed, with the owner's D7 and D8 (2026-12-09); audit round 2 rejected (D8's merge cost): owner decided D9 (2026-12-09), minors fixed; audit round 3 rejected D9 (untracked logs, wrong checkout): circuit breaker, owner decided D10 (2026-12-09); self-review round 3 rejected (2 important, 3 minor): fixed; round 4 rejected (1 important, 1 minor): fixed; round 5 approved with 4 minor findings, applied. Awaiting audit round 2 and `[SPEC-APPROVED]`.
 
 ## 1. Main body
 
@@ -90,15 +90,13 @@ hook, and `gather.py`. Each first works out the **log folder**; nothing else in 
    `KEYS` gains the key, and its readers test requires `recording-runs/SKILL.md` and
    `running-retrospectives/SKILL.md` to name `.claude/resistance-engine.json` and `` `run_logs` ``.
 
-10. **Merging into the default branch with dirty logs** (D9). Because of D8, a run on the default branch leaves the
-    logs modified there, and `git checkout`, `git merge` or `git pull` refuses to overwrite them. So `ship` Option 1
-    (and `running-retrospectives` step 7 when it updates the default branch) stashes the two logs before
-    `git checkout <base-branch>` and pops them after the merge: only when `git diff --quiet HEAD -- <logs>` fails, it
-    runs `git stash push -- .review_log.jsonl .run_records.jsonl` and, after the merge, `git stash pop`, which merges
-    with `union`, so both sides' lines stay. When the pop conflicts (no union lines yet), `ship` reports it and leaves
-    the stash and the conflict for the owner; it never runs `git checkout -- <logs>` or `git stash drop`. `recording-runs` says that runs for work
-    meant for a branch start on that branch, since lines left on the default branch reach a change only through the
-    next commit made from that checkout.
+10. **Merging into the default branch with dirty logs** (D10, superseding D9). Because of D8, a run on the default
+    branch leaves the logs uncommitted in that checkout (modified, or untracked in a repository that has never
+    committed them), and `git pull` or `git merge` into it then refuses ("would be overwritten"). The plugin doesn't
+    work around it. `ship` Option 1 says that when the pull or merge refuses over the two logs, it stops and tells the
+    owner to either commit the logs on the default branch themselves or move them aside and append their lines after
+    the merge. It never runs `git checkout -- <logs>`, `git stash drop` or `git clean` on them. `recording-runs` says
+    that runs for work meant for a branch start on that branch, so the default branch's logs stay clean.
 
 **What it owns.** Where the logs live and how they get into commits. Not what the retrospectives read from them
 (#80, #93, #132), and not the line-count `cutoff` marker, which #132 replaces (A10).
@@ -143,7 +141,7 @@ so no threat model: no new input reaches a shell (git is called with an argument
 | R3 | Union merges reorder lines when the default branch is merged into a branch, moving `cutoff` line numbers | data-integrity | 2×2 | Medium | A10; `running-retrospectives` step 7 runs on a fresh branch from the up-to-date default branch (rule 8); #132 replaces the marker |
 | R4 | `commit` fails (pre-commit hook, no git identity) and the run ends with uncommitted logs | data-integrity | 2×2 | Medium | Exit 1 with git's message; the logs stay on disk; the skills say to report it in the final message |
 | R5 | Existing tests that run `review-log.py` in a temp folder outside git change behaviour, or, with `TMPDIR` inside a checkout, append to that checkout's real log | test-integrity | 2×2 | Medium | Outside git the folder is the cwd, as today (MNC1); the CLI and `gather.py` tests set `GIT_CEILING_DIRECTORIES` to their temp folder's parent (the `pr-gate-check` tests `git init` their own folders and need nothing) so "outside git" holds wherever `TMPDIR` is |
-| R10 | Dirty logs on the default branch block `git merge`/`git pull` there (D8) | data-integrity | 2×3 | Medium | D9: `ship` Option 1 stashes the two logs around pull and merge; AC21 |
+| R10 | Dirty logs on the default branch block `git merge`/`git pull` there (D8), including untracked logs on first adoption | data-integrity | 2×3 | Medium | D10 (owner accepts it): `ship` Option 1 names the refusal and the two ways out, and never discards the logs; `recording-runs` says to start branch work on its branch; AC21 |
 | R9 | The logs of a run that ends in a container without a push are lost, as today | data-integrity | 2×2 | Medium | D7: `recording-runs` says the logs leave with the branch's push; automatic push is future work |
 | R6 | The hook's import of `log_paths` fails when it is loaded another way (tests load it with `importlib`) and the hook errors | availability | 2×2 | Medium | The script puts its own folder on `sys.path` before the import; the import sits inside the fail-open path (MNC2); AC16 |
 | R7 | Leaving `.gitattributes` out of the hook's "last commit" lets a real `.gitattributes` change after review pass unwarned | test-integrity | 1×2 | Low | D5; the code reviewer still sees the diff; the hook is advisory |
@@ -200,11 +198,11 @@ so no threat model: no new input reaches a shell (git is called with an argument
 - **AC18.** **Given** HEAD on `main` in a repository with no `origin` remote, or `origin/HEAD` naming `trunk` and HEAD on `trunk`, **when** `commit` runs, **then** no commit is made, the
   message names the default branch, and it exits 0. **Given** a repository with no commit yet, **then** the first
   commit holds the logs.
-- **AC21.** **Given** a repository on `main` with uncommitted lines in both logs, and a branch that appended other
-  lines to both, **when** `ship` Option 1's sequence runs (`git stash push -- <logs>`, `git merge <branch>`,
-  `git stash pop`), **then** the merge succeeds and both logs hold the branch's lines and the uncommitted ones.
-  (A test of the sequence `ship` names, with the union lines in `.gitattributes`.) **Given** clean logs, **then** no
-  stash is made and no older stash is popped.
+- **AC21.** (A contract test, as this repository pins skill text.) **Given** `ship` Option 1 after the change,
+  **when** the contract tests run, **then** it says that a pull or merge refused over the two logs stops the option,
+  names committing them on the default branch or moving them aside and appending their lines after the merge, and
+  forbids `git checkout -- <logs>`, `git stash drop` and `git clean` on them; and `recording-runs` says to start a
+  branch's runs on that branch.
 - **AC19.** **Given** `tests/test_configure.py`, **when** it runs, **then** `run_logs` is in `KEYS`, the schema's
   description names its readers, and `configure` step 4's table has its row.
 
@@ -252,3 +250,4 @@ which is not a git repository.
 | D7 | `commit` never pushes; the logs survive a container once the branch is pushed by `ship` Option 2 or the session's completion step | `commit` pushes when the branch has an upstream: a push is an outward action on every run | Owner, 2026-12-09 | R9; auto-push in Future work | — |
 | D8 | On the default branch `commit` makes no commit and says so; the logs go into the next branch's commit | Commit on the default branch: unpushable where it is protected, and the next pull merges or fails | Owner, 2026-12-09 | — | — |
 | D9 | Keep D8; `ship` Option 1 and step 7 stash the two logs around pull and merge into the default branch, and pop them after (union merge) | A side branch for default-branch logs: its lines sit outside any change; committing on the default branch: D8's reasons; accepting the failure | Owner, 2026-12-09 | R10 | — |
+| D10 | Keep D8 and drop the stash: a pull or merge into the default branch that refuses over dirty logs stops `ship` Option 1, which tells the owner to commit them there or move them aside and append them after; nothing discards them | D9's stash (misses untracked logs and the other checkout); a park/unpark script; committing on the default branch (D8's reasons) | Owner, 2026-12-09 (audit circuit breaker) | R10 | D9 |
