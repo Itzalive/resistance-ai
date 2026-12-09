@@ -1,14 +1,15 @@
 # Commit the run logs with the work (#82)
 
 Triage: Work item. Risk: High (`RISK.md`: `skills/configure/**`, for the new `schema.json` key; data floor: the logs' write path moves). Lenses: data-integrity, test-integrity, agent-actions.
-Status: assumptions surface approved by the owner, 2026-12-09 (D4). Self-review round 1 rejected (9 findings, fixed: D5, D6, rules 1, 3, 4, 8, AC13–AC16); round 2 approved with 5 minor findings, applied. Awaiting audit and `[SPEC-APPROVED]`.
+Status: assumptions surface approved by the owner, 2026-12-09 (D4). Self-review round 1 rejected (9 findings, fixed: D5, D6, rules 1, 3, 4, 8, AC13–AC16); round 2 approved with 5 minor findings, applied. Audit round 1 rejected (5 important, 4 minor): fixed, with the owner's D7 and D8 (2026-12-09). Awaiting audit round 2 and `[SPEC-APPROVED]`.
 
 ## 1. Main body
 
 **Why.** `.review_log.jsonl` and `.run_records.jsonl` are written at the root of the checkout a run works in. Removing
 a worktree (`ship` Step 6) or the end of a cloud container deletes them, so a later retrospective can't see the runs.
 The retrospectives (#80, #93, #132) read a change's runs from the log lines that change added, so the logs must travel
-with the change (D1).
+with the change (D1). Committing them makes them survive a worktree's removal. They survive a container's end once
+the branch is pushed, which the run endings that push already do (D7).
 
 **What starts it.** Any call to `review-log.py` (`append`, `run-record`, and the new `commit`), the `pr-gate-check.py`
 hook, and `gather.py`. Each first works out the **log folder**; nothing else in the plugin opens the logs (A2).
@@ -25,7 +26,8 @@ hook, and `gather.py`. Each first works out the **log folder**; nothing else in 
    `run_logs` is read from `.claude/resistance-engine.json` at the checkout root (A4). A missing, unreadable or
    malformed file, or a value outside the enum, means `committed`; `review-log.py` prints a one-line warning for a
    value outside the enum, the hook stays silent. An explicit `--log`/`--runs` path is used as given, relative to the
-   cwd, as today.
+   cwd, as today. The config is read from the checkout the script runs in, so a branch made before the owner changes
+   `run_logs` keeps the value it was made with until it merges the change; that split is accepted (R1).
 2. **One rule, two copies.** The rule lives in `skills/recording-runs/scripts/log_paths.py` (`log_dir(cwd) -> Path`),
    imported by `review-log.py` and `pr-gate-check.py`. `gather.py` is in another skill and keeps a copy of the
    function; a test runs both on the same fixtures and requires the same answer.
@@ -35,8 +37,17 @@ hook, and `gather.py`. Each first works out the **log folder**; nothing else in 
      `not a git repository`) and exits 0.
    - If either log is untracked and `git check-ignore` reports it as ignored, it exits 1 naming `.gitignore` and saying to remove the
      entry or set `run_logs: main-checkout` (D6). It never forces an ignored file in.
-   - If `.gitattributes` at the checkout root lacks a `merge=union` line for either log, it appends
-     `.review_log.jsonl merge=union` and/or `.run_records.jsonl merge=union` (A9, D3).
+   - On the default branch (the branch `origin/HEAD` names, else `main` or `master` when it exists) it makes no
+     commit, prints `review-log: on the default branch; the logs stay uncommitted and go into the next branch's
+     commit`, and exits 0 (D8). With no commit yet (an unborn `HEAD`), it commits as below: the first commit holds
+     the logs.
+   - **The union lines** (A9, D3). For each log, `git check-attr merge -- <log>` gives its `merge` attribute. When it
+     is `union` (set by any line, a glob such as `*.jsonl` included), nothing is added. When it is `unspecified`, the
+     line `<log> merge=union` is appended to `.gitattributes`, which is created if missing. When it is set to anything
+     else, it is the owner's choice: nothing is added, and a one-line warning names the value. When `.gitattributes`
+     differs from `HEAD` before `commit` touches it (an uncommitted edit of someone's), nothing is added, a one-line
+     warning says so, and `.gitattributes` is left out of the commit: the script never commits content it didn't
+     write.
    - It then runs `git add -- <paths>` and `git commit -m <message> -- <paths>`, with only the logs that exist and
      `.gitattributes` when it changed, so nothing else staged goes in and an untracked log is added. When none of
      those paths differ from `HEAD`, it commits nothing and exits 0 with `nothing to commit`.
@@ -46,8 +57,9 @@ hook, and `gather.py`. Each first works out the **log folder**; nothing else in 
 4. **Who commits** (A8). Every run that writes a run record runs `review-log.py commit` right after it
    (`recording-runs`, "Run record"). `ship` Step 1b says so where it writes the record, so the change's own commits
    hold its logs before any merge, PR or cleanup. A review entry alone is not committed at once; it is committed with
-   the run's record. A run on the default branch (a retrospective marker, an `explore` run) commits its logs there
-   too; that is intended, and the commit holds only the logs (rule 3).
+   the run's record. `commit` never pushes (D7): the logs leave the machine with the branch, when `ship` Option 2 or
+   the session's own completion step pushes it. `recording-runs` says so, so a run that ends in a container knows to
+   push. On the default branch it commits nothing (D8, rule 3).
 5. **Merges** (D3). `.gitattributes` gives both logs `merge=union`: each line stands alone, so two branches that both
    appended merge with both sides' lines and no conflict. This repository gets the two lines in this change.
 6. **The hook** reads the log from the log folder (rule 1), so under `main-checkout` a worktree's PR is checked
@@ -61,9 +73,18 @@ hook, and `gather.py`. Each first works out the **log folder**; nothing else in 
 8. **Prose readers.** `recording-runs` defines the log folder, and says that wherever a skill names
    `.review_log.jsonl` or `.run_records.jsonl` it means the file in the log folder. `ship` ("Before you start"),
    `executing-plans` (plan end), `survivability` and `specifying-work-items/references/audit.md` name the files
-   without a location and need no other change. Two passages that state the old location are reworded to the log
-   folder: `recording-runs`' opening ("at the repository root") and `ship` Step 5 ("while the logs are still in this
-   working tree (a worktree's logs go with it)").
+   without a location and need no other change. The passages that state the old location are reworded to the log
+   folder: `recording-runs`' opening ("at the repository root"), its "Run it from the repository root" (the CLI now
+   finds the folder itself), its hook section ("at the root of the checkout it runs in (in a worktree, the
+   worktree's own log, #82)"), and `ship` Step 5 ("while the logs are still in this working tree (a worktree's logs
+   go with it)"). `running-retrospectives` step 7's sentence on resolving a log conflict by hand becomes "With
+   `merge=union` (#82) the logs merge without conflicts"; its rule to run across items on an up-to-date default
+   branch stays (A10).
+9. **The `configure` schema and its readers.** `schema.json` gains `run_logs` (enum, default `committed`, with the
+   cost of `main-checkout` in its description and "Read by recording-runs (review-log.py, pr-gate-check.py) and
+   running-retrospectives (gather.py)"). `configure` step 4's key table gains a row. `tests/test_configure.py`'s
+   `KEYS` gains the key, and its readers test requires `recording-runs/SKILL.md` and
+   `running-retrospectives/SKILL.md` to name `.claude/resistance-engine.json` and `` `run_logs` ``.
 
 **What it owns.** Where the logs live and how they get into commits. Not what the retrospectives read from them
 (#80, #93, #132), and not the line-count `cutoff` marker, which #132 replaces (A10).
@@ -104,10 +125,11 @@ so no threat model: no new input reaches a shell (git is called with an argument
 | id | Risk | Lens | Score | Class | Mitigation |
 |---|---|---|---|---|---|
 | R1 | The log folder is wrong (a subdirectory cwd, a worktree, `main-checkout`), so records land where the readers don't look, or one item's log splits in two | data-integrity | 3×2 | High (data floor) | Rule 1 resolved by one function; tests for a subdirectory cwd, a worktree, `main-checkout` from a worktree, outside git, and a bad config; the parity test for `gather.py`'s copy |
-| R2 | `commit` puts other staged work into a log commit, or commits on the wrong branch | agent-actions | 2×2 | Medium | `git commit -- <paths>` with only the log paths (and `.gitattributes`); a test stages another file first and checks it stays staged and out of the commit |
+| R2 | `commit` puts other staged work, or someone's uncommitted `.gitattributes` edit, into a log commit, or commits on the default branch | agent-actions | 2×2 | Medium | `git commit -- <paths>` with only the log paths, and `.gitattributes` only when the script wrote its only change; nothing on the default branch (D8); AC3, AC17, AC18 |
 | R3 | Union merges reorder lines when the default branch is merged into a branch, moving `cutoff` line numbers | data-integrity | 2×2 | Medium | A10; the rule in `running-retrospectives` step 7 stays; #132 replaces the marker |
 | R4 | `commit` fails (pre-commit hook, no git identity) and the run ends with uncommitted logs | data-integrity | 2×2 | Medium | Exit 1 with git's message; the logs stay on disk; the skills say to report it in the final message |
-| R5 | Existing tests that run `review-log.py` in a temp folder outside git change behaviour | test-integrity | 1×1 | Low | Outside git the folder is the cwd, as today (MNC1) |
+| R5 | Existing tests that run `review-log.py` in a temp folder outside git change behaviour, or, with `TMPDIR` inside a checkout, append to that checkout's real log | test-integrity | 2×2 | Medium | Outside git the folder is the cwd, as today (MNC1); the CLI tests set `GIT_CEILING_DIRECTORIES` to their temp folder's parent so "outside git" holds wherever `TMPDIR` is |
+| R9 | The logs of a run that ends in a container without a push are lost, as today | data-integrity | 2×2 | Medium | D7: `recording-runs` says the logs leave with the branch's push; automatic push is future work |
 | R6 | The hook's import of `log_paths` fails when it is loaded another way (tests load it with `importlib`) and the hook errors | availability | 2×2 | Medium | The script puts its own folder on `sys.path` before the import; the import sits inside the fail-open path (MNC2); AC16 |
 | R7 | Leaving `.gitattributes` out of the hook's "last commit" lets a real `.gitattributes` change after review pass unwarned | test-integrity | 1×2 | Low | D5; the code reviewer still sees the diff; the hook is advisory |
 | R8 | A user repository that ignores the logs fails `commit` on every run | data-integrity | 2×2 | Medium | D6: a clear exit-1 message naming both ways out; AC14 |
@@ -123,8 +145,10 @@ so no threat model: no new input reaches a shell (git is called with an argument
 - **AC3.** **Given** another file staged in the index, **when** `commit` runs, **then** the new commit changes only
   the logs (and `.gitattributes`, if it was added to), and the other file is still staged.
 - **AC4.** **Given** logs unchanged since `HEAD`, **when** `commit` runs, **then** no commit is made and it exits 0.
-- **AC5.** **Given** a `.gitattributes` without the union lines, **when** `commit` runs, **then** both lines are
-  appended once and committed with the logs; run again, they are not added twice.
+- **AC5.** **Given** no `.gitattributes`, **when** `commit` runs, **then** it is created with both union lines and
+  committed with the logs; run again, the lines are not added twice. **Given** `*.jsonl merge=union`, **then** nothing
+  is added. **Given** `.review_log.jsonl -merge`, **then** only `.run_records.jsonl`'s line is added and a warning
+  names the other.
 - **AC6.** **Given** two branches from one commit that each appended a different line to both logs, with the union
   lines in `.gitattributes`, **when** one is merged into the other, **then** the merge has no conflict and both
   files hold both lines.
@@ -156,6 +180,14 @@ so no threat model: no new input reaches a shell (git is called with an argument
 - **AC16.** **Given** the hook script loaded with `importlib.util.spec_from_file_location` from another cwd, **when**
   its `warnings()` runs, **then** it imports `log_paths` and returns without error.
 
+- **AC17.** **Given** an uncommitted edit to `.gitattributes` and no union lines, **when** `commit` runs, **then** the
+  commit holds only the logs, `.gitattributes` keeps its edit uncommitted, and a warning is printed.
+- **AC18.** **Given** HEAD on `main` (the default branch), **when** `commit` runs, **then** no commit is made, the
+  message names the default branch, and it exits 0. **Given** a repository with no commit yet, **then** the first
+  commit holds the logs.
+- **AC19.** **Given** `tests/test_configure.py`, **when** it runs, **then** `run_logs` is in `KEYS`, the schema's
+  description names its readers, and `configure` step 4's table has its row.
+
 ## 5. Must not change
 
 - **MNC1.** **Given** a temp folder that is not a git repository, **when** `review-log.py append` runs there with no
@@ -174,6 +206,7 @@ so no threat model: no new input reaches a shell (git is called with an argument
 | #80: `gather.py --change <rev>` reads a change's lines from its diff | High | medium |
 | #132: replace the line-count `cutoff` marker (A10) | Medium | medium |
 | `configure` mentions the union lines when it finds logs already conflicting | Low | small |
+| Push the branch when a run ends in a cloud container with unpushed log commits (D7 deferred it) | Medium | small |
 
 ## Evidence
 
@@ -193,3 +226,5 @@ which is not a git repository.
 | D4 | Write the remaining spec in one pass after the surface, then audit, then `[SPEC-APPROVED]` | Section-by-section approval | Owner, 2026-12-09 | High gate kept: audit and `[SPEC-APPROVED]` before merge | — |
 | D5 | The hook's "last commit" leaves out `.gitattributes` as well as the two logs | `commit` never touching `.gitattributes`: other repositories would then need `configure` for union merges (A9) | default, Medium, A9 | R7 | — |
 | D6 | `commit` refuses gitignored logs with a message, rather than forcing them in | `git add -f`: overrides the repository's stated wish silently | default, Medium, A12 | R8 | — |
+| D7 | `commit` never pushes; the logs survive a container once the branch is pushed by `ship` Option 2 or the session's completion step | `commit` pushes when the branch has an upstream: a push is an outward action on every run | Owner, 2026-12-09 | R9; auto-push in Future work | — |
+| D8 | On the default branch `commit` makes no commit and says so; the logs go into the next branch's commit | Commit on the default branch: unpushable where it is protected, and the next pull merges or fails | Owner, 2026-12-09 | — | — |
