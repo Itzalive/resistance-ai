@@ -140,3 +140,10 @@ def test_old_names_survive_only_in_the_compatibility_notes() -> None:
 def test_each_overlay_is_still_read_by_its_skill(overlay: str, skill: str) -> None:
     texts = [p.read_text(encoding="utf-8") for p in (SKILLS / skill).rglob("*.md")]
     assert any(overlay in text for text in texts)
+
+
+def test_the_reference_scan_still_finds_skill_names() -> None:
+    # A positive control: a scan that matches nothing would pass test_every_named_skill_or_agent_exists vacuously.
+    names = {n for _, n in _named_references()}
+    assert {"triaging-work", "recording-runs", "code-reviewer"} <= names
+    assert "retrospective" not in names and "retrospective-summary" not in names

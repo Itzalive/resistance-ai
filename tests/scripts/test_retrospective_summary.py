@@ -130,3 +130,27 @@ def test_its_kinds_and_layers_match_review_log() -> None:
     assert set(summary.FRICTION_KINDS) == set(review_log.FRICTION_KINDS) | {"other"}
     assert tuple(summary.LAYERS) == tuple(review_log.LAYERS)
     assert set(summary.KINDS) == set(review_log.KINDS)
+
+
+@pytest.mark.parametrize(("fields", "needle"), [
+    ({"lens_gaps": [{"lens": "security", "question": "Can a -- in a question break the block?"}]}, "--"),
+    ({"missed": [{"kind": "slip", "caught_by": "code-review", "missed_by": "code-review"}]}, "missed_by"),
+    ({"change": A + "z"}, "change"),
+], ids=["dashes only", "missed_by equals caught_by", "change trailing junk"])
+def test_rejected_blocks_the_other_checks_miss(tmp_path: Path, fields: dict, needle: str) -> None:
+    result = run(report(block(**fields), change=fields.get("change", A)), tmp_path)
+    assert result.returncode == 2, result.stdout
+    assert needle in result.stdout + result.stderr
+
+
+def test_a_missing_key_is_named(tmp_path: Path) -> None:
+    data = block()
+    del data["lens_gaps"]
+    result = run(report(data), tmp_path)
+    assert result.returncode == 2
+    assert "lens_gaps: missing key" in result.stdout + result.stderr
+
+
+def test_a_question_of_exactly_200_characters_is_accepted(tmp_path: Path) -> None:
+    gaps = [{"lens": "security", "question": "x" * 199 + "?"}]
+    assert run(report(block(lens_gaps=gaps)), tmp_path).returncode == 0

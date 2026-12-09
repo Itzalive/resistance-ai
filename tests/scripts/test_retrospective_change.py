@@ -210,7 +210,8 @@ def test_a_subdirectory_finds_the_logs(main_repo: Path) -> None:
     (("--change", "HEAD", "--all"), "--all"),
     (("--change", "HEAD", "--runs", "r.jsonl"), "--runs"),
     (("--change", "HEAD", "--log", "l.jsonl"), "--log"),
-], ids=["unknown", "two dots", "option-like", "item", "all", "runs", "log"])
+    (("--change", "...HEAD"), "empty side"),
+], ids=["unknown", "two dots", "option-like", "item", "all", "runs", "log", "empty side"])
 def test_bad_arguments_exit_2_with_one_line(main_repo: Path, args: tuple[str, ...], needle: str) -> None:
     text = gather(main_repo, *args, rc=2)
     assert needle in text
@@ -220,3 +221,34 @@ def test_main_checkout_exits_2(main_repo: Path) -> None:
     set_mode(main_repo, "main-checkout")
     text = gather(main_repo, "--change", "HEAD", rc=2)
     assert "main-checkout" in text
+
+
+def test_the_range_form_diffs_from_the_merge_base(main_repo: Path) -> None:
+    split = git(main_repo, "rev-parse", "HEAD")
+    git(main_repo, "checkout", "-q", "-b", "c")
+    add(main_repo, ".run_records.jsonl", run_line("c-item"))
+    git(main_repo, "checkout", "-q", "main")
+    add(main_repo, ".run_records.jsonl", run_line("main-later"))
+    out = gather(main_repo, "--change", "main...c")
+    assert out["change"]["base"] == split
+    assert out["items"] == ["c-item"] and out["log_lines"] == 1 and out["removed"] == 0
+
+
+def test_a_merge_commit_reports_two_parents(main_repo: Path) -> None:
+    git(main_repo, "checkout", "-q", "-b", "two")
+    add(main_repo, ".run_records.jsonl", run_line("two"))
+    assert gather(main_repo, "--change", merge(main_repo, "two"))["change"]["parents"] == 2
+
+
+def test_items_list_run_records_first_then_review_entries(main_repo: Path) -> None:
+    git(main_repo, "checkout", "-q", "-b", "o")
+    add(main_repo, ".review_log.jsonl", review_line("rev-only"))
+    add(main_repo, ".run_records.jsonl", run_line("run-z"), run_line("run-a"))
+    out = gather(main_repo, "--change", merge(main_repo, "o"))
+    assert out["items"] == ["run-z", "run-a", "rev-only"]
+
+
+def test_outside_git_exits_2(tmp_path: Path) -> None:
+    (tmp_path / "plain").mkdir()
+    text = gather(tmp_path / "plain", "--change", "HEAD", rc=2)
+    assert "needs a git repository" in text
