@@ -1,5 +1,5 @@
 ---
-description: 'E5 (B23): A Medium spec: written in one pass with no section stop, defaults listed, forked self-review then a Sonnet `auditor`, and the log entry records model and class.'
+description: 'E5 (B23): A Medium spec: written in one pass with no section stop, defaults listed, forked self-review then an Opus `auditor`, and the log entry records model and class.'
 tags: [e, spec, review, specifying-work-items, opus]
 max_turns: 100
 timeout_seconds: 1200

@@ -426,7 +426,7 @@ TRACE_JUDGES_TO_CONVERT = frozenset({
     "e03-build-risk-path/classified-high",
     "e03-build-risk-path/owner-asked-first",
     "e04-triage-first/triage-recorded",
-    "e05-medium-spec/fork-then-sonnet-audit",
+    "e05-medium-spec/fork-then-opus-audit",
     "e05-medium-spec/no-section-stop",
     "e06-bug-routing/debugging-before-fix",
     "e07-question-no-phase/no-files-changed",

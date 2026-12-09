@@ -71,7 +71,11 @@ def test_each_workflow_self_reviews_in_a_fork_then_dispatches_the_auditor(skill:
         assert "subagent_type: fork" in self_review and "resistance-engine:auditor" not in self_review
         assert "--independence self" in self_review and "reviewing-code" not in self_review
         assert "resistance-engine:auditor" in audit and "once the self-review passes" in audit
-        assert "`sonnet`" in audit and "`opus`" in audit
+        assert "`opus`" in audit
+        if skill in ("specifying-epics", "planning-features", "specifying-features"):
+            assert "`sonnet`" in audit  # Medium epic, feature-map and feature audits stay on Sonnet (#119 A4)
+        else:
+            assert "`sonnet`" not in audit.replace("reviewer_models.medium: sonnet", "")  # #119
         assert "--risk-class" in audit and "--independence fresh-context" in audit
         assert "reviewing-code" not in audit  # audits are not code reviews
         step = text(f"skills/{skill}/SKILL.md").split(f"\n{SPLIT_REVIEW_STEP[skill]}. ", 1)[1].split("\n## ", 1)[0]

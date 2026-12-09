@@ -8,14 +8,14 @@ The rubric the `resistance-engine:auditor` agent applies in the alignment check.
 
 **Dispatch after:** The Plan self-review is finished and any inline fixes are applied.
 
-**Dispatch:** the `auditor` agent, with `model` set from the recorded class (`sonnet` for
-Medium, `opus` for High). Fill the inputs below and pass this file as its rubric. Round 2
+**Dispatch:** the `auditor` agent, with `model` set from the recorded class (`opus` for
+Medium and High, unless `reviewer_models` in `.claude/resistance-engine.json` sets a model for the class). Fill the inputs below and pass this file as its rubric. Round 2
 and later go back to the same auditor with the plan diff.
 
 ```
 Agent tool (resistance-engine:auditor):
   description: "Alignment check: review plan document"
-  model: [sonnet | opus, by class]
+  model: [opus, or the class's reviewer_models value]
   prompt: |
     You are a paranoid plan reviewer. Your job is NOT to approve quickly — it is to
     find everything the plan misses that would break execution or let a weak test
