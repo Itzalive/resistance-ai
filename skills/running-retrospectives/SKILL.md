@@ -62,13 +62,13 @@ For `change`, the report opens with the marker as its first line, `<!-- resistan
 | Field | Shape | What it holds |
 |---|---|---|
 | `version` | `1` | The block's format |
-| `change` | string | As in the marker |
+| `change` | string | As in the marker: full commit ids, `change.head` for `change <rev>` |
 | `items` | list of strings | `items` from `gather.py` |
 | `runs` | integer ≥ 0 | Run records in the change (`counts.runs`) |
 | `friction` | `{kind: count}` | `counts.friction`, copied; a kind outside the friction kinds is added to `other` |
 | `classes` | `{class: count}` | Friction notes by class: `environmental`, `logical`, `ambiguity`, `procedural`, `unclassified` |
-| `missed` | list of `{kind, caught_by, missed_by}` | One per finding in the change's review entries outside the `self-review` layer: its kind, `caught_by` the layer of the entry that holds it, and `missed_by` the earliest layer before it that should have caught it, or `null` when the catching layer was the first that could |
-| `lens_gaps` | list of `{lens, question}` | One per risk a loaded lens should have raised and didn't: the lens, and one general question ending in `?` that names no repository, path, person or domain |
+| `missed` | list of `{kind, caught_by, missed_by}` | One per finding in the change's review entries outside the `self-review` layer: its kind, `caught_by` the layer of the entry that holds it, and `missed_by` the earliest layer before it that should have caught it, or `null` when the catching layer was the first that could. The layers, in order: `self-review`, `spec-audit`, `plan-review`, `checkpoint`, `code-review`, `survivability`; `missed_by` comes before `caught_by`. A finding from a phase with no layer (`unknown` in `gather.py`) is left out |
+| `lens_gaps` | list of `{lens, question}` | One per risk a loaded lens should have raised and didn't: the lens (lowercase letters, digits and hyphens), and one general question ending in `?` that names no repository, path, person or domain |
 
 A change report carries the marker and the block even when nothing is in scope: the prose is one line and the block holds zero counts, `{}` and `[]`. For this scope, this replaces the stop in steps 1 and 6.
 
