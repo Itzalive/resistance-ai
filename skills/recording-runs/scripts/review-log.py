@@ -25,7 +25,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from log_paths import checkout_root, folder_for  # noqa: E402
+from log_paths import checkout_root, folder_for, main_checkout_root, run_logs_mode  # noqa: E402
 
 LOG_NAMES = {"append": ".review_log.jsonl", "run-record": ".run_records.jsonl"}
 
@@ -398,6 +398,32 @@ def log_path(command: str, given: str | None) -> Path:
     return folder / name
 
 
+def split_warning(command: str, entry: dict[str, object], written: Path) -> str | None:
+    """Rule 1: in a linked worktree under committed, name the main checkout's log when it holds lines of this
+    item that the written log lacks (a branch made before run_logs changed can split an item's log)."""
+    item_id = entry.get("item_id")
+    root = checkout_root(Path.cwd())
+    if root is None or not isinstance(item_id, str) or run_logs_mode(root)[0] != "committed":
+        return None
+    main = main_checkout_root(root)
+    if main is None or main == root:
+        return None
+    other = main / LOG_NAMES[command]
+    try:
+        mine = {line.rstrip() for line in written.read_text(encoding="utf-8").splitlines()}
+        theirs = other.read_text(encoding="utf-8").splitlines()
+    except (OSError, ValueError):
+        return None
+    for line in theirs:
+        try:
+            record = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(record, dict) and record.get("item_id") == item_id and line.rstrip() not in mine:
+            return f"review-log: {other} also holds lines for {item_id} that this worktree's log lacks (#82)"
+    return None
+
+
 def main(argv: list[str] | None = None) -> int:
     args = parser().parse_args(argv)
     try:
@@ -408,7 +434,10 @@ def main(argv: list[str] | None = None) -> int:
     except InvalidEntry as error:
         print(f"review-log: {error}", file=sys.stderr)
         return 2
-    append_line(log_path(args.command, args.log), entry)
+    path = log_path(args.command, args.log)
+    append_line(path, entry)
+    if args.log is None and (warning := split_warning(args.command, entry, path)):
+        print(warning, file=sys.stderr)
     if args.command == "run-record" and is_marker(entry) and "cutoff" not in entry:
         print("review-log: warning: a retrospective marker with no cutoff; the next retrospective falls back to"
               " the marker's line and time. Copy cutoff from gather.py's output.", file=sys.stderr)
