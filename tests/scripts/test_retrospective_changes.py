@@ -2,15 +2,22 @@
 from __future__ import annotations
 
 import json
+import os
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
 
 import pytest
-
 from log_support import *  # noqa: F403 (fixtures and helpers)
-from log_support import git, init, isolated, load, set_mode  # noqa: F401 (autouse isolation)
+from log_support import (  # noqa: F401 (autouse isolation)
+    git,
+    init,
+    isolated,
+    load,
+    set_mode,
+)
 
 SCRIPTS = REPO / "skills" / "running-retrospectives" / "scripts"  # noqa: F405
 CHANGES = SCRIPTS / "changes.py"
@@ -209,10 +216,30 @@ def test_record_refuses_a_report_on_stdin(main_repo: Path) -> None:
     assert note(main_repo, rev) is None
 
 
+def test_record_accepts_a_report_with_crlf_line_ends(main_repo: Path, tmp_path: Path) -> None:
+    rev = branch_merge(main_repo, "a")
+    path = tmp_path / "crlf.md"
+    path.write_bytes(report(rev).replace("\n", "\r\n").encode("utf-8"))
+    assert f"recorded retrospective {rev} on {rev}" in changes(main_repo, "record", rev, "--report", str(path))
+
+
+def test_record_reads_a_dashed_report_path_as_a_file(main_repo: Path) -> None:
+    rev = git(main_repo, "rev-parse", "HEAD")
+    assert "summary: cannot read --help" in changes(main_repo, "record", rev, "--report=--help", rc=2)
+
+
 def test_show_prints_the_checked_note(main_repo: Path, tmp_path: Path) -> None:
     rev = branch_merge(main_repo, "a")
     add_note(main_repo, rev)
     assert changes(main_repo, "show", rev) == report(rev)
+
+
+def test_show_on_a_pair_prints_the_heads_note(main_repo: Path) -> None:
+    base = git(main_repo, "rev-parse", "HEAD")
+    git(main_repo, "checkout", "-q", "-b", "closed")
+    head = add(main_repo, ".run_records.jsonl", run_line("closed"))
+    add_note(main_repo, head, report(f"{base}...{head}"))
+    assert changes(main_repo, "show", f"{base}...{head}") == report(f"{base}...{head}")
 
 
 def test_show_with_no_note_exits_1_naming_the_target(main_repo: Path) -> None:
@@ -269,6 +296,14 @@ def test_the_first_run_asks_for_a_start_point(main_repo: Path) -> None:
     out = changes(main_repo, "pending", rc=2)
     assert first_logs in out and "--since" in out
     assert "2 candidates" in out
+
+
+def test_the_first_run_counts_only_candidates(main_repo: Path) -> None:
+    first_logs = branch_merge(main_repo, "a")
+    add(main_repo, ".run_records.jsonl", marker_line(), message="marker")
+    branch_merge(main_repo, "b")
+    out = changes(main_repo, "pending", rc=2)
+    assert first_logs in out and "2 candidates" in out
 
 
 def test_a_repository_with_no_log_lines_has_nothing_to_select(main_repo: Path) -> None:
@@ -383,7 +418,7 @@ def test_pending_in_a_shallow_clone_exits_2(main_repo: Path, tmp_path: Path) -> 
         branch_merge(main_repo, name)
     shallow = tmp_path / "shallow"
     git(tmp_path, "clone", "-q", "--depth", "1", f"file://{main_repo}", str(shallow))
-    assert "shallow" in changes(shallow, "pending", rc=2)
+    assert "changes: this is a shallow clone" in changes(shallow, "pending", rc=2)
 
 
 def test_a_fast_forward_lists_each_commit(main_repo: Path) -> None:
@@ -396,6 +431,16 @@ def test_a_fast_forward_lists_each_commit(main_repo: Path) -> None:
     out = changes(main_repo, "pending", "--since", one)
     assert [(c["change"], c["log_lines"]) for c in out["changes"]] == [(one, 0), (two, 0), (logs, 1)]
     assert start not in [c["change"] for c in out["changes"]]
+
+
+def test_pending_lists_the_root_commits_files_whatever_log_showroot_says(tmp_path: Path) -> None:
+    repo = tmp_path / "rooted"
+    git(tmp_path, "init", "-q", "-b", "main", str(repo))
+    for key, value in (("user.name", "t"), ("user.email", "t@example.com"), ("commit.gpgsign", "false"),
+                       ("log.showRoot", "false")):
+        git(repo, "config", key, value)
+    root = add(repo, ".run_records.jsonl", run_line("first"))
+    assert f"The first change with log lines is {root}" in changes(repo, "pending", rc=2)
 
 
 def test_extra_pairs_come_after_merged_changes_with_their_merge_base(main_repo: Path) -> None:
@@ -431,7 +476,7 @@ def test_max_counts_extras_too(main_repo: Path) -> None:
     assert [c["change"] for c in out["changes"]] == [merged] and out["remaining"] == 1
 
 
-@pytest.mark.parametrize("extra",["--upload-pack=x", "HEAD", "main...HEAD", "a" * 40, f"{'a' * 40}..{'b' * 40}",
+@pytest.mark.parametrize("extra", ["--upload-pack=x", "HEAD", "main...HEAD", "a" * 40, f"{'a' * 40}..{'b' * 40}",
                                    f"{'a' * 39}...{'b' * 40}", f"{'a' * 40}...{'b' * 40}x"])
 def test_extra_that_is_not_two_full_ids_exits_2(main_repo: Path, extra: str) -> None:
     rev = branch_merge(main_repo, "a")
@@ -453,11 +498,26 @@ def test_pending_works_with_no_remote(main_repo: Path) -> None:
     assert [c["change"] for c in changes(main_repo, "pending", "--since", rev)["changes"]] == [rev]
 
 
+def test_pending_reads_the_walked_ref_as_a_revision_not_a_path(main_repo: Path) -> None:
+    rev = branch_merge(main_repo, "a")
+    (main_repo / "refs" / "heads").mkdir(parents=True)
+    (main_repo / "refs" / "heads" / "main").write_text("not a ref\n", encoding="utf-8")
+    assert [c["change"] for c in changes(main_repo, "pending", "--since", rev)["changes"]] == [rev]
+
+
 def test_pending_walks_origins_default_branch_when_there_is_an_origin(remote: tuple[Path, Path]) -> None:
     _, repo = remote
     local_only = branch_merge(repo, "local")
     out = changes(repo, "pending", "--since", git(repo, "rev-parse", "origin/main"))
     assert local_only not in [c["change"] for c in out["changes"]]
+
+
+def test_pending_with_origin_not_fetched_exits_2(main_repo: Path, tmp_path: Path) -> None:
+    rev = branch_merge(main_repo, "a")
+    git(tmp_path, "init", "-q", "--bare", "-b", "main", str(tmp_path / "origin.git"))
+    git(main_repo, "remote", "add", "origin", str(tmp_path / "origin.git"))
+    out = changes(main_repo, "pending", "--since", rev, rc=2)
+    assert "refs/remotes/origin/main is missing" in out and "fetch" in out
 
 
 # --- Task 3: fetch and push ------------------------------------------------------------------------------------
@@ -524,6 +584,43 @@ def test_fetch_into_a_clone_with_no_local_notes(remote: tuple[Path, Path], tmp_p
     assert changes(other, "show", rev) == report(rev)
 
 
+def test_fetch_names_no_note_dropped_when_both_clones_hold_the_same_one(remote: tuple[Path, Path]) -> None:
+    _, repo = remote
+    rev = git(repo, "rev-parse", "HEAD")
+    add_note(repo, rev)
+    git(repo, "push", "-q", "origin", NOTES)
+    out = changes(repo, "fetch")
+    assert "dropped" not in out and note(repo, rev) == report(rev)
+
+
+def test_fetch_follows_a_rewritten_default_branch(remote: tuple[Path, Path], tmp_path: Path) -> None:
+    origin, repo = remote
+    other = clone(origin, tmp_path / "other")
+    git(other, "commit", "-q", "--amend", "-m", "rewritten")
+    git(other, "push", "-q", "--force", "origin", "main")
+    changes(repo, "fetch")
+    assert git(repo, "rev-parse", "origin/main") == git(other, "rev-parse", "HEAD")
+
+
+def test_fetch_stops_when_the_notes_merge_fails(remote: tuple[Path, Path], tmp_path: Path) -> None:
+    origin, repo = remote
+    rev = git(repo, "rev-parse", "HEAD")
+    other = clone(origin, tmp_path / "other")
+    add_note(other, rev, report(rev).replace("Nothing to analyse.", "Origin's report."))
+    git(other, "push", "-q", "origin", NOTES)
+    add_note(repo, rev)
+    git(repo, "config", "user.useConfigOnly", "true")
+    git(repo, "config", "--unset", "user.email")
+    out = changes(repo, "fetch", rc=1)
+    assert "dropped" not in out and "fetched main and" not in out
+    assert note(repo, rev) == report(rev)
+
+
+def test_a_remote_whose_name_only_contains_origin_is_not_origin(main_repo: Path, tmp_path: Path) -> None:
+    git(main_repo, "remote", "add", "not-origin", str(tmp_path / "nowhere.git"))
+    assert "no origin" in changes(main_repo, "fetch")
+
+
 def test_fetch_failure_stops_with_gits_message(main_repo: Path, tmp_path: Path) -> None:
     git(main_repo, "remote", "add", "origin", str(tmp_path / "nowhere.git"))
     out = changes(main_repo, "fetch", rc=1)
@@ -565,3 +662,42 @@ def test_push_failure_keeps_the_notes_local(remote: tuple[Path, Path]) -> None:
     out = changes(repo, "push", rc=1)
     assert "stay local" in out
     assert note(repo, rev) == report(rev)
+
+
+@pytest.mark.parametrize("setting, ssh", [(None, "ssh -o BatchMode=yes"), ("GIT_SSH_COMMAND", "ssh -i mine"),
+                                          ("GIT_SSH", "unset"), ("core.sshCommand", "unset")])
+def test_network_calls_never_prompt_and_keep_the_callers_ssh(remote: tuple[Path, Path], tmp_path: Path,
+                                                             monkeypatch: pytest.MonkeyPatch, setting: str | None,
+                                                             ssh: str) -> None:
+    """B10: fetch, ls-remote and push run with GIT_TERMINAL_PROMPT=0, and BatchMode only when no SSH is set."""
+    origin, repo = remote
+    rev = git(repo, "rev-parse", "HEAD")
+    other = clone(origin, tmp_path / "other")
+    add_note(other, rev)
+    git(other, "push", "-q", "origin", NOTES)
+    add_note(repo, rev, report(rev).replace("Nothing to analyse.", "Mine."))
+    log, wrapper = tmp_path / "git.log", tmp_path / "bin" / "git"
+    wrapper.parent.mkdir()
+    wrapper.write_text(f'#!/bin/sh\nprintf "%s|%s|%s\\n" "$3" "${{GIT_TERMINAL_PROMPT-unset}}" '
+                       f'"${{GIT_SSH_COMMAND-unset}}" >> "{log}"\nexec "{shutil.which("git")}" "$@"\n')
+    wrapper.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{wrapper.parent}{os.pathsep}{os.environ['PATH']}")
+    if setting == "core.sshCommand":
+        git(repo, "config", "core.sshCommand", "ssh -i mine")
+    elif setting:
+        monkeypatch.setenv(setting, "ssh -i mine" if setting == "GIT_SSH_COMMAND" else "/bin/false")
+    changes(repo, "push")
+    calls = [row.split("|") for row in log.read_text(encoding="utf-8").splitlines()]
+    network = [call for call in calls if call[0] in ("fetch", "ls-remote", "push")]
+    assert {call[0] for call in network} == {"fetch", "ls-remote", "push"}
+    assert all(call[1:] == ["0", ssh] for call in network), network
+
+
+def test_a_network_call_that_hangs_times_out(main_repo: Path, monkeypatch: pytest.MonkeyPatch,
+                                             capsys: pytest.CaptureFixture[str]) -> None:
+    git(main_repo, "config", "protocol.ext.allow", "always")
+    git(main_repo, "remote", "add", "origin", "ext::sh -c sleep% 30% 2>/dev/null")
+    module = load(CHANGES, "changes_93_timeout")
+    monkeypatch.setattr(module, "NETWORK_TIMEOUT", 1)
+    assert module.fetch_notes(main_repo) == 1
+    assert "changes: git fetch timed out" in capsys.readouterr().err
