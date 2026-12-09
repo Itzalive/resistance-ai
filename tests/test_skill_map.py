@@ -113,7 +113,8 @@ def _named_references() -> list[tuple[Path, str]]:
         for path in root.rglob("*"):
             if path.is_file() and path.suffix in {".md", ".json", ""} and "__pycache__" not in path.parts:
                 text = path.read_text(encoding="utf-8", errors="ignore")
-                found += [(path, n) for n in re.findall(r"resistance-engine:([a-z][a-z-]*[a-z])", text)]
+                # `<!-- resistance-engine:retrospective ...` is a report marker (#80), not a skill name
+                found += [(path, n) for n in re.findall(r"(?<!<!-- )resistance-engine:([a-z][a-z-]*[a-z])", text)]
     return found
 
 
