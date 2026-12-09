@@ -1,7 +1,7 @@
 # Find finished changes without a retrospective, without assuming GitHub (#93)
 
 Triage: Work item. Risk: High (one-way door: comments posted to a code host or tracker, a notes ref pushed to `origin`; `RISK.md`: `skills/configure/**` for a new `code_host` key). Lenses: agent-actions, external-contracts, ai-and-model, correctness.
-Status: assumptions surface approved by the owner, 2026-12-09 (D3). Self-review: 2 rounds; audit rounds 1–2 rejected, fixed (D6–D8, AC13–AC16; AC4, A4, step 5's `comment`). Depends on #82 and #80.
+Status: assumptions surface approved by the owner, 2026-12-09 (D3). Self-review: 2 rounds; audit round 3 APPROVED - INDEPENDENT AUDIT; waits for the owner's `[SPEC-APPROVED]`. Depends on #82 and #80.
 
 ## 1. Main body
 
@@ -124,7 +124,7 @@ exists (2026-12-09).
 
 | id | Assumption | Status | Class | Evidence | Undo |
 |---|---|---|---|---|---|
-| A4 | A **change** is a first-parent commit of the default branch from the start point on that changes something other than the two logs (a merge, a squash, or a direct commit). A log-only commit is a change unless every line it adds is a retrospective marker (a `.run_records.jsonl` line with `item_id` `all` and `skill` `running-retrospectives`, running-retrospectives step 7) | UNVERIFIED | Medium | none | narrow to merge commits only |
+| A4 | A **change** is a first-parent commit of the default branch from the start point on (a merge, a squash, a direct commit, or a log-only commit). A log-only commit is a change unless every line it adds is a retrospective marker (a `.run_records.jsonl` line with `item_id` `all` and `skill` `running-retrospectives`, running-retrospectives step 7) | UNVERIFIED | Medium | none | narrow to merge commits only |
 | A5 | The **start point** defaults, on the first run, to the first first-parent commit of the default branch whose diff added log lines (before it there are no runs to read), and afterwards to the oldest noted commit (D6); `--since <rev>` overrides it | UNVERIFIED | Medium | #93 "since a start point that added log lines" | change the default |
 | A6 | Selection is a script, `running-retrospectives/scripts/changes.py pending`, git only: it lists changes with no note under `refs/notes/retrospectives`, oldest first, at most `--max` (default 5), with each one's `log_lines` from #80's reading. Review requests closed without merging come from the skill through the host adapter and are passed in as `<base>...<head>` | UNVERIFIED | Medium | #93 "selection is a script" | revert |
 | A7 | Recording is a script step, `changes.py record <rev> --report <file>`: it runs #80's `summary.py` check, refuses a report whose marker names another change, and writes the note with `git notes --ref retrospectives add`. It never overwrites a note. A change with no log lines gets a one-line report and a summary block with zero counts, recorded the same way, so it isn't rechecked and #132 can count skipped `ship`s | UNVERIFIED | Medium | none | revert |
