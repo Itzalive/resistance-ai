@@ -76,7 +76,7 @@ async function buildRunChange(args, deadline) {
   const change = buildChange({ before, after: exportJson(loaded.model, loaded.records), beforeGap, afterGap: readGap(loaded), check, flags });
   const problems = changeFileProblems(`${id}.json`, change);
   if (problems.length > 0) throw new ToolError('bad-input', problems);
-  return { loaded, id, rel, existing, change };
+  return { loaded, id, rel, existing, change, beforeGap, afterGap: readGap(loaded) };
 }
 
 async function runChange(args, deadline) {
@@ -104,12 +104,17 @@ async function runCycles(args, deadline) {
 // #46: rebuilds the run's change as `change --compare` does, so a stale or hand-edited change file never passes, then
 // judges the change file against the light path's limits.
 async function runLight(args, deadline) {
-  const { loaded, rel, existing, change } = await buildRunChange({ ...args, compare: true, rejected: [] }, deadline);
+  const { loaded, rel, existing, change, beforeGap, afterGap } = await buildRunChange({ ...args, rejected: [] }, deadline);
   if (existing === null) throw new ToolError('bad-input', [`${clean(rel)}: no such change file`]);
-  const record = loaded.records.changes.find((entry) => entry.id === existing.id) ?? existing;
-  const stale = record.approved === null && canonical(change) !== canonical(existing);
+  const stale = existing.approved === null && canonical(change) !== canonical(existing);
+  // A gap entry kept under the same pair but with another reason or `close_by` is a changed entry (#46 D1).
+  const key = (entry) => `${entry.from}\u0000${entry.to}`;
+  const body = (entry) => JSON.stringify([entry.reason, entry.close_by]);
+  const before = new Map(beforeGap.map((entry) => [key(entry), body(entry)]));
+  const gapChanged = afterGap.filter((entry) => before.has(key(entry)) && before.get(key(entry)) !== body(entry))
+    .map((entry) => [entry.from, entry.to]);
   const verdict = stale ? { light: false, reasons: ['change file differs from the model: run `change` again'] }
-    : lightVerdict(record, loaded.records.decisions);
+    : lightVerdict(existing, loaded.records.decisions, gapChanged);
   return { output: lightText(clean(rel), verdict), exitCode: verdict.light ? 0 : 1 };
 }
 

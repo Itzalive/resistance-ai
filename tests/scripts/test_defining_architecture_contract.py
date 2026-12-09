@@ -165,10 +165,10 @@ def test_light_path_conditions_are_pinned():
     rule = steps.split("**Light path:**", 1)[1]
     for phrase in (
         "after the last `change` of step 3",
-        "prints `light`",
-        "the class is Low or Medium (a run with no triage record is High)",
-        "the diff request quotes the owner's choice",
-        "2a found nothing, no baseline was needed and 2c refused nothing",
+        "Take the light path only when all of these hold: `light` prints `light`;",
+        "the class is Low or Medium (a run with no triage record is High);",
+        "the diff request quotes the owner's recorded choice (who, when, and where it was recorded);",
+        "2a found nothing; no baseline was needed; 2c refused nothing.",
         "steps 4 to 6 as one reply with one approval",
         "Otherwise each step is its own reply",
     ):

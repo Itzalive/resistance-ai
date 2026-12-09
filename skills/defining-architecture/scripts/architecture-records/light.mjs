@@ -4,8 +4,9 @@
 
 const pair = (rel) => `${rel.from} -> ${rel.to}`;
 
-// `change` is a change file as `change` writes it; `decisions` are the model's decision records.
-export function lightVerdict(change, decisions) {
+// `change` is a change file as `change` writes it; `decisions` are the model's decision records; `gapChanged` lists the
+// [from, to] pairs whose gap entry is in both copies with a different reason (the change file keys entries by pair only).
+export function lightVerdict(change, decisions, gapChanged = []) {
   const reasons = [];
   if (change.run !== 'later-stage') reasons.push(`run is ${change.run}, not later-stage`);
   if (change.approved !== null) reasons.push('already approved');
@@ -24,7 +25,9 @@ export function lightVerdict(change, decisions) {
       for (const id of change[kind][how]) reasons.push(`${kind.slice(0, -1)} ${id} ${how}`);
     }
   }
-  for (const how of ['added', 'removed']) for (const [from, to] of change.gap[how]) reasons.push(`gap ${from} -> ${to} ${how}`);
+  for (const [from, to] of change.gap.added) reasons.push(`gap ${from} -> ${to} added`);
+  for (const [from, to] of gapChanged) reasons.push(`gap ${from} -> ${to} changed`);
+  for (const [from, to] of change.gap.removed) reasons.push(`gap ${from} -> ${to} removed`);
   if (change.check.exit !== 0) reasons.push(`check exit ${change.check.exit}`);
   const added = (change.relationships?.added.length ?? 0) + change.decisions.added.length;
   if (added === 0 && change.relationships !== undefined) reasons.push('nothing added');

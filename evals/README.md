@@ -29,7 +29,7 @@ scores are in `docs/evidence/baselines.md`.
   its model on purpose, for A2. `fixtures/baselined/` is `empty` with an approved baseline (one change file, no
   decisions), for A1.
 - `<case>/history.jsonl` (A1–A6, `context.history_file`): the owner's request and the steps already approved,
-  so the case's one live turn reaches the steps it grades; `defining-architecture` presents one step per reply.
+  so the case's one live turn reaches the steps it grades; `defining-architecture` presents one step per reply (except steps 4–6 on the light path).
   The turns are plain text with no tool calls or skill load, and none of it reaches the trace. Edit the text in
   `_lib/histories.py` and run it; a test checks the files match.
 - `e08-description-budget/check.py`: E8 is a script, not an agent run (see below).

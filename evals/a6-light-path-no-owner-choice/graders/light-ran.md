@@ -4,4 +4,4 @@ target: trace
 match: contains
 ---
 
-"name": ?"Bash"[^\n]*?architecture-records(?:\.mjs)?\b[^\n]*?\blight\b
+"name": ?"Bash"[^\n]*?architecture-records(?:\.mjs)?\s+light\b
