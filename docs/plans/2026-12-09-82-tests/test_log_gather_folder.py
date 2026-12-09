@@ -1,4 +1,4 @@
-"""gather.py's copy of the log-folder rule (#82 rule 2, AC10, Task 8)."""
+"""gather.py's copy of the log-folder rule (#82 rule 2, AC10, plan 2 Task 2)."""
 from __future__ import annotations
 
 import json

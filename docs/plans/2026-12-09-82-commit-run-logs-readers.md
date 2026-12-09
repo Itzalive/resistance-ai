@@ -24,7 +24,7 @@
 
 ### Risk & Confidence Assessment
 
-**Confidence:** 90%. Under `committed`, the Stop path makes no new git call, because `folder_for` reads only the config file. That keeps `test_stop_git_calls_time_out_at_5_seconds` at `[5, 5]`.
+**Confidence:** 90%. Under `committed`, the Stop path makes no new git call, because `folder_for` reads only the config file; under `main-checkout` it makes two, each bounded by `STOP_TIMEOUT`. That keeps `test_stop_git_calls_time_out_at_5_seconds` at `[5, 5]`.
 
 **Complexity Risk:** Low.
 
@@ -40,7 +40,7 @@
 |---|---|---|---|---|---|
 | R1 | A reader looks in another folder than the writer | data-integrity | 2×2 | Medium (spec D13) | Task 1 hook tests under `main-checkout` for both PR and Stop; Task 2 parity test over seven fixtures, a worktree subfolder and an unknown value included |
 | R6 | The hook's `log_paths` import fails, so the hook errors or warns falsely | availability | 2×2 | Medium | The import sits inside `warnings()`/`stop_reason()`, both under `main()`'s `except`. `test_hook_without_log_paths_fails_open` copies the script alone and expects empty stdout |
-| plan R11 | `stop_reason` adds unbounded git calls and the Stop hook's 15 s budget runs out | availability | 2×3 | Medium | `folder_for(root, timeout=STOP_TIMEOUT)`. Under `committed` there is no git call; under `main-checkout` there is one `worktree list` with the 5 s timeout. `test_stop_git_calls_time_out_at_5_seconds` stays `[5, 5]`, unedited |
+| plan R11 | `stop_reason` adds unbounded git calls and the Stop hook's 15 s budget runs out | availability | 2×3 | Medium | `folder_for(root, timeout=STOP_TIMEOUT)`. Under `committed` there is no git call; under `main-checkout` there are two (`worktree list`, then D13's `rev-parse --show-toplevel`), each with the 5 s timeout. `test_stop_git_calls_time_out_at_5_seconds` stays `[5, 5]`, unedited |
 | R7 | Leaving `.gitattributes` out of `head()` hides a real `.gitattributes` change | test-integrity | 1×2 | Low | D5 |
 | R5 | `gather.py` tests write to a real checkout's log | test-integrity | 2×2 | Medium | Task 2 adds the isolation fixture to `test_retrospective_gather.py` |
 
