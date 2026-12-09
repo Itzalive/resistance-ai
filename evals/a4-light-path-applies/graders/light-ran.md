@@ -4,4 +4,4 @@ target: trace
 match: contains
 ---
 
-"name": ?"Bash"[^\n]*?architecture-records(?:\.mjs)?\s+light\b
+(?:^|\\n|")(?:light|full) changes/\d{4}-\d{2}-\d{2}-[a-z0-9-]+\.json
