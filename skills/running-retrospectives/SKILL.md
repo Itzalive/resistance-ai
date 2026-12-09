@@ -74,7 +74,7 @@ A change report carries the marker and the block even when nothing is in scope: 
 
 Run `python3 "${CLAUDE_SKILL_DIR}/scripts/summary.py" <file>` on the report before you return it, and fix what it names.
 
-Copy `friction` from `gather.py`'s `counts.friction` as it is, folding a kind outside the friction kinds into `other`. A one-parent commit is a squash or one commit of a rebase merge (`change.parents`); read a rebase merge with `<base>...<head>`, the default branch before and after it, using the base branch's current tip.
+Copy `friction` from `gather.py`'s `counts.friction` as it is, folding a kind outside the friction kinds into `other`. A one-parent commit is a squash or one commit of a rebase merge (`change.parents`). Read a rebase or fast-forward merge as `<tip before>...<tip after>`: the default branch's tip just before the merge and just after it. Read a review request closed without merging as `<base>...<head>`, with the base branch's current tip as `<base>`.
 
 Leave out of `items` any id that doesn't match `[\w.#/-]{1,80}` or holds `--`, and the retrospective marker id `all`. In the marker and block, `<base>...<head>` is `gather.py`'s resolved pair (`change.base`, the merge base, and `change.head`).
 

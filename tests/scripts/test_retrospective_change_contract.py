@@ -30,6 +30,12 @@ def test_the_change_report_carries_a_marker_and_a_block() -> None:
     assert "missed_by" in BODY and "caught_by" in BODY
 
 
+def test_a_rebase_merge_and_a_closed_request_name_their_ranges() -> None:
+    assert "Read a rebase or fast-forward merge as `<tip before>...<tip after>`" in BODY
+    assert "Read a review request closed without merging as `<base>...<head>`" in BODY
+    assert "read a rebase merge with `<base>...<head>`" not in BODY
+
+
 def test_the_report_is_checked_before_it_is_returned() -> None:
     assert re.search(r"summary\.py.{0,200}before (?:you )?return", BODY, re.S)
 
