@@ -156,7 +156,6 @@ REFUSALS = [
                  {}, "gap shop.b -> shop.a removed", id="gap-removed"),
     pytest.param(lambda d: d.deps.append(["shop.c.m", "shop.a.m"]), {}, "check exit 1", id="check-exit"),
     pytest.param(lambda d: None, {"run": "epic"}, "run is epic, not later-stage", id="run-kind"),
-    pytest.param(lambda d: None, {"rejected": ("Refunds-only event ids.",)}, "rejected is not empty", id="rejected"),
     pytest.param(both(lambda d: setattr(d, "links", list(BASE_LINKS)), lambda d: setattr(d, "decisions", [D1])),
                  {}, "nothing added", id="nothing-added"),
 ]
@@ -167,6 +166,14 @@ def test_light_refuses(tmp_path, edit, flags, reason) -> None:
     repo = light_repo(tmp_path, edit, **flags)
     proc = light(repo)
     assert (proc.returncode, proc.stdout, proc.stderr) == (1, f"full {REL}\n  {reason}\n", "")
+
+
+def test_light_allows_a_recorded_alternative(tmp_path) -> None:
+    """`rejected` also holds choices not taken (`records.md`), so it doesn't disqualify a run; a 2c refusal is a text
+    condition, and a fully refused request adds nothing."""
+    repo = light_repo(tmp_path, rejected=("The nightly job calls payments directly.",))
+    proc = light(repo)
+    assert (proc.returncode, proc.stdout) == (0, f"light {REL}\n")
 
 
 def test_light_refuses_an_approved_change_file(tmp_path) -> None:

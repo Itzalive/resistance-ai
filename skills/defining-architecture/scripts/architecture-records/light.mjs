@@ -9,7 +9,6 @@ export function lightVerdict(change, decisions) {
   const reasons = [];
   if (change.run !== 'later-stage') reasons.push(`run is ${change.run}, not later-stage`);
   if (change.approved !== null) reasons.push('already approved');
-  if (change.rejected.length > 0) reasons.push('rejected is not empty');
   for (const how of ['added', 'changed', 'removed']) {
     for (const id of change.elements[how]) reasons.push(`element ${id} ${how}`);
   }

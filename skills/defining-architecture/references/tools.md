@@ -33,7 +33,7 @@ node <skills-dir>/defining-architecture/scripts/architecture-records.mjs light -
 ```
 
 - It rebuilds the change object from the files, as `change --compare` does. A change file that differs (stale, or edited by hand) prints `full changes/<id>.json` and `  change file differs from the model: run \`change\` again`.
-- Otherwise it prints `light changes/<id>.json` (exit 0) when the run is `later-stage`, not approved, has an empty `rejected`, adds at least one relationship or decision, adds only relationships and decisions without `obligations`, touches no element, hole, contract or gap entry, changes or removes nothing, and its `check` exited 0. If not, it prints `full changes/<id>.json` (exit 1) and then one `  <reason>` line for each limit the run breaks.
+- Otherwise it prints `light changes/<id>.json` (exit 0) when the run is `later-stage`, not approved, adds at least one relationship or decision, adds only relationships and decisions without `obligations`, touches no element, hole, contract or gap entry, changes or removes nothing, and its `check` exited 0. If not, it prints `full changes/<id>.json` (exit 1) and then one `  <reason>` line for each limit the run breaks.
 - A missing change file, or a bad name or date, is `bad-input` (exit 2).
 
 **`cycles`** reads only:
