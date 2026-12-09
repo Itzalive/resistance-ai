@@ -27,6 +27,8 @@ run record to `.run_records.jsonl`.
   closest phase and say so in `--reason`; do not invent phase names.
 - Do not put full stdout/stderr, full diffs, or secret-bearing output in any
   field.
+- `run_logs` in `.claude/resistance-engine.json` chooses the log folder:
+  `committed` (the default) or `main-checkout`.
 
 ## Review entry schema
 
