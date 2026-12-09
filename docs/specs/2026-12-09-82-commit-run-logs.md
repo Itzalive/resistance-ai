@@ -1,7 +1,7 @@
 # Commit the run logs with the work (#82)
 
 Triage: Work item. Risk: High (`RISK.md`: `skills/configure/**`, for the new `schema.json` key; data floor: the logs' write path moves). Lenses: data-integrity, test-integrity, agent-actions.
-Status: `APPROVED - INDEPENDENT AUDIT` (round 4, 2026-12-09); `[SPEC-APPROVED]` by the owner, 2026-12-09. Amended: D11 (plan-stage risks), waits for the owner's sign-off; the work stays on its branch until then. The owner approved the assumptions surface (D4) and decided D7, D8, D9 and D10 during review. Self-review took five rounds and the audit four; each round's findings are in `.review_log.jsonl`.
+Status: `APPROVED - INDEPENDENT AUDIT` (round 4, 2026-12-09); `[SPEC-APPROVED]` by the owner, 2026-12-09. Amended: D11 (plan-stage risks), `APPROVED - INDEPENDENT AUDIT` (round 6), waits for the owner's sign-off; the work stays on its branch until then. The owner approved the assumptions surface (D4) and decided D7, D8, D9 and D10 during review. Self-review took five rounds and the audit four; each round's findings are in `.review_log.jsonl`.
 
 ## 1. Main body
 
@@ -47,7 +47,7 @@ hook, and `gather.py`. Each first works out the **log folder**; nothing else in 
      merge is in progress (`git -C <checkout root> rev-parse --git-path <name>`, resolved against that root, finds
      `rebase-merge`, `rebase-apply`, `CHERRY_PICK_HEAD`, `REVERT_HEAD`, `BISECT_LOG` or `MERGE_HEAD`), and then when
      `HEAD` is detached (`git symbolic-ref -q HEAD` fails; an unborn `HEAD` is still symbolic), it makes no commit, prints `review-log: a <operation> is in progress` (or
-     `review-log: HEAD is detached`; a stopped rebase, which also detaches `HEAD`, names the rebase) `; the logs stay uncommitted`, and exits 0: a commit there could
+     `review-log: HEAD is detached`; a stopped rebase, which also detaches `HEAD`, names the rebase, and a `rebase-apply` state, `git am` included, is reported as a rebase) `; the logs stay uncommitted`, and exits 0: a commit there could
      leave the branch and take the lines with it. With no commit yet (an unborn `HEAD`), it commits as below: the first commit holds
      the logs.
    - **The union lines** (A9, D3). For each log, `git check-attr merge -- <log>` gives its `merge` attribute. When it
