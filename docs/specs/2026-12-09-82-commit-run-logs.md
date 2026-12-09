@@ -1,7 +1,7 @@
 # Commit the run logs with the work (#82)
 
 Triage: Work item. Risk: High (`RISK.md`: `skills/configure/**`, for the new `schema.json` key; data floor: the logs' write path moves). Lenses: data-integrity, test-integrity, agent-actions.
-Status: assumptions surface approved by the owner, 2026-12-09 (D4). Self-review round 1 rejected (9 findings, fixed: D5, D6, rules 1, 3, 4, 8, AC13–AC16). Awaiting audit and `[SPEC-APPROVED]`.
+Status: assumptions surface approved by the owner, 2026-12-09 (D4). Self-review round 1 rejected (9 findings, fixed: D5, D6, rules 1, 3, 4, 8, AC13–AC16); round 2 approved with 5 minor findings, applied. Awaiting audit and `[SPEC-APPROVED]`.
 
 ## 1. Main body
 
@@ -19,7 +19,7 @@ hook, and `gather.py`. Each first works out the **log folder**; nothing else in 
    - the checkout root, `git rev-parse --show-toplevel` from the cwd, when `run_logs` is unset or `committed` (D1);
    - the main checkout's root when `run_logs` is `main-checkout` (D2): the path on the first `worktree` line of
      `git worktree list --porcelain` (the main worktree; it works in submodules and on git before 2.31, where
-     `--git-common-dir` does not), else the checkout root;
+     `--git-common-dir` does not), else the checkout root, which is also used when that entry is marked `bare`;
    - the cwd only when `--show-toplevel` fails, that is outside a git repository (today's behaviour there).
 
    `run_logs` is read from `.claude/resistance-engine.json` at the checkout root (A4). A missing, unreadable or
@@ -33,7 +33,7 @@ hook, and `gather.py`. Each first works out the **log folder**; nothing else in 
    path option.
    - Under `main-checkout`, or outside git, it prints `review-log: run_logs is main-checkout; nothing to commit` (or
      `not a git repository`) and exits 0.
-   - If `git check-ignore` reports either log as ignored, it exits 1 naming `.gitignore` and saying to remove the
+   - If either log is untracked and `git check-ignore` reports it as ignored, it exits 1 naming `.gitignore` and saying to remove the
      entry or set `run_logs: main-checkout` (D6). It never forces an ignored file in.
    - If `.gitattributes` at the checkout root lacks a `merge=union` line for either log, it appends
      `.review_log.jsonl merge=union` and/or `.run_records.jsonl merge=union` (A9, D3).
@@ -61,7 +61,9 @@ hook, and `gather.py`. Each first works out the **log folder**; nothing else in 
 8. **Prose readers.** `recording-runs` defines the log folder, and says that wherever a skill names
    `.review_log.jsonl` or `.run_records.jsonl` it means the file in the log folder. `ship` ("Before you start"),
    `executing-plans` (plan end), `survivability` and `specifying-work-items/references/audit.md` name the files
-   without a location and need no other change.
+   without a location and need no other change. Two passages that state the old location are reworded to the log
+   folder: `recording-runs`' opening ("at the repository root") and `ship` Step 5 ("while the logs are still in this
+   working tree (a worktree's logs go with it)").
 
 **What it owns.** Where the logs live and how they get into commits. Not what the retrospectives read from them
 (#80, #93, #132), and not the line-count `cutoff` marker, which #132 replaces (A10).
@@ -90,6 +92,7 @@ The owner's decision (#82, 2026-12-08) is D1–D3. The surface below was approve
 | A8 | Every run that writes a run record commits the logs (rule 4), not only `ship`: a `design` run that stops for approval otherwise leaves its audit entries uncommitted | UNVERIFIED | Medium | `design` "Throughout"; `recording-runs` "Run record" | narrow the rule to `ship` |
 | A9 | `commit` adds the `merge=union` lines to `.gitattributes` when missing, so other repositories get union merges without `configure` | UNVERIFIED | Medium | none (new behaviour) | drop the step; `configure` proposes the lines |
 | A10 | Union merges keep ours first. Merging the default branch into a feature branch puts the branch's lines first, which moves the line numbers `cutoff` counts on. Accepted: #80 reads a change's lines from its diff and #132 replaces the marker; until then `running-retrospectives` keeps its rule to run across items on an up-to-date default branch | VERIFIED | Medium | `gather.py` docstring; `running-retrospectives` step 7 | revert the `.gitattributes` lines |
+| A12 | `commit` refuses an untracked ignored log rather than forcing it in | UNVERIFIED | Medium | none | switch to `git add -f` |
 | A11 | Option 4 (discard) loses the branch's logs with the branch, as today | VERIFIED | Low | `ship` Option 4 | revisit in #80 |
 
 ## 3. Risk
@@ -139,13 +142,13 @@ so no threat model: no new input reaches a shell (git is called with an argument
   enum.
 - **AC12.** **Given** the skills after the change, **when** the contract tests run, **then** they find: in
   `recording-runs`, where the logs live, `run_logs`, `main-checkout` and what it costs, and that a run record is
-  followed by `review-log.py commit`; in `ship` Step 1b, `review-log.py commit` after the run record; in
+  followed by `review-log.py commit`, and that its opening names the log folder, not the repository root; in `ship` Step 1b, `review-log.py commit` after the run record, and Step 5 no longer says the logs go with the worktree; in
   `pr-gate-check.py`'s docstring and `recording-runs`' hook section, the log folder rule; in this repository's
   `.gitattributes`, both union lines.
 
 - **AC13.** **Given** an APPROVED CODE_REVIEW logged after the last code commit, **when** `commit` adds the union
   lines to `.gitattributes` and the hook then sees `gh pr create`, **then** it prints no missing-review warning.
-- **AC14.** **Given** `.gitignore` lists `.run_records.jsonl`, **when** `commit` runs, **then** it exits 1 naming
+- **AC14.** **Given** `.gitignore` lists `.run_records.jsonl` and it is untracked, **when** `commit` runs, **then** it exits 1 naming
   `.gitignore` and `run_logs: main-checkout`, and makes no commit. **Given** both logs exist but are untracked,
   **when** `commit` runs, **then** both are added and committed.
 - **AC15.** **Given** `run_logs: main-checkout` inside a submodule's worktree, **when** `append` runs, **then** the entry
@@ -158,7 +161,7 @@ so no threat model: no new input reaches a shell (git is called with an argument
 - **MNC1.** **Given** a temp folder that is not a git repository, **when** `review-log.py append` runs there with no
   `--log`, **then** `.review_log.jsonl` is written in that folder, as `test_review_log_cli.py` expects today.
 - **MNC2.** **Given** a repository whose log has no CODE_REVIEW since the last commit that changes anything but the
-  logs (and, after D5, `.gitattributes`), **when** the hook sees `gh pr create`, **then** it warns, as
+  logs, **when** the hook sees `gh pr create`, **then** it warns, as
   `test_pr_gate_check.py` expects today; and on any error it prints nothing to stdout and exits 0.
 - **MNC3.** **Given** an explicit `--log path` or `--runs`/`--log` for `gather.py`, **when** the script runs, **then**
   that path, relative to the cwd, is used.
@@ -189,4 +192,4 @@ which is not a git repository.
 | D3 | `merge=union` for both logs | Manual conflict rule (default branch first): conflicts on every parallel branch | Owner, 2026-12-08 (#82) | — | — |
 | D4 | Write the remaining spec in one pass after the surface, then audit, then `[SPEC-APPROVED]` | Section-by-section approval | Owner, 2026-12-09 | High gate kept: audit and `[SPEC-APPROVED]` before merge | — |
 | D5 | The hook's "last commit" leaves out `.gitattributes` as well as the two logs | `commit` never touching `.gitattributes`: other repositories would then need `configure` for union merges (A9) | default, Medium, A9 | R7 | — |
-| D6 | `commit` refuses gitignored logs with a message, rather than forcing them in | `git add -f`: overrides the repository's stated wish silently | default, Medium | R8 | — |
+| D6 | `commit` refuses gitignored logs with a message, rather than forcing them in | `git add -f`: overrides the repository's stated wish silently | default, Medium, A12 | R8 | — |
