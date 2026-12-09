@@ -1,7 +1,7 @@
 # Commit the run logs with the work (#82)
 
 Triage: Work item. Risk: High (`RISK.md`: `skills/configure/**`, for the new `schema.json` key; data floor: the logs' write path moves). Lenses: data-integrity, test-integrity, agent-actions.
-Status: `APPROVED - INDEPENDENT AUDIT` (round 4, 2026-12-09); awaiting the owner's `[SPEC-APPROVED]`. The owner approved the assumptions surface (D4) and decided D7, D8, D9 and D10 during review. Self-review took five rounds and the audit four; each round's findings are in `.review_log.jsonl`.
+Status: `APPROVED - INDEPENDENT AUDIT` (round 4, 2026-12-09); `[SPEC-APPROVED]` by the owner, 2026-12-09. The owner approved the assumptions surface (D4) and decided D7, D8, D9 and D10 during review. Self-review took five rounds and the audit four; each round's findings are in `.review_log.jsonl`.
 
 ## 1. Main body
 

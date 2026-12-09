@@ -21,8 +21,8 @@ routine fetches the ref before it selects and pushes it after it records (D2).
 1. **Fetch the records** (D2). When a remote named `origin` exists: `changes.py fetch`. It runs
    `git fetch origin +refs/notes/retrospectives:refs/notes/origin-retrospectives` and, when that ref exists,
    `git notes --ref retrospectives merge -s theirs refs/notes/origin-retrospectives`, so notes written elsewhere
-   are kept beside local ones, and where both clones recorded the same commit the record on `origin` wins whole (the
-   local one is reported as dropped). A merge needs a git identity; its failure stops the routine as a failed fetch
+   are kept beside local ones, and where both clones recorded the same commit the record on `origin` wins whole (before
+   the merge `fetch` lists the commits noted in both refs with different text, and prints them as dropped after it). A merge needs a git identity; its failure stops the routine as a failed fetch
    does. A remote with no such ref yet is not an error. Any other failure stops the
    routine with git's message, since selecting without the remote's records would redo their retrospectives.
 2. **Select** with `changes.py pending [--since <rev>] [--max <n>] [--extra <base>...<head> ...]` (A6). It prints a
@@ -52,7 +52,7 @@ routine fetches the ref before it selects and pushes it after it records (D2).
    with `git notes --ref retrospectives add -F <file> <target>`. It never overwrites: a target that already has a note
    exits 1 naming it. It prints `recorded retrospective <change> on <target>`.
 5. **Comment, where configured** (A9, A10). The skill's reference `references/hosts.md` gives, per `code_host`, how
-   to list review requests closed without merging since the start point and fetch each head (`git fetch origin
+   to list review requests closed without merging at or after the start point's committer date and fetch each head (`git fetch origin
    pull/<n>/head` on GitHub; `<base>` is the default branch's current tip), how to find the review request for a
    merge commit, and how to post a comment, and per `issue_tracker` how to comment on a work
    item. Where `code_host` finds a review request, the comment goes there; else, where `issue_tracker` is set and the
@@ -143,8 +143,9 @@ may have written reaches the prompt.
   forges a marker in a posted comment; control: #80's log-text-is-data rule, `summary.py` rejecting `<`, `>`, `--` in
   the block, and `record` checking the marker's change against its argument (AC7). (2) A note recorded on the wrong
   commit, or overwritten; control: `record` never overwrites and matches ids (AC6, AC7). (3) A push that drops other
-  clones' notes; control: no forced push, fetch-and-merge with `-s theirs`, which keeps each note whole (AC8, AC9). (5) A revision from a host listing read as a git option; control: `--extra` and `<change>` accept only full hex ids (AC7). (4) A command built from report
-  text; control: the body is passed as a file, never on a command line (`references/hosts.md`, AC10).
+  clones' notes; control: no forced push, fetch-and-merge with `-s theirs`, which keeps each note whole (AC8, AC9).  (4) A command built from report
+  text; control: the body is passed as a file, never on a command line (`references/hosts.md`, AC10). (5) A revision from a host listing read as a git option;
+  control: `--extra` and `<change>` accept only full hex ids (AC7, AC12).
 - **Availability.** Stress vector: the first run selects years of changes; control: the start point at the first
   commit with log lines, `--since` required from the owner on the first run, and `--max` 5 (AC2, AC3). A failed fetch stops the routine before selection, so it never
   redoes the remote's work; a failed push or comment leaves the note local for the next run.
@@ -171,12 +172,14 @@ may have written reaches the prompt.
   exits 0. **Given** `--extra <base>...<head>` with a note on `<head>`, **then** it is skipped.
 - **AC6.** **Given** a valid report for change `C`, **when** `record C --report r.md` runs twice, **then** the first
   writes the note on `C` and the second exits 1 naming the existing note, which is unchanged.
-- **AC7.** **Given** a report whose marker names another change, or that `summary.py` rejects, or a `<change>` or
-  `--extra` that isn't full hex ids (`--upload-pack=x`, `HEAD`), **when** `record`
+- **AC7.** **Given** a report whose marker names another change, or that `summary.py` rejects, or a `<change>`
+  that isn't full hex ids (`--upload-pack=x`, `HEAD`), **when** `record`
   runs, **then** it exits 2 and writes no note.
+- **AC12.** **Given** `--extra` that isn't two full hex ids joined by `...` (`--upload-pack=x`, `HEAD`), **when**
+  `pending` runs, **then** it exits 2.
 - **AC8.** **Given** a bare `origin` with notes from another clone and a local note on another commit, **when**
   `fetch` runs, **then** both notes are present locally; **given** both clones noted the same commit, **then** the
-  note is `origin`'s report whole, which `summary.py` accepts.
+  note is `origin`'s report whole, which `summary.py` accepts, and `fetch` names the commit as dropped.
 - **AC9.** **Given** `origin`'s notes ref moved on since the last fetch, **when** `push` runs, **then** it fetches,
   merges and pushes once, and `origin` holds both clones' notes; no push uses `--force` or a `+` refspec.
 - **AC10.** **Given** the skills after the change, **when** the contract tests run, **then** they find: the `pending`
