@@ -26,7 +26,7 @@ The before copy first (`records.md`). Then write the diff into the files:
 - decisions and holes in `decisions/<group>.json`; contracts in `contracts/<group>.json`; every improvement seen and not made as a hole or a proposed decision;
 - gap entries in `known-gap.json`.
 
-Then run, in order: `change`; the coverage entries; `export`; `check`; `architecture-docs build`. Nothing is presented before this has run, and each later step is presented from what it wrote.
+Then run, in order: `change`; the coverage entries; `export`; `check`; `architecture-docs build`; in a later-stage run, `light` (`SKILL.md`, Light path). When the diff request quotes the owner's choice, `change --summary` quotes it too. Nothing is presented before this has run, and each later step is presented from what it wrote.
 
 ## Steps 4 to 6
 

@@ -33,7 +33,7 @@ One step at a time: except on the light path, each step is its own reply, ending
 
 1. **Assumptions surface** (load [`references/ARCH_STANDARDS.md`](references/ARCH_STANDARDS.md)). Your first output is this and nothing else: the trigger and its gate; required or waived (epic run); the overlay's values or defaults, `roots` included; the `deps-command`; for an epic run, the capabilities. No options and no design. Before writing it, run the `deps-command` and read the repository modules from the dependency file, so `roots` (or the shared prefix) can be checked; an overlay error stops the run here. Anything missing stops the run.
 2. **Baseline check** (load [`references/tools.md`](references/tools.md) and [`references/amendment.md`](references/amendment.md)): `check`, then 2a (is the model current?), 2c (does a later-stage request stand?), 2b (how much to baseline? load [`references/baseline-run.md`](references/baseline-run.md); a baseline run asks nothing and loads it here).
-3. **Write the draft amendment** (load [`references/records.md`](references/records.md)): the files first, then `change`, coverage, `export`, `check`, `architecture-docs build`. Nothing is presented before this step has run.
+3. **Write the draft amendment** (load [`references/records.md`](references/records.md)): the files first, then `change`, coverage, `export`, `check`, `architecture-docs build`, and in a later-stage run `light`. Nothing is presented before this step has run.
 4. **Cross-cutting decisions,** presented from the written records.
 5. **The diff,** presented from the generated change document and area documents.
 6. **The known gap,** from the written `check`.
