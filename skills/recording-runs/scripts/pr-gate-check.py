@@ -3,13 +3,14 @@
 
 Reads the hook payload on stdin. When the tool call opens a pull request (a Bash `gh pr create`, a
 Bash `gh api` POST to `repos/<owner>/<repo>/pulls`, a `gh api graphql` `createPullRequest` mutation,
-or an MCP `create_pull_request` tool), it reads `.review_log.jsonl` at the root of the checkout it
-runs in and prints hookSpecificOutput.additionalContext with:
+or an MCP `create_pull_request` tool), it reads `.review_log.jsonl` in the
+log folder (`log_paths.py`: the checkout's root, or the main checkout's under `run_logs: main-checkout`)
+and prints hookSpecificOutput.additionalContext with:
 
   1. a warning when no CODE_REVIEW entry was logged since the branch head's last commit that changes
-     anything but the two logs (#73). Entries carry no commit id, so time decides; a commit of the
-     logs alone doesn't make a review stale. Any verdict and any item counts: it checks that a review
-     ran, not what it found.
+     anything but the two logs and `.gitattributes` (#73). Entries carry no commit id, so time decides;
+     a commit of the logs alone doesn't make a review stale. Any verdict and any item counts: it checks
+     that a review ran, not what it found.
   2. a warning when that CODE_REVIEW entry records the item as Medium or High risk and the log has no
      SURVIVABILITY entry for the item (#109). The class is read from the entry, never guessed.
 
@@ -39,6 +40,8 @@ import subprocess
 import sys
 from datetime import datetime
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 LOG = ".review_log.jsonl"
 LOGS = (LOG, ".run_records.jsonl")
@@ -117,8 +120,8 @@ def entries(path: Path) -> list[dict]:
 
 def head(root: str, timeout: float) -> tuple[str, str, datetime] | None:
     """The branch head's last commit outside LOGS: (short sha, ISO time, parsed time), or None."""
-    found = git(root, "log", "-1", "--format=%h %cI", "--", ".", *(f":(exclude){name}" for name in LOGS),
-                timeout=timeout)
+    found = git(root, "log", "-1", "--format=%h %cI", "--", ".",
+                *(f":(exclude){name}" for name in (*LOGS, ".gitattributes")), timeout=timeout)
     if not found:
         return None
     sha, stamp = found.split(" ", 1)
@@ -159,15 +162,20 @@ def gap_text(item: str, risk: str) -> str:
             "`SURVIVABILITY` entry for it. Medium and High work runs `resistance-engine:survivability` before it ships")
 
 
+def log_path(root: str, timeout: float | None = None) -> Path:
+    from log_paths import folder_for  # inside the fail-open path (R6)
+    return folder_for(Path(root), timeout=timeout)[0] / LOG
+
+
 def warnings(cwd: str) -> list[str]:
     root = git(cwd, "rev-parse", "--show-toplevel")
-    if not root or not (Path(root) / LOG).is_file():
+    if not root or not (path := log_path(root, 10)).is_file():
         return []
     found = head(root, 10)
     if found is None:
         return []
     sha, stamp, since = found
-    log = entries(Path(root) / LOG)
+    log = entries(path)
     reviews = reviews_since(log, since)
     if not reviews:
         return [f"resistance-engine: this opens a pull request, but `{LOG}` has no `CODE_REVIEW` entry logged "
@@ -198,12 +206,12 @@ def stop_reason(payload: dict) -> str | None:
         return None
     cwd = payload.get("cwd") if isinstance(payload.get("cwd"), str) else "."
     root = git(cwd, "rev-parse", "--show-toplevel", timeout=STOP_TIMEOUT)
-    if not root or not (Path(root) / LOG).is_file():
+    if not root or not (path := log_path(root, STOP_TIMEOUT)).is_file():
         return None
     found = head(root, STOP_TIMEOUT)
     if found is None:
         return None
-    log = entries(Path(root) / LOG)
+    log = entries(path)
     reviews = reviews_since(log, found[2])
     gap = survivability_gap(log, reviews, approved_only=True) if reviews else None
     if gap is None:
