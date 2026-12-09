@@ -1,5 +1,5 @@
 ---
-description: 'A4 (B34): A small later-stage amendment (one relationship, one decision without obligations) whose request quotes the owner's choice: light runs and steps 4-6 come as one reply, step 7 still separate.'
+description: 'A4 (B34): A small later-stage amendment (one relationship, one decision without obligations) whose request quotes the owner''s choice: light runs and steps 4-6 come as one reply, step 7 still separate.'
 tags: [a, defining-architecture]
 max_turns: 100
 timeout_seconds: 1200

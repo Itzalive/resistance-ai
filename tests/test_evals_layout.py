@@ -186,6 +186,22 @@ def test_file_graded_prompts_ask_for_work_checked_out(case: Path) -> None:
     assert body.rstrip().endswith(CHECKED_OUT)
 
 
+def _bad_quoting(value: str) -> bool:
+    """A single-quoted YAML scalar ends at the first lone quote: `'the owner's'` doesn't parse ('' escapes one)."""
+    if len(value) < 2 or value[0] != "'" or value[-1] != "'":
+        return False
+    return "'" in value[1:-1].replace("''", "")
+
+
+@pytest.mark.parametrize("case", CASES, ids=lambda p: p.name)
+def test_single_quoted_frontmatter_values_parse(case: Path) -> None:
+    """The harness parses frontmatter as YAML and skips a case it can't read (A4, 2026-12-09)."""
+    files = [case / "prompt.md", *sorted((case / "graders").glob("*.md"))]
+    bad = [f"{path.name}: {key}" for path in files
+           for key, value in _frontmatter(path.read_text(encoding="utf-8"))[0].items() if _bad_quoting(value.strip())]
+    assert bad == []
+
+
 HISTORY_CASES = sorted(c for c in CASES if (c / "case.yaml").exists()
                        and "history_file:" in (c / "case.yaml").read_text(encoding="utf-8"))
 
