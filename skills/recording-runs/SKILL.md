@@ -10,8 +10,9 @@ allowed-tools:
 # Recording Runs
 
 Load this skill when another skill requires review outcomes to be appended to
-`.review_log.jsonl` at the repository root, and at the end of every run to append its
-run record to `.run_records.jsonl`.
+`.review_log.jsonl`, and at the end of every run to append its run record to
+`.run_records.jsonl`. Both live in the **log folder**: the root of the checkout the run works in
+(a linked worktree's own root), or the main checkout's root under `run_logs: main-checkout`.
 
 ## Rules
 
@@ -19,7 +20,7 @@ run record to `.run_records.jsonl`.
   skill. Never write JSON by hand, with `jq`, or with `echo`. The CLI
   validates every field and escapes the text, and writes nothing when an entry
   is invalid (exit code 2).
-- Run it from the repository root:
+- Run it from anywhere in the checkout; it finds the log folder itself:
   `python "${CLAUDE_SKILL_DIR}/scripts/review-log.py" append ...`
 - Treat both logs as append-only. Never rewrite or delete prior entries.
 - Use the current work item identifier.
@@ -155,6 +156,10 @@ Write the record as JSON to a temporary file (or pipe it), then:
 python "${CLAUDE_SKILL_DIR}/scripts/review-log.py" run-record --from run-record.json
 ```
 
+Then, under `committed` (the default), commit the logs with the work:
+`python "${CLAUDE_SKILL_DIR}/scripts/review-log.py" commit --message "chore(log): <item_id> run logs"`.
+The next section says what it does.
+
 If the CLI rejects it (exit code 2), fix the field it names and rerun. A trivial fix
 through `build`, for example:
 
@@ -197,16 +202,37 @@ through `build`, for example:
 | `surviving-mutants` | Survivability left mutants alive in its first run. The CLI refuses survivability findings without it |
 | `silent-child-session` | A child session didn't report back |
 
+## Where the logs live and how they reach the default branch
+
+The log folder comes from one rule, in [`scripts/log_paths.py`](scripts/log_paths.py). Under
+`committed`, `review-log.py commit` after each run record puts the logs in the change's own
+commits, and they reach the default branch with its merge.
+
+`commit` never pushes: the logs leave the machine with the branch's push (`ship` Option 2, or
+the session's completion step). On the default branch it makes no commit and says so; the logs
+stay on disk for the next branch's commit. So start a branch's runs on that branch: logs written
+on the default branch stay uncommitted there and can block a later pull or merge.
+
+`commit` doesn't check for a detached HEAD or a rebase, merge or cherry-pick in progress: before
+running it, finish or abort such an operation, or switch to the branch the logs belong to. When
+it exits 1, git's message says why; fix that, commit or restore any `.gitattributes` it left
+staged, and run it again, or say so in your final message. Losing a run's log lines this way is
+accepted.
+
+The cost of `main-checkout`: the logs are never committed. A change's runs don't travel in its
+diff, a retrospective of one change can't read them, and a container's logs are lost when it
+ends.
+
 ## The checks before a PR opens and at turn end
 
-The plugin's `PreToolUse` hook runs [`scripts/pr-gate-check.py`](scripts/pr-gate-check.py) on each call that opens a pull request (`gh pr create`, a `gh api` POST to `repos/<owner>/<repo>/pulls` or a `graphql` `createPullRequest`, an MCP `create_pull_request` tool). It reads `.review_log.jsonl` at the root of the checkout it runs in (in a worktree, the worktree's own log, #82), so it sees only what was logged there, and adds a warning to the call when:
+The plugin's `PreToolUse` hook runs [`scripts/pr-gate-check.py`](scripts/pr-gate-check.py) on each call that opens a pull request (`gh pr create`, a `gh api` POST to `repos/<owner>/<repo>/pulls` or a `graphql` `createPullRequest`, an MCP `create_pull_request` tool). It reads `.review_log.jsonl` in the log folder, by the same rule as `review-log.py` (under `main-checkout`, a worktree's PR is checked against the main checkout's log), so it sees only what was logged there, and adds a warning to the call when:
 
-- no `CODE_REVIEW` entry, of any verdict or item, was logged since the branch's last commit that changes anything but the two logs;
+- no `CODE_REVIEW` entry, of any verdict or item, was logged since the branch's last commit that changes anything but the two logs and `.gitattributes`;
 - that entry records the item as Medium or High and the log has no `SURVIVABILITY` entry for the item.
 
 It is advisory: it never blocks the call, and it says nothing outside a git repository, with no log, or when the class is unknown. When it warns, run the missing step and log it, or say in the PR why it didn't run.
 
-At the end of a turn (`Stop`, the main agent only) the plugin runs the same script for the survivability half alone (#109). When the last `CODE_REVIEW` since the branch's last commit that changes anything but the two logs is `APPROVED`, records Medium or High, and has no `SURVIVABILITY` entry for its item, it blocks the stop once per item per session: Claude continues one turn with the reason, which says to run survivability at plan end and otherwise to tell the user in one line that it hasn't run. It is silent while Claude is already continuing from a stop hook, and once the last 2 MB of the session's transcript hold its reason for that item. It fails open: any error means no output.
+At the end of a turn (`Stop`, the main agent only) the plugin runs the same script for the survivability half alone (#109). When the last `CODE_REVIEW` since the branch's last commit that changes anything but the two logs and `.gitattributes` is `APPROVED`, records Medium or High, and has no `SURVIVABILITY` entry for its item, it blocks the stop once per item per session: Claude continues one turn with the reason, which says to run survivability at plan end and otherwise to tell the user in one line that it hasn't run. It is silent while Claude is already continuing from a stop hook, and once the last 2 MB of the session's transcript hold its reason for that item. It fails open: any error means no output.
 
 ## Reading older entries
 

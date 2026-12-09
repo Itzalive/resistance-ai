@@ -26,6 +26,8 @@ It **proposes and never applies**: no edit to an overlay, a skill or a setting, 
    python3 "${CLAUDE_SKILL_DIR}/scripts/gather.py"               # since the last retrospective
    ```
 
+   `gather.py` reads both logs in the log folder recording-runs describes, which `run_logs` in `.claude/resistance-engine.json` chooses.
+
    `--all` ignores the last retrospective. The script reads `.run_records.jsonl` and `.review_log.jsonl`, reads older entries under their current names, and prints counts (friction by kind, overturned risk calls by class, review rounds and rejections by phase and by layer (a change's self-check, `CODE_SELF_REVIEW`, counts as self-review), findings by layer, reviewer findings by model and class) and every friction note. For one item it also prints its records whole; across items it prints the `cutoff` the marker records (step 7). With nothing in scope, say so in one line and stop.
 
 2. **Read the friction notes, then the evidence behind them.** For a note that isn't clear on its own, read the review entries, the spec or plan, and the commits it names. Count from the script's output; don't recount by hand.

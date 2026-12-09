@@ -52,7 +52,7 @@
       "type": "enum",
       "values": ["committed", "main-checkout"],
       "default": "committed",
-      "description": "Where the run logs live. `committed`: at the root of the checkout a run works in, committed with the work. `main-checkout`: at the main checkout's root, never committed, so a change's runs don't travel in its diff. Read by recording-runs."
+      "description": "Where the run logs live. `committed`: at the root of the checkout a run works in, committed with the work. `main-checkout`: at the main checkout's root, never committed, so a change's runs don't travel in its diff. Read by recording-runs and running-retrospectives."
     },
     "overlays": {
       "type": "object",
