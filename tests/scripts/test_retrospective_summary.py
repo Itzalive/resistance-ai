@@ -92,9 +92,13 @@ def test_accepted_shapes(tmp_path: Path, fields: dict) -> None:
     (report(block(change="HEAD"), change="HEAD"), "change"),
     (report(block(missed=[{"kind": "typo", "caught_by": "code-review", "missed_by": None}])), "typo"),
     (report(block(items=["a--b"])), "--"),
+    (report(block(version=True)), "version"),
+    (report(block(friction={"rejection": True})), "rejection"),
+    (report(None, raw='{"version": 1, "version": 1}'), "duplicate"),
 ], ids=["no marker", "not json", "class", "layer", "question mark", "lens name", "question length",
         "unknown key", "item space", "item angle", "missed order", "change mismatch", "friction kind",
-        "comment close", "version", "negative runs", "change not hex", "finding kind", "item dashes"])
+        "comment close", "version", "negative runs", "change not hex", "finding kind", "item dashes",
+        "bool version", "bool count", "duplicate key"])
 def test_rejected_reports_name_the_problem(tmp_path: Path, text: str, needle: str) -> None:
     result = run(text, tmp_path)
     assert result.returncode == 2

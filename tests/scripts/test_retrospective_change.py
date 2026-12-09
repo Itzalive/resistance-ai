@@ -111,6 +111,39 @@ def test_the_range_form_reads_an_unmerged_branch(main_repo: Path) -> None:
     assert out["scope"] == "change:main...c"
 
 
+def test_the_range_form_ignores_main_merged_into_the_branch(main_repo: Path) -> None:
+    git(main_repo, "checkout", "-q", "-b", "c")
+    add(main_repo, ".run_records.jsonl", run_line("c-item"))
+    git(main_repo, "checkout", "-q", "main")
+    add(main_repo, ".run_records.jsonl", run_line("main-later"))
+    git(main_repo, "checkout", "-q", "c")
+    git(main_repo, "merge", "-q", "--no-edit", "main")
+    git(main_repo, "checkout", "-q", "main")
+    out = gather(main_repo, "--change", "main...c")
+    assert out["items"] == ["c-item"]
+
+
+def test_a_single_parent_commit_reports_its_parents(main_repo: Path) -> None:
+    rev = add(main_repo, ".run_records.jsonl", run_line("squash"))
+    out = gather(main_repo, "--change", rev)
+    assert out["change"]["parents"] == 1 and out["items"] == ["squash"]
+
+
+def test_a_malformed_line_starting_with_plus_is_counted(main_repo: Path) -> None:
+    git(main_repo, "checkout", "-q", "-b", "pp")
+    add(main_repo, ".run_records.jsonl", "++not json")
+    out = gather(main_repo, "--change", merge(main_repo, "pp"))
+    assert out["log_lines"] == 1 and out["malformed"] == 1
+
+
+def test_unrelated_histories_exit_2(main_repo: Path, tmp_path: Path) -> None:
+    git(main_repo, "checkout", "-q", "--orphan", "other")
+    git(main_repo, "commit", "-q", "--allow-empty", "-m", "other root")
+    git(main_repo, "checkout", "-q", "main")
+    text = gather(main_repo, "--change", "main...other", rc=2)
+    assert "share no history" in text
+
+
 def test_a_fast_forward_is_read_with_the_range_form(main_repo: Path) -> None:
     before = git(main_repo, "rev-parse", "HEAD")
     git(main_repo, "checkout", "-q", "-b", "d")
@@ -172,11 +205,12 @@ def test_a_subdirectory_finds_the_logs(main_repo: Path) -> None:
 @pytest.mark.parametrize(("args", "needle"), [
     (("--change", "nope"), "nope"),
     (("--change", "main..main"), "..."),
+    (("--change", "-x...HEAD"), "-x"),
     (("--change", "HEAD", "--item", "x"), "--item"),
     (("--change", "HEAD", "--all"), "--all"),
     (("--change", "HEAD", "--runs", "r.jsonl"), "--runs"),
     (("--change", "HEAD", "--log", "l.jsonl"), "--log"),
-], ids=["unknown", "two dots", "item", "all", "runs", "log"])
+], ids=["unknown", "two dots", "option-like", "item", "all", "runs", "log"])
 def test_bad_arguments_exit_2_with_one_line(main_repo: Path, args: tuple[str, ...], needle: str) -> None:
     text = gather(main_repo, *args, rc=2)
     assert needle in text
