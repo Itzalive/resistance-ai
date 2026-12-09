@@ -97,7 +97,7 @@ Closed: a forced push (`test_push_after_origin_moved_fetches_merges_and_pushes_o
 
 | Checkpoint | After task | Tasks covered | Reviewer looks at |
 |---|---|---|---|
-| C1 | 3 | 1–3 | Task 1 items 1–4; Task 2 items 1–5; Task 3 items 1–4; the focused tests (`test_retrospective_changes.py`, `test_retrospective_change.py`, `test_retrospective_summary.py`, `test_retrospective_gather.py`, `test_log_gather_folder.py`); `grep -c xfail tests/scripts/test_retrospective_changes.py` prints 0 |
+| C1 | 3 | 1–3 | Task 1 items 1–4; Task 2 items 1–7; Task 3 items 1–4; the focused tests (`test_retrospective_changes.py`, `test_retrospective_change.py`, `test_retrospective_summary.py`, `test_retrospective_gather.py`, `test_log_gather_folder.py`); `grep -c xfail tests/scripts/test_retrospective_changes.py` prints 0 |
 
 ### Task 1: `changes.py` with `record`, `show` and the id checks
 
@@ -168,7 +168,7 @@ Expected: the Task 1 section fails (`can't open file … changes.py`), and every
 - [ ] **Step 3: run the task's tests and the tests of the modules it imports.**
 
 Run: `uv run pytest -q -p no:cacheprovider tests/scripts/test_retrospective_changes.py tests/scripts/test_retrospective_change.py tests/scripts/test_retrospective_summary.py tests/scripts/test_retrospective_gather.py`
-Expected: PASS. The 24 Task 1 tests pass, among them `test_outside_git_exits_2`, which also runs `pending`, `fetch` and `push` and passes because the git-repository check comes before the not-implemented line. The 32 Task 2 and 11 Task 3 tests xfail. An XPASS is a plan hole: report it, never remove the mark early or loosen the test.
+Expected: PASS. The 25 Task 1 tests pass, among them `test_outside_git_exits_2`, which also runs `pending`, `fetch` and `push` and passes because the git-repository check comes before the not-implemented line. The 33 Task 2 and 11 Task 3 tests xfail. An XPASS is a plan hole: report it, never remove the mark early or loosen the test.
 
 - [ ] **Step 4: REFACTOR.** One `fail(code, *lines)` helper prints to stderr and returns the code. Keep `default_branch` a verbatim copy, and keep the parity test. Rerun Step 3's command.
 - [ ] **Step 5: commit.**
@@ -192,6 +192,8 @@ git commit -m "feat(#93): changes.py records and shows a change's retrospective 
 - The first-run refusal. Mutation: on no note and no `--since`, start at the first log-adding commit. Killed by: `test_the_first_run_asks_for_a_start_point`.
 - The noted start point (D6). Mutation: start at the first log-adding commit even when a note exists. Killed by: `test_after_the_first_run_it_starts_at_the_oldest_noted_commit`.
 - The marker-only rule (B6). Mutation: drop the "no file but the two logs" check. Killed by: `test_a_marker_commit_that_also_changes_code_is_a_change`.
+- The pair check. Mutation: `PAIR.match` in place of `fullmatch`. Killed by: the `{'a' * 40}...{'b' * 40}x` cases of `test_extra_that_is_not_two_full_ids_exits_2` and (for `record`, Task 1's code) `test_record_refuses_ids_that_are_not_full_hex`.
+- An unknown `--since`. Mutation: let a `--since` that doesn't resolve fall through to the first-run rule. Killed by: `test_since_that_does_not_resolve_exits_2`.
 - The cap. Mutation: `remaining` counts only merged changes, or `--max` doesn't count extras. Killed by: `test_max_counts_extras_too`.
 - The log-touching shortcut (B9). Mutation: give every commit `log_lines` 0 without reading the ones that touch a log, or treat a commit whose files include a log and code as log-only. Killed by: `test_pending_lists_changes_without_a_note_oldest_first` and `test_a_marker_commit_that_also_changes_code_is_a_change`.
 
@@ -202,7 +204,7 @@ git commit -m "feat(#93): changes.py records and shows a change's retrospective 
 - [ ] **Step 1: remove the Task 2 xfail marks (RED).**
 
 Run: `uv run pytest -q -p no:cacheprovider tests/scripts/test_retrospective_changes.py`
-Expected: the 32 Task 2 tests FAIL (`not implemented yet`), the Task 1 tests pass, the Task 3 tests xfail.
+Expected: the 33 Task 2 tests FAIL (`not implemented yet`), the Task 1 tests pass, the Task 3 tests xfail.
 
 - [ ] **Step 2: GREEN.** `pending [--since REV] [--max N] [--extra PAIR ...]`, `--extra` with `action="append"`. In order:
   1. Exit 2 with `changes: --max must be a whole number of at least 1` when `--max` doesn't parse as an int ≥ 1 (parse it as a string yourself, not with argparse's `type=int`, so the message is this one). Each `--extra` that isn't `PAIR.fullmatch` exits 2 with the `full_ids` message.
@@ -280,7 +282,7 @@ Expected: FAIL (`not implemented yet`).
     4. On failure with `[rejected]` in its stderr (B5), run `fetch` once (its failure exits 1) and push again.
     5. A failure after that, or any other failure, exits 1 with git's stderr and `changes: the push failed; the notes stay local and the next run pushes them`.
     6. On success, print `changes: pushed the retrospective notes`.
-- [ ] **Step 3:** run the whole file, `tests/scripts/test_retrospective_change.py`, `tests/scripts/test_retrospective_gather.py` and `tests/scripts/test_log_gather_folder.py`. Expected: PASS, the file's 67 tests passing and none xfailed. Then `grep -c xfail tests/scripts/test_retrospective_changes.py` prints 0 (register R12).
+- [ ] **Step 3:** run the whole file, `tests/scripts/test_retrospective_change.py`, `tests/scripts/test_retrospective_gather.py` and `tests/scripts/test_log_gather_folder.py`. Expected: PASS, the file's 69 tests passing and none xfailed. Then `grep -c xfail tests/scripts/test_retrospective_changes.py` prints 0 (register R12).
 - [ ] **Step 4: REFACTOR.**
   - `fetch`'s steps become a function, `fetch_notes(root) -> int`, which `push` reuses.
   - Remove the `not implemented yet` branch.

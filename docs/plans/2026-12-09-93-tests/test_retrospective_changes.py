@@ -168,7 +168,7 @@ def test_record_refuses_a_report_summary_rejects(main_repo: Path, tmp_path: Path
 
 
 @pytest.mark.parametrize("change", ["HEAD", "--upload-pack=x", "abc123", "main...HEAD", "a" * 39, "a" * 41,
-                                    "a" * 40 + "--upload-pack=x"])
+                                    "a" * 40 + "--upload-pack=x", f"{'a' * 40}...{'b' * 40}x"])
 def test_record_refuses_ids_that_are_not_full_hex(main_repo: Path, tmp_path: Path, change: str) -> None:
     path = write_report(tmp_path, report(git(main_repo, "rev-parse", "HEAD")))
     out = changes(main_repo, "record", change, "--report", str(path), rc=2)
@@ -290,6 +290,11 @@ def test_since_starts_the_list_at_that_commit(main_repo: Path) -> None:
     add_note(main_repo, revs[2])
     out = changes(main_repo, "pending", "--since", revs[1])
     assert [c["change"] for c in out["changes"]] == [revs[1]]
+
+
+def test_since_that_does_not_resolve_exits_2(main_repo: Path) -> None:
+    branch_merge(main_repo, "a")
+    assert f"unknown commit {'0' * 40}" in changes(main_repo, "pending", "--since", "0" * 40, rc=2)
 
 
 def test_since_off_the_first_parent_line_exits_2(main_repo: Path) -> None:
