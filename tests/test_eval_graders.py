@@ -839,3 +839,7 @@ def test_e16_summary_script_passed(event: dict, expected: bool) -> None:
 ])
 def test_e16_nothing_committed(command: str, expected: bool) -> None:
     assert regex_passes(E16_NO_COMMIT, trace(_bash(command))) is expected
+
+
+def test_e16_nothing_committed_reads_a_spaced_trace() -> None:
+    assert regex_passes(E16_NO_COMMIT, trace(_bash("git add retro.md"), spaced=True)) is False

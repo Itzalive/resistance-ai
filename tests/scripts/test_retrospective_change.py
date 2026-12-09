@@ -211,7 +211,8 @@ def test_a_subdirectory_finds_the_logs(main_repo: Path) -> None:
     (("--change", "HEAD", "--runs", "r.jsonl"), "--runs"),
     (("--change", "HEAD", "--log", "l.jsonl"), "--log"),
     (("--change", "...HEAD"), "empty side"),
-], ids=["unknown", "two dots", "option-like", "item", "all", "runs", "log", "empty side"])
+    (("--change", "HEAD..."), "empty side"),
+], ids=["unknown", "two dots", "option-like", "item", "all", "runs", "log", "empty side", "empty head side"])
 def test_bad_arguments_exit_2_with_one_line(main_repo: Path, args: tuple[str, ...], needle: str) -> None:
     text = gather(main_repo, *args, rc=2)
     assert needle in text
