@@ -27,11 +27,13 @@ shallow clone, origin's default branch not fetched, the first run with no --sinc
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import re
 import subprocess
 import sys
 import tempfile
+from collections.abc import Callable
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -177,6 +179,140 @@ def show(root: Path, change: str) -> int:
     return 0
 
 
+def walked_ref(root: Path, default: str) -> str | None:
+    """origin's copy of the default branch when there is an origin, else the local branch; None when it's missing."""
+    if "origin" in (gather.git(root, "remote") or "").splitlines():
+        ref = f"refs/remotes/origin/{default}"
+        if gather.git(root, "rev-parse", "--verify", "--quiet", ref) is None:
+            return None
+        return ref
+    return f"refs/heads/{default}"
+
+
+def first_parent_line(root: Path, walked: str) -> tuple[list[str], dict[str, set[str]]] | int:
+    """The walked ref's first-parent commits, oldest first, and each one's changed files, from one git log (B9)."""
+    result = run(root, "log", "--first-parent", "--diff-merges=first-parent", "--root", "--name-only",
+                 "--format=%x00%H", "--reverse", walked, "--")
+    if result.returncode != 0:
+        return fail(1, *result.stderr.splitlines())
+    line, files = [], {}
+    for chunk in result.stdout.split("\x00"):
+        if not chunk.strip():
+            continue
+        sha, *names = chunk.split("\n")
+        line.append(sha)
+        files[sha] = {name for name in names if name}
+    return line, files
+
+
+def is_marker_line(text: str) -> bool:
+    try:
+        value = json.loads(text)
+    except ValueError:
+        return False
+    return isinstance(value, dict) and gather.is_marker(value)
+
+
+def pending(root: Path, since: str | None, max_text: str, extras: list[str]) -> int:
+    try:
+        cap = int(max_text)
+    except ValueError:
+        cap = 0
+    if cap < 1:
+        return fail(2, "changes: --max must be a whole number of at least 1")
+    for extra in extras:
+        if not PAIR.fullmatch(extra):
+            return fail(2, f"changes: {extra} is not a full commit id or a <base>...<head> pair of them")
+    if gather.run_logs_mode(root)[0] == "main-checkout":
+        return fail(2, "changes: run_logs is main-checkout, so changes hold no logs; pending can't read them")
+    if gather.git(root, "rev-parse", "--is-shallow-repository") == "true":
+        return fail(2, "changes: this is a shallow clone, so older changes and their notes can't be read; "
+                       "run git fetch --unshallow")
+    default = default_branch(root)
+    if default is None:
+        return fail(2, "changes: no default branch (origin/HEAD, main or master)")
+    walked = walked_ref(root, default)
+    if walked is None:
+        return fail(2, f"changes: refs/remotes/origin/{default} is missing; run changes.py fetch first")
+    walk = first_parent_line(root, walked)
+    if isinstance(walk, int):
+        return walk
+    line, files = walk
+    listing = gather.git(root, "notes", "--ref", "retrospectives", "list") or ""
+    noted = {fields[1] for fields in (row.split() for row in listing.splitlines()) if len(fields) == 2}
+
+    counted: dict[str, tuple[int, list[str], list[str]]] = {}
+
+    def log_lines(spec: str) -> tuple[int, list[str], list[str]]:
+        """The change's added log lines: (count, .run_records.jsonl's, .review_log.jsonl's), memoised."""
+        if spec in files and not files[spec] & set(LOGS):
+            return 0, [], []
+        if spec not in counted:
+            span = gather.change_range(root, spec)
+            runs = gather.changed_lines(root, span["base"], span["head"], LOGS[0])[0]
+            reviews = gather.changed_lines(root, span["base"], span["head"], LOGS[1])[0]
+            counted[spec] = (len(runs) + len(reviews), runs, reviews)
+        return counted[spec]
+
+    def marker_only(sha: str) -> bool:
+        """B6: only the two logs changed, at least one line added, no review line, every run line a marker."""
+        if not files[sha] or not files[sha] <= set(LOGS):
+            return False
+        count, runs, reviews = log_lines(sha)
+        return count > 0 and not reviews and all(is_marker_line(text) for text in runs)
+
+    def candidates(start: int) -> list[str]:
+        return [sha for sha in line[start:] if sha not in noted and not marker_only(sha)]
+
+    try:
+        start, code = start_index(root, since, walked, line, noted, log_lines, candidates)
+        if code is not None:
+            return code
+        if start is None:
+            print(json.dumps({"changes": [], "remaining": 0, "start": None, "walked": walked}))
+            return 0
+        entries = [{"change": sha, "target": sha} for sha in candidates(start)]
+        for extra in extras:
+            head = PAIR.fullmatch(extra).group(2)
+            if head in noted:
+                continue
+            span = gather.change_range(root, extra)
+            entries.append({"change": f"{span['base']}...{span['head']}", "target": span["head"]})
+        shown = entries[:cap]
+        for entry in shown:
+            entry["log_lines"] = log_lines(entry["change"])[0]
+    except gather.ChangeError as error:
+        return fail(2, str(error))
+    print(json.dumps({"changes": shown, "remaining": max(0, len(entries) - cap), "start": line[start],
+                      "walked": walked}))
+    return 0
+
+
+def start_index(root: Path, since: str | None, walked: str, line: list[str], noted: set[str],
+                log_lines: Callable[[str], tuple[int, list[str], list[str]]],
+                candidates: Callable[[int], list[str]]) -> tuple[int | None, int | None]:
+    """Where the list starts, as (index into line, None), or (None, exit code) after the message.
+
+    --since when given (B4); else the oldest noted commit (D6); else, on the first run, an exit asking for a
+    start point (D4), or (None, None) when no commit adds log lines and there is nothing to select."""
+    if since is not None:
+        sha = gather.git(root, "rev-parse", "--verify", "--quiet", "--end-of-options", f"{since}^{{commit}}")
+        if sha is None:
+            return None, fail(2, f"changes: unknown commit {since}")
+        if sha not in line:
+            return None, fail(2, f"changes: {since} is not on {walked}'s first-parent line")
+        return line.index(sha), None
+    for index, sha in enumerate(line):
+        if sha in noted:
+            return index, None
+    first = next((index for index, sha in enumerate(line) if log_lines(sha)[0] > 0), None)
+    if first is None:
+        return None, None
+    return None, fail(2, f"changes: no retrospective is recorded on {walked} yet. The first change with log lines "
+                         f"is {line[first]}, with {len(candidates(first))} candidates from it; pass --since <rev> "
+                         "to choose where to start (D4)")
+
+
 def parser_for() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Find finished changes with no retrospective, and record one.")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -215,6 +351,8 @@ def main(argv: list[str] | None = None) -> int:
         return record(root, args.change, args.report)
     if args.command == "show":
         return show(root, args.change)
+    if args.command == "pending":
+        return pending(root, args.since, args.max, args.extra)
     return fail(2, "changes: not implemented yet")
 
 

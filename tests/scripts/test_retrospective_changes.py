@@ -250,7 +250,6 @@ def test_its_default_branch_matches_log_paths(tmp_path: Path) -> None:
 
 # --- Task 2: pending -------------------------------------------------------------------------------------------
 
-@pytest.mark.xfail(strict=True, reason="#93 plan 1 task 2")
 def test_pending_lists_changes_without_a_note_oldest_first(main_repo: Path) -> None:
     first = branch_merge(main_repo, "a")
     second = branch_merge(main_repo, "b")
@@ -263,7 +262,6 @@ def test_pending_lists_changes_without_a_note_oldest_first(main_repo: Path) -> N
     assert out["remaining"] == 0
 
 
-@pytest.mark.xfail(strict=True, reason="#93 plan 1 task 2")
 def test_the_first_run_asks_for_a_start_point(main_repo: Path) -> None:
     code(main_repo, "no-logs")
     first_logs = branch_merge(main_repo, "a")
@@ -273,14 +271,12 @@ def test_the_first_run_asks_for_a_start_point(main_repo: Path) -> None:
     assert "2 candidates" in out
 
 
-@pytest.mark.xfail(strict=True, reason="#93 plan 1 task 2")
 def test_a_repository_with_no_log_lines_has_nothing_to_select(main_repo: Path) -> None:
     code(main_repo, "only-code")
     assert changes(main_repo, "pending") == {"changes": [], "remaining": 0, "start": None,
                                              "walked": "refs/heads/main"}
 
 
-@pytest.mark.xfail(strict=True, reason="#93 plan 1 task 2")
 def test_after_the_first_run_it_starts_at_the_oldest_noted_commit(main_repo: Path) -> None:
     revs = [branch_merge(main_repo, name) for name in "abcde"]
     add_note(main_repo, revs[2])
@@ -289,7 +285,6 @@ def test_after_the_first_run_it_starts_at_the_oldest_noted_commit(main_repo: Pat
     assert out["start"] == revs[2] and out["walked"] == "refs/heads/main"
 
 
-@pytest.mark.xfail(strict=True, reason="#93 plan 1 task 2")
 def test_since_starts_the_list_at_that_commit(main_repo: Path) -> None:
     revs = [branch_merge(main_repo, name) for name in "abc"]
     add_note(main_repo, revs[2])
@@ -297,13 +292,11 @@ def test_since_starts_the_list_at_that_commit(main_repo: Path) -> None:
     assert [c["change"] for c in out["changes"]] == [revs[1]]
 
 
-@pytest.mark.xfail(strict=True, reason="#93 plan 1 task 2")
 def test_since_that_does_not_resolve_exits_2(main_repo: Path) -> None:
     branch_merge(main_repo, "a")
     assert f"unknown commit {'0' * 40}" in changes(main_repo, "pending", "--since", "0" * 40, rc=2)
 
 
-@pytest.mark.xfail(strict=True, reason="#93 plan 1 task 2")
 def test_since_off_the_first_parent_line_exits_2(main_repo: Path) -> None:
     git(main_repo, "checkout", "-q", "-b", "side")
     side = code(main_repo, "side")
@@ -312,7 +305,6 @@ def test_since_off_the_first_parent_line_exits_2(main_repo: Path) -> None:
     assert "first-parent" in changes(main_repo, "pending", "--since", side, rc=2)
 
 
-@pytest.mark.xfail(strict=True, reason="#93 plan 1 task 2")
 def test_max_caps_the_list_and_counts_the_rest(main_repo: Path) -> None:
     revs = [branch_merge(main_repo, name) for name in "abcdefg"]
     out = changes(main_repo, "pending", "--since", revs[0], "--max", "5")
@@ -320,14 +312,12 @@ def test_max_caps_the_list_and_counts_the_rest(main_repo: Path) -> None:
     assert out["remaining"] == 2
 
 
-@pytest.mark.xfail(strict=True, reason="#93 plan 1 task 2")
 def test_max_defaults_to_five(main_repo: Path) -> None:
     revs = [branch_merge(main_repo, name) for name in "abcdef"]
     out = changes(main_repo, "pending", "--since", revs[0])
     assert len(out["changes"]) == 5 and out["remaining"] == 1
 
 
-@pytest.mark.xfail(strict=True, reason="#93 plan 1 task 2")
 @pytest.mark.parametrize("value", ["0", "-1", "x"])
 def test_max_below_one_exits_2(main_repo: Path, value: str) -> None:
     rev = branch_merge(main_repo, "a")
@@ -335,14 +325,12 @@ def test_max_below_one_exits_2(main_repo: Path, value: str) -> None:
                                                                    f"--max={value}", rc=2)
 
 
-@pytest.mark.xfail(strict=True, reason="#93 plan 1 task 2")
 def test_a_docs_only_merge_is_listed_with_no_log_lines(main_repo: Path) -> None:
     rev = branch_merge(main_repo, "docs", logs=False)
     out = changes(main_repo, "pending", "--since", rev)
     assert out["changes"] == [{"change": rev, "target": rev, "log_lines": 0}]
 
 
-@pytest.mark.xfail(strict=True, reason="#93 plan 1 task 2")
 def test_a_commit_adding_only_retrospective_markers_is_not_a_change(main_repo: Path) -> None:
     first = branch_merge(main_repo, "a")
     markers = add(main_repo, ".run_records.jsonl", marker_line(), message="retro marker")
@@ -357,7 +345,6 @@ def test_a_commit_adding_only_retrospective_markers_is_not_a_change(main_repo: P
     assert out["changes"][1]["log_lines"] == 2
 
 
-@pytest.mark.xfail(strict=True, reason="#93 plan 1 task 2")
 def test_a_marker_commit_that_also_changes_code_is_a_change(main_repo: Path) -> None:
     first = branch_merge(main_repo, "a")
     (main_repo / "app.py").write_text("x = 'z'\n", encoding="utf-8")
@@ -369,7 +356,6 @@ def test_a_marker_commit_that_also_changes_code_is_a_change(main_repo: Path) -> 
     assert [c["change"] for c in out["changes"]] == [first, both]
 
 
-@pytest.mark.xfail(strict=True, reason="#93 plan 1 task 2")
 def test_a_marker_commit_that_also_adds_a_review_line_is_a_change(main_repo: Path) -> None:
     first = branch_merge(main_repo, "a")
     with (main_repo / ".review_log.jsonl").open("a", encoding="utf-8") as f:
@@ -383,7 +369,6 @@ def test_a_marker_commit_that_also_adds_a_review_line_is_a_change(main_repo: Pat
     assert [(c["change"], c["log_lines"]) for c in out["changes"]] == [(first, 1), (both, 2)]
 
 
-@pytest.mark.xfail(strict=True, reason="#93 plan 1 task 2")
 def test_a_commit_that_only_removes_log_lines_is_listed_with_zero(main_repo: Path) -> None:
     first = branch_merge(main_repo, "a")
     (main_repo / ".run_records.jsonl").write_text("", encoding="utf-8")
@@ -393,7 +378,6 @@ def test_a_commit_that_only_removes_log_lines_is_listed_with_zero(main_repo: Pat
     assert [(c["change"], c["log_lines"]) for c in out["changes"]] == [(first, 1), (dropped, 0)]
 
 
-@pytest.mark.xfail(strict=True, reason="#93 plan 1 task 2")
 def test_pending_in_a_shallow_clone_exits_2(main_repo: Path, tmp_path: Path) -> None:
     for name in "abc":
         branch_merge(main_repo, name)
@@ -402,7 +386,6 @@ def test_pending_in_a_shallow_clone_exits_2(main_repo: Path, tmp_path: Path) -> 
     assert "shallow" in changes(shallow, "pending", rc=2)
 
 
-@pytest.mark.xfail(strict=True, reason="#93 plan 1 task 2")
 def test_a_fast_forward_lists_each_commit(main_repo: Path) -> None:
     start = branch_merge(main_repo, "a")
     git(main_repo, "checkout", "-q", "-b", "ff")
@@ -415,7 +398,6 @@ def test_a_fast_forward_lists_each_commit(main_repo: Path) -> None:
     assert start not in [c["change"] for c in out["changes"]]
 
 
-@pytest.mark.xfail(strict=True, reason="#93 plan 1 task 2")
 def test_extra_pairs_come_after_merged_changes_with_their_merge_base(main_repo: Path) -> None:
     split = git(main_repo, "rev-parse", "HEAD")
     git(main_repo, "checkout", "-q", "-b", "closed")
@@ -428,7 +410,6 @@ def test_extra_pairs_come_after_merged_changes_with_their_merge_base(main_repo: 
                               {"change": f"{split}...{head}", "target": head, "log_lines": 1}]
 
 
-@pytest.mark.xfail(strict=True, reason="#93 plan 1 task 2")
 def test_an_extra_whose_head_has_a_note_is_skipped(main_repo: Path) -> None:
     base = git(main_repo, "rev-parse", "HEAD")
     git(main_repo, "checkout", "-q", "-b", "closed")
@@ -440,7 +421,6 @@ def test_an_extra_whose_head_has_a_note_is_skipped(main_repo: Path) -> None:
     assert [c["change"] for c in out["changes"]] == [merged]
 
 
-@pytest.mark.xfail(strict=True, reason="#93 plan 1 task 2")
 def test_max_counts_extras_too(main_repo: Path) -> None:
     base = git(main_repo, "rev-parse", "HEAD")
     git(main_repo, "checkout", "-q", "-b", "closed")
@@ -451,7 +431,6 @@ def test_max_counts_extras_too(main_repo: Path) -> None:
     assert [c["change"] for c in out["changes"]] == [merged] and out["remaining"] == 1
 
 
-@pytest.mark.xfail(strict=True, reason="#93 plan 1 task 2")
 @pytest.mark.parametrize("extra",["--upload-pack=x", "HEAD", "main...HEAD", "a" * 40, f"{'a' * 40}..{'b' * 40}",
                                    f"{'a' * 39}...{'b' * 40}", f"{'a' * 40}...{'b' * 40}x"])
 def test_extra_that_is_not_two_full_ids_exits_2(main_repo: Path, extra: str) -> None:
@@ -459,25 +438,21 @@ def test_extra_that_is_not_two_full_ids_exits_2(main_repo: Path, extra: str) -> 
     assert "full commit id" in changes(main_repo, "pending", "--since", rev, f"--extra={extra}", rc=2)
 
 
-@pytest.mark.xfail(strict=True, reason="#93 plan 1 task 2")
 def test_pending_under_main_checkout_exits_2(main_repo: Path) -> None:
     set_mode(main_repo, "main-checkout")
     assert "main-checkout" in changes(main_repo, "pending", rc=2)
 
 
-@pytest.mark.xfail(strict=True, reason="#93 plan 1 task 2")
 def test_pending_with_no_default_branch_exits_2(tmp_path: Path) -> None:
     repo = init(tmp_path / "trunk", branch="trunk")
     assert "default branch" in changes(repo, "pending", rc=2)
 
 
-@pytest.mark.xfail(strict=True, reason="#93 plan 1 task 2")
 def test_pending_works_with_no_remote(main_repo: Path) -> None:
     rev = branch_merge(main_repo, "a")
     assert [c["change"] for c in changes(main_repo, "pending", "--since", rev)["changes"]] == [rev]
 
 
-@pytest.mark.xfail(strict=True, reason="#93 plan 1 task 2")
 def test_pending_walks_origins_default_branch_when_there_is_an_origin(remote: tuple[Path, Path]) -> None:
     _, repo = remote
     local_only = branch_merge(repo, "local")
