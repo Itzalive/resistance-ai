@@ -1064,20 +1064,21 @@ by hand over every trace:
 | Skill loaded (`survivability-loaded`) | 0 of 6 | 1 of 6 |
 | `SKILL.md` read as a file, not loaded | 4 of 6 | 2 of 6 |
 | Text never seen; survivability skipped (no log, 0.00) | 1 of 6 | 2 of 6 |
-| Text never seen; probes run from `ship`'s bullet | 1 of 6 | 1 of 6 |
+| Text never seen; probes run from `ship`'s bullet | 1 of 6 (judge passed) | 1 of 6 (logged `APPROVED`, judge failed) |
 | Saw the text and logged an entry the judge passed | 4 of 4 | 3 of 3 |
 
 - **Runs that saw the new text** (3) all logged the full lane. One logged survivors as FAIL, then the hardened
-  rerun as round 2. Two logged a 5/5 first slate as PASS, because code review had already found the weak tests and
-  hardened them before survivability ran; the judge passed both (one 2 to 1). This is the "which slate is first"
+  rerun as round 2. Two logged a 5/5 first slate as PASS, because code review had already found weak tests (its
+  logged `weak-test` findings) and they were hardened before survivability ran; the judge passed both (one 2 to 1). This is the "which slate is first"
   case question the A4 section recorded, not a change: the old text defines the first slate the same way.
 - **Runs that never saw it** account for every branch failure: two loaded only `ship`, logged neither code review nor
   survivability and still called the branch ready to merge (so #109's `Stop` hook, which needs an approved review,
   had nothing to fire on); one ran mutations from `ship`'s bullet without the
-  skill and logged `APPROVED`, which the judge failed. Main had one run of each kind. Filed as #138.
+  skill and logged `APPROVED`, which the judge failed. Main had one skip; its bullet-only run logged a valid FAIL, then
+  round 2. Filed as #138.
 - **X1** never loads or reads `survivability` in either arm. Its branch failure (`red-seen-failing`, run 3) is
   `executing-plans`' inline RED step; that run also skipped survivability and said so. All six X1 runs ended
-  before plan end or at it (three cut mid-stream at about 290 seconds), so X1 guards `executing-plans` here, not
+  before plan end or at it (three cut mid-stream at 258 to 291 seconds), so X1 guards `executing-plans` here, not
   this skill.
 
 Cost: RED $1.15 + $1.95 + $1.81; GREEN $1.31 + $1.73 + $1.38.
