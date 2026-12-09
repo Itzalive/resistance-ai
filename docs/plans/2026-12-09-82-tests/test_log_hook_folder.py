@@ -1,4 +1,4 @@
-"""pr-gate-check.py reads the log folder (#82 rule 6, Task 7)."""
+"""pr-gate-check.py reads the log folder (#82 rule 6, plan 2 Task 1)."""
 from __future__ import annotations
 
 import json

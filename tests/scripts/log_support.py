@@ -156,7 +156,12 @@ def folders(tmp_path: Path) -> dict[str, Path]:
     set_mode(odd, "elsewhere")
     wt_sub = wt / "sub"
     wt_sub.mkdir()
+    inner = init(tmp_path / "inner")
+    git(repo, "-c", "protocol.file.allow=always", "submodule", "add", "-q", str(inner), "mod")
+    sub_wt = tmp_path / "wt-mod"
+    git(repo / "mod", "worktree", "add", "-q", "-b", "feat6", str(sub_wt))
+    set_mode(sub_wt, "main-checkout")
     plain = tmp_path / "plain"
     plain.mkdir()
     return {"sub": sub, "worktree": wt, "worktree sub": wt_sub, "main-checkout": main, "bad config": bad,
-            "unknown value": odd, "outside git": plain}
+            "unknown value": odd, "submodule worktree": sub_wt, "outside git": plain}

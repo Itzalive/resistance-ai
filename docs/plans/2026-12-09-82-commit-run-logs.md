@@ -18,7 +18,7 @@
 
 **Trust boundary:** unchanged. Paths and git arguments come from fixed names and the repository's own config, and git is called with argument lists.
 
-**Risk:** High (R-RISK: the `RISK.md` path; the owner accepted log loss in D12). Lenses: data-integrity, test-integrity, agent-actions.
+**Risk:** High (R-RISK: the `RISK.md` path; R1 by the data floor until the owner signs spec D14). Lenses: data-integrity, test-integrity, agent-actions.
 
 ### Risk & Confidence Assessment
 
@@ -42,7 +42,7 @@ From the plan-stage `risk-assessor` (opus, 2026-12-09) and the alignment review.
 | id | Risk | Lens | I×L | Class | Mitigation |
 |---|---|---|---|---|---|
 | R11 (plan R14) | `commit` on a detached HEAD or mid-operation puts the lines on a commit a later checkout orphans | data-integrity | 2×2 | Medium (accepted, D12) | The agent handles the state from context; `recording-runs` says so (plan 2 Task 3) |
-| R1 | Wrong log folder (subfolder, worktree, `main-checkout`, submodule, bare first entry), or one item's log split in two | data-integrity | 2×2 | Medium (spec D13) | Tests in Tasks 2 and 3, the submodule worktree case included; parity test in plan 2 |
+| R1 | Wrong log folder (subfolder, worktree, `main-checkout`, submodule, bare first entry), or one item's log split in two | data-integrity | 3×2 | High (data floor); Medium if the owner signs spec D14 | Tests in Tasks 2 and 3, the submodule worktree case included; parity test in plan 2 |
 | R-RISK | Task 1 edits `skills/configure/**` (`RISK.md`) | core overlay | floor | High | Owner decided at `[SPEC-APPROVED]`. Task 1 is strong tier |
 | R12 | A failed `commit` leaves its `.gitattributes` edit and its staging behind | data-integrity | 2×2 | Medium (accepted, D12) | Exit 1 with git's message. Task 5 `test_a_failed_commit_exits_1_with_gits_message` |
 | R13 | An untracked `.gitattributes` is committed as if the script wrote it | agent-actions | 2×2 | Medium | Rule 3: `git status --porcelain`. Task 5 `test_an_untracked_gitattributes_is_someone_elses` |

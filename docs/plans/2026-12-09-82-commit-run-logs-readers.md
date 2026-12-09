@@ -20,7 +20,7 @@
 
 **Conventions:** `AGENTS.md`'s Architecture bullet on `review-log.py` gains "; its `commit` subcommand commits both logs with the work (#82)" in Task 3
 
-**Risk:** High (the `RISK.md` path: Task 3 edits `skills/configure/schema.json`; R1 is Medium by spec D13). Lenses: data-integrity, test-integrity, availability (the hook).
+**Risk:** High (the `RISK.md` path: Task 3 edits `skills/configure/schema.json`; R1 is High by the data floor until the owner signs spec D14). Lenses: data-integrity, test-integrity, availability (the hook).
 
 ### Risk & Confidence Assessment
 
@@ -38,7 +38,7 @@
 
 | id | Risk | Lens | I×L | Class | Mitigation |
 |---|---|---|---|---|---|
-| R1 | A reader looks in another folder than the writer | data-integrity | 2×2 | Medium (spec D13) | Task 1 hook tests under `main-checkout` for both PR and Stop; Task 2 parity test over seven fixtures, a worktree subfolder and an unknown value included |
+| R1 | A reader looks in another folder than the writer | data-integrity | 3×2 | High (data floor); Medium if the owner signs spec D14 | Task 1 hook tests under `main-checkout` for both PR and Stop; Task 2 parity test over seven fixtures, a worktree subfolder and an unknown value included |
 | R6 | The hook's `log_paths` import fails, so the hook errors or warns falsely | availability | 2×2 | Medium | The import sits inside `warnings()`/`stop_reason()`, both under `main()`'s `except`. `test_hook_without_log_paths_fails_open` copies the script alone and expects empty stdout |
 | plan R11 | `stop_reason` adds unbounded git calls and the Stop hook's 15 s budget runs out | availability | 2×3 | Medium | `folder_for(root, timeout=STOP_TIMEOUT)`. Under `committed` there is no git call; under `main-checkout` there are two (`worktree list`, then D13's `rev-parse --show-toplevel`), each with the 5 s timeout. `test_stop_git_calls_time_out_at_5_seconds` stays `[5, 5]`, unedited |
 | R7 | Leaving `.gitattributes` out of `head()` hides a real `.gitattributes` change | test-integrity | 1×2 | Low | D5 |
@@ -82,7 +82,7 @@
         from log_paths import folder_for  # inside the fail-open path (R6)
         return folder_for(Path(root), timeout=timeout)[0] / LOG
     ```
-  - `warnings()` uses `log_path(root)` and `stop_reason()` uses `log_path(root, STOP_TIMEOUT)`, each in place of `Path(root) / LOG`.
+  - `warnings()` uses `log_path(root, 10)` (the hook's other git calls' 10 s default) and `stop_reason()` uses `log_path(root, STOP_TIMEOUT)`, each in place of `Path(root) / LOG`.
   - `head()` excludes `.gitattributes` as well as `LOGS`: `*(f":(exclude){name}" for name in (*LOGS, ".gitattributes"))`.
   - Docstring: replace "reads `.review_log.jsonl` at the root of the checkout it\nruns in" with "reads `.review_log.jsonl` in the\nlog folder (`log_paths.py`: the checkout's root, or the main checkout's under `run_logs: main-checkout`)", keeping "log folder" on one line.
   - Docstring: replace "last commit that changes\n     anything but the two logs" with "last commit that changes\n     anything but the two logs and `.gitattributes`", re-wrapping to fit.
@@ -134,7 +134,7 @@ This is one atomic task across four files: `test_each_named_reader_reads_the_key
 
     `commit` never pushes: the logs leave the machine with the branch's push (`ship` Option 2, or the session's completion step). On the default branch it makes no commit and says so; the logs stay on disk for the next branch's commit. So start a branch's runs on that branch: logs written on the default branch stay uncommitted there and can block a later pull or merge.
 
-    `commit` doesn't check for a detached HEAD or a rebase, merge or cherry-pick in progress: before running it, finish or abort such an operation, or switch to the branch the logs belong to. When it exits 1, git's message says why; fix that and run it again, or say so in your final message. Losing a run's log lines this way is accepted.
+    `commit` doesn't check for a detached HEAD or a rebase, merge or cherry-pick in progress: before running it, finish or abort such an operation, or switch to the branch the logs belong to. When it exits 1, git's message says why; fix that, commit or restore any `.gitattributes` it left staged, and run it again, or say so in your final message. Losing a run's log lines this way is accepted.
 
     The cost of `main-checkout`: the logs are never committed. A change's runs don't travel in its diff, a retrospective of one change can't read them, and a container's logs are lost when it ends.
     ```
