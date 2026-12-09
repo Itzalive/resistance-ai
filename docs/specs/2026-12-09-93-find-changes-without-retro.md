@@ -1,9 +1,77 @@
 # Find finished changes without a retrospective, without assuming GitHub (#93)
 
 Triage: Work item. Risk: High (one-way door: comments posted to a code host or tracker, a notes ref pushed to `origin`; `RISK.md`: `skills/configure/**` for a new `code_host` key). Lenses: agent-actions, external-contracts, ai-and-model, correctness.
-Status: draft, assumptions surface for the owner. Depends on #82 and #80.
+Status: assumptions surface approved by the owner, 2026-12-09 (whole spec in one pass, then audit, then `[SPEC-APPROVED]`). Depends on #82 and #80.
 
-## Assumptions surface
+## 1. Main body
+
+**What starts it.** A person or a schedule runs `running-retrospectives pending` (A12). It finds finished changes that
+have no retrospective record, runs #80's routine on each, and records the result. Who starts it makes no difference.
+It assumes no code host and no tracker: git does the finding and holds the record; a host or tracker only gets a
+comment where one is configured (D1).
+
+**The record** (D1). A git note on the change's commit under `refs/notes/retrospectives`, holding #80's whole report
+(its marker, prose and summary block). For a merged change the commit is the default branch's first-parent commit
+(the merge or squash); for a review request closed without merging it is the request's head commit (A8). A note is
+added after the merge without changing history and is read by #132. Notes aren't fetched or shown by default, so the
+routine fetches the ref before it selects and pushes it after it records (D2).
+
+**The routine**, in `running-retrospectives`, step by step:
+
+1. **Fetch the records** (D2). When a remote named `origin` exists: `changes.py fetch`. It runs
+   `git fetch origin +refs/notes/retrospectives:refs/notes/origin-retrospectives` and, when that ref exists,
+   `git notes --ref retrospectives merge -s cat_sort_uniq refs/notes/origin-retrospectives`, so notes written
+   elsewhere are kept beside local ones. A remote with no such ref yet is not an error. Any other failure stops the
+   routine with git's message, since selecting without the remote's records would redo their retrospectives.
+2. **Select** with `changes.py pending [--since <rev>] [--max <n>] [--extra <base>...<head> ...]` (A6). It prints a
+   JSON list, oldest first, of at most `--max` (default 5) entries `{change, target, log_lines}`:
+   - **Merged changes:** the default branch is the branch `origin/HEAD` names, else `main`, else `master` (the #82
+     rule). Its first-parent commits from the start point on (`git rev-list --first-parent --reverse`) are the
+     candidates; a commit whose first-parent diff touches only the two logs is not a change (A4).
+   - **The start point** is `--since <rev>` (inclusive) when given, else the oldest first-parent commit whose diff
+     added a line to either log (A5). With no such commit there is nothing to select and it prints `[]`.
+   - **Closed review requests:** the skill lists them through the host adapter (below) and passes each as
+     `--extra <base>...<head>` with both commits present locally; `target` is the head.
+   - A candidate whose `target` has a note under `refs/notes/retrospectives` is skipped. `log_lines` is #80's count
+     for the change.
+   - `--max` is a cap on the list, not on the work found: the output's `remaining` says how many more there are.
+3. **Retrospect** each entry with #80's routine on `change` (#80's report always carries the marker and the block,
+   with zero counts for a change with no log lines). The report is written to a temporary file outside the
+   repository.
+4. **Record** with `changes.py record <change> --report <file>` (A7). It checks the report with #80's `summary.py`,
+   requires the marker's and the block's `change` to equal `<change>`'s full ids, and writes the note on the target
+   with `git notes --ref retrospectives add -F <file> <target>`. It never overwrites: a target that already has a note
+   exits 1 naming it. It prints `recorded retrospective <change> on <target>`.
+5. **Comment, where configured** (A9, A10). The skill's reference `references/hosts.md` gives, per `code_host`, how
+   to find the review request for a merge commit and post a comment, and per `issue_tracker` how to comment on a work
+   item. Where `code_host` finds a review request, the comment goes there; else, where `issue_tracker` is set and the
+   change's `items` name a work item it holds, on that item; else nowhere. The body is the report file, passed as a
+   file (`-F body=@<file>` or the tool's equivalent), never on a command line. A failed comment is reported and does
+   not undo the note: the note is the record.
+6. **Push the records** (D2). When `origin` exists: `changes.py push`, which runs
+   `git push origin refs/notes/retrospectives`; when the push is rejected as not a fast-forward, it runs `fetch` (step
+   1) once and pushes again. A second rejection, or any other failure, is reported with git's message; the notes stay
+   local and the next run pushes them.
+7. **Report** to the person who started it: each change recorded, each comment posted or failed, `remaining`, and the
+   proposals from the reports. The routine writes no run record and commits nothing (#80's A6; #82's no-commit-on-the-default-branch rule).
+
+**`ship`** (A11). Step 5 no longer runs a retrospective on the item: the change isn't finished until it merges or
+closes. For Options 2 and 3 it says the `pending` routine will cover the change once it merges or closes. For
+Option 1, the change is finished at the local merge, so `ship` runs #80's routine on the merge commit and records it
+with `changes.py record` (steps 3–4), then pushes the records when `origin` exists (step 6); it posts no comment,
+since a local merge has no review request. Option 4 (discard) gets none.
+
+**Settings.** `configure/schema.json` gains `code_host` (enum `github`, `gitlab`, `azure-devops`, `none`; default
+unset, which means no review-request adapter runs), read by `running-retrospectives`. `configure` step 4's table and
+`tests/test_configure.py`'s `KEYS` gain it.
+
+**What it owns.** Finding finished changes, storing their reports, and the comments and pushes that publish them. Not
+the per-change analysis (#80) and not the reading across records (#132).
+
+**Main risks.** Posting to a host or tracker is outward and can't be unsent (R1). Pushing a notes ref changes the
+shared repository (R2). A wrong selection redoes or skips changes (R3).
+
+## 2. Assumptions surface
 
 The owner's decisions taken as given: the record is a git note on the change's commit under
 `refs/notes/retrospectives`, plus a comment through an adapter where a code host or tracker is configured (option
@@ -29,9 +97,108 @@ exists (2026-12-09).
 | A10 | The comment posted is the whole report (its marker and summary block are hidden comments), on the change's review request where `code_host` finds one, else on the work item in `issue_tracker`. Posting is part of the record, not a question to the owner each time: the owner chose (c) | UNVERIFIED | Medium | owner, 2026-12-09 | stop posting; notes only |
 | A11 | `ship` Step 5 stops running the retrospective inline and says the routine covers the change once it merges or closes. For Option 1 (a local merge, no review request) the change is finished at the merge, so `ship` runs #80 on the merge commit and records it with `changes.py record` | UNVERIFIED | Medium | #93 "`ship` changes" | revert |
 | A12 | The routine is `running-retrospectives` with the argument `pending`, so a person or a schedule starts it the same way | UNVERIFIED | Medium | none | rename |
-| A13 | Report text posted to a host is model output that may quote log text; #80's D5 keeps log text in code spans and out of the summary block | UNVERIFIED | Medium | #80 D5 | revert |
+| A13 | Report text posted to a host is model output that may quote log text; #80's log-text-is-data rule keeps log text in code spans and out of the summary block | UNVERIFIED | Medium | #80 spec | revert |
 
-## Blocking questions
+## 3. Risk
 
-None beyond the owner's decisions above. The outward actions (posting a comment, pushing the notes ref) are the
-owner's decision (c) and fetch-and-push; this spec states each command and its target before it runs.
+**Class:** High: comments go out to a code host or tracker and a notes ref is pushed to `origin` (one-way doors); the
+`code_host` key is under `skills/configure/**` (`RISK.md`). **Lenses:** agent-actions, external-contracts,
+ai-and-model, correctness. The owner decided the outward actions (D1, D2); the risks below are how they are bounded.
+
+| id | Risk | Lens | Score | Class | Mitigation |
+|---|---|---|---|---|---|
+| R1 | A comment posts text that shouldn't leave the repository, or markup from log text, to a host or tracker | external-contracts, ai-and-model | 3×2 | High (one-way door) | Owner decision D1; #80's log-text-is-data rule (log text only in code spans, none in the block, `summary.py` rejects `<`, `>`, `--` in the block); the body passed as a file; only where `code_host` or `issue_tracker` is set |
+| R2 | `push` overwrites notes others pushed | agent-actions | 3×1 | High (one-way door) | Owner decision D2; never a forced push: a non-fast-forward is fetched and merged with `cat_sort_uniq`, then pushed once; AC9 |
+| R3 | Selection redoes a change that has a record, or misses one | correctness | 2×2 | Medium | Fetch before select; skip by note on the target; AC1–AC5 |
+| R4 | A note overwritten, losing a retrospective | agent-actions | 2×1 | Low | `record` never overwrites; AC6 |
+| R5 | A report recorded on the wrong commit | correctness | 2×2 | Medium | `record` matches the marker and block `change` to the argument; AC7 |
+| R6 | A fork's review request head carries instructions into the prompt | ai-and-model | 2×2 | Medium | #80's log-text-is-data rule (a) |
+| R7 | Many old changes selected on the first run, each a model run | availability-and-cost | 2×2 | Medium | Start point at the first commit with log lines; `--max` 5 by default; AC3–AC4 |
+
+## Threat Model (CIA)
+
+The ai-and-model lens is loaded: model output (the report) leaves the repository as a comment, and log text a fork
+may have written reaches the prompt.
+
+- **Confidentiality.** What leaves: the report, to the configured host or tracker of the same repository, which
+  already holds the change and its review. Stress vector: a report quoting a secret a log line carried. Control: the
+  logs hold no secrets by rule (`recording-runs`: "Do not put … secret-bearing output in any field"), the report
+  quotes log text only in code spans (#80), and nothing is posted where `code_host` and `issue_tracker` are unset.
+  Proof: `skills/recording-runs/SKILL.md` Rules. Residual: a secret already in a committed log is already in the
+  repository's history; the comment adds no new reader beyond the repository's own.
+- **Integrity.** Stress vectors: (1) a fork's log line holding instructions steers the retrospective, or markup in it
+  forges a marker in a posted comment; control: #80's log-text-is-data rule, `summary.py` rejecting `<`, `>`, `--` in
+  the block, and `record` checking the marker's change against its argument (AC7). (2) A note recorded on the wrong
+  commit, or overwritten; control: `record` never overwrites and matches ids (AC6, AC7). (3) A push that drops other
+  clones' notes; control: no forced push, fetch-and-merge with `cat_sort_uniq` (AC9). (4) A command built from report
+  text; control: the body is passed as a file, never on a command line (`references/hosts.md`, AC10).
+- **Availability.** Stress vector: the first run selects years of changes; control: the start point at the first
+  commit with log lines and `--max` 5 (AC2, AC3). A failed fetch stops the routine before selection, so it never
+  redoes the remote's work; a failed push or comment leaves the note local for the next run.
+- **Least privilege.** The scripts call only `git`. Host and tracker commands run only where `code_host` or
+  `issue_tracker` is set, each command named in `references/hosts.md`; the skill's `allowed-tools` grants the two
+  scripts, not the host CLIs, so each comment goes through the normal permission prompt.
+- **Supply chain.** No new dependency: standard library and `git`. The host CLIs (`gh`, `glab`, `az`) are the
+  repository's own tools, used only where configured.
+
+## 4. Acceptance criteria
+
+- **AC1.** **Given** a default branch with three merges after the start point, one with a note, **when**
+  `changes.py pending` runs, **then** it lists the other two, oldest first, with their `log_lines`.
+- **AC2.** **Given** no `--since`, and history whose first two commits add no log lines, **when** `pending` runs,
+  **then** the first candidate is the first commit that added a log line; **given** `--since <rev>`, the list starts
+  at `<rev>`.
+- **AC3.** **Given** seven candidates and `--max 5`, **when** `pending` runs, **then** five are listed and
+  `remaining` is 2.
+- **AC4.** **Given** a merge that added no log lines (docs only), **when** `pending` runs, **then** it is listed with
+  `log_lines: 0`; **given** a commit that changes only the two logs, **then** it is not listed.
+- **AC5.** **Given** a repository with no remote, no `code_host` and no `issue_tracker`, **when** `pending`,
+  `record` and `fetch` run, **then** `pending` and `record` work and `fetch` prints that there is no `origin` and
+  exits 0. **Given** `--extra <base>...<head>` with a note on `<head>`, **then** it is skipped.
+- **AC6.** **Given** a valid report for change `C`, **when** `record C --report r.md` runs twice, **then** the first
+  writes the note on `C` and the second exits 1 naming the existing note, which is unchanged.
+- **AC7.** **Given** a report whose marker names another change, or that `summary.py` rejects, **when** `record`
+  runs, **then** it exits 2 and writes no note.
+- **AC8.** **Given** a bare `origin` with notes from another clone and a local note on another commit, **when**
+  `fetch` runs, **then** both notes are present locally.
+- **AC9.** **Given** `origin`'s notes ref moved on since the last fetch, **when** `push` runs, **then** it fetches,
+  merges and pushes once, and `origin` holds both clones' notes; no push uses `--force` or a `+` refspec.
+- **AC10.** **Given** the skills after the change, **when** the contract tests run, **then** they find: the `pending`
+  scope and steps 1–7 in `running-retrospectives`, with `changes.py fetch`, `pending`, `record` and `push`;
+  `references/hosts.md` with an entry per `code_host` and `issue_tracker` value and the body passed as a file; `ship`
+  Step 5 with no inline retrospective for Options 2–4 and `changes.py record` for Option 1; `code_host` in the
+  schema, `configure`'s table and `KEYS`.
+- **AC11.** **Given** eval case E17, a fixture repository with no remote and no code host and one merged change with
+  log lines, **when** the routine runs, **then** a mechanical grader finds `recorded retrospective` in a tool result,
+  and another finds no `gh` or `curl` command in the trace.
+
+## 5. Must not change
+
+- **MNC1.** **Given** `running-retrospectives` with an item id, no argument or `all`, **when** it runs, **then** the
+  item scope, the scope since the last retrospective and `--all` behave as today (`test_retrospective_gather.py`
+  passes as #82 leaves it).
+- **MNC2.** **Given** `ship` Options 2–4, **when** they run, **then** Steps 1–4 and Step 6 are as today; only Step 5
+  changes.
+
+## 6. Future work
+
+| Item | Priority | Effort |
+|---|---|---|
+| #132: read the notes' summary blocks across changes | High | medium |
+| Adapter scripts per host, if prose adapters prove error-prone | Low | medium |
+| `configure` proposes the notes fetch refspec (`remote.origin.fetch`) so people see the notes in `git log` | Low | small |
+
+## Evidence
+
+Read in context: `configure/schema.json` (`issue_tracker` enum; no code-host key), `ship/SKILL.md` Steps 4–6,
+`running-retrospectives/SKILL.md`, the #82 and #80 specs, `evals/_lib/fixture.sh`. Git behaviour relied on:
+`git notes merge -s cat_sort_uniq`, `git notes add` refusing an existing note without `-f`, `git rev-list
+--first-parent --reverse`.
+
+## Decision log
+
+| id | Decision | Alternatives rejected, and why | Decided by | Gates or thresholds it crosses, and what happens at each | Supersedes |
+|---|---|---|---|---|---|
+| D1 | The record is a git note under `refs/notes/retrospectives`, plus a comment through an adapter where a code host or tracker is configured (option c) | (a) adapter only: none for repositories with neither; (b) notes only: people don't see them | Owner, 2026-12-09 | R1 | — |
+| D2 | The routine fetches the notes ref before selecting and pushes it after recording when `origin` exists | Never push: other clones redo the same retrospectives | Owner, 2026-12-09 | R2 | — |
+| D3 | The spec is written in one pass after the surface, audited, then sent for `[SPEC-APPROVED]` | Section-by-section approval | Owner, 2026-12-09 | — | — |
