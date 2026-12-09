@@ -416,7 +416,8 @@ def change_range(root: Path, spec: str) -> dict:
 def changed_lines(root: Path, base: str, head: str, name: str) -> tuple[list[str], int]:
     """The non-blank lines the change added to one log, in order, and how many it removed.
 
-    A line both added and removed (moved, or rewritten unchanged) counts as neither."""
+    A line both added and removed (moved, or rewritten unchanged) counts as neither; lines are compared
+    without a trailing carriage return, so a change of line endings alone counts as neither too."""
     diff = git_utf8(root, "diff", "--no-color", "--no-ext-diff", "--no-textconv", "--text", "--unified=0", base, head,
                     "--", f":(top){name}")
     if diff is None:
@@ -427,12 +428,13 @@ def changed_lines(root: Path, base: str, head: str, name: str) -> tuple[list[str
             in_hunk = True
         elif in_hunk and line[:1] in ("+", "-") and line[1:].strip():
             (added if line[0] == "+" else removed).append(line[1:])
-    moved = Counter(added) & Counter(removed)
-    gone = Counter(removed) - moved
+    removed_keys = Counter(line.rstrip("\r") for line in removed)
+    moved = Counter(line.rstrip("\r") for line in added) & removed_keys
+    gone = removed_keys - moved
     kept = []
     for line in added:
-        if moved[line]:
-            moved[line] -= 1
+        if moved[line.rstrip("\r")]:
+            moved[line.rstrip("\r")] -= 1
         else:
             kept.append(line)
     return kept, sum(gone.values())

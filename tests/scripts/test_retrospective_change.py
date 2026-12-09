@@ -166,6 +166,16 @@ def test_a_moved_line_counts_in_neither(main_repo: Path) -> None:
     assert out["log_lines"] == 0 and out["removed"] == 0
 
 
+def test_a_crlf_only_rewrite_counts_in_neither(main_repo: Path) -> None:
+    git(main_repo, "config", "core.autocrlf", "false")
+    add(main_repo, ".run_records.jsonl", run_line("one"), run_line("two"))
+    git(main_repo, "checkout", "-q", "-b", "crlf")
+    (main_repo / ".run_records.jsonl").write_bytes((run_line("one") + "\r\n" + run_line("two") + "\r\n").encode())
+    git(main_repo, "commit", "-qam", "crlf")
+    out = gather(main_repo, "--change", merge(main_repo, "crlf"))
+    assert out["log_lines"] == 0 and out["removed"] == 0
+
+
 def test_a_removed_line_is_counted_and_not_read(main_repo: Path) -> None:
     add(main_repo, ".run_records.jsonl", run_line("one"), run_line("two"))
     git(main_repo, "checkout", "-q", "-b", "rm")
