@@ -143,6 +143,26 @@ def test_rejected_blocks_the_other_checks_miss(tmp_path: Path, fields: dict, nee
     assert needle in result.stdout + result.stderr
 
 
+@pytest.mark.parametrize(("fields", "needle"), [
+    ({"items": ["x\n"]}, "is not an item id"),
+    ({"lens_gaps": [{"lens": "ab\n", "question": "Why?"}]}, "is not a lowercase lens name"),
+    ({"lens_gaps": [{"lens": "security", "question": "Is ‮ reversed?"}]}, "control character"),
+], ids=["item newline", "lens newline", "bidi override"])
+def test_trailing_newlines_and_control_characters_are_rejected(tmp_path: Path, fields: dict, needle: str) -> None:
+    result = run(report(block(**fields)), tmp_path)
+    assert result.returncode == 2, result.stdout
+    assert needle in result.stdout + result.stderr
+
+
+def test_a_raw_line_separator_in_a_question_is_accepted(tmp_path: Path) -> None:
+    gaps = [{"lens": "security", "question": "Does a   split the block?"}]
+    text = report(None, raw=json.dumps(block(lens_gaps=gaps), indent=2, ensure_ascii=False))
+    assert " " in text
+    result = run(text, tmp_path)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert json.loads(result.stdout)["lens_gaps"] == gaps
+
+
 def test_a_missing_key_is_named(tmp_path: Path) -> None:
     data = block()
     del data["lens_gaps"]

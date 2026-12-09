@@ -44,12 +44,14 @@ LAYERS = ("self-review", "spec-audit", "plan-review", "checkpoint", "code-review
 CLASSES = ("environmental", "logical", "ambiguity", "procedural", "unclassified")
 
 KEYS = ("version", "change", "items", "runs", "friction", "classes", "missed", "lens_gaps")
-MARKER = re.compile(r"^<!-- resistance-engine:retrospective change=(\S+) -->$")
+# Every pattern is used with fullmatch: `$` would accept a trailing newline.
+MARKER = re.compile(r"<!-- resistance-engine:retrospective change=(\S+) -->")
 OPENER = "<!-- resistance-engine:retrospective-summary"
 CLOSER = "-->"
-CHANGE = re.compile(r"^[0-9a-f]{40}([0-9a-f]{24})?(\.\.\.[0-9a-f]{40}([0-9a-f]{24})?)?$")
-ITEM = re.compile(r"^[\w.#/-]{1,80}$")
-LENS = re.compile(r"^[a-z][a-z0-9-]*$")
+CHANGE = re.compile(r"[0-9a-f]{40}([0-9a-f]{24})?(\.\.\.[0-9a-f]{40}([0-9a-f]{24})?)?")
+ITEM = re.compile(r"[\w.#/-]{1,80}")
+LENS = re.compile(r"[a-z][a-z0-9-]*")
+CONTROL = re.compile("[\x00-\x1f\x7f‪-‮⁦-⁩]")
 QUESTION_MAX = 200
 
 
@@ -124,7 +126,7 @@ def check_lens_gaps(problems: list[str], gaps: object) -> None:
         if not check_exact_keys(problems, path, entry, ("lens", "question")):
             continue
         lens, question = entry["lens"], entry["question"]
-        if not (isinstance(lens, str) and LENS.match(lens)):
+        if not (isinstance(lens, str) and LENS.fullmatch(lens)):
             problems.append(f"{path}.lens: {lens!r} is not a lowercase lens name")
         if not (isinstance(question, str) and question.endswith("?")):
             problems.append(f"{path}.question: {question!r} does not end with '?'")
@@ -133,10 +135,12 @@ def check_lens_gaps(problems: list[str], gaps: object) -> None:
 
 
 def check_strings(problems: list[str], path: str, value: object) -> None:
-    """No string anywhere may hold what could close or break the comment the block sits in."""
+    """No string anywhere may hold what could close or break the comment the block sits in, or hide text."""
     if isinstance(value, str):
         if any(bad in value for bad in ("<", ">", "--")):
             problems.append(f"{path}: {value!r} holds <, > or --")
+        if CONTROL.search(value):
+            problems.append(f"{path}: {value!r} holds a control character")
     elif isinstance(value, dict):
         for key, inner in value.items():
             inner_path = f"{path}.{key}" if path else str(key)
@@ -161,7 +165,7 @@ def check_block(data: object, marker_change: str) -> list[str]:
     if not (type(data["version"]) is int and data["version"] == 1):
         problems.append(f"version: {data['version']!r} is not 1")
     change = data["change"]
-    if not (isinstance(change, str) and CHANGE.match(change)):
+    if not (isinstance(change, str) and CHANGE.fullmatch(change)):
         problems.append(f"change: {change!r} is not a commit or a range of two commits")
     elif change != marker_change:
         problems.append(f"change: {change!r} differs from the marker's {marker_change!r}")
@@ -170,7 +174,7 @@ def check_block(data: object, marker_change: str) -> list[str]:
         problems.append(f"items: {items!r} is not a list")
     else:
         for i, item in enumerate(items):
-            if not (isinstance(item, str) and ITEM.match(item)) or "--" in item:
+            if not (isinstance(item, str) and ITEM.fullmatch(item)) or "--" in item:
                 problems.append(f"items[{i}]: {item!r} is not an item id (1 to 80 of [\\w.#/-], without --)")
     if not is_count(data["runs"]):
         problems.append(f"runs: {data['runs']!r} is not a count of 0 or more")
@@ -206,8 +210,9 @@ def main(argv: list[str] | None = None) -> int:
     text = read_text(args.file)
     if text is None:
         return fail(f"summary: cannot read {args.file}")
-    lines = text.splitlines()
-    marker = MARKER.match(lines[0]) if lines else None
+    # Split on "\n" only: splitlines() would also split a raw U+2028 inside a JSON string.
+    lines = [line[:-1] if line.endswith("\r") else line for line in text.split("\n")]
+    marker = MARKER.fullmatch(lines[0])
     if not marker:
         return fail("summary: no marker on the first line")
 
