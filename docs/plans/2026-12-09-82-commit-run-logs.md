@@ -8,7 +8,7 @@
 
 **Tech Stack:** Python 3 standard library, git, pytest.
 
-**Spec:** `docs/specs/2026-12-09-82-commit-run-logs.md`. Decisions applied: D1–D3, D5–D8, D10, D11 (D9 superseded). D11 is an amendment the independent audit approved (round 6). It waits for the owner's sign-off, and the work stays on its branch, unmerged, until then.
+**Spec:** `docs/specs/2026-12-09-82-commit-run-logs.md`. Decisions applied: D1–D3, D5–D8, D10, D12 (D9 and D11 superseded). D12 is the owner's (2026-12-09): `commit` doesn't special-case a detached HEAD, an operation in progress or a failed commit's leftovers; the agent handles them from context.
 
 **Open decisions:** none. Assumptions: A1 and A2 in `## Assumptions`.
 
@@ -16,17 +16,17 @@
 
 **Trust boundary:** unchanged. Paths and git arguments come from fixed names and the repository's own config, and git is called with argument lists.
 
-**Risk:** High (R11, R1, R-RISK). Lenses: data-integrity, test-integrity, agent-actions.
+**Risk:** High (R-RISK: the `RISK.md` path; the owner accepted log loss in D12). Lenses: data-integrity, test-integrity, agent-actions.
 
 ### Risk & Confidence Assessment
 
-**Confidence:** 85%. The git states D11 names were checked by the auditor on git 2.43. Not yet run here: `check-attr` output parsing and `--git-path` in a submodule.
+**Confidence:** 85%. Not yet run here: `check-attr` output parsing and `--git-path` in a submodule.
 
-**Complexity Risk:** Medium. `commit` applies five checks in a fixed order (Task 4) before its writes (Task 5).
+**Complexity Risk:** Medium. `commit` applies three checks in a fixed order (Task 4) before its writes (Task 5).
 
 **Environmental Risk:** Low. Local git only, with no network. The tests isolate git from the caller's environment and global config (`log_support.isolated`).
 
-**Main failure modes:** R1 (wrong folder), R11 (a commit that a checkout orphans), R2 (sweeping in other staged work).
+**Main failure modes:** R1 (wrong folder), R2 (sweeping in other staged work).
 
 **Unknown variables:**
 - `git check-attr merge -- <path>` output is `<path>: merge: <value>`. Task 5 takes the text after the last `": merge: "`. The paths are the two fixed log names.
@@ -39,14 +39,14 @@ From the plan-stage `risk-assessor` (opus, 2026-12-09) and the alignment review.
 
 | id | Risk | Lens | I×L | Class | Mitigation |
 |---|---|---|---|---|---|
-| R11 (plan R14) | `commit` on a detached HEAD, or while a rebase, cherry-pick, revert, bisect or merge is in progress, puts the lines on a commit that a later checkout orphans | data-integrity | 3×2 | High (data floor) | Spec D11 (audited; owner sign-off pending). Task 4 tests each state |
-| R1 | Wrong log folder (subfolder, worktree, `main-checkout`, submodule, bare first entry), or one item's log split in two | data-integrity | 3×2 | High (data floor) | Owner decided at `[SPEC-APPROVED]` 2026-12-09. Tests in Tasks 2 and 3; parity test in plan 2 |
+| R11 (plan R14) | `commit` on a detached HEAD or mid-operation puts the lines on a commit a later checkout orphans | data-integrity | 2×2 | Medium (accepted, D12) | The agent handles the state from context; `recording-runs` says so (plan 2 Task 3) |
+| R1 | Wrong log folder (subfolder, worktree, `main-checkout`, submodule, bare first entry), or one item's log split in two | data-integrity | 2×2 | Medium (log loss accepted, D12) | Tests in Tasks 2 and 3; parity test in plan 2 |
 | R-RISK | Task 1 edits `skills/configure/**` (`RISK.md`) | core overlay | floor | High | Owner decided at `[SPEC-APPROVED]`. Task 1 is strong tier |
-| R12 | A failed `commit` leaves its own `.gitattributes` edit and its staging behind | data-integrity | 2×2 | Medium | D11 undo. Task 5 `test_a_failed_commit_*` |
-| R13 | An untracked `.gitattributes` is committed as if the script wrote it | agent-actions | 2×2 | Medium | D11: `git status --porcelain`. Task 5 `test_an_untracked_gitattributes_is_someone_elses` |
+| R12 | A failed `commit` leaves its `.gitattributes` edit and its staging behind | data-integrity | 2×2 | Medium (accepted, D12) | Exit 1 with git's message. Task 5 `test_a_failed_commit_exits_1_with_gits_message` |
+| R13 | An untracked `.gitattributes` is committed as if the script wrote it | agent-actions | 2×2 | Medium | Rule 3: `git status --porcelain`. Task 5 `test_an_untracked_gitattributes_is_someone_elses` |
 | R15 | Fixtures or the CLI inherit `GIT_*` variables or global config and write to a real checkout | agent-actions / test-integrity | 2×2 | Medium | `log_support.isolated` (autouse) drops every `GIT_*` variable and sets `GIT_CONFIG_NOSYSTEM=1`, `GIT_CONFIG_GLOBAL=/dev/null` and `GIT_CEILING_DIRECTORIES`. The refusing hook sets `core.hooksPath` in its own repository |
-| R16 | A union line is joined onto a last line with no newline | data-integrity | 2×2 | Medium | D11. Task 5 `test_a_union_line_goes_on_its_own_line` |
-| R17 | An index fallback on an unborn HEAD sweeps in other staged files | agent-actions | 2×2 | Medium | D11: no fallback. Task 5 `test_commit_on_an_unborn_head` stages another file |
+| R16 | A union line is joined onto a last line with no newline | data-integrity | 2×2 | Medium | Rule 3. Task 5 `test_a_union_line_goes_on_its_own_line` |
+| R17 | An index fallback on an unborn HEAD sweeps in other staged files | agent-actions | 2×2 | Medium | Rule 3: no fallback. Task 5 `test_commit_on_an_unborn_head` stages another file |
 | R2 | `commit` sweeps in other staged work, or commits on the default branch | agent-actions | 2×2 | Medium | AC3, AC17 and AC18 tests (Tasks 4–5) |
 | R3, R4, R8, R9, R10 | From the spec: union reorder, commit failure, ignored logs, container loss, dirty logs on the default branch | data-integrity | 2×2 / 2×3 | Medium | Spec mitigations. AC14 in Task 4; AC21 text in plan 2 |
 | R5 | The existing CLI tests write to a real checkout's log | test-integrity | 2×2 | Medium | Task 2 adds the isolation fixture to `test_review_log_cli.py` and `test_run_records.py` |
@@ -55,7 +55,7 @@ From the plan-stage `risk-assessor` (opus, 2026-12-09) and the alignment review.
 
 | Id | Assumption | Class | Evidence | If it changes |
 |---|---|---|---|---|
-| A1 | On an unborn HEAD, `git add -- <paths>` then `git commit -m <msg> -- <paths>` commits only those paths and leaves other staged files staged. There is no fallback (D11) | Low | Checked on git 2.43 by the alignment auditor and the spec auditor | If git refuses, `commit` exits 1 with git's message (rule 3) and Task 5's unborn test fails; nothing else changes |
+| A1 | On an unborn HEAD, `git add -- <paths>` then `git commit -m <msg> -- <paths>` commits only those paths and leaves other staged files staged. There is no fallback (rule 3) | Low | Checked on git 2.43 by the alignment auditor and the spec auditor | If git refuses, `commit` exits 1 with git's message (rule 3) and Task 5's unborn test fails; nothing else changes |
 | A2 | Union lines are written only for the logs that exist when `commit` runs (rule 3's "for each log" read as each log it will commit) | Low | `test_a_union_line_goes_on_its_own_line` and `test_commit_leaves_other_staged_files_out` expect one line when one log exists | The second log's line is added the first time that log is committed. To always write both lines, change `union_lines`' loop |
 
 ## Caller and test sweep
@@ -71,7 +71,7 @@ From the plan-stage `risk-assessor` (opus, 2026-12-09) and the alignment review.
 | Checkpoint | After task | Tasks covered | Reviewer looks at |
 |---|---|---|---|
 | C1 | 3 | 0–3 | Task 1 item; Task 2 items 1–2; Task 3 item |
-| C2 | 5 | 4–5 | Task 4 items 1–3; Task 5 items 1–4; full suite (cross-cutting: every `commit` path) |
+| C2 | 5 | 4–5 | Task 4 items 1–2; Task 5 items 1–3; full suite (cross-cutting: every `commit` path) |
 
 ### Task 0: Must-not-change tests
 
@@ -163,16 +163,15 @@ From the plan-stage `risk-assessor` (opus, 2026-12-09) and the alignment review.
 
 ### Task 4: When `commit` makes no commit
 
-**Tier:** strong. Its guards decide whether git history is written (R11, R2).
+**Tier:** strong. Its guards decide whether git history is written (R2).
 
 **Files:** Modify `review-log.py`, `log_paths.py`. Test: `tests/scripts/test_log_commit_guards.py` (written in full).
 
 **Reviewer looks at:**
 - The default-branch check. Mutation: drop it. Killed by: `test_commit_skips_the_default_branch[main]`.
-- The operation markers. Mutation: drop `REVERT_HEAD`. Killed by: `test_commit_makes_no_commit_while_an_operation_is_in_progress[revert-…]`.
 - The order. Mutation: run the ignored-log check before the default-branch check. Killed by: `test_the_default_branch_check_comes_before_the_ignored_log_refusal`.
 
-- Satisfies Spec AC: AC7 (commit), AC14 (refusal), AC18 (default branch), AC22 (states). **Test retention:** Permanent.
+- Satisfies Spec AC: AC7 (commit), AC14 (refusal), AC18 (default branch). **Test retention:** Permanent.
 
 - [ ] **Step 1:** run the file. Expected: every test fails (`invalid choice: 'commit'`).
 - [ ] **Step 2: GREEN.** Add the `commit` subparser with `--message` (default `chore(log): run logs`). Then add the checks in this order. Each prints to stdout with the `review-log: ` prefix and exits 0, unless noted.
@@ -184,16 +183,14 @@ From the plan-stage `risk-assessor` (opus, 2026-12-09) and the alignment review.
      - else `None`.
 
      When `git symbolic-ref -q --short HEAD` equals it, print `on the default branch; the logs stay uncommitted and go into the next branch's commit`.
-  3. An operation in progress. Check `Path(root) / git(root, "rev-parse", "--git-path", name)` for these markers: `rebase-merge` and `rebase-apply` (rebase), `CHERRY_PICK_HEAD` (cherry-pick), `REVERT_HEAD` (revert), `BISECT_LOG` (bisect) and `MERGE_HEAD` (merge). The first one present gives `a <operation> is in progress; the logs stay uncommitted`.
-  4. A detached HEAD. When `git symbolic-ref -q HEAD` fails: `HEAD is detached; the logs stay uncommitted`.
-  5. An ignored log. When an untracked log is one `git check-ignore -q -- <log>` reports as ignored, exit 1 with this on stderr: `review-log: <log> is ignored by .gitignore; remove the entry, or set run_logs: main-checkout in .claude/resistance-engine.json`.
+  3. An ignored log. When an untracked log is one `git check-ignore -q -- <log>` reports as ignored, exit 1 with this on stderr: `review-log: <log> is ignored by .gitignore; remove the entry, or set run_logs: main-checkout in .claude/resistance-engine.json`.
 - [ ] **Step 3:** run the file. Expected: pass. Commit `feat(#82): commit's guards (#82 task 4)`.
 
-### Task 5: `commit`'s writes: the union lines, the scoped commit and the undo
+### Task 5: `commit`'s writes: the union lines and the scoped commit
 
-**Tier:** strong. It writes git history and undoes on failure (R12, R13, R16, R17).
+**Tier:** strong. It writes git history (R13, R16, R17).
 
-This is one atomic task, an exception to the one-behaviour rule. The undo restores the union edit, and every test of either write observes the commit that follows it. Splitting would leave a task whose tests can't pass.
+This is one atomic task, an exception to the one-behaviour rule: every test of either write observes the commit that follows it. Splitting would leave a task whose tests can't pass.
 
 **Files:** Modify `review-log.py`. Tests: `tests/scripts/test_log_commit_union.py` and `tests/scripts/test_log_commit_scope.py` (written in full).
 
@@ -201,9 +198,9 @@ This is one atomic task, an exception to the one-behaviour rule. The undo restor
 - The check that `.gitattributes` has no uncommitted changes. Mutation: write the line anyway. Killed by: `test_commit_never_commits_someone_elses_gitattributes_edit`.
 - The newline guard. Mutation: drop it. Killed by: `test_a_union_line_goes_on_its_own_line`.
 - The pathspec. Mutation: `git commit -m msg` without `-- <paths>`. Killed by: `test_commit_leaves_other_staged_files_out` and `test_commit_on_an_unborn_head`.
-- The undo. Mutation: skip `git reset`. Killed by: `test_a_failed_commit_undoes_its_own_steps`.
+- The exit code on failure. Mutation: return 0 when `git commit` fails. Killed by: `test_a_failed_commit_exits_1_with_gits_message`.
 
-- Satisfies Spec AC: AC2, AC3, AC4, AC5, AC6, AC14 (adds), AC17, AC18 (unborn), AC22 (failure, untracked file, newline). Decisions: D3, D5, D7 (no push), D11, A1, A2. **Test retention:** Permanent.
+- Satisfies Spec AC: AC2, AC3, AC4, AC5, AC6, AC14 (adds), AC17, AC18 (unborn), AC22. Decisions: D3, D5, D7 (no push), D12, A1, A2. **Test retention:** Permanent.
 
 - [ ] **Step 1:** run both files. Expected: every test fails at `commit`, which so far stops after Task 4's checks with no commit.
 - [ ] **Step 2: GREEN, union lines.** Add a function `union_lines(root, logs) -> tuple[bool, bytes | None]`:
@@ -214,15 +211,11 @@ This is one atomic task, an exception to the one-behaviour rule. The undo restor
     - `union`: add nothing.
     - any other value: print `review-log: <log> has merge=<value> in .gitattributes; left as it is` to stderr.
   - Return whether the file changed, and `before`.
-- [ ] **Step 3: GREEN, commit and undo.**
+- [ ] **Step 3: GREEN, the commit.**
   - The paths are the existing logs, plus `.gitattributes` when `union_lines` changed it.
   - If `git status --porcelain -- <paths>` is empty, print `review-log: nothing to commit` and exit 0.
   - Otherwise run `git add -- <paths>`, then `git commit -q -m <message> -- <paths>`. On success, print `review-log: committed the run logs` and exit 0.
-  - When either git call fails:
-    - restore `.gitattributes` (write `before` back, or unlink the file when `before` is `None`);
-    - run `git reset -q -- <paths>`;
-    - print git's stderr, plus the undo's stderr if the undo failed;
-    - exit 1.
+  - When either git call fails, print git's stderr and exit 1. Nothing is undone; the agent handles it (D12).
   - Never push.
 - [ ] **Step 4:** run every plan-1 test file (`tests/scripts/test_log_*.py` except `test_log_hook_folder.py`, `test_log_gather_folder.py` and `test_log_folder_contract.py`), plus `test_run_logs_setting.py`, `test_review_log_cli.py` and `test_run_records.py`. Expected: pass.
-- [ ] **Step 5: REFACTOR** the command into a sequence of small checks, rerun, then commit `feat(#82): commit the logs, union lines, undo on failure (#82 task 5)`.
+- [ ] **Step 5: REFACTOR** the command into a sequence of small checks, rerun, then commit `feat(#82): commit the logs with union lines (#82 task 5)`.

@@ -99,15 +99,6 @@ def worktree(repo: Path, tmp_path: Path) -> Path:
     return path
 
 
-def conflict(repo: Path) -> None:
-    git(repo, "checkout", "-q", "-b", "side")
-    (repo / "app.py").write_text("x = 'side'\n", encoding="utf-8")
-    git(repo, "commit", "-qam", "side")
-    git(repo, "checkout", "-q", "feat")
-    (repo / "app.py").write_text("x = 'feat'\n", encoding="utf-8")
-    git(repo, "commit", "-qam", "feat")
-
-
 def refuse_commits(repo: Path) -> None:
     hooks = repo / ".git" / "hooks"
     git(repo, "config", "core.hooksPath", str(hooks))

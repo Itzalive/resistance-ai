@@ -1,7 +1,7 @@
 # Commit the run logs with the work (#82)
 
 Triage: Work item. Risk: High (`RISK.md`: `skills/configure/**`, for the new `schema.json` key; data floor: the logs' write path moves). Lenses: data-integrity, test-integrity, agent-actions.
-Status: `APPROVED - INDEPENDENT AUDIT` (round 4, 2026-12-09); `[SPEC-APPROVED]` by the owner, 2026-12-09. Amended: D11 (plan-stage risks), `APPROVED - INDEPENDENT AUDIT` (round 6), waits for the owner's sign-off; the work stays on its branch until then. The owner approved the assumptions surface (D4) and decided D7, D8, D9 and D10 during review. Self-review took five rounds and the audit four; each round's findings are in `.review_log.jsonl`.
+Status: `APPROVED - INDEPENDENT AUDIT` (round 4, 2026-12-09); `[SPEC-APPROVED]` by the owner, 2026-12-09. Amended: D11 (plan-stage risks), superseded by D12 (owner, 2026-12-09: the agent handles git states from context; losing log lines is accepted). The owner approved the assumptions surface (D4) and decided D7, D8, D9 and D10 during review. Self-review took five rounds and the audit four; each round's findings are in `.review_log.jsonl`.
 
 ## 1. Main body
 
@@ -34,8 +34,8 @@ hook, and `gather.py`. Each first works out the **log folder**; nothing else in 
    imported by `review-log.py` and `pr-gate-check.py`. `gather.py` is in another skill and keeps a copy of the
    function; a test runs both on the same fixtures and requires the same answer.
 3. **`review-log.py commit`** (A7) stages and commits both logs. It always works on the log folder; it takes no
-   path option. Its checks run in this order: outside git or `main-checkout`, the default branch, an operation in
-   progress, a detached `HEAD`, ignored logs, the union lines, then staging and the commit.
+   path option. Its checks run in this order: outside git or `main-checkout`, the default branch, ignored logs, the
+   union lines, then staging and the commit.
    - Under `main-checkout`, or outside git, it prints `review-log: run_logs is main-checkout; nothing to commit` (or
      `not a git repository`) and exits 0.
    - If either log is untracked and `git check-ignore` reports it as ignored, it exits 1 naming `.gitignore` and saying to remove the
@@ -43,18 +43,14 @@ hook, and `gather.py`. Each first works out the **log folder**; nothing else in 
    - First, on the default branch (the branch `origin/HEAD` names, else `main` when it exists, else `master` when it exists) it
      makes no commit, prints `review-log: on the default branch; the logs stay uncommitted and go into the next branch's
      commit`, and exits 0 (D8). This check comes before every check but the `main-checkout`/outside-git one, so a repository that
-     ignores the logs is not refused on its default branch. Next (D11), when a rebase, cherry-pick, revert, bisect or
-     merge is in progress (`git -C <checkout root> rev-parse --git-path <name>`, resolved against that root, finds
-     `rebase-merge`, `rebase-apply`, `CHERRY_PICK_HEAD`, `REVERT_HEAD`, `BISECT_LOG` or `MERGE_HEAD`), and then when
-     `HEAD` is detached (`git symbolic-ref -q HEAD` fails; an unborn `HEAD` is still symbolic), it makes no commit, prints `review-log: a <operation> is in progress` (or
-     `review-log: HEAD is detached`; a stopped rebase, which also detaches `HEAD`, names the rebase, and a `rebase-apply` state, `git am` included, is reported as a rebase) `; the logs stay uncommitted`, and exits 0: a commit there could
-     leave the branch and take the lines with it. With no commit yet (an unborn `HEAD`), it commits as below: the first commit holds
+     ignores the logs is not refused on its default branch.
+     With no commit yet (an unborn `HEAD`), it commits as below: the first commit holds
      the logs.
    - **The union lines** (A9, D3). For each log, `git check-attr merge -- <log>` gives its `merge` attribute. When it
      is `union` (set by any line, a glob such as `*.jsonl` included), nothing is added. When it is `unspecified`, the
      line `<log> merge=union` is appended to `.gitattributes`, which is created if missing. When it is set to anything
      else, it is the owner's choice: nothing is added, and a one-line warning names the value. A non-empty file that
-     doesn't end in a newline gets one before the appended line (D11). When `.gitattributes`
+     doesn't end in a newline gets one before the appended line. When `.gitattributes`
      differs from `HEAD` before `commit` touches it (`git status --porcelain -- .gitattributes` lists it, an untracked
      file included: an uncommitted edit of someone's), nothing is added, a one-line
      warning says so, and `.gitattributes` is left out of the commit: the script never commits content it didn't
@@ -64,11 +60,12 @@ hook, and `gather.py`. Each first works out the **log folder**; nothing else in 
      those paths differ from `HEAD`, it commits nothing and exits 0 with `nothing to commit`.
    - `--message` defaults to `chore(log): run logs`; skills pass `chore(log): <item_id> run logs`.
    - A failed `git add` or `git commit` (a hook refused it, no identity) exits 1 with git's message; the logs stay on disk, and the run says so in its final message.
-     Before it exits, it undoes its own steps (D11): `.gitattributes` gets back the bytes it had before the run (or is
-     removed if the run created it), and the paths it passed to `git add` are unstaged (`git reset -q -- <paths>`, which also works on an unborn
-     `HEAD`), so nothing else in the index changes. A log the owner had staged before the run is unstaged too;
-     accepted, since the logs' only writer is this script and their contents stay on disk. A failed undo prints git's message and still exits 1. On an unborn `HEAD`
-     it never commits the index as a fallback.
+     On an unborn `HEAD` it never commits the index as a fallback.
+   - **What the script leaves to the agent** (D12). A detached `HEAD`, a rebase, merge or cherry-pick in progress, and
+     a failed commit's leftovers (its `.gitattributes` edit, the staged logs) are not special-cased: git's own message
+     or state is plain, and the agent running the step knows the context. `recording-runs` says to finish or abort such
+     an operation, or commit the logs on the branch they belong to, before running `commit`. Losing a run's log lines
+     this way is accepted (D12).
 4. **Who commits** (A8). Every run that writes a run record runs `review-log.py commit` right after it
    (`recording-runs`, "Run record"). `ship` Step 1b says so where it writes the record, so the change's own commits
    hold its logs before any merge, PR or cleanup. A review entry alone is not committed at once; it is committed with
@@ -150,8 +147,8 @@ so no threat model: no new input reaches a shell (git is called with an argument
 | id | Risk | Lens | Score | Class | Mitigation |
 |---|---|---|---|---|---|
 | R1 | The log folder is wrong (a subdirectory cwd, a worktree, `main-checkout`), so records land where the readers don't look, or one item's log splits in two (a branch made before `run_logs` changed) | data-integrity | 3×2 | High (data floor) | Rule 1 resolved by one function; tests for a subdirectory cwd, a worktree, `main-checkout` from a worktree, outside git, and a bad config; the parity test for `gather.py`'s copy; the split warning (rule 1, AC20). Owner decides at `[SPEC-APPROVED]` |
-| R11 | `commit` on a detached `HEAD` or mid-rebase/cherry-pick/merge puts the log lines on a commit that a later checkout orphans | data-integrity | 3×2 | High (data floor) | D11: it makes no commit there; a test for each state (AC22) |
-| R12 | A failed `commit` leaves its `.gitattributes` edit and the staged logs behind, so the next run treats its own edit as someone else's and the logs ride into an ordinary commit | data-integrity | 2×2 | Medium | D11: it undoes its own steps; a test with a refusing pre-commit hook |
+| R11 | `commit` on a detached `HEAD` or mid-operation puts the log lines on a commit that a later checkout orphans | data-integrity | 2×2 | Medium (accepted, D12: losing log lines isn't data the owner needs protected) | The agent handles the state from context; `recording-runs` says so |
+| R12 | A failed `commit` leaves its `.gitattributes` edit and the staged logs behind | data-integrity | 2×2 | Medium (accepted, D12) | Exit 1 with git's message; the agent cleans up from context |
 | R2 | `commit` puts other staged work, or someone's uncommitted `.gitattributes` edit, into a log commit, or commits on the default branch | agent-actions | 2×2 | Medium | `git commit -- <paths>` with only the log paths, and `.gitattributes` only when the script wrote its only change; nothing on the default branch (D8); AC3, AC17, AC18 |
 | R3 | Union merges reorder lines when the default branch is merged into a branch, moving `cutoff` line numbers | data-integrity | 2×2 | Medium | A10; `running-retrospectives` step 7 runs on a fresh branch from the up-to-date default branch (rule 8); #132 replaces the marker |
 | R4 | `commit` fails (pre-commit hook, no git identity) and the run ends with uncommitted logs | data-integrity | 2×2 | Medium | Exit 1 with git's message; the logs stay on disk; the skills say to report it in the final message |
@@ -224,15 +221,9 @@ so no threat model: no new input reaches a shell (git is called with an argument
 - **AC20.** **Given** a linked worktree under `committed` and a line for item `x` in the main checkout's root log,
   **when** `append --item-id x` runs in the worktree, **then** it writes to the worktree's log and prints a warning
   naming the other folder; for item `y`, with no line there, it prints none; **given** the same line for `x` in both logs, it prints none.
-- **AC22.** (D11.) **Given**, on a feature branch, a detached `HEAD`; a rebase, cherry-pick, revert or merge
-  stopped on a conflict; a bisect in progress (`BISECT_LOG` present); or an apply-backend rebase or `git am` stopped
-  (`rebase-apply` present), **when** `commit` runs, **then** no commit is made, the message names the state (a stopped
-  rebase names the rebase), it exits 0 and the logs are unchanged on disk. **Given** a pre-commit hook that refuses
-  and (a) no `.gitattributes`, **then** afterwards `.gitattributes` does not exist; (b) a committed `.gitattributes`
-  without union lines, **then** afterwards its bytes equal those before the run; in both cases it exits 1, neither log
-  is staged, and another file staged before the run is still staged. **Given** an untracked `.gitattributes`,
-  **then** it is left out with the warning. **Given** a non-empty `.gitattributes` with no final newline, **then** the
-  union line goes on a line of its own.
+- **AC22.** (D12.) **Given** a non-empty `.gitattributes` with no final newline, **when** `commit` adds a union line,
+  **then** the line goes on a line of its own. **Given** an untracked `.gitattributes`, **then** it is left out with
+  the warning.
 
 ## 5. Must not change
 
@@ -277,3 +268,4 @@ which is not a git repository.
 | D9 | Keep D8; `ship` Option 1 and step 7 stash the two logs around pull and merge into the default branch, and pop them after (union merge) | A side branch for default-branch logs: its lines sit outside any change; committing on the default branch: D8's reasons; accepting the failure | Owner, 2026-12-09 | R10 | — |
 | D10 | Keep D8 and drop the stash: a pull or merge into the default branch that refuses over dirty logs stops `ship` Option 1, which tells the owner to commit them there or move them aside and append them after; nothing discards them | D9's stash (misses untracked logs and the other checkout); a park/unpark script; committing on the default branch (D8's reasons) | Owner, 2026-12-09 (audit circuit breaker) | R10 | D9 |
 | D11 | `commit` makes no commit on a detached `HEAD` or while a rebase, cherry-pick, revert, bisect or merge is in progress, and says so (exit 0); a failed `commit` undoes its own `.gitattributes` edit and staging; an untracked `.gitattributes` counts as someone else's; a missing final newline is added before a union line; on an unborn `HEAD` it never commits the index as a fallback | Commit anyway: the lines can leave every branch; exit 1: a run in a rebase would report a failure for a safe state | default, High (data floor), closed by its tests; owner signs off the amendment (plan-stage risk assessment: plan R14, R12, R13, R16, R17); no assumption row applies, undo: revert D11 | R11, R12 | — |
+| D12 | Drop D11's guards and undo: `commit` doesn't special-case a detached `HEAD`, an operation in progress or a failed commit's leftovers; the agent handles them from context, and losing log lines that way is accepted. Kept from D11: the newline before a union line, an untracked `.gitattributes` counting as someone else's, no index fallback on an unborn `HEAD` | D11: script logic for states the agent can read from git and fix; the logs aren't data worth that protection | Owner, 2026-12-09 | R11, R12 accepted; class stays High only for the `RISK.md` path (`skills/configure/**`) | D11 |

@@ -1,4 +1,4 @@
-"""The union lines `review-log.py commit` adds (#82 rule 3, D3, D11, Task 5)."""
+"""The union lines `review-log.py commit` adds (#82 rule 3, D3, D12, Task 5)."""
 from __future__ import annotations
 
 import json

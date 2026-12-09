@@ -1,4 +1,4 @@
-"""What `review-log.py commit` commits, and its undo on failure (#82 rule 3, D11, Task 6)."""
+"""What `review-log.py commit` commits (#82 rule 3, Task 5)."""
 from __future__ import annotations
 
 import json
@@ -62,28 +62,12 @@ def test_commit_on_an_unborn_head(tmp_path: Path) -> None:
     assert git(repo, "diff", "--cached", "--name-only") == "other.py"
 
 
-def test_a_failed_commit_undoes_its_own_steps(repo: Path) -> None:
+def test_a_failed_commit_exits_1_with_gits_message(repo: Path) -> None:
     refuse_commits(repo)
-    (repo / "app.py").write_text("x = 2\n", encoding="utf-8")
-    git(repo, "add", "app.py")
     append(repo)
     before = head(repo)
     result = cli(repo, "commit")
     assert result.returncode == 1
+    assert result.stderr.strip()  # git's message, passed through for the agent (D12)
     assert head(repo) == before
-    assert not (repo / ".gitattributes").exists()
-    assert git(repo, "diff", "--cached", "--name-only") == "app.py"
     assert items(repo / ".review_log.jsonl") == ["82-x"]
-    assert result.stderr.strip()  # git's message is passed through
-
-
-def test_a_failed_commit_restores_an_existing_gitattributes(repo: Path) -> None:
-    (repo / ".gitattributes").write_text("*.png binary", encoding="utf-8")
-    git(repo, "add", ".gitattributes")
-    git(repo, "commit", "-qm", "attrs")
-    refuse_commits(repo)
-    append(repo)
-    assert cli(repo, "commit").returncode == 1
-    assert git(repo, "diff", "--cached", "--name-only") == ""
-    assert (repo / ".gitattributes").read_text(encoding="utf-8") == "*.png binary"
-    assert git(repo, "status", "--porcelain", "--", ".gitattributes") == ""

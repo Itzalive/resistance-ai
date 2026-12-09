@@ -8,7 +8,7 @@
 
 **Tech Stack:** Python 3 standard library, git, pytest.
 
-**Spec:** `docs/specs/2026-12-09-82-commit-run-logs.md`. Decisions applied: D5, D7, D10, D11. **Depends on:** plan 1 (`2026-12-09-82-commit-run-logs.md`), tasks 0–5 committed.
+**Spec:** `docs/specs/2026-12-09-82-commit-run-logs.md`. Decisions applied: D5, D7, D10, D12. **Depends on:** plan 1 (`2026-12-09-82-commit-run-logs.md`), tasks 0–5 committed.
 
 **Open decisions:** none. Assumptions: none beyond plan 1's.
 
@@ -126,13 +126,9 @@
 
     The log folder comes from one rule, in [`scripts/log_paths.py`](scripts/log_paths.py). Under `committed` (the default), every run that writes a run record runs `python "${CLAUDE_SKILL_DIR}/scripts/review-log.py" commit --message "chore(log): <item_id> run logs"` right after it. The logs then ride in the change's own commits and reach the default branch with its merge.
 
-    `commit` never pushes: the logs leave the machine with the branch's push (`ship` Option 2, or the session's completion step). It makes no commit, and says why, in these cases:
+    `commit` never pushes: the logs leave the machine with the branch's push (`ship` Option 2, or the session's completion step). On the default branch it makes no commit and says so; the logs stay on disk for the next branch's commit. So start a branch's runs on that branch: logs written on the default branch stay uncommitted there and can block a later pull or merge.
 
-    - on the default branch;
-    - on a detached HEAD;
-    - while a rebase, cherry-pick, revert, bisect or merge is in progress.
-
-    In each case the logs stay on disk for the next commit. So start a branch's runs on that branch: logs written on the default branch stay uncommitted there and can block a later pull or merge. When `commit` exits 1, say so in your final message; the logs stay on disk.
+    `commit` doesn't check for a detached HEAD or a rebase, merge or cherry-pick in progress: before running it, finish or abort such an operation, or switch to the branch the logs belong to. When it exits 1, git's message says why; fix that and run it again, or say so in your final message. Losing a run's log lines this way is accepted.
 
     The cost of `main-checkout`: the logs are never committed. A change's runs don't travel in its diff, a retrospective of one change can't read them, and a container's logs are lost when it ends.
     ```
@@ -155,7 +151,7 @@
 
 - [ ] **Step 1:** run the file. Expected: the ship, step 7 and attribute tests fail.
 - [ ] **Step 2: GREEN.**
-  - `ship` Step 1b, after the paragraph that ends "not in a second record.": "Then commit the logs with the work: `python <skills-dir>/recording-runs/scripts/review-log.py commit --message "chore(log): <item_id> run logs"`. It makes no commit, and says why, under `main-checkout`, on the default branch, on a detached HEAD or mid-operation. When it exits 1, say so in your final message (recording-runs)."
+  - `ship` Step 1b, after the paragraph that ends "not in a second record.": "Then commit the logs with the work: `python <skills-dir>/recording-runs/scripts/review-log.py commit --message "chore(log): <item_id> run logs"`. It makes no commit, and says why, under `main-checkout` or on the default branch. When it exits 1, git's message says why: fix it and rerun, or say so in your final message (recording-runs)."
   - `ship` Step 5: replace "Before any cleanup, while the logs are still in this working tree (a worktree's logs go\nwith it), load" with "Before any cleanup (Step 1b committed the logs with the work), load".
   - `ship` Option 1, after its code block: "If `git checkout`, `git pull` or `git merge` refuses because it would overwrite `.review_log.jsonl` or `.run_records.jsonl` (logs left uncommitted on the base branch), stop the option. Tell the owner the two ways out: commit them on the default branch, or move them aside and append their lines after the merge. Never run `git checkout -- <logs>`, `git stash drop` or `git clean` on them: each discards records."
   - `running-retrospectives` step 7: replace from "The cut-off is a line count" through "put the incoming lines after them." with: "The cut-off is a line count, so it holds only while the lines above it stay where they are. Run a retrospective across items on a fresh branch from the up-to-date default branch, and commit the marker there with `review-log.py commit` (recording-runs). It then reaches the default branch with that branch's merge, and both logs merge by union (`merge=union` in `.gitattributes`), so a merge no longer conflicts in them. If the checkout or pull of the default branch refuses because it would overwrite the logs, stop and tell the owner the two ways out: commit them on the default branch, or move them aside and append their lines after the merge. Never run `git checkout -- <logs>`, `git stash drop` or `git clean` on them."
