@@ -462,19 +462,16 @@ def test_pending_walks_origins_default_branch_when_there_is_an_origin(remote: tu
 
 # --- Task 3: fetch and push ------------------------------------------------------------------------------------
 
-@pytest.mark.xfail(strict=True, reason="#93 plan 1 task 3")
 def test_fetch_and_push_with_no_origin_do_nothing(main_repo: Path) -> None:
     assert "no origin" in changes(main_repo, "fetch")
     assert "no origin" in changes(main_repo, "push")
 
 
-@pytest.mark.xfail(strict=True, reason="#93 plan 1 task 3")
 def test_fetch_with_no_notes_on_origin_is_not_an_error(remote: tuple[Path, Path]) -> None:
     _, repo = remote
     assert "no retrospective notes" in changes(repo, "fetch")
 
 
-@pytest.mark.xfail(strict=True, reason="#93 plan 1 task 3")
 def test_fetch_moves_origins_default_branch(remote: tuple[Path, Path], tmp_path: Path) -> None:
     origin, repo = remote
     other = clone(origin, tmp_path / "other")
@@ -485,7 +482,6 @@ def test_fetch_moves_origins_default_branch(remote: tuple[Path, Path], tmp_path:
     assert [c["change"] for c in out["changes"]] == [merged]
 
 
-@pytest.mark.xfail(strict=True, reason="#93 plan 1 task 3")
 def test_fetch_keeps_notes_from_both_clones(remote: tuple[Path, Path], tmp_path: Path) -> None:
     origin, repo = remote
     first = branch_merge(repo, "a")
@@ -499,7 +495,6 @@ def test_fetch_keeps_notes_from_both_clones(remote: tuple[Path, Path], tmp_path:
     assert note(repo, first) == report(first) and note(repo, second) == report(second)
 
 
-@pytest.mark.xfail(strict=True, reason="#93 plan 1 task 3")
 def test_fetch_keeps_origins_note_whole_and_names_the_dropped_one(remote: tuple[Path, Path], tmp_path: Path) -> None:
     origin, repo = remote
     rev = branch_merge(repo, "a")
@@ -517,7 +512,6 @@ def test_fetch_keeps_origins_note_whole_and_names_the_dropped_one(remote: tuple[
     assert "This clone's report." in git(repo, "cat-file", "-p", blob)
 
 
-@pytest.mark.xfail(strict=True, reason="#93 plan 1 task 3")
 def test_fetch_into_a_clone_with_no_local_notes(remote: tuple[Path, Path], tmp_path: Path) -> None:
     origin, repo = remote
     rev = branch_merge(repo, "a")
@@ -530,14 +524,12 @@ def test_fetch_into_a_clone_with_no_local_notes(remote: tuple[Path, Path], tmp_p
     assert changes(other, "show", rev) == report(rev)
 
 
-@pytest.mark.xfail(strict=True, reason="#93 plan 1 task 3")
 def test_fetch_failure_stops_with_gits_message(main_repo: Path, tmp_path: Path) -> None:
     git(main_repo, "remote", "add", "origin", str(tmp_path / "nowhere.git"))
     out = changes(main_repo, "fetch", rc=1)
     assert "nowhere.git" in out or "fatal" in out
 
 
-@pytest.mark.xfail(strict=True, reason="#93 plan 1 task 3")
 def test_push_sends_the_notes(remote: tuple[Path, Path]) -> None:
     origin, repo = remote
     rev = git(repo, "rev-parse", "HEAD")
@@ -546,7 +538,6 @@ def test_push_sends_the_notes(remote: tuple[Path, Path]) -> None:
     assert git(origin, "notes", "--ref", "retrospectives", "show", rev) == report(rev).strip()
 
 
-@pytest.mark.xfail(strict=True, reason="#93 plan 1 task 3")
 def test_push_after_origin_moved_fetches_merges_and_pushes_once(remote: tuple[Path, Path], tmp_path: Path) -> None:
     origin, repo = remote
     first = branch_merge(repo, "a")
@@ -561,13 +552,11 @@ def test_push_after_origin_moved_fetches_merges_and_pushes_once(remote: tuple[Pa
     assert first in on_origin and second in on_origin
 
 
-@pytest.mark.xfail(strict=True, reason="#93 plan 1 task 3")
 def test_push_with_no_local_notes_does_nothing(remote: tuple[Path, Path]) -> None:
     _, repo = remote
     assert "nothing to push" in changes(repo, "push")
 
 
-@pytest.mark.xfail(strict=True, reason="#93 plan 1 task 3")
 def test_push_failure_keeps_the_notes_local(remote: tuple[Path, Path]) -> None:
     origin, repo = remote
     rev = git(repo, "rev-parse", "HEAD")

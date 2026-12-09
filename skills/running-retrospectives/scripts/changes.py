@@ -179,9 +179,74 @@ def show(root: Path, change: str) -> int:
     return 0
 
 
+def has_origin(root: Path) -> bool:
+    return "origin" in (gather.git(root, "remote") or "").split()
+
+
+def note_blobs(root: Path, ref: str) -> dict[str, str]:
+    """Each noted object under refs/notes/<ref> and its note blob; empty when the ref doesn't exist."""
+    listing = gather.git(root, "notes", "--ref", ref, "list") or ""
+    return {fields[1]: fields[0] for fields in (row.split() for row in listing.splitlines()) if len(fields) == 2}
+
+
+def fetch_notes(root: Path) -> int:
+    """Fetch origin's default branch and retrospective notes, and merge the notes in; origin's note wins (D2, B7)."""
+    if not has_origin(root):
+        print("changes: no origin; nothing fetched")
+        return 0
+    default = default_branch(root)
+    if default is None:
+        return fail(2, "changes: no default branch (origin/HEAD, main or master)")
+    result = run(root, "fetch", "--quiet", "origin", f"+refs/heads/{default}:refs/remotes/origin/{default}",
+                 network=True)
+    if result.returncode != 0:
+        return fail(1, *result.stderr.splitlines())
+    result = run(root, "ls-remote", "origin", NOTES, network=True)
+    if result.returncode != 0:
+        return fail(1, *result.stderr.splitlines())
+    if not result.stdout.strip():
+        print(f"changes: fetched {default}; origin has no retrospective notes yet")
+        return 0
+    result = run(root, "fetch", "--quiet", "origin", f"+{NOTES}:{ORIGIN_NOTES}", network=True)
+    if result.returncode != 0:
+        return fail(1, *result.stderr.splitlines())
+    # B7: a note both clones hold with different text loses this clone's copy; name its blob before the merge.
+    ours, theirs = note_blobs(root, "retrospectives"), note_blobs(root, "origin-retrospectives")
+    dropped = [(obj, ours[obj]) for obj in sorted(ours) if obj in theirs and theirs[obj] != ours[obj]]
+    result = run(root, "notes", "--ref", "retrospectives", "merge", "-s", "theirs", ORIGIN_NOTES)
+    if result.returncode != 0:
+        return fail(1, *result.stderr.splitlines())
+    for obj, blob in dropped:
+        print(f"changes: kept origin's retrospective on {obj}; this clone's was dropped (git cat-file -p {blob})")
+    print(f"changes: fetched {default} and the retrospective notes")
+    return 0
+
+
+def push_notes(root: Path) -> int:
+    """Push the retrospective notes, never forced; a rejected push fetches and merges once, then pushes again."""
+    if not has_origin(root):
+        print("changes: no origin; nothing pushed")
+        return 0
+    if gather.git(root, "rev-parse", "--verify", "--quiet", NOTES) is None:
+        print("changes: no retrospective notes; nothing to push")
+        return 0
+    push = ("push", "--quiet", "origin", f"{NOTES}:{NOTES}")
+    result = run(root, *push, network=True)
+    if result.returncode != 0 and "[rejected]" in result.stderr:
+        code = fetch_notes(root)
+        if code != 0:
+            return 1
+        result = run(root, *push, network=True)
+    if result.returncode != 0:
+        return fail(1, *result.stderr.splitlines(),
+                    "changes: the push failed; the notes stay local and the next run pushes them")
+    print("changes: pushed the retrospective notes")
+    return 0
+
+
 def walked_ref(root: Path, default: str) -> str | None:
     """origin's copy of the default branch when there is an origin, else the local branch; None when it's missing."""
-    if "origin" in (gather.git(root, "remote") or "").splitlines():
+    if has_origin(root):
         ref = f"refs/remotes/origin/{default}"
         if gather.git(root, "rev-parse", "--verify", "--quiet", ref) is None:
             return None
@@ -238,8 +303,7 @@ def pending(root: Path, since: str | None, max_text: str, extras: list[str]) -> 
     if isinstance(walk, int):
         return walk
     line, files = walk
-    listing = gather.git(root, "notes", "--ref", "retrospectives", "list") or ""
-    noted = {fields[1] for fields in (row.split() for row in listing.splitlines()) if len(fields) == 2}
+    noted = set(note_blobs(root, "retrospectives"))
 
     counted: dict[str, tuple[int, list[str], list[str]]] = {}
 
@@ -353,7 +417,9 @@ def main(argv: list[str] | None = None) -> int:
         return show(root, args.change)
     if args.command == "pending":
         return pending(root, args.since, args.max, args.extra)
-    return fail(2, "changes: not implemented yet")
+    if args.command == "fetch":
+        return fetch_notes(root)
+    return push_notes(root)
 
 
 if __name__ == "__main__":
