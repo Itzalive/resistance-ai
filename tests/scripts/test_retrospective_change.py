@@ -205,7 +205,7 @@ def test_a_subdirectory_finds_the_logs(main_repo: Path) -> None:
 @pytest.mark.parametrize(("args", "needle"), [
     (("--change", "nope"), "nope"),
     (("--change", "main..main"), "..."),
-    (("--change", "-x...HEAD"), "-x"),
+    (("--change=-x...HEAD",), "-x"),
     (("--change", "HEAD", "--item", "x"), "--item"),
     (("--change", "HEAD", "--all"), "--all"),
     (("--change", "HEAD", "--runs", "r.jsonl"), "--runs"),

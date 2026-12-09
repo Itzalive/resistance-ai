@@ -19,6 +19,7 @@ def test_the_frontmatter_takes_a_change_and_grants_summary_py() -> None:
 def test_the_scope_names_the_change_form() -> None:
     scope = BODY.split("**Scope:**", 1)[1].split("\n\n", 1)[0]
     assert "`change <rev>`" in scope and "`change <base>...<head>`" in scope and "--change" in scope
+    assert "A work item id means that item only" in scope and "--item <id>" in scope  # MNC2: ship's item scope
 
 
 def test_the_change_report_carries_a_marker_and_a_block() -> None:
