@@ -8,21 +8,13 @@ user-invocable: false
 
 **Before you start:** if the work has no triage record (the spec or epic header, the plan's **Risk** line, the work item or the PR description), load `resistance-engine:triaging-work` first. If triage says the work starts somewhere else, go there.
 
-## Overview
+Survivability proves two things before a branch ships: the tests catch faults in the changed logic, and the system degrades safely under realistic disruption. Run the sections below in order. The gate passes only when no mutant survives and every chaos probe degrades safely and restores; otherwise the work goes back to implementation, and `ship` waits.
 
-Survivability is the local gate between “implementation finished” and “safe to finish.”
-It proves two things: the tests actually catch faults, and the system degrades safely
-under realistic disruption.
+## When it runs
 
-## When to Use
-
-- After implementation is complete
-- After review if your workflow includes one
-- Before `ship`
-- When the change touched executable logic
-- Not when triage recorded the work as Low risk (`resistance-engine:triaging-work`):
-  a Low change is code only, covered by its tests and undone by a revert, so code
-  review is its last gate. Run it if the class was raised later.
+- After implementation and code review, before `ship`.
+- When the change touched executable logic. A change with no executable logic has nothing to mutate.
+- Not when triage recorded the work as Low risk (`resistance-engine:triaging-work`): a Low change is code only, covered by its tests and undone by a revert, so code review is its last gate. Run it if the class was raised later.
 
 ## Steady-State Preflight
 
@@ -36,31 +28,18 @@ If any item is missing, stop. No experiment runs without a measurable baseline.
 
 ## Lane Selection
 
-The chaos lane always runs. The mutation lane runs only where no earlier mutation has
-already proved the tests.
+The chaos lane always runs. The mutation lane runs only where no earlier mutation has already proved the tests.
 
-Checkpoint reviews in `executing-plans` mutate each "Reviewer looks at"
-item on a scratch copy and log it as `CHECKPOINT_REVIEW`. Mutating the same decision
-points again is redundant; skipping the lane where no checkpoint mutated is where
-survivors were missed. So:
+Checkpoint reviews in `executing-plans` mutate each "Reviewer looks at" item on a scratch copy and log it as `CHECKPOINT_REVIEW`. Mutating the same decision points again is redundant; skipping the lane where no checkpoint mutated is where survivors were missed. So:
 
-1. List every changed decision point in the branch diff (see the definition in the
-   mutation lane below).
-2. Map each one to a checkpoint mutation that covered it, from the checkpoint
-   reports and their `CHECKPOINT_REVIEW` entries. A decision point counts as covered
-   only if that mutation was killed, and the code has not changed since. Any
-   decision point changed after the last checkpoint (for example a code-review fix)
-   is uncovered.
+1. List every changed decision point in the branch diff (see the definition in the mutation lane below).
+2. Map each one to a checkpoint mutation that covered it, from the checkpoint reports and their `CHECKPOINT_REVIEW` entries. A decision point counts as covered only if that mutation was killed, and the code has not changed since. Any decision point changed after the last checkpoint (for example a code-review fix) is uncovered.
 3. Choose the lane:
-   - **`skipped`** — checkpoints mutated every changed decision point. Name the
-     checkpoints that covered them in `--reason`.
-   - **`uncovered-only`** — some were covered. Run the mutation slate on the
-     uncovered decision points only, with the same bounds.
-   - **`full`** — run the full slate on the inline fast path, under
-     `executing-plans`' inline path without checkpoints, on any plan with no checkpoints, and whenever the checkpoint
-     reports are missing or don't show killed/survived per item.
+   - **`skipped`**: checkpoints mutated every changed decision point. Name the checkpoints that covered them in `--reason`.
+   - **`uncovered-only`**: some were covered. Run the mutation slate on the uncovered decision points only, with the same bounds.
+   - **`full`**: run the full slate on the inline fast path, under `executing-plans`' inline path without checkpoints, on any plan with no checkpoints, and whenever the checkpoint reports are missing or don't show killed/survived per item.
 
-Never skip the lane on a claim that checkpoints ran. Skip it only on the reports.
+Skip the lane only on those reports, not on a statement that checkpoints ran: a checkpoint that didn't report per item may not have mutated the decision point at all.
 
 ## Mutation Probe Lane
 
@@ -100,56 +79,20 @@ Use realistic faults such as:
 - null response
 - dependency unavailable
 
-Every chaos probe must include the fault, expected safe degradation behavior, explicit abort/restore steps, and a rerun of the steady-state command.
+Each chaos probe includes the fault, the expected safe degradation behaviour, explicit abort/restore steps, and a rerun of the steady-state command.
 
 If a chaos probe causes unsafe degradation or restore cannot complete, fail the gate and route the work back to implementation hardening before finish.
 
 ## Review Log Submission
 
-Append a bounded experiment summary to `.review_log.jsonl` with the append CLI described in the `resistance-engine:recording-runs` skill, using `--skill survivability --phase SURVIVABILITY`.
+Append a bounded experiment summary to `.review_log.jsonl` with the append CLI described in the `resistance-engine:recording-runs` skill, using `--skill survivability --phase SURVIVABILITY`. Keep full stdout/stderr, full diffs and secret-bearing output out of the log: it is committed with the work.
 
-Do not copy full stdout/stderr, full diffs, or secret-bearing output into the log.
-
-Every entry records the lane and the **first slate**: the result of the first
-mutation run, before any test was hardened.
+Every entry records the lane and the **first slate**: the result of the first mutation run, before any test was hardened.
 
 - `--mutation-lane full|uncovered-only|skipped`
 - `--first-slate <killed>/<total>` (omit only when the lane was skipped)
 - the survivability score in `--reason`: `mutation_killed=<killed>/<total> chaos_passed=<passed>/<total>`
 
-**Survivors mean FAIL, then hardened.** If the first slate has any survivor, log
-round 1 with `--verdict FAIL` and one `critical:weak-test:<mutant and location>`
-finding per survivor (CRITICAL FRICTION for retrospective ingestion). Harden the
-tests, rerun the slate and the chaos lane, then log round 2 with the same
-`--first-slate`, the new score, `--verdict PASS` and `--reason` starting
-`FAIL -> hardened`. Never log the hardened rerun as round 1, and never log a first
-slate with survivors as PASS; the CLI rejects both.
+**Survivors mean FAIL, then hardened.** If the first slate has any survivor, log round 1 with `--verdict FAIL` and one `critical:weak-test:<mutant and location>` finding per survivor, so the retrospective counts each weak test. Harden the tests, rerun the slate and the chaos lane, then log round 2 with the same `--first-slate`, the new score, `--verdict PASS` and `--reason` starting `FAIL -> hardened`. The CLI rejects a round 1 with survivors logged as PASS. It can't tell a hardened rerun from a first slate, so never log the hardened rerun as round 1: the first slate is the measure of how good the tests were before survivability ran.
 
-A chaos probe that degrades unsafely is logged the same way: round 1 `FAIL` with a
-`real-bug` finding, then the rerun after the fix.
-
-## Quick Reference
-
-1. establish steady state
-2. choose the mutation lane from the checkpoint reports
-3. run the bounded mutation slate (full or uncovered-only), unless skipped
-4. run the bounded chaos slate (always)
-5. append the bounded experiment summary with the lane and first slate
-6. on survivors: log FAIL, harden, rerun, log PASS as round 2
-7. proceed to finish only on PASS
-
-## Red Flags
-
-- single mutation probe offered as “enough”
-- undefined “meaningful decision point”
-- undefined “dependency-touching” scope
-- chaos experiments with no restore path
-- logging raw command output into `.review_log.jsonl`
-- skipping the mutation lane because "checkpoints ran", without per-item reports
-- logging PASS after hardening as if the first slate had been clean
-
-## Integration
-
-- called after implementation/review
-- runs before `ship`
-- hands the survivability score forward to retrospective work
+A chaos probe that degrades unsafely is logged the same way: round 1 `FAIL` with a `real-bug` finding, then the rerun after the fix.
