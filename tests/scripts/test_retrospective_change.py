@@ -191,6 +191,28 @@ def test_the_root_commit_is_diffed_against_the_empty_tree(tmp_path: Path) -> Non
     assert out["items"] == ["first"]
 
 
+def test_a_shallow_clone_missing_the_parent_exits_2(main_repo: Path, tmp_path: Path) -> None:
+    add(main_repo, ".run_records.jsonl", run_line("old-1"), run_line("old-2"))
+    git(main_repo, "checkout", "-q", "-b", "sh")
+    add(main_repo, ".run_records.jsonl", run_line("sh-item"))
+    merge(main_repo, "sh")
+    clone = tmp_path / "shallow"
+    git(tmp_path, "clone", "-q", "--depth", "1", f"file://{main_repo}", str(clone))
+    assert git(clone, "rev-parse", "--is-shallow-repository") == "true"
+    text = gather(clone, "--change", "HEAD", rc=2)
+    assert "shallow" in text and "git fetch --deepen=1" in text
+
+
+def test_a_log_marked_diff_is_still_read(main_repo: Path) -> None:
+    (main_repo / ".gitattributes").write_text(".run_records.jsonl -diff\n", encoding="utf-8")
+    git(main_repo, "add", ".gitattributes")
+    git(main_repo, "commit", "-qm", "binary attrs")
+    git(main_repo, "checkout", "-q", "-b", "bin")
+    add(main_repo, ".run_records.jsonl", run_line("bin-item"))
+    out = gather(main_repo, "--change", merge(main_repo, "bin"))
+    assert out["items"] == ["bin-item"] and out["log_lines"] == 1
+
+
 def test_a_subdirectory_finds_the_logs(main_repo: Path) -> None:
     git(main_repo, "checkout", "-q", "-b", "s")
     add(main_repo, ".run_records.jsonl", run_line("s-item"))

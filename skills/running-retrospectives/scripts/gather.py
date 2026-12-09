@@ -15,7 +15,8 @@
              first parent (the empty tree for a root commit); for <base>...<head>, head against their merge
              base. A line both added and removed counts as neither. Prints the item scope's shape plus
              `change`, `items`, `log_lines` and `removed`, with no `since` or `cutoff`. Needs run_logs
-             "committed", and takes no --runs, --log, --item or --all.
+             "committed", and takes no --runs, --log, --item or --all. Exits 2 in a shallow clone that lacks
+             <rev>'s first parent.
 
 The output's `cutoff` (printed except under --item) is the number of complete lines in each log when they
 were read. The marker copies it, and in the default scope the next retrospective starts each log after those
@@ -398,6 +399,13 @@ def change_range(root: Path, spec: str) -> dict:
         raise ChangeError("gather: use <base>...<head> (three dots), not two")
     head = resolve(root, spec)
     parents = len((git(root, "rev-list", "--parents", "-n", "1", head) or head).split()) - 1
+    if git(root, "rev-parse", "--is-shallow-repository") == "true":
+        # A shallow clone grafts its boundary commits to no parents; the commit object still names them.
+        header = (git(root, "cat-file", "-p", head) or "").split("\n\n", 1)[0]
+        parents = sum(line.startswith("parent ") for line in header.split("\n"))
+        if parents and not git(root, "rev-parse", "--verify", "--quiet", f"{head}^1^{{commit}}"):
+            raise ChangeError(f"gather: {spec}'s parent isn't in this shallow clone; "
+                              "fetch more history (git fetch --deepen=1)")
     # The first parent is the line the change was merged into; a root commit adds to the empty tree.
     base = resolve(root, f"{head}^1") if parents else git(root, "hash-object", "-t", "tree", "/dev/null")
     if not base:
@@ -409,7 +417,7 @@ def changed_lines(root: Path, base: str, head: str, name: str) -> tuple[list[str
     """The non-blank lines the change added to one log, in order, and how many it removed.
 
     A line both added and removed (moved, or rewritten unchanged) counts as neither."""
-    diff = git_utf8(root, "diff", "--no-color", "--no-ext-diff", "--no-textconv", "--unified=0", base, head,
+    diff = git_utf8(root, "diff", "--no-color", "--no-ext-diff", "--no-textconv", "--text", "--unified=0", base, head,
                     "--", f":(top){name}")
     if diff is None:
         raise ChangeError(f"gather: git diff of {name} failed")
