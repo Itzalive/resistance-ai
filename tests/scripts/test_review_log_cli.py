@@ -9,6 +9,8 @@ from pathlib import Path
 
 import pytest
 
+from log_support import isolated  # noqa: F401 (autouse)
+
 CLI = Path("skills/recording-runs/scripts/review-log.py").resolve()
 
 

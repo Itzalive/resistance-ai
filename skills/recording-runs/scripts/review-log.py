@@ -24,6 +24,11 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from log_paths import checkout_root, folder_for  # noqa: E402
+
+LOG_NAMES = {"append": ".review_log.jsonl", "run-record": ".run_records.jsonl"}
+
 SKILLS = (
     "specifying-epics",
     "specifying-work-items",
@@ -371,12 +376,26 @@ def parser() -> argparse.ArgumentParser:
     append.add_argument("--reason")
     append.add_argument("--mutation-lane", metavar="|".join(MUTATION_LANES))
     append.add_argument("--first-slate", metavar="K/N")
-    append.add_argument("--log", default=".review_log.jsonl")
+    append.add_argument("--log", help="default: .review_log.jsonl in the log folder")
 
     run_record = commands.add_parser("run-record", help="append one run record")
     run_record.add_argument("--from", dest="source", required=True, metavar="FILE|-")
-    run_record.add_argument("--log", default=".run_records.jsonl")
+    run_record.add_argument("--log", help="default: .run_records.jsonl in the log folder")
     return root
+
+
+def log_path(command: str, given: str | None) -> Path:
+    """An explicit --log as given; else the log in the checkout's log folder (#82 rule 1), or the cwd outside git."""
+    if given is not None:
+        return Path(given)
+    name = LOG_NAMES[command]
+    root = checkout_root(Path.cwd())
+    if root is None:
+        return Path(name)
+    folder, warning = folder_for(root)
+    if warning:
+        print(warning, file=sys.stderr)
+    return folder / name
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -389,7 +408,7 @@ def main(argv: list[str] | None = None) -> int:
     except InvalidEntry as error:
         print(f"review-log: {error}", file=sys.stderr)
         return 2
-    append_line(Path(args.log), entry)
+    append_line(log_path(args.command, args.log), entry)
     if args.command == "run-record" and is_marker(entry) and "cutoff" not in entry:
         print("review-log: warning: a retrospective marker with no cutoff; the next retrospective falls back to"
               " the marker's line and time. Copy cutoff from gather.py's output.", file=sys.stderr)
