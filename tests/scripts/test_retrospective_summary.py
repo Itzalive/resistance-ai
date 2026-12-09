@@ -111,6 +111,7 @@ def test_two_blocks_are_rejected(tmp_path: Path) -> None:
 def test_a_missing_file_exits_2(tmp_path: Path) -> None:
     result = subprocess.run([sys.executable, str(SUMMARY), str(tmp_path / "none.md")], capture_output=True, text=True)
     assert result.returncode == 2
+    assert "cannot read" in result.stdout + result.stderr
 
 
 def load(path: Path, name: str):
