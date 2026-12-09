@@ -1,7 +1,7 @@
 # Commit the run logs with the work (#82)
 
 Triage: Work item. Risk: High (`RISK.md`: `skills/configure/**`, for the new `schema.json` key; data floor: the logs' write path moves). Lenses: data-integrity, test-integrity, agent-actions.
-Status: assumptions surface approved by the owner, 2026-12-09 (D4). Self-review round 1 rejected (9 findings, fixed: D5, D6, rules 1, 3, 4, 8, AC13–AC16); round 2 approved with 5 minor findings, applied. Audit round 1 rejected (5 important, 4 minor): fixed, with the owner's D7 and D8 (2026-12-09); audit round 2 rejected (D8's merge cost): owner decided D9 (2026-12-09), minors fixed; audit round 3 rejected D9 (untracked logs, wrong checkout): circuit breaker, owner decided D10 (2026-12-09); self-review round 3 rejected (2 important, 3 minor): fixed; round 4 rejected (1 important, 1 minor): fixed; round 5 approved with 4 minor findings, applied. Awaiting audit round 2 and `[SPEC-APPROVED]`.
+Status: `APPROVED - INDEPENDENT AUDIT` (round 4, 2026-12-09); awaiting the owner's `[SPEC-APPROVED]`. The owner approved the assumptions surface (D4) and decided D7, D8, D9 and D10 during review. Self-review took five rounds and the audit four; each round's findings are in `.review_log.jsonl`.
 
 ## 1. Main body
 
@@ -92,8 +92,9 @@ hook, and `gather.py`. Each first works out the **log folder**; nothing else in 
 
 10. **Merging into the default branch with dirty logs** (D10, superseding D9). Because of D8, a run on the default
     branch leaves the logs uncommitted in that checkout (modified, or untracked in a repository that has never
-    committed them), and `git pull` or `git merge` into it then refuses ("would be overwritten"). The plugin doesn't
-    work around it. `ship` Option 1 says that when the pull or merge refuses over the two logs, it stops and tells the
+    committed them), and `git checkout <base-branch>`, `git pull` or `git merge` into it then refuses ("would be overwritten"). The plugin doesn't
+    work around it. `ship` Option 1, and `running-retrospectives` step 7 when it updates the default branch, say that
+    when the checkout, pull or merge refuses over the two logs, it stops and tells the
     owner to either commit the logs on the default branch themselves or move them aside and append their lines after
     the merge. It never runs `git checkout -- <logs>`, `git stash drop` or `git clean` on them. `recording-runs` says
     that runs for work meant for a branch start on that branch, so the default branch's logs stay clean.
@@ -199,7 +200,7 @@ so no threat model: no new input reaches a shell (git is called with an argument
   message names the default branch, and it exits 0. **Given** a repository with no commit yet, **then** the first
   commit holds the logs.
 - **AC21.** (A contract test, as this repository pins skill text.) **Given** `ship` Option 1 after the change,
-  **when** the contract tests run, **then** it says that a pull or merge refused over the two logs stops the option,
+  **when** the contract tests run, **then** it and `running-retrospectives` step 7 say that a checkout, pull or merge refused over the two logs stops the option,
   names committing them on the default branch or moving them aside and appending their lines after the merge, and
   forbids `git checkout -- <logs>`, `git stash drop` and `git clean` on them; and `recording-runs` says to start a
   branch's runs on that branch.
