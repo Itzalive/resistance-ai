@@ -487,8 +487,9 @@ def union_lines(root: Path, logs: list[str]) -> tuple[bool, bytes | None]:
     Whether the file changed, and its bytes before (None when it was missing)."""
     path = root / GITATTRIBUTES
     before = path.read_bytes() if path.exists() else None
-    if git(root, "status", "--porcelain", "--", GITATTRIBUTES):
-        print(f"review-log: {GITATTRIBUTES} has uncommitted changes; union lines not added", file=sys.stderr)
+    if git(root, "status", "--porcelain", "--", GITATTRIBUTES) != "":
+        print(f"review-log: {GITATTRIBUTES} has uncommitted changes, or git status failed; union lines not added",
+              file=sys.stderr)
         return False, before
     text = before or b""
     for log in logs:
@@ -516,7 +517,15 @@ def commit_logs(args: argparse.Namespace) -> int:
     logs = [name for name in LOG_NAMES.values() if (root / name).exists()]
     changed, _before = union_lines(root, logs)
     paths = logs + [GITATTRIBUTES] * changed
-    if not paths or not git(root, "status", "--porcelain", "--", *paths):
+    if not paths:
+        print("review-log: nothing to commit")
+        return 0
+    status = git(root, "status", "--porcelain", "--", *paths)
+    if status is None:  # a failed status is not "nothing to commit"; rerun it for git's message
+        print(git_failure(root, "status", "--porcelain", "--", *paths) or "review-log: git status failed",
+              file=sys.stderr)
+        return 1
+    if not status:
         print("review-log: nothing to commit")
         return 0
     return commit_paths(root, paths, args.message)

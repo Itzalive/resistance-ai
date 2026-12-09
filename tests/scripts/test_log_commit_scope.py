@@ -71,3 +71,22 @@ def test_a_failed_commit_exits_1_with_gits_message(repo: Path) -> None:
     assert result.stderr.strip()  # git's message, passed through for the agent (D12)
     assert head(repo) == before
     assert items(repo / ".review_log.jsonl") == ["82-x"]
+
+
+def test_a_failed_add_exits_1_with_gits_message(repo: Path) -> None:
+    append(repo)
+    (repo / ".git" / "index.lock").write_text("", encoding="utf-8")
+    before = head(repo)
+    result = cli(repo, "commit")
+    assert result.returncode == 1
+    assert "git add" in result.stderr and "index.lock" in result.stderr
+    assert head(repo) == before
+
+
+def test_a_failed_status_exits_1_rather_than_nothing_to_commit(repo: Path) -> None:
+    append(repo)
+    (repo / ".git" / "index").write_bytes(b"not an index")
+    result = cli(repo, "commit")
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert "nothing to commit" not in result.stdout
+    assert "git status" in result.stderr

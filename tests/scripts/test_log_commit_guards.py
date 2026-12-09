@@ -50,6 +50,19 @@ def test_commit_skips_the_default_branch(tmp_path: Path, setup: str) -> None:
     assert (repo / ".review_log.jsonl").exists()
 
 
+@pytest.mark.parametrize("branches", [("master",), ("main", "master")], ids=["master", "main-before-master"])
+def test_commit_skips_the_fallback_default_branch(tmp_path: Path, branches: tuple[str, ...]) -> None:
+    repo = init(tmp_path / "repo", branch=branches[0])
+    for name in branches[1:]:
+        git(repo, "branch", name)
+    append(repo)
+    before = head(repo)
+    result = cli(repo, "commit")
+    assert result.returncode == 0
+    assert "default branch" in result.stdout
+    assert head(repo) == before
+
+
 def test_the_default_branch_check_comes_before_the_ignored_log_refusal(tmp_path: Path) -> None:
     repo = init(tmp_path / "repo", branch="main")
     (repo / ".gitignore").write_text(".run_records.jsonl\n", encoding="utf-8")
@@ -69,3 +82,13 @@ def test_commit_refuses_an_untracked_ignored_log(repo: Path) -> None:
     assert result.returncode == 1
     assert ".gitignore" in result.stderr and "main-checkout" in result.stderr
     assert head(repo) == before
+
+
+def test_an_ignored_log_not_yet_written_is_not_refused(repo: Path) -> None:
+    (repo / ".gitignore").write_text(".run_records.jsonl\n", encoding="utf-8")
+    git(repo, "add", ".gitignore")
+    git(repo, "commit", "-qm", "ignore")
+    append(repo)
+    result = cli(repo, "commit")
+    assert result.returncode == 0, result.stderr
+    assert ".review_log.jsonl" in changed_in(repo)

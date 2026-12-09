@@ -29,12 +29,15 @@ def test_commit_respects_a_glob_union_line(repo: Path) -> None:
     git(repo, "add", ".gitattributes")
     git(repo, "commit", "-qm", "attrs")
     append(repo)
-    assert cli(repo, "commit").returncode == 0
+    result = cli(repo, "commit")
+    assert result.returncode == 0
+    assert result.stderr == ""
     assert (repo / ".gitattributes").read_text(encoding="utf-8") == "*.jsonl merge=union\n"
 
 
-def test_commit_warns_on_another_merge_value(repo: Path) -> None:
-    (repo / ".gitattributes").write_text(".review_log.jsonl -merge\n", encoding="utf-8")
+@pytest.mark.parametrize("value", ["-merge", "merge=binary"])
+def test_commit_warns_on_another_merge_value(repo: Path, value: str) -> None:
+    (repo / ".gitattributes").write_text(f".review_log.jsonl {value}\n", encoding="utf-8")
     git(repo, "add", ".gitattributes")
     git(repo, "commit", "-qm", "attrs")
     append(repo)
@@ -43,7 +46,7 @@ def test_commit_warns_on_another_merge_value(repo: Path) -> None:
     assert result.returncode == 0
     assert ".review_log.jsonl" in result.stderr and "merge" in result.stderr
     assert (repo / ".gitattributes").read_text(encoding="utf-8") == (
-        ".review_log.jsonl -merge\n.run_records.jsonl merge=union\n")
+        f".review_log.jsonl {value}\n.run_records.jsonl merge=union\n")
 
 
 @pytest.mark.parametrize("staged", [False, True], ids=["unstaged", "staged"])
@@ -94,4 +97,6 @@ def test_two_branches_merge_both_lines(repo: Path) -> None:
     assert cli(repo, "commit").returncode == 0
     git(repo, "checkout", "-q", "feat")
     git(repo, "merge", "-q", "--no-edit", "other")
+    assert len(git(repo, "rev-list", "--parents", "-n", "1", "HEAD").split()) == 3  # a real merge, not a fast-forward
+    assert git(repo, "status", "--porcelain") == ""
     assert sorted(items(repo / ".review_log.jsonl")) == ["base", "ours", "theirs"]
