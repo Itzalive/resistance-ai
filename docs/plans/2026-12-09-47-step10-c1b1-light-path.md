@@ -77,7 +77,7 @@ From the `risk-assessor` (Opus, 2026-12-09). Risk: Medium (R1–R8). Lenses: cor
 | Changed | Callers / tests that move |
 |---|---|
 | `architecture-records/args.mjs` gains the `light` subcommand | `tests/scripts/test_architecture_records_args.py:44`: `"unknown subcommand cycles-ish; use change or cycles"` → `"… use change or cycles or light"` (the message joins `Object.keys(FLAGS)` with ` or `) |
-| SKILL.md Steps paragraph, `amendment.md` "Steps 4 to 6" | `tests/scripts/test_defining_architecture_contract.py:142` `test_steps_paragraph_keeps_one_step_per_reply_and_each_steps_work`: its four phrases and the deadline clause must still be in the Steps text before `\n1. ` (the light-path sentence is added; none is removed) |
+| SKILL.md Steps paragraph, `amendment.md` "Steps 4 to 6" | `tests/scripts/test_defining_architecture_contract.py:142` `test_steps_paragraph_keeps_one_step_per_reply_and_each_steps_work`: rewritten as in Task 2 Step 1 (the first and third phrases become their qualified forms; the expectation changes by owner D1) |
 | New history cases A4–A6 | `tests/test_evals_layout.py:195` (`[... "a3-baseline-run"]` → add `"a4-light-path-applies", "a5-light-path-not-met", "a6-light-path-no-owner-choice"`); `tests/test_evals_layout.py:29` (`[f"A{n}" for n in range(1, 4)]` → `range(1, 7)`); `evals/_lib/histories.py` `CASES` |
 | New register row B34; A-case range | `docs/design/skill-architecture.md:740` (B24's cases stay A1–A3; B34's row names A4–A6), `:801` (`A1–A3` → `A1–A6`), `:608` (`A1–A3 resume a recorded history` → `A1–A6 …`), `evals/README.md` (the history-file line `A1–A3` → `A1–A6`, and the fixtures line names A4–A6 on `order-events`) |
 | `light` reads the change file written last | Closed in the code: `light` rebuilds the change and refuses a file that differs (Trust-boundary table) |
@@ -88,7 +88,7 @@ From the `risk-assessor` (Opus, 2026-12-09). Risk: Medium (R1–R8). Lenses: cor
 
 | Producer | Reader | Data | Control | Proving test |
 |---|---|---|---|---|
-| `change` (via `writer.mjs`), or any hand edit by the agent | `light` | `<model>/changes/<id>.json`, whose verdict removes two owner approvals | `light` rebuilds the change object from the model, the before copy and the deps file, as `change --compare` does. A file that differs gives `full` with the reason `change file differs from the model: run \`change\` again`. The model files themselves are also agent-written, but they are what the owner approves from (step 5's generated documents) and what the audit checks | `test_light_refuses_a_hand_edited_change_file`, `test_light_refuses_a_stale_change_file` |
+| `change` (via `writer.mjs`), or any hand edit by the agent | `light` | `<model>/changes/<id>.json`, whose verdict removes two owner approvals | `light` rebuilds the change object from the model, the before copy and the deps file, as `change --compare` does. `run`, `rejected`, `asked_by` and `summary` are taken from the existing file, so they are trusted as given to `change` (the agent sets them through its flags either way), and A10's summary quote is checked by the text only. A file that differs gives `full` with the reason `change file differs from the model: run \`change\` again`. The model files themselves are also agent-written, but they are what the owner approves from (step 5's generated documents) and what the audit checks | `test_light_refuses_a_hand_edited_change_file`, `test_light_refuses_a_stale_change_file` |
 
 ## Checkpoints
 
@@ -97,12 +97,12 @@ From the `risk-assessor` (Opus, 2026-12-09). Risk: Medium (R1–R8). Lenses: cor
 | C1 | 2 | 1–2 | Task 1 items 1–4; Task 2 items 1–2; full suite (the skill text is pinned by contract tests) |
 | C2 | 4 | 3–4 | Task 3 item 1; A2–A5 results against main |
 
-### Task 1: the `light` command
+### Task 1: the `light` command (done at `a96188e`)
 
 **Tier:** standard. The code is fully specified by the tests below.
 
 **Files:**
-- Create: `skills/defining-architecture/scripts/architecture-records/light.mjs` (pure: change object and decision records in, `{ light, reasons }` out)
+- Created: `skills/defining-architecture/scripts/architecture-records/light.mjs` (pure: change object and decision records in, `{ light, reasons }` out)
 - Modify: `skills/defining-architecture/scripts/architecture-records/args.mjs`: `FLAGS.light = ['--repo', '--model', '--before', '--deps', '--separator', '--name', '--date', '--timeout']`, `SWITCHES.light = []`, `REQUIRED.light = ['--repo', '--deps', '--name', '--date']`; `light` parses to the change shape with `compare: true` and `run: null` (taken from the existing file)
 - Modify: `skills/defining-architecture/scripts/architecture-records.mjs`: `buildRunChange` (the body of `runChange`, shared), `runLight` (rebuilds, refuses a differing file, then judges), and a `COMMANDS` table for the three-way dispatch
 - Test: `tests/scripts/test_architecture_records_light.py`. Written first, as the RED test (committed in `a96188e`)

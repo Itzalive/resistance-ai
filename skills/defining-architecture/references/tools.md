@@ -26,6 +26,16 @@ node <skills-dir>/defining-architecture/scripts/architecture-records.mjs change 
 
 **`change --compare`** (same flags; the text flags default to the existing file's) builds the same object and writes nothing: `same changes/<id>.json` (exit 0), `differs changes/<id>.json` (exit 1), or `missing changes/<id>.json` (exit 1). Use it before approval only: an approved file always `differs`, since the built object has `approved: null`.
 
+**`light`** (#46) says whether a later-stage run takes the light path (`SKILL.md`, Steps). Pass the flags the run's `change` took:
+
+```bash
+node <skills-dir>/defining-architecture/scripts/architecture-records.mjs light --repo . --model <model> --before <before-copy> --deps <deps-file> --separator <separator> --name <name> --date <YYYY-MM-DD>
+```
+
+- It rebuilds the change object from the files, as `change --compare` does. A change file that differs (stale, or edited by hand) prints `full changes/<id>.json` and `  change file differs from the model: run \`change\` again`.
+- Otherwise it prints `light changes/<id>.json` (exit 0) when the run is `later-stage`, not approved, has an empty `rejected`, adds at least one relationship or decision, adds only relationships and decisions without `obligations`, touches no element, hole, contract or gap entry, changes or removes nothing, and its `check` exited 0. If not, it prints `full changes/<id>.json` (exit 1) and then one `  <reason>` line for each limit the run breaks.
+- A missing change file, or a bad name or date, is `bad-input` (exit 2).
+
 **`cycles`** reads only:
 
 ```bash
