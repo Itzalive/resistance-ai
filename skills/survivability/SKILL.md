@@ -12,7 +12,7 @@ Survivability proves two things before a branch ships: the tests catch faults in
 
 ## When it runs
 
-- After implementation and code review, before `ship`.
+- After implementation, before `ship`. At plan end it follows code review; when `ship` loads it because no `SURVIVABILITY` entry covers the item, run it then, without going back for a review first.
 - When the change touched executable logic. A change with no executable logic has nothing to mutate.
 - Not when triage recorded the work as Low risk (`resistance-engine:triaging-work`): a Low change is code only, covered by its tests and undone by a revert, so code review is its last gate. Run it if the class was raised later.
 
@@ -79,7 +79,7 @@ Use realistic faults such as:
 - null response
 - dependency unavailable
 
-Each chaos probe includes the fault, the expected safe degradation behaviour, explicit abort/restore steps, and a rerun of the steady-state command.
+Give each chaos probe the fault, the expected safe degradation behaviour, explicit abort/restore steps, and a rerun of the steady-state command.
 
 If a chaos probe causes unsafe degradation or restore cannot complete, fail the gate and route the work back to implementation hardening before finish.
 

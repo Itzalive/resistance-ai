@@ -44,12 +44,13 @@ def test_survivability_skill_requires_steady_state_preflight() -> None:
     )
 
 
-def test_survivability_skill_allows_workflow_specific_review_timing() -> None:
+def test_survivability_skill_states_when_it_runs() -> None:
     skill_text = Path("skills/survivability/SKILL.md").read_text(encoding="utf-8")
 
     when_it_runs = _section_text(skill_text, "When it runs")
 
-    assert "After implementation and code review, before `ship`." in when_it_runs
+    assert "After implementation, before `ship`." in when_it_runs
+    assert "without going back for a review first" in when_it_runs
     assert "When the change touched executable logic." in when_it_runs
     assert "Not when triage recorded the work as Low risk" in when_it_runs
     assert "When AGENTS Phase 4 applies" not in when_it_runs
