@@ -21,4 +21,3 @@ python <skills-dir>/recording-runs/scripts/review-log.py append --item-id <id> -
 The `--reason` starts `epic`, `later-stage: <stage>` or `baseline`. Severities: `critical`, `important`, `minor`. Kinds: the shared ones (`missed-caller`, `weak-test`, `plan-hole`, `spec-hole`, `real-bug`, `slip`, `wording`) and `model-drift` (the model states something the code does not do, or a description states a target as fact), `deps-defect` (the dependency file is wrong or incomplete), `unsourced` (a reason or evidence claim has no source, or its source does not say it). Use `--log <path>` only when the caller names a different review log. A `REJECTED` verdict needs at least one `--finding`.
 
 **On failure:** fix the files, run `change`, `check` and `build` again (`records.md`), and review again from the start. **Circuit breaker:** after 5 consecutive failed self-reviews, stop and report the failing item to the owner.
-
