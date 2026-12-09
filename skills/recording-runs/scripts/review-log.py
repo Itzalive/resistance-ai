@@ -16,7 +16,8 @@ The schema is documented in ../SKILL.md (the recording-runs skill). Standard lib
   review-log.py commit [--message MSG]
       commits both logs in the log folder; nothing outside git, under main-checkout or on the default branch
 
-Exit codes: 0 written (or nothing to commit), 1 commit refused, 2 invalid input (nothing written).
+Exit codes: 0 written (or nothing to commit), 1 commit refused or a git call failed, 2 invalid input (nothing
+written).
 """
 
 from __future__ import annotations
@@ -455,7 +456,7 @@ def commit_guard(root: Path | None) -> int | None:
         print("review-log: on the default branch; the logs stay uncommitted and go into the next branch's commit")
         return 0
     for name in LOG_NAMES.values():  # a log not yet written is skipped, not refused
-        if not (root / name).exists() or git(root, "ls-files", "--", name) != "":
+        if not (root / name).exists() or (git(root, "ls-files", "--", name) or ""):  # a failed ls-files: untracked
             continue
         if git(root, "check-ignore", "-q", "--", name) is not None:
             print(f"review-log: {name} is ignored by .gitignore; remove the entry, or set run_logs: main-checkout"
@@ -482,15 +483,15 @@ def merge_value(root: Path, log: str) -> str:
     return output.rsplit(": merge: ", 1)[-1] if ": merge: " in output else "unspecified"
 
 
-def union_lines(root: Path, logs: list[str]) -> tuple[bool, bytes | None]:
+def union_lines(root: Path, logs: list[str]) -> bool:
     """D3: give each log `merge=union` in .gitattributes, unless the file has someone else's uncommitted edit.
-    Whether the file changed, and its bytes before (None when it was missing)."""
+    Whether the file changed. (D12 dropped the undo that needed its old bytes.)"""
     path = root / GITATTRIBUTES
     before = path.read_bytes() if path.exists() else None
     if git(root, "status", "--porcelain", "--", GITATTRIBUTES) != "":
         print(f"review-log: {GITATTRIBUTES} has uncommitted changes, or git status failed; union lines not added",
               file=sys.stderr)
-        return False, before
+        return False
     text = before or b""
     for log in logs:
         value = merge_value(root, log)
@@ -503,9 +504,9 @@ def union_lines(root: Path, logs: list[str]) -> tuple[bool, bytes | None]:
             text += b"\n"
         text += f"{log} merge=union\n".encode("utf-8")
     if text == (before or b""):
-        return False, before
+        return False
     path.write_bytes(text)
-    return True, before
+    return True
 
 
 def commit_logs(args: argparse.Namespace) -> int:
@@ -515,7 +516,7 @@ def commit_logs(args: argparse.Namespace) -> int:
     if stopped is not None:
         return stopped
     logs = [name for name in LOG_NAMES.values() if (root / name).exists()]
-    changed, _before = union_lines(root, logs)
+    changed = union_lines(root, logs)
     paths = logs + [GITATTRIBUTES] * changed
     if not paths:
         print("review-log: nothing to commit")
