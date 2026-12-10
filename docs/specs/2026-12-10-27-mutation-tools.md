@@ -51,29 +51,35 @@ Status: draft. Owner decisions D1–D5 (2026-12-10). The main body is taken as a
    - It runs `command` from the repository root, as argv with no shell, in a new process group, then `results_command` if there is one.
    - A command still running at `timeout_seconds` has its whole process group killed.
    - A file name starting with `-` is passed as `./<name>`, so the tool can't read it as an option.
-   - If `{files}` would make the command longer than 100,000 bytes, the files are split across several calls, whose counts are summed.
+   - If `{files}` would make the command longer than 100,000 bytes, the files are split across several calls, whose counts are summed. An entry with a `results_command` isn't split, because its report may cover every call, and its status is `too-long`.
+   - An unknown `--skip` name is exit 2.
 4. **Reading the counts.**
    - The patterns read at most the last 1 MB of each command's output (stdout and stderr together).
    - A tool's exit status is not an error by itself, because several tools exit non-zero when mutants survive.
    - A count pattern that matches nothing is an error, never a count of 0 (A9).
 5. **Placing survivors.**
    - A survivor's `file` is made relative to the repository root: an absolute path under the root loses the root; a relative one is taken from the root.
-   - A `file` that isn't a printable path of 200 characters or fewer is dropped, and the summary counts the drops.
+   - A `file` that isn't a printable path of 200 characters or fewer, or a `line` that isn't an integer, loses its location, and the summary counts the drops. Only the location is dropped, never the survivor.
    - A survivor on a changed line of a changed file is a changed-line survivor. Any other is outside-diff.
-   - Without `survivor_pattern`, every survivor counts as a changed-line survivor in the entry's files (A14).
+   - An unplaced survivor counts as a changed-line survivor, so the rating fails closed (A14). Unplaced means one of:
+     - there is no `survivor_pattern`;
+     - the pattern placed fewer survivors than the survived count, and this survivor is one of the rest;
+     - its location was dropped.
 6. **Side effects.** After each entry, a tracked file that changed, or an untracked, unignored file that wasn't there before, is an error. Reports expose the code's structure and stay out of commits, so an entry's output goes to an ignored folder or outside the repository (A7, A17).
 7. **No mutants.** An entry whose counts are 0 killed and 0 survived leaves its files to today's hand slate. That is normal when the diff changes no mutable code (A18).
 
 It prints one JSON summary on stdout. For each entry it gives:
 - the name, files, killed, survived, changed-line survivors, outside-diff survivors, dropped survivors and status;
-- the status is one of `ok`, `no-mutants`, `skipped`, `missing` (the binary isn't found), `timeout`, `unparsed` (a count pattern, or a set `survivor_pattern`, matched nothing), `changed-tracked` or `unignored-output`.
+- the status is one of `ok`, `no-mutants`, `skipped`, `missing` (the binary isn't found), `timeout`, `unparsed` (a count pattern, or a set `survivor_pattern`, matched nothing), `too-long`, `changed-tracked` or `unignored-output`.
 
 It also lists the changed files that no entry covered.
 
 Exit codes:
 - 0 when every entry's status is `ok`, `no-mutants` or `skipped`.
 - 1 when any entry has another status.
-- 2 for a bad config, bad arguments or a dirty tree.
+- 2 for a bad config, bad arguments (an unknown `--skip` name included) or a dirty tree.
+
+On exit 2, the agent fixes the cause (commits or stashes, or corrects the entry) and runs it again. Nothing is logged for a run that exited 2.
 
 **The lane, with a tool (D1).**
 - **The tool's mutants are added to the hand probes; they don't replace them.**
@@ -123,7 +129,7 @@ Exit codes:
 | The `command` and `results_command` strings | the repository's defaults file | executed | The defaults file is reviewed like `test_command`, which the engine already runs (A3). Every edit to it is flagged High by the `RISK.md` hook. Run as argv in a process group, never through a shell. |
 | Changed file names | `git diff` | the tool's argv | One argv entry each (A6). A name starting with `-` is passed as `./<name>`. |
 | The tool's output | the tool | the repository's patterns | Only the last 1 MB is read, and only by the patterns. |
-| The survivor `file` and `line` values | the tool's output | the JSON summary, then the agent's review-log findings, which the code reviewer and the retrospective read | `line` must be an integer. `file` must be a printable path of 200 characters or fewer, or it is dropped and counted. Raw output never reaches the summary or the log. |
+| The survivor `file` and `line` values | the tool's output | the JSON summary, then the agent's review-log findings, which the code reviewer and the retrospective read | `file` must be a printable path of 200 characters or fewer, and `line` an integer. Otherwise the location is dropped and counted, and the survivor stays, unplaced. Raw output never reaches the summary or the log. |
 
 **Primary risks.**
 - **test-integrity:** the gate measures less than it says.
@@ -188,7 +194,7 @@ A2, A3, A4, A5, A6, A7 (revised), A8 (revised), A9 (revised), A11, A13, A14, A15
 | R4 | A tool changes tracked files, or a crash leaves a mutant in the branch | agent-actions | 2 × 2 = 4 | Medium | The script refuses a dirty tree and fails loudly when a tracked file changes (A7). It reports the files and doesn't try to restore them. |
 | R5 | A run hangs, or a tool forks children that outlive the timeout | availability-and-cost | 2 × 2 = 4 | Medium | `timeout_seconds` on a new process group, killed as a group when it expires; exit 1 with `timeout` |
 | R6 | A command fetches and runs code from a registry | supply-chain | 3 × 2 = 6 | High | A16: `check-defaults.py` refuses downloading launchers. The engine never installs (A2). The defaults file is a reviewed `RISK.md`-flagged file (R8). |
-| R7 | A tool's report, which exposes the code's structure, reaches a commit or the review log; or its output carries text into files the code reviewer and the retrospective read | security (confidentiality, integrity) | 2 × 2 = 4 | Medium | A17: new untracked, unignored output fails the run. Only parsed counts, and bounded `file` and `line` values, reach the summary and the log (AC19). |
+| R7 | A tool's report, which exposes the code's structure, reaches a commit or the review log; or its output carries text into files the code reviewer and the retrospective read | security (confidentiality, integrity) | 2 × 2 = 4 | Medium | A17: new untracked, unignored output fails the run. Only parsed counts, and bounded `file` and `line` values, reach the summary and the log (AC18). |
 | R8 | A malicious or careless edit to `mutation_tools` runs an arbitrary command | security (integrity) | 3 × 1 = 3 | Medium | Same trust as `test_command` (A3). The `RISK.md` hook flags every edit to `.claude/resistance-engine.json` as High (`risk-paths.py:152`). Run as argv, never through a shell. |
 | R9 | A changed file's name injects arguments or shell syntax | security (integrity) | 3 × 1 = 3 | Medium | One argv entry per file, no shell (A6). A name starting with `-` is passed as `./<name>`. AC6. |
 | R10 | A pattern that matches nothing, or matches the wrong text, makes a run look clean | test-integrity | 3 × 2 = 6 | High | A missing match is exit 1, `tool-error` (A9), never a count of 0. The eval case's stub tool checks a pattern that matches. |
@@ -218,6 +224,7 @@ A2, A3, A4, A5, A6, A7 (revised), A8 (revised), A9 (revised), A11, A13, A14, A15
 - **AC1.** Given a defaults file whose `mutation_tools` holds the entry shown in the main body, when `check-defaults.py` runs, then it prints `OK` and exits 0.
 - **AC2.** Given an entry with any one of these faults, when `check-defaults.py` runs, then it prints one line naming the entry's index and the field, and exits 1:
   - `command` missing;
+  - two entries with the same `name`;
   - an unknown field;
   - no placeholder in `command`;
   - `{files}` twice;
@@ -249,14 +256,18 @@ A2, A3, A4, A5, A6, A7 (revised), A8 (revised), A9 (revised), A11, A13, A14, A15
 - **AC10.** Given `killed_pattern` `Killed: (\d+), Timeout: (\d+)` and output `Killed: 3, Timeout: 1`, when the script parses it, then killed is 4.
 - **AC11.** Given `command` `["tool", "--since={base}"]`, when the script runs with `--base abc123`, then the tool's argv is `["tool", "--since=abc123"]`.
 
-- **AC16.** Given two entries and `--skip second`, when the script runs, then the second entry's tool doesn't run, its status is `skipped`, its files are listed for the hand slate, and the script exits 0 if the first is `ok`.
-- **AC17.** Given 3,000 changed files whose names would make `{files}` longer than 100,000 bytes, when the script runs, then the tool runs more than once, each call under the limit, and the counts are the sum of the calls.
-- **AC18.** Given survivors whose `file` is `/abs/<repo>/src/notes/api.py`, and one whose `file` is 300 characters, when the script runs, then the first is placed as `src/notes/api.py` and the second is dropped and counted under dropped survivors.
+- **AC16.** Given two entries and `--skip second`, when the script runs, then the second entry's tool doesn't run, its status is `skipped`, its files are listed for the hand slate, and the script exits 0 if the first is `ok`. Given `--skip nosuch`, it runs no tool and exits 2.
+- **AC17.** Given 3,000 changed files whose names would make `{files}` longer than 100,000 bytes, when the script runs, then the tool runs more than once, each call under the limit, and the counts are the sum of the calls. Given the same files and an entry with a `results_command`, its status is `too-long` and the script exits 1.
+- **AC18.** Given survivors whose `file` is `/abs/<repo>/src/notes/api.py`, and one whose `file` is 300 characters, when the script runs, then:
+  - the first is placed as `src/notes/api.py`;
+  - the second's location is dropped and counted;
+  - the second still counts as a changed-line survivor.
+- **AC20.** Given a survived count of 3 and a `survivor_pattern` that places 2 survivors, one on a changed line and one on an unchanged line, when the script runs, then there are 2 changed-line survivors (one placed, one unplaced) and 1 outside-diff survivor.
 
 **The log**
 
 - **AC12.** Given `--finding "critical:tool-error:mutmut missing"`, when `review-log.py append` runs, then it accepts the finding, and `recording-runs`' list of kinds names `tool-error`.
-- **AC19.** Given a round-1 SURVIVABILITY entry with lane `full` and `--first-slate 0/0`, when `review-log.py append` runs, then it is accepted. Given lane `full` and `--first-slate 0/0` with `--verdict PASS`, it is accepted too, since K isn't below N.
+- **AC19.** Given a round-1 SURVIVABILITY entry with lane `full` and `--first-slate 0/0`, when `review-log.py append` runs, then it is accepted. Given lane `full` and `--first-slate 0/0` with `--verdict PASS`, it is accepted too, since K isn't below N. Given lane `uncovered-only` with `0/0`, it is accepted. Given lane `skipped` with `0/0`, it is rejected (MNC3).
 
 **The skill**
 
@@ -289,12 +300,12 @@ A2, A3, A4, A5, A6, A7 (revised), A8 (revised), A9 (revised), A11, A13, A14, A15
   - none, or reports without per-item results, gives `full`.
 
   Today's lane-selection pins hold.
-- **MNC8.** Given a round-1 SURVIVABILITY entry with lane `full`, when `review-log.py append` runs with `--first-slate 0/3`, then it accepts it only as `FAIL`, and `--first-slate 4/3` is rejected.
 - **MNC6.** Given a finding of each of today's kinds (`missed-caller` … `unsourced`), when `review-log.py append` runs, then it accepts it.
 - **MNC7.** Given today's schema keys, when `tests/test_configure.py` runs, then:
   - each key keeps its type, default and readers;
   - every existing case passes;
   - only the pinned key set gains `mutation_tools`.
+- **MNC8.** Given a round-1 SURVIVABILITY entry with lane `full`, when `review-log.py append` runs with `--first-slate 0/3`, then it accepts it only as `FAIL`, and `--first-slate 4/3` is rejected.
 
 ## Future work
 
