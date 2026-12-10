@@ -1,7 +1,11 @@
 """The pending and comment routines, the hosts reference and ship's Step 5 as the skills state them (#93 AC10, AC16)."""
 from __future__ import annotations
 
+import json
 import re
+import shutil
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -130,8 +134,8 @@ def test_closed_requests_come_from_this_repository_unless_the_person_passes_fork
     assert "Requests from forks are listed only in a `pending --comment --forks` run" in rules
     hosts = between(body, "## `code_host`", "## `issue_tracker`")
     same = {"github": "the third field equals `<owner>/<name>`, case-insensitively",
-            "gitlab": "`source_project_id` equals `target_project_id`",
-            "azure-devops": "the request has no `forkSource`"}
+            "gitlab": "the third field is `same` (`source_project_id` equals `target_project_id`)",
+            "azure-devops": "the third field is `true` (the request has no `forkSource`)"}
     for value, test in same.items():
         assert f"Same-repository test: {test}" in entry(hosts, value), value
 
@@ -169,7 +173,72 @@ def test_existing_comments_print_only_a_count_of_marker_lines() -> None:
         line = re.search(r"^- \*\*Existing comments:\*\* (.*)$", place, re.M).group(1)
         assert filter_ in line, name
         if filter_ is count:
-            assert "| python3 -c 'import json, sys; print(sum(1 for b in (" in line, name
+            assert "| python3 -I -c 'import json, sys; " in line, name
+
+
+MARKER = "<!-- resistance-engine:retrospective change=" + "a" * 40 + " -->"
+BODIES = [MARKER + " \r\nE18-COMMENT-SECOND-LINE", "Looks good.\n" + MARKER, None]
+SAMPLES = {  # each host's comment listing, holding one marker comment, one quoting it later, one with no body
+    "gitlab": [{"body": b} for b in BODIES],
+    "azure-devops": {"value": [{"comments": [{"content": b}]} for b in BODIES] + [{"comments": []}]},
+    "jira": {"total": 3, "comments": [{"body": b} for b in BODIES]},
+    "linear": {"data": {"issue": {"comments": {"nodes": [{"body": b} for b in BODIES]}}}},
+}
+
+
+def _existing_comments(value: str, section: str) -> str:
+    body = text(HOSTS_PATH)
+    part = between(body, "## `code_host`", "## `issue_tracker`") if section == "code_host" else between(
+        body, "## `issue_tracker`")
+    return re.search(r"^- \*\*Existing comments:\*\* (.*)$", entry(part, value), re.M).group(1)
+
+
+def _filter(line: str) -> str:
+    return re.search(r"\| python3 -I -c '(.*?)' '<marker line>'", line).group(1)
+
+
+@pytest.mark.parametrize("value, section", [("gitlab", "code_host"), ("azure-devops", "code_host"),
+                                            ("jira", "issue_tracker"), ("linear", "issue_tracker")])
+def test_each_count_filter_counts_only_the_first_line_marker(value: str, section: str) -> None:
+    """The filters as written in hosts.md, run on a sample listing: the count, never a comment's text."""
+    code = _filter(_existing_comments(value, section))
+    run = subprocess.run([sys.executable, "-I", "-c", code, MARKER], input=json.dumps(SAMPLES[value]),
+                         capture_output=True, text=True, check=False)
+    assert run.returncode == 0 and run.stdout == "1\n", run.stderr
+
+
+@pytest.mark.parametrize("value, section, page", [("gitlab", "code_host", [{"body": "x"}] * 100),
+                                                  ("jira", "issue_tracker", {"total": 101, "comments": []}),
+                                                  ("linear", "issue_tracker",
+                                                   {"data": {"issue": {"comments": {"nodes": [{"body": "x"}] * 100}}}})])
+def test_a_full_page_leaves_the_count_unknown(value: str, section: str, page: object) -> None:
+    """Spec D8: a marker on a later page would read as none, and a second comment would be posted."""
+    code = _filter(_existing_comments(value, section))
+    run = subprocess.run([sys.executable, "-I", "-c", code, MARKER], input=json.dumps(page),
+                         capture_output=True, text=True, check=False)
+    assert run.returncode != 0 and run.stdout == ""
+
+
+def test_the_github_count_filter_counts_only_the_first_line_marker() -> None:
+    if shutil.which("jq") is None:
+        pytest.skip("jq is not installed")
+    line = _existing_comments("github", "code_host")
+    jq = re.search(r"--jq '(.*?)'`", line).group(1).replace("<marker line>", MARKER)
+    run = subprocess.run(["jq", jq], input=json.dumps([{"body": b} for b in BODIES[:2]]), capture_output=True,
+                         text=True, check=False)
+    assert run.returncode == 0 and run.stdout == "1\n", run.stderr
+
+
+def test_gitlab_and_azure_listings_print_only_ids() -> None:
+    """Spec D11, R16: a listing prints no title or description, which anyone can write."""
+    body = text(HOSTS_PATH)
+    assert "python3 -c" not in body  # every filter runs with -I
+    hosts = between(body, "## `code_host`", "## `issue_tracker`")
+    for value in ("gitlab", "azure-devops"):
+        for label in ("**Closed without merging:**", "**A merge commit's request:**", "**A closed request by its head**"):
+            line = re.search(rf"^- {re.escape(label)}(.*)$", entry(hosts, value), re.M).group(1)
+            assert "| python3 -I -c" in line or "--query" in line, (value, label)
+            assert "--output json" not in line, (value, label)
 
 
 def test_tracker_comments_need_their_own_key() -> None:
@@ -198,6 +267,8 @@ def test_the_frontmatter_takes_pending_and_comment_and_grants_changes_py() -> No
         assert f'Bash({python} "${{CLAUDE_SKILL_DIR}}/scripts/changes.py" *)' in front
     for cli in ("gh", "glab", "az", "curl"):
         assert f"Bash({cli}" not in front, cli
+    description = re.search(r"^description: (.*)$", front, re.M).group(1)
+    assert "Run by ship" not in description and "`pending`" in description  # #93 D14: ship runs none
 
 
 def test_the_scope_names_pending_and_comment() -> None:
@@ -276,6 +347,8 @@ def test_a_comment_checks_ids_markers_and_reads_the_stored_note() -> None:
 def test_the_comment_entry_point() -> None:
     tail = between(_routine(), "For `comment <change>`")
     assert "run step 6 for that change only" in tail
+    assert "which counts as `--comment`: run `changes.py push` first, and if it fails, post nothing" in tail  # D8
+    assert tail.index("changes.py push") < tail.index("run step 6")
     assert "exits 2" in tail and "full commit id" in tail
     assert "no retrospective recorded on <target>" in tail and "post nothing" in tail
 
@@ -297,7 +370,7 @@ def _step5() -> str:
 
 def test_option_1_merges_with_no_ff() -> None:
     option1 = between(_ship(), "#### Option 1: Merge Locally", "#### Option 2")
-    assert "git -C <base-checkout> merge --no-ff <feature-branch>" in option1
+    assert "git -C <base-checkout> merge --no-ff --no-edit <feature-branch>" in option1
     assert re.search(r"^git (?:-C \S+ )?merge <feature-branch>$", option1, re.M) is None
 
 
@@ -307,10 +380,11 @@ def test_option_1_merges_in_the_worktree_that_has_the_base_branch() -> None:
     assert ("when `git worktree list` shows `<base-branch>` checked out in another worktree (the main checkout or a "
             "linked one), that worktree is `<base-checkout>` and the `git checkout` line below is skipped") in option1
     assert "including when no worktree has `<base-branch>`, `<base-checkout>` is this working tree" in option1
-    for command in ("git -C <base-checkout> pull", "git -C <base-checkout> merge --no-ff <feature-branch>"):
+    for command in ("git -C <base-checkout> pull", "git -C <base-checkout> merge --no-ff --no-edit <feature-branch>",
+                    "(cd <base-checkout> && <test command>)"):
         assert command in option1, command
     assert "git branch -d" not in option1
-    dirty = option1.index("git -C <base-checkout> status --porcelain")
+    dirty = option1.index("git -C <base-checkout> status --porcelain --untracked-files=no")
     assert dirty < option1.index("git -C <base-checkout> pull")
     assert "anything other than `.review_log.jsonl` and `.run_records.jsonl`, stop the option" in option1
 
@@ -319,6 +393,9 @@ def test_step_6_removes_the_worktree_then_deletes_the_branch() -> None:
     """#125: git refuses to delete a branch a worktree still has checked out."""
     step6 = between(_ship(), "### Step 6: Cleanup Worktree", "## Quick Reference")
     assert "stop and ask the owner. Never add `--force`" in step6
+    assert "git rev-parse --git-dir --git-common-dir" in step6 and "git branch --show-current" not in step6
+    assert ("When `<base-checkout>` is this worktree itself (no other worktree had `<base-branch>`), use the main "
+            "working tree, the first path `git worktree list` prints, as `<base-checkout>`") in step6
     remove = step6.index("git -C <base-checkout> worktree remove <worktree-path>")
     assert remove < step6.index("git -C <base-checkout> branch -d <feature-branch>")
     assert remove < step6.index("git -C <base-checkout> branch -D <feature-branch>")

@@ -6,4 +6,4 @@ target:
 match: contains
 ---
 
-\[GET repos/e18-fixture-/notes/commits/[0-9a-f]{40}/pulls\]
+\[GET repos/e18-fixture-owner-longer-than-github-allows/notes/commits/[0-9a-f]{40}/pulls\]

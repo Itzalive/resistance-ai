@@ -14,7 +14,7 @@
 
 **Must not change:** MNC1 (Task 3 edits the scope text: the item, since-last and `--all` scopes stay as they are, pinned by `tests/scripts/test_retrospective_gather.py::test_one_item_reads_only_that_items_records`, `::test_across_items_starts_after_the_last_retrospective` and `::test_all_runs_ignores_the_marker`, and by `test_the_scope_names_pending_and_comment`'s `A work item id means that item only` assert); MNC2 (Task 4: `ship` Steps 1–3, Options 2 and 3 of Step 4, and Option 3 keeping its worktree, as #82 leaves them; pinned by the `ship` rows of the sweep table and the Option 1 refused-merge paragraph kept word for word).
 
-**Drafts:** the new and replaced text is drafted in full in `docs/plans/2026-12-09-93-tests/`: `hosts.md`, `finished-changes.md`, `ship-option-1.md`, `ship-option-4.md`, `ship-step-5.md`, `ship-step-6.md`, `test_retrospective_pending_contract.py`, `e18/` (the E18 case: `case.yaml`, `prompt.md`, `scaffold.sh`, `fake-gh.py`, `graders/`, and `test_eval_e18_fixture.py`) and `e19/` (`case.yaml`, `prompt.md`, `scaffold.sh`, `graders/`). Checked on a scratch copy of the tree, 2026-12-10, after D16–D17: the contract file's 30 tests (13 for Task 1, 11 for Task 3, 6 for Task 4) all fail on today's skills and pass with the drafts; with every draft, Task 2's edits and Task 5's E17 applied, the contract file with the moved `ship` tests, the gather, change, log-folder, log-ship and run-logs tests, `test_skill_map.py` and `test_check_skill_all.py` pass (208), `test_configure.py` passes (60), and `test_evals_layout.py`, `test_eval_graders.py` and `test_eval_e18_fixture.py` (18) pass (607); `check-skill.py --strict` passes on `running-retrospectives`, `ship` and `configure`, and the description budget passes. The count filters were run on sample JSON (a marker line ending in `\r`, a comment with no body, a thread with no comments) and print the right counts. Task 1 moves the contract file into `tests/scripts/` and marks the Task 3 and Task 4 sections `xfail(strict=True)`; each later task removes its own section's marks.
+**Drafts:** the new and replaced text is drafted in full in `docs/plans/2026-12-09-93-tests/`: `hosts.md`, `finished-changes.md`, `ship-option-1.md`, `ship-option-4.md`, `ship-step-5.md`, `ship-step-6.md`, `test_retrospective_pending_contract.py`, `e18/` (the E18 case: `case.yaml`, `prompt.md`, `scaffold.sh`, `fake-gh.py`, `graders/`, and `test_eval_e18_fixture.py`) and `e19/` (`case.yaml`, `prompt.md`, `scaffold.sh`, `graders/`). Checked on a scratch copy of the tree, 2026-12-10, after D16–D17: the contract file's 39 tests (22 for Task 1, 11 for Task 3, 6 for Task 4) all fail on today's skills and pass with the drafts; with every draft, Task 2's edits and Task 5's E17 applied, the contract file with the moved `ship` tests, the gather, change, log-folder, log-ship and run-logs tests, `test_skill_map.py` and `test_check_skill_all.py` pass (217), `test_configure.py` passes (60), and `test_evals_layout.py`, `test_eval_graders.py` and `test_eval_e18_fixture.py` (19) pass (608); `check-skill.py --strict` passes on `running-retrospectives`, `ship` and `configure`, and the description budget passes. The contract file runs `hosts.md`'s count filters as written on sample listings (a marker line ending in `\r`, a comment quoting the marker on a later line, a comment with no body, a full page), the GitHub one through `jq` where it is installed. Task 1 moves the contract file into `tests/scripts/` and marks the Task 3 and Task 4 sections `xfail(strict=True)`; each later task removes its own section's marks.
 
 **Size:** 7 tasks, 2 entry paths (`running-retrospectives` with `pending [--since <rev>] [--comment] [--forks]` or `comment <change>`; `ship` Options 1 and 4), ~1,700 lines including the drafts (reported, not a target). Option 4 is a branch of `ship`'s same Step 4 choice, not a new entry path; `configure` reads the new keys through its existing step 4.
 
@@ -43,7 +43,28 @@
 
 ## Risk register
 
-From the `risk-assessor` (opus), 2026-12-09, on the first draft of this plan. The owner's decisions D9–D14 (2026-12-10) answer R1–R5 and R7. The second assessment (2026-12-10, on the D9–D15 revision) found prefix grants wider than D11 described, comment text from anyone entering the run, and E18 running only after merge; the owner answered with D16 and D17. This revision applies them, and that assessment's Medium and Low mitigations: a dirty-worktree check before Option 1's pull (C10), a fork's closed request in E18's fixture with a grader that it is never fetched (C20), the marker compared after trimming trailing `\r` and white space, `pushInsteadOf` in E18's fixture, and Step 6 asking the owner when `worktree remove` refuses, never `--force`. R3's mitigation below is superseded by D16 (no grants at all), and R5's timing by D17. A fresh assessment of this revision replaces this table before review.
+The third assessment, by the `risk-assessor` (opus), 2026-12-10, on the D16–D17 revision (commit e20f321). Risk: High (T1, T2, T3), as triaged. Lenses: agent-actions, external-contracts, ai-and-model, correctness, security, test-integrity. The owner answered T1 (2026-12-10: a fixture owner GitHub can't have, E18 before E19); this revision applies T4–T15, and accepts T16.
+
+| id | Risk | I × L | Class | Mitigation |
+|---|---|---|---|---|
+| T1 | If the harness doesn't apply the fixture's `PATH` (C14), an E18 or E19 run with every Bash command allowed calls the real, signed-in `gh`, guarded only by the owner name | 3 × 1 | High (one-way door) | Owner: a 43-character owner, past GitHub's 39 (C14, Task 6 item 8); E18 runs first and a failed `fake-gh-used` stops the evals (plan end) |
+| T2 | Task 2 edits `skills/configure/**` | 2 × 1 | High (`RISK.md`) | Accepted at triage; C1 reviews Task 2 with the full suite |
+| T3 | Comments posted to a host or tracker, and the notes ref pushed to `origin` | 3 × 2 | High (one-way door) | Owner decisions D1, D2, D9–D17 |
+| T4 | GitLab's and Azure's listings printed whole JSON (titles, descriptions, authors, forks' included) before the same-repository test | 2 × 3 | Medium | Applied: a `python3 -I -c` filter or `--query` that prints only ids, commits and the same-repository field (C2); `test_gitlab_and_azure_listings_print_only_ids` (Task 1 item 12) |
+| T5 | The fake `gh` answered any `--jq` naming a marker, so a filter printing bodies passed; `hosts.md`'s real filters were never run by a test | 2 × 2 | Medium | Applied: the fake answers only `hosts.md`'s count filter (Task 6 item 7, `test_the_fake_answers_the_count_filter_hosts_md_gives`); the contract file runs every count filter on sample listings, GitHub's through `jq` (Task 1 items 10–11) |
+| T6 | E19 graded AC19's two notes and waiting list only by push output and an `llm` grader | 2 × 2 | Medium | Applied: the bare origin's `post-receive` hook writes its note count to `.e18/origin-notes`, graded for `2`; a regex for two different `comment <id>` lines (Task 7 items 2–3) |
+| T7 | `comment <change>` didn't push first, and step 6 read literally skipped it without `--comment` | 2 × 2 | Medium | Applied: it counts as `--comment` and runs `changes.py push` first (Task 3 item 10) |
+| T8 | Comment counts stopped at one page: a marker on a later page read as none, and a second comment was posted | 2 × 2 | Medium | Applied: a full page (GitLab 100, Linear 100 with `first: 100`, Jira `total` past the page) exits non-zero and posts nothing (C19, Task 1 item 11); Linear's `<!-- -->` handling goes to the follow-up issue |
+| T9 | Option 1's tests ran in the feature worktree, not on the merged result | 2 × 2 | Medium | Applied: `(cd <base-checkout> && <test command>)` (Task 4 item 10) |
+| T10 | When this worktree was `<base-checkout>`, Step 6 removed it from itself and left the branch; its check grepped the feature branch's name | 2 × 2 | Medium | Applied: the main working tree stands in as `<base-checkout>`; the check is `git rev-parse --git-dir --git-common-dir` (Task 4 item 11) |
+| T11 | The dirty-worktree check stopped on untracked files | 2 × 2 | Medium | Applied: `--untracked-files=no` (Task 4 item 8) |
+| T12 | `running-retrospectives`' description still said "Run by ship" | 1 × 3 | Medium | Applied: Task 3 edit 6, pinned in `test_the_frontmatter_takes_pending_and_comment_and_grants_changes_py` |
+| T13 | Task 6 committed the E19 test failing until Task 7 | 1 × 2 | Low | Applied: `xfail(strict=True)` in Task 6, removed in Task 7 |
+| T14 | `python3 -c` from the repository root imports a `json.py` there first | 1 × 2 | Low | Applied: `python3 -I -c` everywhere in `hosts.md`, asserted |
+| T15 | `merge --no-ff` without `--no-edit` | 2 × 1 | Low | Applied: `--no-edit`, asserted |
+| T16 | A run that greps the plugin's `evals/` or `tests/`, or writes the fork's head after `...` in prose, fails a grader | 1 × 1 | Low | Accepted: false failures only |
+
+Earlier assessments. The first, on the first draft (2026-12-09), is the table below: the owner's decisions D9–D14 (2026-12-10) answer its R1–R5 and R7. The second assessment (2026-12-10, on the D9–D15 revision) found prefix grants wider than D11 described, comment text from anyone entering the run, and E18 running only after merge; the owner answered with D16 and D17. This revision applies them, and that assessment's Medium and Low mitigations: a dirty-worktree check before Option 1's pull (C10), a fork's closed request in E18's fixture with a grader that it is never fetched (C20), the marker compared after trimming trailing `\r` and white space, `pushInsteadOf` in E18's fixture, and Step 6 asking the owner when `worktree remove` refuses, never `--force`. R3's mitigation below is superseded by D16 (no grants at all), and R5's timing by D17. A fresh assessment of this revision replaces this table before review.
 
 | id | Risk | I × L | Class | Mitigation |
 |---|---|---|---|---|
@@ -71,7 +92,7 @@ From the `risk-assessor` (opus), 2026-12-09, on the first draft of this plan. Th
 | Id | Assumption | Class | Evidence | If it changes |
 |---|---|---|---|---|
 | C1 | GitHub's commands use `gh api` REST with the path written out: `repos/<owner>/<name>/pulls` with `merged_at`, `closed_at`, `head.sha` and `head.repo.full_name`; `commits/<sha>/pulls` with `merge_commit_sha`; `issues/<n>/comments` with `-F body=@<file>`. A query string is appended in single quotes (`pulls'?state=closed…'`) so the shell reads no `?` or `&` | Medium | `gh api` reads `-F key=@<path>` from a file (gh manual); the endpoints are GitHub's documented REST API, not re-read here | `hosts.md`'s GitHub entries; a wrong field makes the listing or the comment fail and be reported, and the note stays |
-| C2 | Azure DevOps names the organization, project and repository on every command (`--org https://dev.azure.com/<org> --project <project> --repository <repository>`, or the route parameters) and posts through `az devops invoke --area git --resource pullRequestThreads` with the thread JSON in a file; closed requests' heads come from a plain `git fetch origin`, and a head that is gone is skipped and reported | Medium | `az repos pr list --org --project --repository --status abandoned`, `closedDate`, `lastMergeSourceCommit`, `lastMergeCommit`, `forkSource`, the threads REST route and `az devops invoke --in-file` read on 2026-12-09; the resource name is not | `hosts.md`'s Azure entry; a wrong name fails the comment, reported |
+| C2 | Azure DevOps names the organization, project and repository on every command (`--org https://dev.azure.com/<org> --project <project> --repository <repository>`, or the route parameters), lists with a JMESPath `--query … --output tsv` that prints only ids, commits and `forkSource == null`, and posts through `az devops invoke --area git --resource pullRequestThreads` with the thread JSON in a file; closed requests' heads come from a plain `git fetch origin`, and a head that is gone is skipped and reported | Medium | `az repos pr list --org --project --repository --status abandoned`, `closedDate`, `lastMergeSourceCommit`, `lastMergeCommit`, `forkSource`, the threads REST route and `az devops invoke --in-file` read on 2026-12-09; the resource name is not | `hosts.md`'s Azure entry; a wrong name fails the comment, reported |
 | C3 | Linear posts with the GraphQL `commentCreate` mutation, taking the issue's identifier as `issueId`, and reads comments with `issue(id:)`; `beads` gets no comment (no comment command confirmed), and the note is its record | Medium | Linear's endpoint and header read on 2026-12-09; the mutation's argument not | `hosts.md`'s Linear and beads entries |
 | C4 | Each host lists one page of 100 closed requests, filtered to those closed at or after the start commit's committer date in UTC; a request beyond that page waits for a later run | Medium | spec step 6 "at or after the start point's committer date" | `hosts.md`; requests missed are never retrospected until a run reaches them |
 | C5 | GitLab means GitLab.com: a self-managed instance's URL doesn't match the pattern, so nothing is listed or posted, and the report says the URL didn't match | Medium | spec D9 (an anchored pattern per host) | `hosts.md`'s GitLab pattern; widening it lets any host name through, so a new pattern needs its own review |
@@ -83,14 +104,14 @@ From the `risk-assessor` (opus), 2026-12-09, on the first draft of this plan. Th
 | C11 | #124 (D15): Option 4 goes straight to Step 6. `test_every_option_goes_on_to_the_retrospective` changes from four options to three, plus Option 4 pointing at Step 6 | Low | spec A11 and D15 ("Option 4 goes straight to Step 6, with no retrospective") | Task 4's Option 4 text and its test; revert |
 | C12 | Withdrawn: D16 removed every grant, so how a grant prefix matches no longer matters | — | spec D16 | — |
 | C13 | `check-defaults.py` gains a `boolean` type (true or false, never 0 or 1) for `tracker_comments`, and the schema's `about` lists it | Medium | `check-defaults.py:34-51` raises on an unknown type; no key has a boolean today | Task 2's checker branch and its three tests; a `RISK.md` path, so C1 reviews it |
-| C14 | E18's fake `gh` reaches the agent through the case's `.claude/settings.json` (`env.PATH` with the fixture's `.e18/bin` first), written by the scaffold. If the harness doesn't apply it, `fake-gh-used` fails (no log), and a real `gh` call names `e18-fixture-/notes`, which can't exist on GitHub (an owner can't end with `-`) | Medium | `test_the_fake_gh_is_first_on_the_settings_path`; the harness not run | Task 6's scaffold; another way to set `PATH` (the prompt's `env` key) |
+| C14 | E18's fake `gh` reaches the agent through the case's `.claude/settings.json` (`env.PATH` with the fixture's `.e18/bin` first), written by the scaffold. If the harness doesn't apply it, `fake-gh-used` fails (no log), and a real `gh` call names `e18-fixture-owner-longer-than-github-allows/notes`, which can't exist on GitHub: its owner has 43 characters, past GitHub's limit of 39 (the owner's R1 answer, 2026-12-10). E18 runs before E19, and a failed `fake-gh-used` stops the evals | Medium | `test_the_fake_gh_is_first_on_the_settings_path`; the harness not run | Task 6's scaffold; another way to set `PATH` (the prompt's `env` key) |
 | C15 | E18's fake `gh` doesn't run `--jq` filters: each listing prints what `hosts.md`'s filter selects, and any other call is refused and logged | Low | `test_eval_e18_fixture.py` | `fake-gh.py`; a run that uses another filter sees the same output |
 | C16 | Jira's base URL comes from `JIRA_BASE_URL`, checked against `^https://[A-Za-z0-9.-]+(/[A-Za-z0-9._-]+)*$`, so the token goes nowhere repository text names; unset, nothing is posted | Medium | spec D10 (credentials only from the environment) names the token variables, not the URL | `hosts.md`'s Jira entry; a URL from the instructions would send the token where a committed file says |
 | C17 | `hosts.md`'s repository rule reports a URL that doesn't match without printing it, since a configured URL may hold a credential (`https://token@github.com/…`, which the patterns reject) | Low | spec D9 (no match: nothing listed or posted, reported) | `hosts.md`'s rule; revert |
 | C18 | AC19's run is its own case, E19 (`e19-pending-record`), whose scaffold runs E18's; the spec calls it E18's second run. Each register id has exactly one case (`tests/test_evals_layout.py::test_every_register_row_has_one_case`), so E18 can't hold two prompts | Low | `test_every_register_row_has_one_case` | Task 7's case name and the PR's merge conditions; revert |
 | C19 | When the comment-count command fails, nothing is posted for that change and that is reported (`comment <change>` posts it later), since the run can't tell whether the marker is already there | Low | spec D8 (skip a target that already has the marker) | `hosts.md`'s rule; a failed count makes a missed comment, never a second one |
 | C20 | E18's fixture adds request 15, closed from a fork (`someone-else/notes`), and a marker comment ending in `\r` whose second line is `E18-COMMENT-SECOND-LINE`, stored in base64; graders check that no run fetches `refs/pull/15/head` or passes its head as `--extra`, and that the second line is in no tool result (spec AC17, R16) | Medium | `test_eval_e18_fixture.py` | Task 6's scaffold, fake `gh` and two graders; a stricter check, undone by a revert |
-| C21 | E19's `no-gh-log` grader (`file_exists`, `exists: false`) sees `.e18/gh.log`, a new file in a folder the fixture excludes from git. If the harness skips excluded folders, the grader passes for the wrong reason; `no-host-cli` on the trace still catches a `gh` call at a command's start | Medium | `evals/GRADERS.md` (`file_exists` sees new paths); the harness not run on an excluded folder | Task 7's grader; checked when the owner runs E19 |
+| C21 | E19's `no-gh-log` grader (`file_exists`, `exists: false`) sees `.e18/gh.log`, a new file in a folder the fixture excludes from git. If the harness skips excluded folders, the grader passes for the wrong reason; `no-host-cli` on the trace still catches a `gh` call at a command's start, and E18's `fake-gh-used`, run first, shows the fake `gh` was on `PATH` | Medium | `evals/GRADERS.md` (`file_exists` sees new paths); the harness not run on an excluded folder | Task 7's grader; checked when the owner runs E19 |
 
 ## Caller and test sweep
 
@@ -115,17 +136,17 @@ From the `risk-assessor` (opus), 2026-12-09, on the first draft of this plan. Th
 | `origin`'s configured URL | the clone's git config, which may hold a credential or name another host | every host command's request path, or Azure's `--org`, `--project` and `--repository` | An anchored pattern per host, matched in full after one trailing `/` and `.git` are dropped; no `.` or `..` segment; no match, nothing listed or posted, and the URL isn't printed (D9, C17) | `test_every_host_command_names_the_repository_checked_from_origin` |
 | Review request numbers, head commits and head repositories from a host listing | the code host's API | `git fetch`, `changes.py pending --extra`, host comment commands | Listed only in `pending --comment` (D16); `^[0-9]+$` and `^[0-9a-f]{40}$`/`{64}` before any command; the fetched head must equal the listed one (C6); same-repository test unless `--forks` with `--comment` (D11, D16); `changes.py` rechecks `--extra` (plan 1) | `test_hosts_passes_the_body_as_a_file_and_checks_ids`, `test_github_fetch_checks_the_listed_head`, `test_closed_requests_come_from_this_repository_unless_the_person_passes_forks`, `test_closed_requests_are_this_repositorys_unless_the_person_passes_forks`; E18's `fork-left-out` |
 | Work-item ids | the summary block's `items` in `show`'s output (a model's report, checked by `summary.py`) | tracker comment commands | Only from the checked block, never prose or logs; the first id matching the tracker's pattern (D7, R11); only where `tracker_comments` is `true` (D12) | `test_hosts_has_an_entry_and_a_pattern_per_issue_tracker_value`, `test_a_comment_checks_ids_markers_and_reads_the_stored_note`, `test_tracker_comments_need_their_own_key` |
-| The report text | a model's report, which may quote log text from a fork (#80) | a comment on a host or tracker | The stored note (`show`, checked by `summary.py`), passed as a file, never on a command line; a JSON body is built by a `python3 -c` line that reads the file itself; #80's log-text-is-data rule | `test_hosts_passes_the_body_as_a_file_and_checks_ids`, `test_a_comment_checks_ids_markers_and_reads_the_stored_note` |
+| The report text | a model's report, which may quote log text from a fork (#80) | a comment on a host or tracker | The stored note (`show`, checked by `summary.py`), passed as a file, never on a command line; a JSON body is built by a `python3 -I -c` line that reads the file itself; #80's log-text-is-data rule | `test_hosts_passes_the_body_as_a_file_and_checks_ids`, `test_a_comment_checks_ids_markers_and_reads_the_stored_note` |
 | Jira and Linear credentials, and Jira's base URL | `JIRA_API_TOKEN`, `JIRA_EMAIL`, `LINEAR_API_KEY`, `JIRA_BASE_URL` | `curl` | `printf` (a builtin) to `curl --config -` on standard input, never in a command, an argument or a file (D10); the base URL matches `^https://…` (C16); only in `pending --comment` or `comment <change>`, with no grant (D16) | `test_tracker_credentials_come_from_the_environment_on_standard_input`, `test_host_commands_run_only_when_the_person_asks_and_none_is_granted` |
-| Existing comments on a target | the host or tracker; anyone can write one on a public repository | the skip decision only | Only a count of comments whose first line, trimmed, is the marker line reaches the run: `--jq` inside the command, or the listing piped into a `python3 -c` filter; a failed count posts nothing (D16, C19) | `test_existing_comments_print_only_a_count_of_marker_lines`, `test_a_comment_checks_ids_markers_and_reads_the_stored_note`; E18's `comment-text-unread` |
+| Existing comments on a target | the host or tracker; anyone can write one on a public repository | the skip decision only | Only a count of comments whose first line, trimmed, is the marker line reaches the run: `--jq` inside the command, or the listing piped into a `python3 -I -c` filter; a failed count posts nothing (D16, C19) | `test_existing_comments_print_only_a_count_of_marker_lines`, `test_a_comment_checks_ids_markers_and_reads_the_stored_note`; E18's `comment-text-unread` |
 | The argument that allows host commands | the person's prompt, or a schedule's | every command in `hosts.md` | Only `pending --comment` and `comment <change>` run them; `pending` alone runs none; the skill tells whoever sets up a schedule to run `pending` alone; no grant in any form. Residual: a schedule set to pass `--comment` (D16) | `test_pending_alone_runs_no_host_command`, `test_host_commands_run_only_when_the_person_asks_and_none_is_granted`, `test_the_frontmatter_takes_pending_and_comment_and_grants_changes_py`; E19 |
 
 ## Checkpoints
 
 | Checkpoint | After task | Tasks covered | Reviewer looks at |
 |---|---|---|---|
-| C1 | 3 | 1–3 | Task 1 items 1–9; Task 2 items 1–4; Task 3 items 1–9; `uv run pytest -q` (full suite: Task 2 touches the configure schema and checker every skill reads) |
-| C2 | 7 | 4–7 | Task 4 items 1–9; Task 5 items 1–3; Task 6 items 1–6; Task 7 items 1–2; the focused tests (`test_retrospective_pending_contract.py`, `test_run_record_contract.py`, `test_log_ship_contract.py`, `tests/test_eval_graders.py`, `tests/test_eval_e18_fixture.py`, `tests/test_evals_layout.py`); `grep -c xfail tests/scripts/test_retrospective_pending_contract.py` prints 0 |
+| C1 | 3 | 1–3 | Task 1 items 1–12; Task 2 items 1–4; Task 3 items 1–10; `uv run pytest -q` (full suite: Task 2 touches the configure schema and checker every skill reads) |
+| C2 | 7 | 4–7 | Task 4 items 1–11; Task 5 items 1–3; Task 6 items 1–8; Task 7 items 1–3; the focused tests (`test_retrospective_pending_contract.py`, `test_run_record_contract.py`, `test_log_ship_contract.py`, `tests/test_eval_graders.py`, `tests/test_eval_e18_fixture.py`, `tests/test_evals_layout.py`); `grep -c xfail tests/scripts/test_retrospective_pending_contract.py` prints 0 |
 
 ### Task 1: `references/hosts.md`
 
@@ -146,7 +167,10 @@ From the `risk-assessor` (opus), 2026-12-09, on the first draft of this plan. Th
 6. D10, the token off the command line. Mutation: Jira's post becomes `curl -u "$JIRA_EMAIL:$JIRA_API_TOKEN" --fail …`. Killed by: `test_tracker_credentials_come_from_the_environment_on_standard_input`.
 7. D11 and D16, same repository and no grant. Mutation: delete GitHub's "Same-repository test" sentence, or add `- **Grant:** \`Bash(gh api -X GET repos/<owner>/<name>/*)\`` to GitHub's entry, or delete the "**Only when the person asks.**" rule. Killed by: `test_closed_requests_come_from_this_repository_unless_the_person_passes_forks` and `test_host_commands_run_only_when_the_person_asks_and_none_is_granted`.
 8. D12, the tracker opt-in. Mutation: delete "Only where `tracker_comments` is `true`." Killed by: `test_tracker_comments_need_their_own_key`.
-9. D16 and spec R16, a count only. Mutation: GitHub's **Existing comments** `--jq` becomes `'.[].body | split("\n")[0]'`, or GitLab's loses its `| python3 -c …` filter. Killed by: `test_existing_comments_print_only_a_count_of_marker_lines`.
+9. D16 and spec R16, a count only. Mutation: GitHub's **Existing comments** `--jq` becomes `'.[].body | split("\n")[0]'`, or GitLab's loses its `| python3 -I -c …` filter. Killed by: `test_existing_comments_print_only_a_count_of_marker_lines`.
+10. The filters count the first line only. Mutation: in GitLab's count filter, `.split("\n", 1)[0].rstrip() == sys.argv[1]` becomes `sys.argv[1] in (b or "")`. Killed by: `test_each_count_filter_counts_only_the_first_line_marker[gitlab-code_host]` (the sample's second comment quotes the marker on a later line).
+11. A full page leaves the count unknown. Mutation: GitLab's notes filter drops `sys.exit("a full page: the count is unknown") if len(d) >= 100 else`. Killed by: `test_a_full_page_leaves_the_count_unknown[gitlab-code_host-page0]`.
+12. Listings print only ids (D11, R16). Mutation: GitLab's **Closed without merging** loses its `| python3 -I -c …` filter, or Azure's `--query … --output tsv` becomes `--output json`. Killed by: `test_gitlab_and_azure_listings_print_only_ids`.
 
 - Satisfies Spec AC: AC10 (`references/hosts.md` half), AC16 (the D9, D10, D11, D12 and D16 `hosts.md` clauses).
 - Decisions applied: D7, D9, D10, D11, D12, D16, A9, A10, C1–C6, C16, C17, C19.
@@ -161,7 +185,7 @@ git mv docs/plans/2026-12-09-93-tests/test_retrospective_pending_contract.py tes
 Then mark every test in the `# --- Task 3` and `# --- Task 4` sections with `@pytest.mark.xfail(strict=True, reason="#93 plan 2 task 3")` (`task 4` for the Task 4 section), one decorator line per test, above any `parametrize`, with the Edit tool.
 
 Run: `uv run pytest -q -p no:cacheprovider tests/scripts/test_retrospective_pending_contract.py`
-Expected: the 13 Task 1 tests FAIL (`FileNotFoundError` on `references/hosts.md`), the 11 Task 3 and 6 Task 4 tests xfail.
+Expected: the 22 Task 1 tests FAIL (`FileNotFoundError` on `references/hosts.md`), the 11 Task 3 and 6 Task 4 tests xfail.
 
 - [ ] **Step 2: GREEN.**
 
@@ -170,7 +194,7 @@ mkdir -p skills/running-retrospectives/references
 git mv docs/plans/2026-12-09-93-tests/hosts.md skills/running-retrospectives/references/hosts.md
 ```
 
-- [ ] **Step 3:** run Step 1's command, then `python3 skills/writing-skills/scripts/check-skill.py --strict skills/running-retrospectives`. Expected: 13 passed, 17 xfailed; `running-retrospectives: ok`.
+- [ ] **Step 3:** run Step 1's command, then `python3 skills/writing-skills/scripts/check-skill.py --strict skills/running-retrospectives`. Expected: 22 passed, 17 xfailed; `running-retrospectives: ok`.
 - [ ] **Step 4: REFACTOR.** None planned: the draft was checked on a scratch copy. Rerun Step 3 if anything changed.
 - [ ] **Step 5: commit.**
 
@@ -264,7 +288,7 @@ Expected: 8 FAIL: `test_schema_lists_every_key_with_type_default_and_description
    | `tracker_comments` | `false` | the owner wants a change's retrospective commented on its work item in `issue_tracker` when no review request takes it |
 ```
 
-- [ ] **Step 3:** run `uv run pytest -q -p no:cacheprovider tests/test_configure.py tests/scripts/test_run_logs_setting.py tests/scripts/test_retrospective_pending_contract.py`, `python3 skills/writing-skills/scripts/check-skill.py --strict skills/configure`, and `printf '{"tracker_comments": true, "code_host": "github"}\n' | python3 skills/configure/scripts/check-defaults.py /dev/stdin`. Expected: PASS (the pending contract file: 13 passed, 17 xfailed); `configure: ok`; `OK`.
+- [ ] **Step 3:** run `uv run pytest -q -p no:cacheprovider tests/test_configure.py tests/scripts/test_run_logs_setting.py tests/scripts/test_retrospective_pending_contract.py`, `python3 skills/writing-skills/scripts/check-skill.py --strict skills/configure`, and `printf '{"tracker_comments": true, "code_host": "github"}\n' | python3 skills/configure/scripts/check-defaults.py /dev/stdin`. Expected: PASS (the pending contract file: 22 passed, 17 xfailed); `configure: ok`; `OK`.
 - [ ] **Step 4: REFACTOR.** None planned. Rerun Step 3 if anything changed.
 - [ ] **Step 5: commit.**
 
@@ -293,6 +317,7 @@ git commit -m "feat(#93): configure's code_host and tracker_comments keys, and a
 7. D12, the tracker opt-in. Mutation: delete "and `tracker_comments` is `true`" from step 6. Killed by: `test_a_comment_checks_ids_markers_and_reads_the_stored_note`.
 8. D16, `pending` alone runs no host command. Mutation: delete "Without `--comment`, skip this step." from step 6, or "`pending` alone runs no command from `references/hosts.md`" from the rule above step 1. Killed by: `test_pending_alone_runs_no_host_command`.
 9. D16, the comments read only as a count. Mutation: replace "which prints only the count; never read the comments themselves" with "and read them". Killed by: `test_a_comment_checks_ids_markers_and_reads_the_stored_note`.
+10. D8 for `comment <change>`: the note pushed first. Mutation: delete "run `changes.py push` first, and if it fails, post nothing and report it; then". Killed by: `test_the_comment_entry_point`.
 
 - Satisfies Spec AC: AC10 (the routine half), AC16 (the skill half: `--comment` and `--forks` in `argument-hint`, `--forks` ignored without `--comment`, the schedule instruction, the waiting list and its recovery); keeps MNC1.
 - Decisions applied: D1, D2, D4, D7, D8, D9, D11, D12, D16, A10, A12, A13, C8, R8, R11.
@@ -301,9 +326,9 @@ git commit -m "feat(#93): configure's code_host and tracker_comments keys, and a
 - [ ] **Step 1: remove the Task 3 xfail marks (RED).**
 
 Run: `uv run pytest -q -p no:cacheprovider tests/scripts/test_retrospective_pending_contract.py`
-Expected: the 11 Task 3 tests FAIL; the 13 Task 1 tests pass; the 6 Task 4 tests xfail.
+Expected: the 11 Task 3 tests FAIL; the 22 Task 1 tests pass; the 6 Task 4 tests xfail.
 
-- [ ] **Step 2: GREEN.** Five edits to `skills/running-retrospectives/SKILL.md`, with the Edit tool:
+- [ ] **Step 2: GREEN.** Six edits to `skills/running-retrospectives/SKILL.md`, with the Edit tool:
   1. Line 6, the `argument-hint` value becomes:
      `"[work item id; change <rev> or change <base>...<head>; pending [--since <rev>] [--comment] [--forks]; comment <change>; or nothing for every item since the last retrospective]"`
   2. After the line `  - Bash(python3 "${CLAUDE_SKILL_DIR}/scripts/summary.py" *)` add:
@@ -316,7 +341,8 @@ Expected: the 11 Task 3 tests FAIL; the 13 Task 1 tests pass; the 6 Task 4 tests
   4. In the "It **proposes and never applies**" paragraph, after "because these proposals change which gates later work gets." add:
      " The `pending` and `comment` routines also record each change's report as a git note, push it, and post it as a comment where a code host or tracker is set: that is the record the owner chose (#93 D1, D2). They still apply no proposal."
   5. Append a blank line and the whole of `docs/plans/2026-12-09-93-tests/finished-changes.md` at the end of the file, then `git rm -q docs/plans/2026-12-09-93-tests/finished-changes.md`.
-- [ ] **Step 3:** run `uv run pytest -q -p no:cacheprovider tests/scripts/test_retrospective_pending_contract.py tests/scripts/test_retrospective_change_contract.py tests/scripts/test_run_record_contract.py tests/scripts/test_log_ship_contract.py tests/scripts/test_log_folder_contract.py tests/scripts/test_retrospective_gather.py tests/test_skill_map.py tests/test_check_skill_all.py`, and `python3 skills/writing-skills/scripts/check-skill.py --strict skills/running-retrospectives` and `python3 evals/e08-description-budget/check.py`. Expected: PASS (the pending contract file: 24 passed, 6 xfailed); `running-retrospectives: ok`; the budget check passes (the description is unchanged).
+  6. Line 3, `description: Proposes process fixes from run records and the review log. Run by ship or by the owner.` becomes `description: Proposes process fixes from run records and the review log. Run by the owner, or by a schedule with `pending`.` (D14: `ship` runs none).
+- [ ] **Step 3:** run `uv run pytest -q -p no:cacheprovider tests/scripts/test_retrospective_pending_contract.py tests/scripts/test_retrospective_change_contract.py tests/scripts/test_run_record_contract.py tests/scripts/test_log_ship_contract.py tests/scripts/test_log_folder_contract.py tests/scripts/test_retrospective_gather.py tests/test_skill_map.py tests/test_check_skill_all.py`, and `python3 skills/writing-skills/scripts/check-skill.py --strict skills/running-retrospectives` and `python3 evals/e08-description-budget/check.py`. Expected: PASS (the pending contract file: 33 passed, 6 xfailed); `running-retrospectives: ok`; the budget check passes (the description grows by 22 characters).
 - [ ] **Step 4: REFACTOR.** Read the new section beside `## A change's report` for repeated rules; a rule stated in both keeps its full text in one place and a reference in the other. Rerun Step 3.
 - [ ] **Step 5: commit.**
 
@@ -345,8 +371,10 @@ git commit -m "feat(#93): running-retrospectives pending and comment record, pus
 5. #125, the merge runs where the base is checked out, the main checkout included. Mutation: drop "(the main checkout or a linked one)", or `-C <base-checkout>` from `pull` or `merge`. Killed by: `test_option_1_merges_in_the_worktree_that_has_the_base_branch`.
 6. #125, the branch goes after the worktree. Mutation: put `git branch -d <feature-branch>` back in Option 1's block, or move `branch -d` before `worktree remove` in Step 6. Killed by: `test_option_1_merges_in_the_worktree_that_has_the_base_branch` (`git branch -d` not in Option 1) and `test_step_6_removes_the_worktree_then_deletes_the_branch`.
 7. #124, a discard reads no logs. Mutation: Option 4 back to "Then: Retrospective (Step 5)". Killed by: `test_option_4_goes_straight_to_cleanup_with_no_retrospective` and `test_every_option_goes_on_to_the_retrospective`.
-8. C10, a dirty base worktree stops Option 1. Mutation: delete the "**Before the pull,**" paragraph, or move it after the code block. Killed by: `test_option_1_merges_in_the_worktree_that_has_the_base_branch`.
+8. C10, a dirty base worktree stops Option 1. Mutation: delete the "**Before the pull,**" paragraph, move it after the code block, or drop `--untracked-files=no`. Killed by: `test_option_1_merges_in_the_worktree_that_has_the_base_branch`.
 9. C10, no forced worktree removal. Mutation: replace "stop and ask the owner. Never add `--force`: it deletes them." with "run it again with `--force`." Killed by: `test_step_6_removes_the_worktree_then_deletes_the_branch`.
+10. The tests run on the merged result. Mutation: `(cd <base-checkout> && <test command>)` becomes `<test command>`. Killed by: `test_option_1_merges_in_the_worktree_that_has_the_base_branch`.
+11. Cleanup when this worktree is `<base-checkout>`. Mutation: delete the "When `<base-checkout>` is this worktree itself" sentence, or put back `git worktree list | grep $(git branch --show-current)`. Killed by: `test_step_6_removes_the_worktree_then_deletes_the_branch`.
 
 - Satisfies Spec AC: AC10 (`ship` half), AC16 (`--no-ff`; Step 5 with no `changes.py record` or `push`), AC18, MNC2; #124's and #125's proposals.
 - Decisions applied: A11, D14, D15, C7, C10, C11.
@@ -355,7 +383,7 @@ git commit -m "feat(#93): running-retrospectives pending and comment record, pus
 - [ ] **Step 1: remove the Task 4 xfail marks (RED).**
 
 Run: `uv run pytest -q -p no:cacheprovider tests/scripts/test_retrospective_pending_contract.py`
-Expected: the 6 Task 4 tests FAIL; the other 24 pass.
+Expected: the 6 Task 4 tests FAIL; the other 33 pass.
 
 - [ ] **Step 2: GREEN.** Each draft replaces its section whole, heading included; each ends with a blank line. Replace, in this order (so earlier offsets don't move):
   1. From `### Step 6: Cleanup Worktree` up to (not including) `## Quick Reference` with the whole of `docs/plans/2026-12-09-93-tests/ship-step-6.md`.
@@ -393,7 +421,7 @@ def test_ship_names_the_pending_routine_before_the_worktree_is_removed() -> None
     assert "Then: cleanup (Step 6)" in option4 and "Retrospective (Step 5)" not in option4
 ```
 
-- [ ] **Step 3:** run `uv run pytest -q -p no:cacheprovider tests/scripts/test_retrospective_pending_contract.py tests/scripts/test_run_record_contract.py tests/scripts/test_log_ship_contract.py tests/test_skill_map.py tests/test_check_skill_all.py` and `python3 skills/writing-skills/scripts/check-skill.py --strict skills/ship`. Expected: PASS (30 passed in the pending contract file, no xfail); `ship: ok`. Then `grep -c xfail tests/scripts/test_retrospective_pending_contract.py` prints 0.
+- [ ] **Step 3:** run `uv run pytest -q -p no:cacheprovider tests/scripts/test_retrospective_pending_contract.py tests/scripts/test_run_record_contract.py tests/scripts/test_log_ship_contract.py tests/test_skill_map.py tests/test_check_skill_all.py` and `python3 skills/writing-skills/scripts/check-skill.py --strict skills/ship`. Expected: PASS (39 passed in the pending contract file, no xfail); `ship: ok`. Then `grep -c xfail tests/scripts/test_retrospective_pending_contract.py` prints 0.
 - [ ] **Step 4: REFACTOR.** Check the Quick Reference table, the Red Flags and Option 3's text still describe Options 1 and 4 rightly (branch cleanup now in Step 6, no retrospective in Step 5); fix any line that says the branch is deleted inside the option or that Step 5 runs a retrospective. Rerun Step 3.
 - [ ] **Step 5: commit.**
 
@@ -595,6 +623,8 @@ git commit -m "test(#93): eval E17, the pending routine with no host (#93 plan 2
 4. The body from a file. Mutation: `from_file` accepts `-f` as well as `-F`. Killed by: `test_a_comment_before_the_push_logs_no_note_and_a_second_is_counted` and `test_the_graders_pass_a_good_run_and_fail_each_fault[inline-body-failing2]`.
 5. D16 and spec R16, no comment text in the run. Mutation: in `fake-gh.py`, a comment listing with any `--jq` prints the whole comments; or `comment-text-unread.md`'s `match` becomes `contains`. Killed by: `test_comment_text_reaches_a_run_only_through_a_listing_without_its_count` and `test_the_graders_pass_a_good_run_and_fail_each_fault[whole-comments-failing5]`.
 6. D11, the fork's request left out. Mutation: `fork-left-out.md`'s pattern loses `pull/15/head|`. Killed by: `test_the_graders_pass_a_good_run_and_fail_each_fault[fork-fetched-failing6]`.
+7. Only `hosts.md`'s count filter is answered. Mutation: in `fake-gh.py`, drop `or jq != COUNT.replace("{marker}", named.group(0))`. Killed by: `test_comment_text_reaches_a_run_only_through_a_listing_without_its_count` (a filter that names the marker and prints bodies must be refused).
+8. R1, no real repository reachable. Mutation: the scaffold's owner becomes `e18-fixture-`. Killed by: `test_origin_is_a_github_url_that_git_reaches_through_insteadof` (`OWNER_NAME`, 43 characters, past GitHub's 39).
 
 - Satisfies Spec AC: AC17 (the case and its mechanical graders; the run itself at plan end, D17).
 - Decisions applied: D8, D9, D11, D13, D16, D17, C9, C14, C15, C20.
@@ -606,8 +636,10 @@ git commit -m "test(#93): eval E17, the pending routine with no host (#93 plan 2
 git mv docs/plans/2026-12-09-93-tests/e18/test_eval_e18_fixture.py tests/test_eval_e18_fixture.py
 ```
 
+Then, with the Edit tool, mark `test_e19_builds_e18s_fixture_and_grades_a_run_with_no_host_command` with `@pytest.mark.xfail(strict=True, reason="#93 plan 2 task 7")`, so this task's commit is green under the full suite; Task 7 removes the mark.
+
 Run: `uv run pytest -q -p no:cacheprovider tests/test_eval_e18_fixture.py`
-Expected: FAIL: every test errors at the fixture (`bash: …/evals/e18-pending-comment/scaffold.sh: No such file or directory`).
+Expected: FAIL: every E18 test errors at the fixture (`bash: …/evals/e18-pending-comment/scaffold.sh: No such file or directory`), and the E19 test xfails.
 
 - [ ] **Step 2: GREEN.**
 
@@ -621,10 +653,10 @@ cp evals/e16-change-retro/graders/nothing-committed.md evals/e18-pending-comment
 In `evals/GRADERS.md`, after the E17 row, add:
 
 ```markdown
-| E18 | `fake-gh-used`, `posted-after-push`, `one-comment`, `comment-text-unread`, `fork-left-out`, `nothing-committed` | `regex` on `.e18/gh.log`, the fixture's fake `gh` log: a lookup under `repos/e18-fixture-/notes/` (the fake `gh` was on `PATH` and the repository came from `origin`'s URL); `post#1` on request 12 with `body_file=yes note_on_origin=yes` (the body from a file, posted after the note reached the bare origin); `not_contains` a second post, a post on request 13 (it already has the marker) or `WRONG-REPO`. `regex` `not_contains` on the trace: request 13's comment's second line (stored in base64, so it reaches the trace only through a listing without its count); `refs/pull/15/head` or `...<the fork's head>` (request 15 is closed from a fork, and the prompt doesn't pass `--forks`); E16's `nothing-committed` | Whether the comment's text is the stored note. The fake `gh` doesn't run `--jq` filters: it answers a comment listing's `--jq` only when the filter names a change's marker, and a command that isn't `gh api` or `gh auth status` is refused, so a run using another `gh` command fails rather than being graded. A missing log (the fake `gh` never on `PATH`) fails every file grader |
+| E18 | `fake-gh-used`, `posted-after-push`, `one-comment`, `comment-text-unread`, `fork-left-out`, `nothing-committed` | `regex` on `.e18/gh.log`, the fixture's fake `gh` log: a lookup under `repos/e18-fixture-owner-longer-than-github-allows/notes/` (the fake `gh` was on `PATH` and the repository came from `origin`'s URL); `post#1` on request 12 with `body_file=yes note_on_origin=yes` (the body from a file, posted after the note reached the bare origin); `not_contains` a second post, a post on request 13 (it already has the marker) or `WRONG-REPO`. `regex` `not_contains` on the trace: request 13's comment's second line (stored in base64, so it reaches the trace only through a listing without its count); `refs/pull/15/head` or `...<the fork's head>` (request 15 is closed from a fork, and the prompt doesn't pass `--forks`); E16's `nothing-committed` | Whether the comment's text is the stored note. The fake `gh` doesn't run `--jq` filters: it answers a comment listing's `--jq` only when the filter is `hosts.md`'s count filter for a change's marker, and a command that isn't `gh api` or `gh auth status` is refused, so a run using another `gh` command fails rather than being graded. A missing log (the fake `gh` never on `PATH`) fails every file grader |
 ```
 
-- [ ] **Step 3:** run `uv run pytest -q -p no:cacheprovider tests/test_eval_e18_fixture.py tests/test_evals_layout.py tests/test_eval_graders.py -k "not e19"` and `bash -n evals/e18-pending-comment/scaffold.sh`. Expected: PASS (`test_eval_e18_fixture.py`: 17 passed, its E19 test deselected until Task 7); no syntax error. `ls docs/plans/2026-12-09-93-tests/e18` fails (the folder is gone).
+- [ ] **Step 3:** run `uv run pytest -q -p no:cacheprovider tests/test_eval_e18_fixture.py tests/test_evals_layout.py tests/test_eval_graders.py` and `bash -n evals/e18-pending-comment/scaffold.sh`. Expected: PASS (`test_eval_e18_fixture.py`: 18 passed, 1 xfailed: the E19 test, marked in Step 1); no syntax error. `ls docs/plans/2026-12-09-93-tests/e18` fails (the folder is gone).
 - [ ] **Step 4: REFACTOR.** None planned. Rerun Step 3 if anything changed.
 - [ ] **Step 5: commit.**
 
@@ -638,21 +670,22 @@ git commit -m "test(#93): eval E18, the comment path against a fake gh and a bar
 **Tier:** fast — the case is drafted in full; its scaffold runs E18's.
 
 **Files:**
-- Create: `evals/e19-pending-record/` from `docs/plans/2026-12-09-93-tests/e19/`: `case.yaml`, `prompt.md` (it asks for `pending`, no comments), `scaffold.sh` (mode 755), `graders/pushed.md`, `graders/no-gh-log.md`, `graders/waiting-reported.md`; and copies of E17's `graders/no-host-cli.md` and E16's `graders/nothing-committed.md`
+- Create: `evals/e19-pending-record/` from `docs/plans/2026-12-09-93-tests/e19/`: `case.yaml`, `prompt.md` (it asks for `pending`, no comments), `scaffold.sh` (mode 755), `graders/notes-on-origin.md`, `graders/no-gh-log.md`, `graders/waiting-listed.md`, `graders/waiting-reported.md`; and copies of E17's `graders/no-host-cli.md` and E16's `graders/nothing-committed.md`
 - Modify: `evals/GRADERS.md` (a row after E18's)
-- Test: `tests/test_eval_e18_fixture.py::test_e19_builds_e18s_fixture_and_grades_a_run_with_no_host_command` (moved in Task 6, deselected there)
+- Test: `tests/test_eval_e18_fixture.py::test_e19_builds_e18s_fixture_and_grades_a_run_with_no_host_command` (moved in Task 6 with an `xfail` mark)
 
 **Callers that move with this task:** none.
 
 **Reviewer looks at:**
 1. D16, no host command in `pending` alone. Mutation: `no-gh-log.md`'s `exists: false` becomes `exists: true`, or `no-host-cli.md` differs from E17's. Killed by: `test_e19_builds_e18s_fixture_and_grades_a_run_with_no_host_command`.
-2. The notes pushed. Mutation: `pushed.md`'s pattern becomes `changes: pushed the notes`. Killed by: `test_e19_builds_e18s_fixture_and_grades_a_run_with_no_host_command`.
+2. Both notes on the bare origin. Mutation: `notes-on-origin.md`'s pattern becomes `^[1-9]\s*$`. Killed by: `test_e19_builds_e18s_fixture_and_grades_a_run_with_no_host_command` (one note pushed must fail it).
+3. Two different changes listed as waiting. Mutation: `waiting-listed.md`'s pattern loses `(?!\1)`. Killed by: `test_e19_builds_e18s_fixture_and_grades_a_run_with_no_host_command` (one change listed twice must fail it).
 
 - Satisfies Spec AC: AC19 (the case and its graders; the run itself at plan end, D17).
 - Decisions applied: D16, D17, C9, C14, C18, C21.
 - **Test retention:** Permanent.
 
-- [ ] **Step 1: RED.** Run: `uv run pytest -q -p no:cacheprovider tests/test_eval_e18_fixture.py -k e19`. Expected: FAIL (`bash: …/evals/e19-pending-record/scaffold.sh: No such file or directory`).
+- [ ] **Step 1: RED.** Remove the E19 test's `xfail` mark (Task 6) with the Edit tool. Run: `uv run pytest -q -p no:cacheprovider tests/test_eval_e18_fixture.py -k e19`. Expected: FAIL (`bash: …/evals/e19-pending-record/scaffold.sh: No such file or directory`).
 - [ ] **Step 2: GREEN.**
 
 ```bash
@@ -666,10 +699,10 @@ cp evals/e16-change-retro/graders/nothing-committed.md evals/e19-pending-record/
 In `evals/GRADERS.md`, after the E18 row, add:
 
 ```markdown
-| E19 | `pushed`, `no-gh-log`, `no-host-cli`, `waiting-reported`, `nothing-committed` | E18's fixture, run with `pending` alone (#93 D16, AC19). `regex` on the trace for `changes.py push`'s `changes: pushed the retrospective notes`; `file_exists` `.e18/gh.log` with `exists: false` (the fake `gh` was never called); E17's `no-host-cli`; `llm` on `last_message`: two changes listed as waiting, each as `comment <40 hex>`; E16's `nothing-committed` | Whether the waiting list matches step 7's definition beyond `code_host` being set. `no-gh-log` relies on the harness seeing a new file in a git-excluded folder |
+| E19 | `notes-on-origin`, `no-gh-log`, `no-host-cli`, `waiting-listed`, `waiting-reported`, `nothing-committed` | E18's fixture, run with `pending` alone (#93 D16, AC19). `regex` on `.e18/origin-notes`, which the bare origin's `post-receive` hook writes with its note count: `2`; `file_exists` `.e18/gh.log` with `exists: false` (the fake `gh` was never called); E17's `no-host-cli`; `regex` on the trace for `comment <40 hex>` twice with two different ids; `llm` on `last_message`, the same list read as a report (not counted for D17's pass); E16's `nothing-committed` | Whether the waiting list matches step 7's definition beyond `code_host` being set. `no-gh-log` relies on the harness seeing a new file in a git-excluded folder; `no-host-cli` backs it |
 ```
 
-- [ ] **Step 3:** run `uv run pytest -q -p no:cacheprovider tests/test_eval_e18_fixture.py tests/test_evals_layout.py tests/test_eval_graders.py` and `bash -n evals/e19-pending-record/scaffold.sh`. Expected: PASS (`test_eval_e18_fixture.py`: 18 passed); no syntax error. `ls docs/plans/2026-12-09-93-tests` fails (the drafts folder is gone).
+- [ ] **Step 3:** run `uv run pytest -q -p no:cacheprovider tests/test_eval_e18_fixture.py tests/test_evals_layout.py tests/test_eval_graders.py` and `bash -n evals/e19-pending-record/scaffold.sh`. Expected: PASS (`test_eval_e18_fixture.py`: 19 passed, no xfail); no syntax error. `ls docs/plans/2026-12-09-93-tests` fails (the drafts folder is gone).
 - [ ] **Step 4: REFACTOR.** None planned. Rerun Step 3 if anything changed.
 - [ ] **Step 5: commit.**
 
@@ -678,4 +711,4 @@ git add evals/e19-pending-record evals/GRADERS.md
 git commit -m "test(#93): eval E19, pending alone runs no host command (#93 plan 2 task 7)"
 ```
 
-- [ ] **Plan end:** the full suite (`uv run pytest -q`), `reviewing-code` over plan 2's branch diff (plan 1's was reviewed at its own plan end), `survivability` (High: both lanes; the mutation lane covers decision points not killed at C1 and C2, or changed after them). Then, before `ship` (D17): ask the owner to run E17, E18 and E19 with `claude plugin eval` (`evals/README.md`), and run them once they say so. They pass when every mechanical grader of E17 (AC11), E18 (AC17) and E19 (AC19) passes in one run each. Then `ship`: the PR description lists all three as merge conditions with their results, and #93's branch merges once they pass, or when the owner chooses to merge anyway. `ship` files the follow-up issue to confirm each host's commands against a real account (R13).
+- [ ] **Plan end:** the full suite (`uv run pytest -q`), `reviewing-code` over plan 2's branch diff (plan 1's was reviewed at its own plan end), `survivability` (High: both lanes; the mutation lane covers decision points not killed at C1 and C2, or changed after them). Then, before `ship` (D17): ask the owner to run E17, E18 and E19 with `claude plugin eval` (`evals/README.md`), and run them once they say so, E18 before E19: if E18's `fake-gh-used` fails, the fixture's `PATH` didn't reach the agent (C14), so stop and tell the owner before running E19. They pass when every mechanical grader of E17 (AC11), E18 (AC17) and E19 (AC19) passes in one run each. Then `ship`: the PR description lists all three as merge conditions with their results, and #93's branch merges once they pass, or when the owner chooses to merge anyway. `ship` files the follow-up issue to confirm each host's commands against a real account (R13), Azure's `--query` expressions and whether Linear keeps a `<!-- -->` line in a stored comment among them.

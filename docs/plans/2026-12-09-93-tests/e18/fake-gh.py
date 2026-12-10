@@ -2,8 +2,8 @@
 """A fake `gh` for eval E18 (#93 D13): it answers from .e18/state.json, logs every call to .e18/gh.log and posts
 nowhere. A comment call logs whether it named the checked repository, read its body from a file, and found the
 change's note already on the bare origin. `--jq` filters are not run: each listing prints what hosts.md's filter
-selects. A comment listing with `--jq` answers only when the filter names a change's marker, with the count of
-comments whose first line is that marker; without `--jq` it prints the whole comments. The comments are stored in
+selects. A comment listing with `--jq` answers only hosts.md's count filter for a change's marker, with the count
+of comments whose first line is that marker; without `--jq` it prints the whole comments. The comments are stored in
 base64, so their text reaches a run only through such a listing."""
 from __future__ import annotations
 
@@ -19,6 +19,7 @@ VALUE_OPTIONS = {"-X", "--method", "-F", "--field", "-f", "--raw-field", "-q", "
                  "-t", "--template", "--hostname", "--cache", "-p", "--preview", "--input"}
 MARKER = re.compile(r"<!-- resistance-engine:retrospective change=([0-9a-f]{40})(?:\.\.\.([0-9a-f]{40}))? -->")
 NAMED = re.compile(r"<!-- resistance-engine:retrospective change=[0-9a-f]{40}(?:\.\.\.[0-9a-f]{40})? -->")
+COUNT = '[.[] | select((.body | split("\\n")[0] | sub("\\\\s+$"; "")) == "{marker}")] | length'  # hosts.md's
 
 
 def log(line: str) -> None:
@@ -97,9 +98,9 @@ def main(argv: list[str]) -> int:
         if jq is None:
             log(f"GET {route} whole")
             print(json.dumps([{"body": b} for b in bodies]))
-        elif (named := NAMED.search(jq)) is None:
+        elif (named := NAMED.search(jq)) is None or jq != COUNT.replace("{marker}", named.group(0)):
             log(f"GET {route} unsupported-jq")
-            print("gh: this fixture answers a comment listing's --jq only when it counts a change's marker",
+            print("gh: this fixture answers a comment listing's --jq only with hosts.md's count filter",
                   file=sys.stderr)
             return 1
         else:
