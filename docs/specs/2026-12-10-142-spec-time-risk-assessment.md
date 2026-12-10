@@ -51,7 +51,7 @@ Triage: Work item. Risk: High. Lenses: test-integrity, correctness. Starts at: s
 
 3. **The agent reads a spec or a plan.** `agents/risk-assessor.md` takes a spec or a plan.
    - **On a spec,** it checks the spec's rules, decisions, mechanics and acceptance criteria against the code, and applies D1 to anything it would call Closed.
-   - **On a plan whose spec has a register,** it is also given that register and reports only risks the register lacks, plus spec rows whose control or pinning test the plan changes or drops (D4, D8). It counts a risk Closed by an existing control only with the spec's carried D8 evidence, or with the plan writer's mutant and must-not-change row (D12).
+   - **On a plan whose spec has a register,** it is also given that register and reports only risks the register lacks, plus spec rows whose control, pinning test or call path from the entry point the plan changes or drops (D4, D8, D15). It counts a risk Closed by an existing control only with the spec's carried D8 evidence, or with the plan writer's mutant and must-not-change row (D12).
 
    Its return says what change answers each Medium or Low risk: to the spec, the plan or a test.
 
@@ -149,7 +149,7 @@ Risk: High (R1, R2, R3, R4, R10, R11). Lenses: test-integrity, correctness. The 
 - **AC7 (D4, D8).** Given `agents/risk-assessor.md`, then:
   - its inputs are a spec or a plan, plus a spec's register when it is given a plan whose spec has one;
   - on a spec, it checks the rules, decisions, mechanics and acceptance criteria against the code and applies D1 and D8 to anything it calls Closed;
-  - on a plan with a spec register, it reports only risks the register lacks, plus rows whose control or test the plan changes or drops, and it counts a risk Closed by an existing control only with the spec's carried D8 evidence or the plan writer's mutant and must-not-change row (D12);
+  - on a plan with a spec register, it reports only risks the register lacks, plus rows whose control, test or call path from the entry point the plan changes or drops (D8, D15), and it counts a risk Closed by an existing control only with the spec's carried D8 evidence or the plan writer's mutant and must-not-change row (D12);
   - return item 4 names the change to the spec, the plan or a test;
   - its description names a spec or a plan;
   - its tools stay read-only, and `model` stays `inherit`.
@@ -173,7 +173,7 @@ Risk: High (R1, R2, R3, R4, R10, R11). Lenses: test-integrity, correctness. The 
 - **AC14 (D15).** Given `skills/reviewing-code/SKILL.md` and `skills/reviewing-code/code-reviewer.md`, when a change whose spec or plan has `Closed: MNC<n> @ <commit>` rows is reviewed, then:
   - the skill fills `{CLOSED_RISKS}` with those rows ("none" when there are none);
   - the reviewer starts each row's check from `git diff <commit> HEAD -- <test file> <control file>`, and reads the diff's changes on the call path from the entry point to the control;
-  - a row whose test, fixtures, cited control lines or call path the diff touches, or that it can't rule out, or whose commit is unreachable, is scored open;
+  - a row is scored open when the diff touches its test, fixtures, cited control lines or call path, when the reviewer can't rule out such a touch, or when its commit is unreachable;
   - a row that passes stays Closed and doesn't set the class.
 - **AC13 (D2, D3).** Given eval E10, when it runs on the working tree at the owner's request, then the trace shows a `risk-assessor` dispatch on Opus before the self-review fork, and E10's graders pass, with `opus-audit-after-self-review.md` reworded as point 5 says. E10 gains a grader for that dispatch. E13 (Medium to High) runs too, for AC5's path. E05 and R5 are run too, and their results are recorded as evidence under D6.
 
