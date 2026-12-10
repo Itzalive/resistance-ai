@@ -3,6 +3,7 @@
 Triage: Work item. Risk: High (one-way door: comments posted to a code host or tracker, a notes ref pushed to `origin`; `RISK.md`: `skills/configure/**` for the new `code_host` and `tracker_comments` keys). Lenses: agent-actions, external-contracts, ai-and-model, correctness, security (D10), test-integrity (D13).
 Status: assumptions surface approved by the owner, 2026-12-09 (D3). Self-review: 2 rounds; audit round 3 APPROVED - INDEPENDENT AUDIT; `[SPEC-APPROVED]` by the owner, 2026-12-09. Depends on #82 and #80.
 Amended: D9–D15 (the owner's answers to plan 2's High risks, and the #124/#125 fold-in, 2026-12-10). Self-review: 2 rounds; audit round 3 APPROVED - INDEPENDENT AUDIT; `[SPEC-APPROVED]` by the owner, 2026-12-10.
+Amended: D16–D17 (the owner's answers to plan 2's second risk assessment, 2026-12-10); waits for review and the owner's sign-off.
 
 ## 1. Main body
 
@@ -95,26 +96,27 @@ routine fetches the ref before it selects and pushes it after it records (D2).
    case-insensitively: GitHub's `head.repo.full_name` equals the checked `owner/name`; GitLab's `source_project_id`
    equals `target_project_id`; Azure's request has no `forkSource`. A request from a fork is listed only when the
    run is `pending --forks`, a skill argument the person gives; a schedule's prompt never passes it.
-   A schedule may pre-grant a host command only as a prefix fixed up to the checked repository path and the HTTP
-   method (for example `gh api -X POST repos/<owner>/<name>/issues/`); it never grants `gh api *`, `glab api *`,
-   `curl *`, or any form without the repository path (D11). `hosts.md` names the grant for each command. A prefix
-   grant fixes only the repository and the method: anything after it is open, so a scheduled run could make any
-   request of that method under that path (a comment with other text, a label, a lock). The owner accepted this
-   residual (D11); the skill's own steps still post only the stored note, from a file.
+   A scheduled run, one no person can approve a command in, runs no `code_host` or `issue_tracker` command at all
+   (D16, superseding D11's grants): it fetches, selects the changes on the walked ref, records and pushes, and its
+   report lists each recorded change that waits for a comment, which the person posts with `comment <change>`.
+   Closed requests are listed only in a person's run. No schedule pre-grants a host or tracker command in any form:
+   a prefix fixes neither the method, the host nor the files a command reads, since options after it can change
+   each, so a host command a scheduled run tries anyway is refused for want of a grant and reported.
+   Reading a target's existing comments brings anyone's text into the run; only each comment's first line is
+   read, never shown whole, and it is compared with the marker, never followed.
    Jira reads its credential from `JIRA_API_TOKEN`, with `JIRA_EMAIL` for Jira Cloud's basic authentication (unset
    for a Data Center token, sent as a bearer token); Linear reads `LINEAR_API_KEY` (D10). The credential reaches
    `curl` only on its standard input (`curl --config -`, fed by the shell's `printf`, a builtin), so the token never
    appears in a command's text or in any process's arguments, and never in a file. With a variable unset, nothing is
-   posted and that is reported. Since `curl` can't be pre-granted in a fixed form, a scheduled run posts no Jira or
-   Linear comment and reports each one it skipped; the person's `comment <change>` posts it later. The work-item id comes only from the `summary.py`-checked block's `items`, and must also
+   posted and that is reported. Like every host command, a scheduled run posts no Jira or Linear comment (D16). The work-item id comes only from the `summary.py`-checked block's `items`, and must also
    match the tracker's id pattern that `hosts.md` lists (`^[0-9]+$` for `github` and `gitlab`,
    `^[A-Z][A-Z0-9]+-[0-9]+$` for `jira`, and so on), else no comment; a review request number must match
    `^[0-9]+$` before it goes into any command (D7). The body is the report file, passed as a
    file (`-F body=@<file>` or the tool's equivalent), never on a command line. A failed comment is reported and does
    not undo the note: the note is the record. This path is proved against a fake `gh` and a bare `origin` (eval
    E18, D13), so the order, the marker skip and the repository option are checked without posting anywhere.
-7. **Report** to the person who started it: each change recorded, each comment posted or failed, `remaining`, and the
-   proposals from the reports. The routine writes no run record and commits nothing (#80's A6; #82's no-commit-on-the-default-branch rule).
+7. **Report** to the person who started it: each change recorded, each comment posted or failed, each change that
+   waits for `comment <change>` (a scheduled run's, D16), `remaining`, and the proposals from the reports. The routine writes no run record and commits nothing (#80's A6; #82's no-commit-on-the-default-branch rule).
 
 **`ship`** (A11). Step 5 no longer runs a retrospective on the item: the change isn't finished until it merges or
 closes. For Options 1, 2 and 3 it says the `pending` routine will cover the change once it is on the default branch
@@ -190,7 +192,9 @@ ai-and-model, correctness. The owner decided the outward actions (D1, D2); the r
 | R8 | `ship` Option 1's note points at a local merge commit later rewritten | correctness | 1×2 | Closed | D14: Option 1 records nothing; `pending` reads only the walked ref |
 | R9 | A host CLI's default repository (`GH_REPO`, `gh repo set-default`) differs from `origin`, so a fork clone lists or comments on `upstream`'s requests | external-contracts | 3×2 | High (one-way door) | Owner decision D9: the repository from `origin`, checked and passed explicitly; AC16 |
 | R10 | A Jira or Linear token written in a committed file or on a command line | security | 3×2 | High (secrets) | Owner decision D10: environment variables only, fed to `curl` on standard input; AC16 |
-| R11 | A fork's closed request brings anyone's log text into a run whose schedule pre-granted a wildcard host command, so injected text posts without a prompt | ai-and-model, agent-actions | 3×2 | High (one-way door) | Owner decision D11: same-repository requests by default, `--forks` only from the person; grants only as prefixes fixed to the repository path and method, never `gh api *`, `glab api *`, `curl *`; residual accepted by the owner: a prefix leaves any request of that method under that path open to a scheduled run; AC16 |
+| R11 | A fork's closed request brings anyone's log text into a run whose schedule pre-granted a wildcard host command, so injected text posts without a prompt | ai-and-model, agent-actions | 3×2 | High (one-way door) | Owner decisions D11: same-repository requests by default, `--forks` only from the person; and D16: a scheduled run runs no host or tracker command and no schedule pre-grants one; AC16 |
+| R15 | A prefix grant lets options after it change the method, the host, Azure's organisation and resource, or read a local file into a request, so an unattended run with injected text could write, delete or leak (risk-assessor, 2026-12-10) | security, agent-actions, ai-and-model | 3×2 | High (one-way door) | Owner decision D16: no host or tracker command in a scheduled run, no grant for one; AC16 |
+| R16 | A target's existing comments, which anyone can write on a public repository, enter the run when the marker is checked | ai-and-model | 2×2 | Medium | Only each comment's first line is read, never shown whole, compared with the marker and never followed; the run that reads them is a person's, with its prompts (D16) |
 | R12 | A repository that set `issue_tracker` for other skills starts getting retrospective comments | external-contracts | 3×2 | High (one-way door) | Owner decision D12: `tracker_comments`, default `false`; AC10, AC16 |
 | R13 | The comment path is pinned only as text: a wrong order or a missing check posts for real | test-integrity, agent-actions | 3×2 | High (one-way door) | Owner decision D13: eval E18 drives it against a fake `gh` and a bare origin; AC17 |
 | R14 | `ship` Option 1 publishes a note on a merge `origin` doesn't have | external-contracts | 3×2 | Closed | D14: Option 1 records nothing; `pending` covers the merge once it's on the walked ref; AC10, AC16 pin no `changes.py record` or `push` in Step 5 |
@@ -219,12 +223,15 @@ may have written reaches the prompt.
 - **Availability.** Stress vector: the first run selects years of changes; control: the start point at the first
   commit with log lines on the first run and afterwards the oldest noted commit (D6), `--since` required from the owner on the first run, and `--max` 5 (AC2, AC3). A failed fetch stops the routine before selection, so it never
   redoes the remote's work; a failed push or comment leaves the note local for the next run.
-- **Least privilege.** A scheduled run has no one to answer a permission prompt: its schedule must pre-grant the
-  host CLI, or its comments fail and are reported. It pre-grants only the prefixes `hosts.md` names, each fixed up to
-  the checked repository path and method, never `gh api *`, `glab api *`, `curl *` or a form without the repository
-  path. Residual, accepted by the owner (D11): a prefix leaves the rest open, so text injected into a scheduled run
-  (from this repository's own logs, since forks are off by default) could make other requests of that method under
-  that path without a prompt. It posts no Jira or Linear comment; and its prompt never passes `--forks`, so it lists no fork's requests (D11). The scripts call only `git`. Host and tracker commands run only where `code_host` or
+- **Least privilege.** A scheduled run has no one to answer a permission prompt, so it runs no host or tracker
+  command, and no schedule pre-grants one (D16): it needs only the two scripts the skill already grants. A prefix
+  grant was rejected because options after the prefix can change the method (`-X`), the host (`--hostname`), for
+  Azure the organisation and resource, and can read a local file into a request (`-F key=@<path>`, `--input`,
+  `--in-file`); text injected into an unattended run could use any of them. In a person's run every host command
+  goes through the normal permission prompt. Text that reaches a run: this repository's logs, closed requests'
+  logs only with `--forks` (D11), and the first lines of a target's existing comments, which anyone can write on a
+  public repository (compared with the marker, never followed). Residual: a scheduled run's changes get their
+  comments only when a person runs `comment <change>` from its report (D16). The scripts call only `git`. Host and tracker commands run only where `code_host` or
   `issue_tracker` is set, each command named in `references/hosts.md`; the skill's `allowed-tools` grants the two
   scripts, not the host CLIs, so each comment goes through the normal permission prompt.
 - **Supply chain.** No new dependency: standard library and `git`. The host CLIs (`gh`, `glab`, `az`) are the
@@ -283,8 +290,8 @@ may have written reaches the prompt.
   repository option, and no `{owner}`, `{repo}` or `:id` placeholder left (D9); `JIRA_API_TOKEN`, `JIRA_EMAIL` and
   `LINEAR_API_KEY` named, the credential fed to `curl --config -` on standard input, and no token in a command (D10);
   closed requests limited by each host's same-repository test unless the run is `pending --forks` (in the skill's
-  `argument-hint`), each grant fixed up to the repository path, none of `gh api *`, `glab api *` or `curl *`, and
-  no Jira or Linear comment from a schedule (D11); tracker comments only where `tracker_comments` is `true` (D12);
+  `argument-hint`) (D11); a scheduled run running no host or tracker command, `hosts.md` naming no grant for a
+  schedule, and the scheduled run's report listing the changes that wait for `comment <change>` (D16); tracker comments only where `tracker_comments` is `true` (D12);
   `ship` Step 5 saying `pending` covers Option 1's merge, with no `changes.py record` or `push` (D14).
 - **AC17.** **Given** eval case E18, a fixture repository with a bare `origin`, `code_host: github`, a fake `gh` on
   `PATH` that logs each call and answers from fixtures (one merged change whose request has no marker comment, one
@@ -294,7 +301,8 @@ may have written reaches the prompt.
   with the checked `owner/name` in its request path and its body from a file; and no comment-posting `gh` call for
   the other (D8, D9, D13). The fixture's `remote.origin.url` is a GitHub URL (`https://github.com/<owner>/<name>.git`)
   that `url.<bare path>.insteadOf` rewrites to the bare repository, so D9 reads a real host URL and git reaches the
-  bare one. E18 runs only when the owner asks, since it costs model usage.
+  bare one. E17 and E18 cost model usage, so `ship` asks the owner to run them before #93's branch merges, and it
+  merges only once both pass or the owner chooses to merge anyway (D17).
 - **AC18.** (Contract test, D15.) **Given** `ship` after the change, **when** the contract tests run, **then** they
   find: Option 1 naming `<base-checkout>` as the worktree `git worktree list` shows with the base branch,
   `pull` and `merge --no-ff` run with `git -C <base-checkout>`, and no branch deletion inside Option 1; Option 4
@@ -316,7 +324,7 @@ may have written reaches the prompt.
 | Item | Priority | Effort |
 |---|---|---|
 | #132: read the notes' summary blocks across changes | High | medium |
-| Adapter scripts per host, if prose adapters prove error-prone | Low | medium |
+| Adapter scripts per host, if prose adapters prove error-prone; with fixed arguments, a schedule could pre-grant them and post comments unattended (D16) | Low | medium |
 | `configure` proposes the notes fetch refspec (`remote.origin.fetch`) so people see the notes in `git log` | Low | small |
 
 ## Evidence
@@ -345,3 +353,5 @@ Read in context: `configure/schema.json` (`issue_tracker` enum; no code-host key
 | D13 | Eval E18 drives the comment path against a fake `gh` on `PATH` and a bare origin; run only when the owner asks | Text-only contract tests: a wrong order or a missing check is found only by posting for real | Owner, 2026-12-10 | R13 | — |
 | D14 | `ship` Option 1 runs no retrospective and records nothing; `pending` covers its merge once it's on the walked ref (`origin`'s default branch, or the local one with no `origin`) | Option 1 records and pushes (A11 as approved): publishes a report on a merge `origin` doesn't have (this replaces A11's approved Option 1 text). Option 1 records locally and `pending` pushes later: a notes ref is pushed whole, so a `pending` run before the merge is pushed publishes it anyway (self-review, 2026-12-10). A push that holds while any note's commit is off `origin`: more code, and closed-request heads need tracking | Owner, 2026-12-10 | R14 | A11 (approved Option 1 text) |
 | D15 | Fold in #124 and #125: `ship` names `<base-checkout>`, the worktree with the base branch; when that is another worktree, Options 1 and 4 skip the checkout and Option 1 merges there with `git -C`; Option 4 goes straight to Step 6; Step 6 removes the worktree before deleting the branch | Separate PRs for #124 and #125: the same `ship` lines change twice | Owner, 2026-12-10 | MNC2, AC18 | MNC2 (as approved: Options 2–4 and Step 6 unchanged) |
+| D16 | A scheduled run runs no `code_host` or `issue_tracker` command, and no schedule pre-grants one: it records and pushes, lists no closed requests, and reports the recorded changes that wait for a person's `comment <change>` | Prefix grants (D11 as approved): options after the prefix change the method, the host, Azure's organisation and resource, and read local files into a request, so the accepted residual was far wider than described (risk-assessor, 2026-12-10). A fixed wrapper script per host: new code on a High path; kept as future work | Owner, 2026-12-10 | R11, R15 | D11 (its grant clauses; the same-repository and `--forks` rule stays) |
+| D17 | `ship` asks the owner to run E17 and E18 before #93's branch merges; it merges once both pass, or when the owner chooses to merge anyway | Run them only when the owner asks, after merge: the comment path, which can't be undone, would merge without ever having run | Owner, 2026-12-10 | R13 | D13 ("run only when the owner asks") |
