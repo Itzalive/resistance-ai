@@ -1,11 +1,13 @@
 # Mutation tools in the survivability lane (#140, shard 1 of #27; #47 step 10 C3b)
 
 Triage: Work item. Risk: High. Lenses: test-integrity, supply-chain, agent-actions. Starts at: specifying-work-items.
-Status: draft. The owner answered Q1–Q3 on 2026-12-10 (D1–D3). Main body revised for survivor triage (D4, pending Q4–Q5).
+Status: draft. Owner decisions D1–D5 (2026-12-10). The main body is taken as approved with D4 and D5 applied. `## Risk` is presented for approval.
 
 ## 1. Main body
 
-**What wakes it up.** `survivability`'s mutation lane runs (lane `full` or `uncovered-only`) in a repository whose `.claude/resistance-engine.json` has a `mutation_tools` key. Without that key, the lane is exactly as it is today.
+**What wakes it up.** `survivability`'s mutation lane runs (lane `full` or `uncovered-only`). Two parts follow from that:
+- **Survivor triage and the counting rule below** apply to every run, with a tool or without one (D5).
+- **The tool part** runs only when `.claude/resistance-engine.json` has a `mutation_tools` key. Without it, the slate's probes are chosen exactly as today.
 
 **What this shard owns.** The `mutation_tools` key (its schema and its check), the script that runs a configured tool, the change to `survivability`'s mutation lane and log entry, a new finding kind, and an eval case. `configure` proposing entries is shard 2 (#141). Installing a tool is nobody's job in the engine (D3, A2).
 
@@ -67,7 +69,7 @@ Exit codes:
   There is at least 1 probe, at the riskiest point, and at most 5 (A13).
 - **The mutation score is reported, never a threshold.** The gate is the survivor triage below.
 
-**Survivor triage (D4, pending).** Every survivor, from the tool or a hand probe, gets one of these:
+**Survivor triage (D4, D5).** Every survivor, from the tool or a hand probe, and with or without a configured tool, gets one of these:
 - **`equivalent`:** no test could tell the mutant from the original, because observable behaviour is the same (`i >= 1` against `i > 0` on integers). This also covers code in a scope the tool's own config excludes, such as generated code, migrations or DI wiring; record that exclusion in the tool's config where it supports one. It is logged as `minor:weak-test:equivalent <location>: <why no test can tell them apart>`, it leaves the slate's total, and it never fails the gate. The reason is required, so the log shows why a survivor was waved through.
 - **`outside-diff`:** the tool placed it outside the changed lines, so it is pre-existing. It is logged as `minor:weak-test:outside-diff <location>` for the owner and doesn't fail the gate.
 - **`weak-test`:** a real gap, rated by the risk of the behaviour the mutant changed (`resistance-engine:assessing-risk`).
@@ -99,6 +101,8 @@ Exit codes:
 - **D1:** the tool's mutants are added to the hand slate, and the hand probes become far more targeted at the high-risk decision points.
 - **D2:** two shards: this spec (#140), then `configure` with #135 folded in (#141).
 - **D3:** `configure` proposes from a default table the owner can override (shard 2).
+- **D4:** low-risk survivors don't fail round 1. `equivalent` and `outside-diff` survivors are let through with their reason. A real `weak-test` is rated by risk: High and Medium fail, and Low is logged and listed.
+- **D5:** the same triage applies to the hand-only gate, with no tool configured.
 
 ### Assumption log
 
@@ -127,6 +131,46 @@ Exit codes:
 #### Applied unless you object
 A2, A3, A4, A5, A6, A7 (revised), A8 (revised), A9 (revised), A11, A13, A14, A15, A16, A17 and A19. A13 and A14 set how much the gate measures, so they're the two to read first.
 
+## Risk
+
+**Class: High.**
+- **Why:** `skills/configure/schema.json` and `check-defaults.py` are in a `RISK.md` area, and D5 changes the survivability gate in every repository.
+- **Lenses:** test-integrity, agent-actions, supply-chain, and security for the command boundary.
+- **No one-way doors:** every change reverts. But a gate that measured less than it claimed would let weak tests merge until someone noticed, so the register below treats that as the main risk.
+
+### Risk register
+
+| id | Risk | Lens | I × L | Class | Mitigation |
+|---|---|---|---|---|---|
+| R1 | A real weak test on a Medium or High decision point is triaged `equivalent` or `low-risk`, and round 1 passes (D4, D5) | test-integrity | 3 × 2 = 6 | High | Each one is a logged finding with its reason (A15). The counts in `--reason` show how many were let through. Code review reads the log. AC4 and an eval case: a run with a Medium weak test still fails. |
+| R2 | A file a tool covers gets fewer hand probes (A13), and the tool's config excludes the changed decision point, so nothing mutates it | test-integrity | 3 × 2 = 6 | High | A13's minimum of 1 probe at the riskiest point; a file whose tool run tested 0 mutants gets today's slate (A18). Residual: the script sees only survivors' locations, not killed mutants', so it can't prove the tool touched each decision point. That is future work F1. |
+| R3 | A tool reruns tests that send mail, write a database or call a network, once per mutant | agent-actions | 3 × 1 = 3 | Medium | A19: the tool runs only on pure focused tests; the skill's text decides that, since it needs judgment |
+| R4 | A tool changes tracked files, or a crash leaves a mutant in the branch | agent-actions | 2 × 2 = 4 | Medium | The script refuses a dirty tree and fails loudly when a tracked file changes (A7). It reports the files and doesn't try to restore them. |
+| R5 | A run hangs, or a tool forks children that outlive the timeout | availability-and-cost | 2 × 2 = 4 | Medium | `timeout_seconds` on a new process group, killed as a group when it expires; exit 1 with `timeout` |
+| R6 | A command fetches and runs code from a registry | supply-chain | 3 × 2 = 6 | High | A16: `check-defaults.py` refuses downloading launchers. The engine never installs (A2). The defaults file is a reviewed `RISK.md`-flagged file (R8). |
+| R7 | A tool's report, which exposes the code's structure, reaches a commit or the review log | security (confidentiality) | 2 × 2 = 4 | Medium | A17: unignored untracked output fails the run. Only parsed counts, files and lines reach the summary and the log. |
+| R8 | A malicious or careless edit to `mutation_tools` runs an arbitrary command | security (integrity) | 3 × 1 = 3 | Medium | Same trust as `test_command` (A3). The `RISK.md` hook flags every edit to `.claude/resistance-engine.json` as High (`risk-paths.py:152`). Run as argv, never through a shell. |
+| R9 | A changed file's name injects arguments or shell syntax | security (integrity) | 3 × 1 = 3 | Medium | One argv entry per file, no shell (A6). A name starting with `-` is passed after the tool's own options, never as a flag of the script. AC6. |
+| R10 | A pattern that matches nothing, or matches the wrong text, makes a run look clean | test-integrity | 3 × 2 = 6 | High | A missing match is exit 1, `tool-error` (A9), never a count of 0. The eval case's stub tool checks a pattern that matches. |
+
+### Threat model (CIA)
+
+- **Confidentiality.**
+  - *Vector:* a report, or raw tool output, committed or logged.
+  - *Defence:* the A17 check in `run-mutation.py` (new); the summary carries parsed fields only; `survivability`'s log rule ("Keep full stdout/stderr ... out of the log", today's `skills/survivability/SKILL.md`).
+- **Integrity.**
+  - *Vectors:* an arbitrary command from the defaults file (R8); argument injection through file names (R9); a tracked file changed by the run (R4); a gate passed through mislabelled survivors (R1) or an unmatched pattern (R10).
+  - *Defences:* argv-only `subprocess` with no shell (new); `risk-paths.py:152` (existing); the tracked-file check (new); a finding per survivor plus the unchanged CLI rule (`review-log.py` `survivability_fields`, existing); exit 1 on no match (new).
+- **Availability.**
+  - *Vectors:* a hung or forking tool (R5); tests with side effects multiplied per mutant (R3).
+  - *Defences:* the process-group timeout (new); the purity rule (A19).
+- **Least privilege.**
+  - *Grants:* the skill grants only `Bash(python3 "${CLAUDE_SKILL_DIR}/scripts/run-mutation.py" *)`. The tool runs inside that script's process, not as a separately granted command.
+  - *Writes:* nothing outside the repository except the tool's own sandbox.
+- **Supply chain.**
+  - *Dependencies:* no new dependency in this repository; the script uses the standard library.
+  - *Tools:* not installed, and downloading launchers are refused (A16). Choosing tools is shard 2's (D3).
+
 ## Decision log
 
 | id | Decision | Alternatives rejected, and why | Decided by | Gates or thresholds it crosses, and what happens at each | Supersedes |
@@ -134,3 +178,5 @@ A2, A3, A4, A5, A6, A7 (revised), A8 (revised), A9 (revised), A11, A13, A14, A15
 | D1 | The tool's mutants are added to the hand slate, and the hand probes narrow to the high-risk decision points (A13) | Replace the hand slate: a tool doesn't aim at the decisions a diff changed, and project configs often exclude code | Owner, 2026-12-10 | The survivability gate: a tool survivor on a changed line fails round 1, like a hand survivor | — |
 | D2 | Two shards: #140 (key, script, `survivability`, eval), then #141 (`configure`, with #135) | One spec: both halves are High, and shard 1 works alone with a hand-written config | Owner, 2026-12-10 | — | — |
 | D3 | `configure` proposes from a default table (mutmut, Stryker, cargo-mutants, PIT, gremlins) that the owner can override | A closed list; no table | Owner, 2026-12-10 | Supply-chain: a named tool is a recommendation, never installed by the engine | — |
+| D4 | Survivors are triaged as `equivalent`, `outside-diff` or `weak-test`. A `weak-test` is rated by risk: High and Medium fail round 1, and Low is logged as `minor:weak-test:low-risk` with its reason and listed for the owner. `--first-slate` counts only mutants that can fail (A15). | Stryker notes' model, where every weak test on a changed point fails: stricter, but it blocks on survivors nobody relies on | Owner, 2026-12-10 | The survivability gate's round-1 verdict | — |
+| D5 | The triage applies to every mutation lane run, including the hand-only gate | Tool runs only: two rules for the same gate | Owner, 2026-12-10 | Changes today's hand-only gate in every repository: a survivor triaged `equivalent`, `outside-diff` or Low `weak-test` no longer fails round 1 | — |
