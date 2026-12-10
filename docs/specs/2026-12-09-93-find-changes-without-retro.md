@@ -3,7 +3,7 @@
 Triage: Work item. Risk: High (one-way door: comments posted to a code host or tracker, a notes ref pushed to `origin`; `RISK.md`: `skills/configure/**` for the new `code_host` and `tracker_comments` keys). Lenses: agent-actions, external-contracts, ai-and-model, correctness, security (D10), test-integrity (D13).
 Status: assumptions surface approved by the owner, 2026-12-09 (D3). Self-review: 2 rounds; audit round 3 APPROVED - INDEPENDENT AUDIT; `[SPEC-APPROVED]` by the owner, 2026-12-09. Depends on #82 and #80.
 Amended: D9–D15 (the owner's answers to plan 2's High risks, and the #124/#125 fold-in, 2026-12-10). Self-review: 2 rounds; audit round 3 APPROVED - INDEPENDENT AUDIT; `[SPEC-APPROVED]` by the owner, 2026-12-10.
-Amended: D16–D17 (the owner's answers to plan 2's second risk assessment, 2026-12-10); waits for review and the owner's sign-off.
+Amended: D16–D17 (the owner's answers to plan 2's second risk assessment, 2026-12-10). Self-review: 2 rounds; audit round 2 APPROVED - INDEPENDENT AUDIT; waits for the owner's `[SPEC-APPROVED]`.
 
 ## 1. Main body
 
@@ -116,7 +116,7 @@ routine fetches the ref before it selects and pushes it after it records (D2).
    comments have a first line that, with trailing `\r` and white space trimmed, equals this change's marker. The
    count is computed inside the command (`gh api … --jq`, `az … --query`) or, where the tool has no such option
    (`glab`, and `curl` for Jira and Linear), by piping its output into a filter that reads standard input and
-   prints only that count; `hosts.md` gives the command per host and tracker. No comment's text, its first line
+   prints only that count (a `python3 -c` filter using the standard library's `json` module, so no new dependency); `hosts.md` gives the command per host and tracker. No comment's text, its first line
    included, reaches the run; a count above zero skips the target.
    Jira reads its credential from `JIRA_API_TOKEN`, with `JIRA_EMAIL` for Jira Cloud's basic authentication (unset
    for a Data Center token, sent as a bearer token); Linear reads `LINEAR_API_KEY` (D10). The credential reaches
