@@ -62,7 +62,7 @@ Status: draft, redesigned after audit round 2 (REJECTED): D21 splits the script 
 - unknown and missing fields, types, unique names and a non-empty `paths`;
 - the placeholders, and relative glob paths;
 - that each pattern compiles with the groups it needs;
-- that `timeout_seconds` is at least 1 and `ok_exit_codes` are integers;
+- that `timeout_seconds` is between 1 and 570, and `ok_exit_codes` are integers;
 - **a guard against common downloading forms (A16).** It is a guard, not the boundary: the boundary is the reviewed defaults file (A3). It looks at the basename of argv[0] of `command` and `results_command` and refuses:
   - a shell or `env` wrapper (`sh`, `bash`, `zsh`, `dash` or `env`): the command is the tool's own argv, so the line the agent runs shows what the tool is;
   - `npx` unless `--no-install` or `--no` comes before the package name;
