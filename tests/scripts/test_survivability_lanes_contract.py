@@ -22,6 +22,7 @@ def test_mutation_lane_skips_only_what_checkpoints_already_mutated() -> None:
     for path in ("inline fast path", "executing-plans", "no checkpoints"):
         assert path in selection, path
     assert "chaos lane always runs" in selection
+    assert "Skip the lane only on those reports, not on a statement that checkpoints ran" in selection
 
 
 def test_first_slate_is_logged_and_survivors_mean_fail_then_hardened() -> None:

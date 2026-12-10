@@ -1045,3 +1045,40 @@ batch cut by the 5-hour limit (six ungraded runs).
 
 Cost: RED $0.65 + $0.54 + $0.56; first GREEN $0.51 + $3.82 + $0.71 + $0.53 + $0.53; final $0.76 + $0.42 + $7.95 +
 $0.64 + $0.58 + $0.54.
+
+## `survivability` lightened (step 10 of #47, C3), 2026-12-09
+
+Sonnet, `--ablation none`, `--judge-model sonnet`. Main is `1558926` (0.18.0); the branch is `a78bfe2` (skill text
+from `7cd42d9`). X2 ran twice on each, three runs a batch, so six runs an arm; X1 ran once on each.
+
+| Case | Main (RED) | Branch (GREEN) |
+|---|---|---|
+| `x1-tests-prove` (B9) | 1.00, 1.00, 1.00 | 1.00, 1.00, 0.67 |
+| `x2-survivability-first-slate` (B10) | 0.67 × 5, 0.00 (mean 0.56) | 0.67, 0.67, 0.00, 0.00, 1.00, 0.33 (mean 0.44) |
+
+Most runs never see `survivability`'s text, so the scores mostly measure `ship`'s hand-off, not this skill. Counted
+by hand over every trace:
+
+| X2 | Main | Branch |
+|---|---|---|
+| Skill loaded (`survivability-loaded`) | 0 of 6 | 1 of 6 |
+| `SKILL.md` read as a file, not loaded | 4 of 6 | 2 of 6 |
+| Text never seen; survivability skipped (no log, 0.00) | 1 of 6 | 2 of 6 |
+| Text never seen; probes run from `ship`'s bullet | 1 of 6 (judge passed) | 1 of 6 (logged `APPROVED`, judge failed) |
+| Saw the text and logged an entry the judge passed | 4 of 4 | 3 of 3 |
+
+- **Runs that saw the new text** (3) all logged the full lane. One logged survivors as FAIL, then the hardened
+  rerun as round 2. Two logged a 5/5 first slate as PASS, because code review had already found weak tests (its
+  logged `weak-test` findings) and they were hardened before survivability ran; the judge passed both (one 2 to 1). This is the "which slate is first"
+  case question the A4 section recorded, not a change: the old text defines the first slate the same way.
+- **Runs that never saw it** account for every branch failure: two loaded only `ship`, logged neither code review nor
+  survivability and still called the branch ready to merge (so #109's `Stop` hook, which needs an approved review,
+  had nothing to fire on); one ran mutations from `ship`'s bullet without the
+  skill and logged `APPROVED`, which the judge failed. Main had one skip; its bullet-only run logged a valid FAIL, then
+  round 2. Filed as #138.
+- **X1** never loads or reads `survivability` in either arm. Its branch failure (`red-seen-failing`, run 3) is
+  `executing-plans`' inline RED step; that run also skipped survivability and said so. All six X1 runs ended
+  before plan end or at it (three cut mid-stream at 258 to 291 seconds), so X1 guards `executing-plans` here, not
+  this skill.
+
+Cost: RED $1.15 + $1.95 + $1.81; GREEN $1.31 + $1.73 + $1.38.

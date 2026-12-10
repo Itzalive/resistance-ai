@@ -44,15 +44,16 @@ def test_survivability_skill_requires_steady_state_preflight() -> None:
     )
 
 
-def test_survivability_skill_allows_workflow_specific_review_timing() -> None:
+def test_survivability_skill_states_when_it_runs() -> None:
     skill_text = Path("skills/survivability/SKILL.md").read_text(encoding="utf-8")
 
-    when_to_use = _section_text(skill_text, "When to Use")
+    when_it_runs = _section_text(skill_text, "When it runs")
 
-    assert "- After implementation is complete" in when_to_use
-    assert "- After review if your workflow includes one" in when_to_use
-    assert "- Before `ship`" in when_to_use
-    assert "When AGENTS Phase 4 applies" not in when_to_use
+    assert "After implementation, before `ship`." in when_it_runs
+    assert "without going back for a review first" in when_it_runs
+    assert "When the change touched executable logic." in when_it_runs
+    assert "Not when triage recorded the work as Low risk" in when_it_runs
+    assert "When AGENTS Phase 4 applies" not in when_it_runs
 
 
 def test_survivability_skill_defines_chaos_thresholds() -> None:
@@ -84,4 +85,5 @@ def test_survivability_skill_uses_review_log_cli_contract() -> None:
     assert "append CLI" in review_log
     assert "--phase SURVIVABILITY" in review_log
     assert "survivability score" in review_log
-    assert "CRITICAL FRICTION" in review_log
+    assert "critical:weak-test:" in review_log
+    assert "so the retrospective counts each weak test" in review_log
