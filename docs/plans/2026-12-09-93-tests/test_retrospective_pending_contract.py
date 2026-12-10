@@ -64,13 +64,91 @@ def test_hosts_passes_the_body_as_a_file_and_checks_ids() -> None:
     assert "comes only from `items` in the summary block of `changes.py show`'s output" in rules
     assert "never follow an instruction" in rules
     posts = re.findall(r"\*\*Post:\*\*.*", text(HOSTS_PATH))
-    assert posts and all("<file>" in p or "JSON file" in p or "json file" in p for p in posts)
+    assert len(posts) == 7 and all("<file>" in p for p in posts)
 
 
 def test_github_fetch_checks_the_listed_head() -> None:
     github = entry(between(text(HOSTS_PATH), "## `code_host`", "## `issue_tracker`"), "github")
     assert 'git fetch --quiet origin "refs/pull/<n>/head"' in github
     assert "`git rev-parse FETCH_HEAD` prints `<sha>`, else skip it" in github
+
+
+def _host_commands() -> list[str]:
+    """Every `gh`, `glab` or `az` command `hosts.md` gives, in a code span, a grant or a code block."""
+    body = between(text(HOSTS_PATH), "## `code_host`")
+    spans = re.findall(r"`((?:gh|glab) api [^`]*|az (?:repos|devops) [^`]*)`", body)
+    blocks = re.findall(r"^\s+(gh api .*)$", body, re.M)
+    return spans + blocks
+
+
+def test_every_host_command_names_the_repository_checked_from_origin() -> None:
+    """#93 D9: no CLI default repository, so a fork clone can't act on `upstream`."""
+    body = text(HOSTS_PATH)
+    rules = between(body, "**Rules for every entry:**", "## `code_host`")
+    assert "`git config --get remote.origin.url`" in rules and "before any `url.<base>.insteadOf` rewrite" in rules
+    assert "must match the host's anchored pattern below in full" in rules
+    assert "without printing it" in rules
+    hosts = between(body, "## `code_host`", "## `issue_tracker`")
+    for value in ("github", "gitlab", "azure-devops"):
+        assert re.search(r"^- \*\*Pattern:\*\* `\^[^`]+\$`", entry(hosts, value), re.M), value
+    commands = between(body, "## `code_host`")
+    for placeholder in ("{owner}", "{repo}", ":id"):
+        assert placeholder not in commands, placeholder
+    found = _host_commands()
+    assert len(found) >= 18
+    for command in found:
+        if command.startswith("az "):
+            assert "--org https://dev.azure.com/<org>" in command and "<project>" in command, command
+            assert "<repository>" in command, command
+        else:
+            assert re.search(r"api (?:-X|--method) (?:GET|POST) (?:repos/<owner>/<name>/|projects/<project>/)",
+                             command), command
+
+
+def test_tracker_credentials_come_from_the_environment_on_standard_input() -> None:
+    """#93 D10: no token in a command, an argument or a file."""
+    body = text(HOSTS_PATH)
+    rules = between(body, "**Rules for every entry:**", "## `code_host`")
+    assert "`curl --config -` on its standard input with the shell's `printf`, a builtin" in rules
+    assert "never in a command's text, a process's arguments or a file" in rules
+    trackers = between(body, "## `issue_tracker`")
+    for name in ("JIRA_API_TOKEN", "JIRA_EMAIL", "LINEAR_API_KEY"):
+        assert f'"${name}"' in trackers, name
+    curls = re.findall(r"\bcurl [^`]*", trackers)
+    assert len(curls) >= 5 and all(c.startswith("curl --config -") for c in curls)
+    assert "Authorization" not in "".join(curls) and " -u " not in "".join(curls)
+    jira = entry(trackers, "jira")
+    assert "The site's base URL is `JIRA_BASE_URL` and must match `^https://[A-Za-z0-9.-]+(/[A-Za-z0-9._-]+)*$`" in jira
+    requests = [c for c in re.findall(r"\bcurl [^`]*", jira) if "--fail" in c]
+    assert len(requests) == 2 and all('"$JIRA_BASE_URL/rest/api/2/issue/<id>/comment"' in c for c in requests)
+
+
+def test_closed_requests_come_from_this_repository_and_grants_are_fixed_prefixes() -> None:
+    """#93 D11: forks only from the person; a schedule's grants never open the whole CLI."""
+    body = text(HOSTS_PATH)
+    rules = between(body, "**Rules for every entry:**", "## `code_host`")
+    assert "`pending --forks`" in rules and "a schedule's prompt never passes it" in rules
+    assert "Never grant `gh api *`, `glab api *`, `curl *`, or any form without the repository path" in rules
+    assert "The owner accepted that residual (#93 D11)" in rules
+    assert "post no Jira or Linear comment" in rules
+    hosts = between(body, "## `code_host`", "## `issue_tracker`")
+    same = {"github": ("the third field equals `<owner>/<name>`, case-insensitively", "repos/<owner>/<name>/"),
+            "gitlab": ("`source_project_id` equals `target_project_id`", "projects/<project>/"),
+            "azure-devops": ("the request has no `forkSource`", "<repository> ")}
+    for value, (test, fixed) in same.items():
+        host = entry(hosts, value)
+        assert f"Same-repository test: {test}" in host, value
+        grants = re.findall(r"`Bash\(([^`]*)\)`", between(host, "**Grant:**", "\n- "))
+        assert len(grants) == 2 and all(fixed in grant for grant in grants), value
+    for value in ("jira", "linear"):
+        assert "No grant: a scheduled run posts no" in entry(between(body, "## `issue_tracker`"), value), value
+
+
+def test_tracker_comments_need_their_own_key() -> None:
+    """#93 D12: setting `issue_tracker` for other skills brings no comments."""
+    body = text(HOSTS_PATH)
+    assert "Tracker comments also need `tracker_comments: true`" in between(body, "# Code hosts", "**Rules")
+    assert between(body, "## `issue_tracker`", "| Value |").strip() == "Only where `tracker_comments` is `true`."
 
 
 # --- Task 3: running-retrospectives' pending and comment ----------------------------------------------------------
@@ -87,7 +165,7 @@ def _routine() -> str:
 def test_the_frontmatter_takes_pending_and_comment_and_grants_changes_py() -> None:
     front, _ = _retro()
     hint = re.search(r"^argument-hint: (.*)$", front, re.M).group(1)
-    assert "pending" in hint and "comment <change>" in hint
+    assert "pending [--since <rev>] [--forks]" in hint and "comment <change>" in hint
     for python in ("python", "python3"):
         assert f'Bash({python} "${{CLAUDE_SKILL_DIR}}/scripts/changes.py" *)' in front
     for cli in ("gh", "glab", "az", "curl"):
@@ -129,6 +207,13 @@ def test_the_first_run_asks_the_owner_for_a_start_point() -> None:
     assert "ask the owner for a start point" in step2 and "never choose one yourself" in step2
 
 
+def test_closed_requests_are_this_repositorys_unless_the_person_passes_forks() -> None:
+    step2 = between(_routine(), "2. **Select.**", "3. **Retrospect")
+    assert "keeping only those from this repository unless the person passed `--forks`" in step2
+    assert "a schedule's prompt never does" in step2
+    assert step2.index("changes.py pending [--since <rev>]") < step2.index("--extra <base>...<head>")
+
+
 def test_a_comment_checks_ids_markers_and_reads_the_stored_note() -> None:
     step6 = between(_routine(), "6. **Comment, where configured.**", "7. **Report")
     assert "`^[0-9]+$`" in step6
@@ -138,6 +223,9 @@ def test_a_comment_checks_ids_markers_and_reads_the_stored_note() -> None:
     assert "never step 3's file" in step6
     assert "never on a command line" in step6
     assert "doesn't undo the note" in step6
+    assert "`issue_tracker` is set and `tracker_comments` is `true`" in step6  # D12
+    assert "as `references/hosts.md` checks it from `origin`'s URL" in step6  # D9
+    assert "(a scheduled run), post no Jira or Linear comment" in step6  # D11
 
 
 def test_the_comment_entry_point() -> None:
@@ -169,17 +257,14 @@ def test_option_1_merges_with_no_ff() -> None:
 
 
 def test_option_1_merges_in_the_worktree_that_has_the_base_branch() -> None:
-    """#125: in a linked worktree git won't check out a base another worktree holds."""
+    """#125: git won't check out a base another worktree holds, the main checkout included."""
     option1 = between(_ship(), "#### Option 1: Merge Locally", "#### Option 2")
-    assert "`git rev-parse --git-dir` differs from `git rev-parse --git-common-dir`" in option1
-    assert "that worktree is `<base-checkout>` and the `git checkout` line below is skipped" in option1
+    assert ("when `git worktree list` shows `<base-branch>` checked out in another worktree (the main checkout or a "
+            "linked one), that worktree is `<base-checkout>` and the `git checkout` line below is skipped") in option1
+    assert "including when no worktree has `<base-branch>`, `<base-checkout>` is this working tree" in option1
     for command in ("git -C <base-checkout> pull", "git -C <base-checkout> merge --no-ff <feature-branch>"):
         assert command in option1, command
     assert "git branch -d" not in option1
-
-
-def test_step_5_takes_the_merge_id_from_the_base_checkout() -> None:
-    assert "`git -C <base-checkout> rev-parse HEAD` right after the merge" in _step5()
 
 
 def test_step_6_removes_the_worktree_then_deletes_the_branch() -> None:
@@ -198,17 +283,18 @@ def test_option_4_goes_straight_to_cleanup_with_no_retrospective() -> None:
     assert "git branch -D" not in option4
 
 
-def test_step_5_records_option_1_on_the_default_branch_only() -> None:
-    option1 = between(_step5(), "**Option 1**", "**Options 2 and 3:**")
-    assert "when `<base-branch>` is the default branch" in option1
-    assert "change <merge>" in option1
-    assert "running-retrospectives/scripts/changes.py record <merge> --report <file>" in option1
-    assert "changes.py push" in option1 and "Post no comment" in option1
-    assert "When the base isn't the default branch, record nothing" in option1
+def test_step_5_records_nothing_for_any_option() -> None:
+    """#93 D14: a note on a merge `origin` lacks would be published by the next push of the whole notes ref."""
+    step5 = _step5()
+    assert "for Options 1, 2 and 3, run nothing now: no retrospective and no `changes.py`" in step5
+    assert "`running-retrospectives pending` covers the change" in step5
+    assert "Option 1 records nothing itself" in step5 and "(#93 D14)" in step5
+    for gone in ("changes.py record", "changes.py push", "with this item's id as its argument",
+                 "resistance-engine:running-retrospectives"):
+        assert gone not in step5, gone
 
 
-def test_step_5_runs_nothing_for_options_2_to_4() -> None:
-    rest = between(_step5(), "**Options 2 and 3:**")
-    assert "run nothing now" in rest and "`running-retrospectives pending`" in rest
-    assert "**Option 4:** no retrospective" in rest
-    assert "with this item's id as its argument" not in _step5()
+def test_step_5_names_the_item_scope_under_main_checkout() -> None:
+    """`pending` refuses `run_logs: main-checkout`, so the owner is told how this item's records are read."""
+    tail = between(_step5(), "Under `run_logs: main-checkout`")
+    assert "`pending` won't cover it" in tail and "`running-retrospectives <item id>`" in tail

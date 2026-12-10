@@ -1,6 +1,6 @@
 #### Option 1: Merge Locally
 
-**Where the merge runs.** `<base-checkout>` is the working tree that has `<base-branch>` checked out. In a linked worktree (`git rev-parse --git-dir` differs from `git rev-parse --git-common-dir`), git refuses to check out a branch another worktree has, so when `git worktree list` shows `<base-branch>` in another worktree, that worktree is `<base-checkout>` and the `git checkout` line below is skipped. Otherwise `<base-checkout>` is this working tree.
+**Where the merge runs.** `<base-checkout>` is the working tree that has `<base-branch>` checked out. Git refuses to check out a branch another worktree has, so when `git worktree list` shows `<base-branch>` checked out in another worktree (the main checkout or a linked one), that worktree is `<base-checkout>` and the `git checkout` line below is skipped. Otherwise, including when no worktree has `<base-branch>`, `<base-checkout>` is this working tree.
 
 If `git checkout`, `git pull` or `git merge` below refuses because it would overwrite
 `.review_log.jsonl` or `.run_records.jsonl` (logs left uncommitted on the base branch),
