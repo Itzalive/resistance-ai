@@ -30,6 +30,7 @@ import argparse
 import json
 import os
 import re
+import signal
 import subprocess
 import sys
 import tempfile
@@ -79,11 +80,19 @@ def run(root: Path, *args: str, network: bool = False) -> subprocess.CompletedPr
             env["GIT_SSH_COMMAND"] = "ssh -o BatchMode=yes"
         timeout = NETWORK_TIMEOUT
     command = ["git", "-C", str(root), *args]
-    try:
-        return subprocess.run(command, capture_output=True, text=True, encoding="utf-8", errors="replace",
-                              env=env, timeout=timeout)
-    except subprocess.TimeoutExpired:
-        return subprocess.CompletedProcess(command, 1, "", f"changes: git {args[0]} timed out")
+    group = network and hasattr(os, "killpg")
+    with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8",
+                          errors="replace", env=env, start_new_session=group) as proc:
+        try:
+            out, err = proc.communicate(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            # A timed-out transport (ssh, a remote helper) is killed with git, not left running.
+            if group:
+                os.killpg(proc.pid, signal.SIGKILL)
+            proc.kill()
+            proc.communicate()
+            return subprocess.CompletedProcess(command, 1, "", f"changes: git {args[0]} timed out")
+    return subprocess.CompletedProcess(command, proc.returncode, out, err)
 
 
 def target_of(change: str) -> str | None:

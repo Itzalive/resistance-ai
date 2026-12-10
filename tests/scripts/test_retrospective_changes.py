@@ -405,6 +405,49 @@ def test_a_marker_commit_that_also_adds_a_review_line_is_a_change(main_repo: Pat
     assert [(c["change"], c["log_lines"]) for c in out["changes"]] == [(first, 1), (both, 2)]
 
 
+def test_record_writes_no_note_when_the_report_cannot_be_read_but_summary_reads_it(
+        main_repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    rev = git(main_repo, "rev-parse", "HEAD")
+    path = write_report(tmp_path, report(rev))
+    module = load(CHANGES, "changes_93_unreadable")
+    real = Path.read_bytes
+    monkeypatch.setattr(Path, "read_bytes", lambda self: (_ for _ in ()).throw(OSError("gone"))
+                        if self == path else real(self))
+    assert module.record(main_repo, rev, str(path)) == 2
+    assert f"changes: cannot read {path}" in capsys.readouterr().err
+    assert note(main_repo, rev) is None
+
+
+def test_a_commit_that_renames_a_file_into_a_log_is_a_change(main_repo: Path) -> None:
+    (main_repo / "old.jsonl").write_text(marker_line() + "\n", encoding="utf-8")
+    git(main_repo, "add", "old.jsonl")
+    git(main_repo, "commit", "-qm", "old")
+    first = git(main_repo, "rev-parse", "HEAD")
+    git(main_repo, "mv", "old.jsonl", ".run_records.jsonl")
+    git(main_repo, "commit", "-qm", "moved")
+    moved = git(main_repo, "rev-parse", "HEAD")
+    out = changes(main_repo, "pending", "--since", first)
+    assert [c["change"] for c in out["changes"]] == [first, moved]
+
+
+def test_signature_lines_in_the_log_do_not_make_a_marker_commit_a_change(main_repo: Path, tmp_path: Path) -> None:
+    fake = tmp_path / "fake-gpg"
+    fake.write_text("#!/bin/sh\n"
+                    'for a in "$@"; do [ "$a" = --verify ] && { echo "gpg: Good signature" >&2; exit 0; }; done\n'
+                    "cat >/dev/null\necho '[GNUPG:] SIG_CREATED D 1 8 00 0 FAKE' >&2\n"
+                    "printf -- '-----BEGIN PGP SIGNATURE-----\\n\\nZmFrZQ==\\n-----END PGP SIGNATURE-----\\n'\n",
+                    encoding="utf-8")
+    fake.chmod(0o755)
+    first = branch_merge(main_repo, "a")
+    add(main_repo, ".run_records.jsonl", marker_line(), message="marker")
+    for key, value in (("gpg.format", "openpgp"), ("gpg.program", str(fake)), ("commit.gpgsign", "true")):
+        git(main_repo, "config", key, value)
+    signed = code(main_repo, "signed")
+    git(main_repo, "config", "log.showSignature", "true")
+    out = changes(main_repo, "pending", "--since", first)
+    assert [c["change"] for c in out["changes"]] == [first, signed]
+
+
 def test_a_commit_that_only_removes_log_lines_is_listed_with_zero(main_repo: Path) -> None:
     first = branch_merge(main_repo, "a")
     (main_repo / ".run_records.jsonl").write_text("", encoding="utf-8")
@@ -748,3 +791,22 @@ def test_a_network_call_that_hangs_times_out(main_repo: Path, monkeypatch: pytes
     monkeypatch.setattr(module, "NETWORK_TIMEOUT", 1)
     assert module.fetch_notes(main_repo) == 1
     assert "changes: git fetch timed out" in capsys.readouterr().err
+
+
+@pytest.mark.skipif(not hasattr(os, "killpg"), reason="process groups are POSIX")
+def test_a_timed_out_network_call_leaves_no_process_behind(main_repo: Path, monkeypatch: pytest.MonkeyPatch,
+                                                           tmp_path: Path) -> None:
+    hang = tmp_path / "hang-93"
+    hang.write_text("#!/bin/sh\nsleep 37.25\n", encoding="utf-8")
+    hang.chmod(0o755)
+    git(main_repo, "config", "protocol.ext.allow", "always")
+    git(main_repo, "remote", "add", "origin", f"ext::{hang} %S")
+    module = load(CHANGES, "changes_93_orphans")
+    monkeypatch.setattr(module, "NETWORK_TIMEOUT", 1)
+    try:
+        assert module.fetch_notes(main_repo) == 1
+        left = subprocess.run(["pgrep", "-f", "sleep 37.25"], capture_output=True, text=True,
+                              check=False).stdout.split()
+        assert left == []
+    finally:
+        subprocess.run(["pkill", "-f", "sleep 37.25"], check=False)
