@@ -259,6 +259,7 @@ def _routine() -> str:
     return between(_retro()[1], "## Finished changes")
 
 
+@pytest.mark.xfail(strict=True, reason="#93 plan 2 task 3")
 def test_the_frontmatter_takes_pending_and_comment_and_grants_changes_py() -> None:
     front, _ = _retro()
     hint = re.search(r"^argument-hint: (.*)$", front, re.M).group(1)
@@ -271,6 +272,7 @@ def test_the_frontmatter_takes_pending_and_comment_and_grants_changes_py() -> No
     assert "Run by ship" not in description and "`pending`" in description  # #93 D14: ship runs none
 
 
+@pytest.mark.xfail(strict=True, reason="#93 plan 2 task 3")
 def test_the_scope_names_pending_and_comment() -> None:
     scope = _retro()[1].split("**Scope:**", 1)[1].split("\n\n", 1)[0]
     assert "`pending`" in scope and "`comment <change>`" in scope
@@ -278,6 +280,7 @@ def test_the_scope_names_pending_and_comment() -> None:
     assert "(`ship` starts it this way)" not in scope  # D14
 
 
+@pytest.mark.xfail(strict=True, reason="#93 plan 2 task 3")
 def test_the_carve_out_keeps_proposals_unapplied() -> None:
     body = _retro()[1]
     applies = body.split("It **proposes and never applies**", 1)[1].split("\n\n", 1)[0]
@@ -285,6 +288,7 @@ def test_the_carve_out_keeps_proposals_unapplied() -> None:
     assert "still apply no proposal" in applies
 
 
+@pytest.mark.xfail(strict=True, reason="#93 plan 2 task 3")
 def test_the_routine_runs_steps_one_to_seven_with_changes_py() -> None:
     routine = _routine()
     for number, name in enumerate(("Fetch the records", "Select", "Retrospect", "Record", "Push the records",
@@ -295,6 +299,7 @@ def test_the_routine_runs_steps_one_to_seven_with_changes_py() -> None:
     assert "references/hosts.md" in routine
 
 
+@pytest.mark.xfail(strict=True, reason="#93 plan 2 task 3")
 def test_the_routine_pushes_before_it_comments() -> None:
     routine = _routine()
     assert routine.index("5. **Push the records") < routine.index("6. **Comment")
@@ -302,11 +307,13 @@ def test_the_routine_pushes_before_it_comments() -> None:
     assert "If it fails, post no comment in step 6" in routine
 
 
+@pytest.mark.xfail(strict=True, reason="#93 plan 2 task 3")
 def test_the_first_run_asks_the_owner_for_a_start_point() -> None:
     step2 = between(_routine(), "2. **Select.**", "3. **Retrospect")
     assert "ask the owner for a start point" in step2 and "never choose one yourself" in step2
 
 
+@pytest.mark.xfail(strict=True, reason="#93 plan 2 task 3")
 def test_closed_requests_are_this_repositorys_unless_the_person_passes_forks() -> None:
     step2 = between(_routine(), "2. **Select.**", "3. **Retrospect")
     assert "Only with `--comment`, and where `code_host` is set" in step2
@@ -314,6 +321,7 @@ def test_closed_requests_are_this_repositorys_unless_the_person_passes_forks() -
     assert step2.index("changes.py pending [--since <rev>]") < step2.index("--extra <base>...<head>")
 
 
+@pytest.mark.xfail(strict=True, reason="#93 plan 2 task 3")
 def test_pending_alone_runs_no_host_command() -> None:
     """#93 D16: the form a schedule runs records and pushes, and lists what waits for a person."""
     routine = _routine()
@@ -330,6 +338,7 @@ def test_pending_alone_runs_no_host_command() -> None:
     assert "`git notes --ref retrospectives list`" in step7 and "No later run lists these again" in step7
 
 
+@pytest.mark.xfail(strict=True, reason="#93 plan 2 task 3")
 def test_a_comment_checks_ids_markers_and_reads_the_stored_note() -> None:
     step6 = between(_routine(), "6. **Comment, where configured.**", "7. **Report")
     assert "`^[0-9]+$`" in step6
@@ -346,6 +355,7 @@ def test_a_comment_checks_ids_markers_and_reads_the_stored_note() -> None:
     assert "scheduled" not in step6  # D16: the argument decides, not the run's circumstances
 
 
+@pytest.mark.xfail(strict=True, reason="#93 plan 2 task 3")
 def test_the_comment_entry_point() -> None:
     tail = between(_routine(), "For `comment <change>`")
     assert "run step 6 for that change only" in tail
@@ -355,6 +365,7 @@ def test_the_comment_entry_point() -> None:
     assert "no retrospective recorded on <target>" in tail and "post nothing" in tail
 
 
+@pytest.mark.xfail(strict=True, reason="#93 plan 2 task 3")
 def test_the_routine_commits_nothing_and_writes_no_run_record() -> None:
     step7 = between(_routine(), "7. **Report**", "For `comment <change>`")
     assert "writes no run record and commits nothing" in step7
@@ -370,12 +381,14 @@ def _step5() -> str:
     return between(_ship(), "### Step 5: Retrospective", "### Step 6")
 
 
+@pytest.mark.xfail(strict=True, reason="#93 plan 2 task 4")
 def test_option_1_merges_with_no_ff() -> None:
     option1 = between(_ship(), "#### Option 1: Merge Locally", "#### Option 2")
     assert "git -C <base-checkout> merge --no-ff --no-edit <feature-branch>" in option1
     assert re.search(r"^git (?:-C \S+ )?merge <feature-branch>$", option1, re.M) is None
 
 
+@pytest.mark.xfail(strict=True, reason="#93 plan 2 task 4")
 def test_option_1_merges_in_the_worktree_that_has_the_base_branch() -> None:
     """#125: git won't check out a base another worktree holds, the main checkout included."""
     option1 = between(_ship(), "#### Option 1: Merge Locally", "#### Option 2")
@@ -391,6 +404,7 @@ def test_option_1_merges_in_the_worktree_that_has_the_base_branch() -> None:
     assert "anything other than `.review_log.jsonl` and `.run_records.jsonl`, stop the option" in option1
 
 
+@pytest.mark.xfail(strict=True, reason="#93 plan 2 task 4")
 def test_step_6_removes_the_worktree_then_deletes_the_branch() -> None:
     """#125: git refuses to delete a branch a worktree still has checked out."""
     step6 = between(_ship(), "### Step 6: Cleanup Worktree", "## Quick Reference")
@@ -403,6 +417,7 @@ def test_step_6_removes_the_worktree_then_deletes_the_branch() -> None:
     assert remove < step6.index("git -C <base-checkout> branch -D <feature-branch>")
 
 
+@pytest.mark.xfail(strict=True, reason="#93 plan 2 task 4")
 def test_option_4_goes_straight_to_cleanup_with_no_retrospective() -> None:
     """#124: a discard has no retrospective, so nothing reads the logs after the base is checked out."""
     option4 = between(_ship(), "#### Option 4: Discard", "### Step 5: Retrospective")
@@ -411,6 +426,7 @@ def test_option_4_goes_straight_to_cleanup_with_no_retrospective() -> None:
     assert "git branch -D" not in option4
 
 
+@pytest.mark.xfail(strict=True, reason="#93 plan 2 task 4")
 def test_step_5_records_nothing_for_any_option() -> None:
     """#93 D14: a note on a merge `origin` lacks would be published by the next push of the whole notes ref."""
     step5 = _step5()
@@ -422,6 +438,7 @@ def test_step_5_records_nothing_for_any_option() -> None:
         assert gone not in step5, gone
 
 
+@pytest.mark.xfail(strict=True, reason="#93 plan 2 task 4")
 def test_step_5_names_the_item_scope_under_main_checkout() -> None:
     """`pending` refuses `run_logs: main-checkout`, so the owner is told how this item's records are read."""
     tail = between(_step5(), "Under `run_logs: main-checkout`")
