@@ -10,7 +10,7 @@
 
 **Spec:** `docs/specs/2026-12-10-142-spec-time-risk-assessment.md` — decisions applied: D4, D12, D15, and the owner's 2026-12-10 plan decisions: the code reviewer checks the Closed rows against the spec and plan, and each must-not-change row names its entry point (register N2, N4). Must not change: MNC4, MNC5, MNC6 and MNC9, written in plan 1's Task 1, run in every task here.
 
-**Open decisions:** none — assumptions: B5–B6 in `## Assumptions`.
+**Open decisions:** none — assumptions: B5–B7 in `## Assumptions`.
 
 **Size:** 3 tasks, 2 entry paths (the plan stage, through `writing-plans` step 9; code review, through `reviewing-code`), about 250 lines including test code (reported, not a target).
 
@@ -40,6 +40,7 @@
 |---|---|---|---|---|
 | B5 | To stay at or under 20,000 bytes, `writing-plans/SKILL.md` loses "Decisions settled only in chat get lost; …" (line 62, a reason, not a rule), and "Docstrings and comments the plan writes describe the code in the present tense, not the change history." (line 211) moves to the end of `references/testing.md` § 2, since it is the only statement of that rule | Medium | `grep -rnF` over `tests`, `evals`, `skills` and `docs/design` finds neither sentence elsewhere; `grep -rni "present tense" skills agents` finds only line 211 | Restore line 62 and move other step 9 detail into `spec-register.md` |
 | B6 | The session running `reviewing-code` copies the Closed rows into `{CLOSED_RISKS}` with the spec's and plan's paths. The reviewer checks the copy against those files at `{HEAD_SHA}`, so a row added or left out by the session is caught (N2) | Low | `reviewing-code/SKILL.md:70-79`: the session fills every placeholder; Task 3's cross-check sentence | A script that extracts the rows (out of scope: the owner chose no script in D15) |
+| B7 | The code reviewer diffs against `{HEAD_SHA}`, not `HEAD` as spec AC3 and AC14 write it: the reviewed commit, which in the reviewer's checkout may not be `HEAD` (N7). `closed.md` keeps `HEAD` for spec and plan time, where the writer's checkout is the commit | Low | `reviewing-code/SKILL.md:76`: `{HEAD_SHA}` is the ending commit the reviewer is given | Use `HEAD` and say the reviewer checks out `{HEAD_SHA}` first |
 
 ## Caller and test sweep
 
@@ -47,7 +48,7 @@
 |---|---|---|
 | `writing-plans` step 9 | `test_reviewer_models_contract.py:130-145` (one numbered item; "dispatch the `resistance-engine:risk-assessor` agent", "`opus` for Medium", "reviewer_models", ".claude/resistance-engine.json"); `test_assessing_risk_contract.py:99-100` ("assess the written plan's risk before any review"); plan 1's MNC4 and MNC6. All kept | Task 1 |
 | `plan-document-reviewer-prompt.md` hard gate 1 | `test_assessing_risk_contract.py:101` ("## Risk register"); plan 1's MNC5 sentence. Both kept | Task 2 |
-| `reviewing-code/SKILL.md` placeholders | Filled by the session running `reviewing-code` (`grep -rn "TRIAGED_RISK" skills` finds only this skill); `executing-plans` loads `reviewing-code` and fills nothing itself | Task 3 |
+| `reviewing-code/SKILL.md` placeholders and step 4 | Filled by the session running `reviewing-code` (`grep -rn "TRIAGED_RISK" skills` finds only this skill); `executing-plans` loads `reviewing-code` and fills nothing itself | Task 3 |
 | `reviewing-code/code-reviewer.md` Risk section | `tests/test_review_contexts.py:50-51` (the agent's model; "`model: opus`" in SKILL.md); plan 1's MNC9 (the escalation header, kept, and now also used for a reopened risk). Kept | Task 3 |
 | `assessing-risk/SKILL.md` "Where this runs" Code review row | Named, not quoted, by `reviewing-code` (`grep -rn "Where this runs" skills`); moved here from plan 1 so it is true when it lands | Task 3 |
 | `writing-plans/references/testing.md` § 2 | Loaded by `writing-plans`; no test quotes § 2's paragraph (`grep -rn "A REFACTOR step in every task" tests`) | Task 1 |
@@ -73,13 +74,13 @@ Risk: High (spec R3, R10, R11; N1–N4, Q3). Lenses: test-integrity, correctness
 
 | Checkpoint | After task | Tasks covered | Reviewer looks at |
 |---|---|---|---|
-| C1 | 3 | 1–3 | Task 1 items 1–3; Task 2 item 1; Task 3 items 1–4 (strong, `RISK.md`). Full suite: `uv run pytest -q` |
+| C1 | 3 | 1–3 | Task 1 items 1–3; Task 2 item 1; Task 3 items 1–5 (strong, `RISK.md`). Full suite: `uv run pytest -q` |
 
 ---
 
 ### Task 1: Step 9 builds on the spec's register
 
-**Tier:** standard — complete text below; the judgement is the byte budget.
+**Tier:** standard — complete text below; the judgement is the byte budget. Atomic: the docstring rule leaves SKILL.md for bytes and must land in `testing.md` in the same commit (N5).
 
 **Files:**
 - Modify: `skills/writing-plans/SKILL.md:29` (step 9), `:62` (cut) and `:211` (moved, B5); `skills/writing-plans/references/testing.md` (end of § 2)
@@ -221,10 +222,10 @@ git commit -m "feat(#142): plan reviewer accepts spec rows carried by id (#142 p
 
 ### Task 3: The code reviewer gets the Closed risks
 
-**Tier:** strong — the reopen check is a judgment the reviewer applies at the last gate (spec R11, N1–N4, Q3), and the "Where this runs" row is on a `RISK.md` path.
+**Tier:** strong — the reopen check is a judgment the reviewer applies at the last gate (spec R11, N1–N4, Q3), and the "Where this runs" row is on a `RISK.md` path. Atomic: the placeholder, the reviewer's check, step 4's escalation and the "Where this runs" row describe one behaviour and are only true together.
 
 **Files:**
-- Modify: `skills/reviewing-code/SKILL.md:79` (a `{CLOSED_RISKS}` placeholder after `{TRIAGED_RISK}`), `skills/reviewing-code/code-reviewer.md:40-53` (the Risk section), `skills/assessing-risk/SKILL.md:141` ("Where this runs", the Code review row)
+- Modify: `skills/reviewing-code/SKILL.md:79` (a `{CLOSED_RISKS}` placeholder after `{TRIAGED_RISK}`) and `:87` (step 4's escalation), `skills/reviewing-code/code-reviewer.md:40-53` (the Risk section), `skills/assessing-risk/SKILL.md:141` ("Where this runs", the Code review row)
 - Test: `tests/scripts/test_spec_time_risk_contract.py`
 
 **Callers that move with this task:** none outside `reviewing-code` (the sweep).
@@ -234,6 +235,7 @@ git commit -m "feat(#142): plan reviewer accepts spec rows carried by id (#142 p
 2. No new closures at review — mutation: delete "Don't accept a new closure by an existing control" — killed by: `test_ac14_code_reviewer_runs_the_reopen_check`.
 3. A reopened risk stops the merge (N1) — mutation: delete "and report it under the **Risk escalation** heading below, which stops the merge" — killed by: `test_ac14_code_reviewer_runs_the_reopen_check`.
 4. The copy is checked against the files (N2) — mutation: delete "A Closed row missing from them is a new closure" — killed by: `test_ac14_code_reviewer_runs_the_reopen_check`.
+5. The session acting on the review stops for a same-class reopened risk (N1) — mutation: delete ", or a carried Closed risk reopened" from step 4 — killed by: `test_ac14_closed_risks_placeholder`.
 
 - Satisfies Spec AC: AC14; AC11 (the "Where this runs" Code review row, moved from plan 1).
 - Decisions applied: D12 (diff stage), D15; the owner's 2026-12-10 decisions on N2 and N4.
@@ -244,6 +246,7 @@ git commit -m "feat(#142): plan reviewer accepts spec rows carried by id (#142 p
 ```python
 def test_ac14_closed_risks_placeholder() -> None:
     s = flat(text(REVIEW))
+    assert "- A risk escalation (the diff is above its triaged class, or a carried Closed risk reopened) stops the merge until the owner" in s
     assert "- `{CLOSED_RISKS}` - The spec's and plan's paths, then each risk their `## Risk` and `## Risk register` record as Closed by a control already in the code, copied with its must-not-change row, entry point and commit (`resistance-engine:assessing-risk`, closed risks), or \"none\"" in s
 
 
@@ -252,7 +255,7 @@ def test_ac14_code_reviewer_runs_the_reopen_check() -> None:
     assert "**Closed risks carried from the spec and plan:** {CLOSED_RISKS}" in s
     assert "Check these rows against the spec's `## Risk` and the plan's `## Risk register` at {HEAD_SHA}. A Closed row missing from them is a new closure and stays open; a Closed row in them that is missing here is carried too." in s
     assert "start from `git diff <commit> {HEAD_SHA} -- <test file> <control file>`, then read this diff's changes on the call path from the row's entry point to the control" in s
-    assert "A touch to the test, its fixtures, the control's cited lines or that path, a touch you can't rule out, or an unreachable commit makes the risk open: score it in your register, and report it under the **Risk escalation** heading below, which stops the merge, whatever the class." in s
+    assert "A touch to the test, its fixtures, the control's cited lines or that path, a touch you can't rule out, or an unreachable commit makes the risk open: score it in your register, and report it under the **Risk escalation** heading below, which stops the merge, whatever the class, naming the reopened row." in s
     assert "A carried risk that passes stays Closed and doesn't set the class." in s
     assert "Don't accept a new closure by an existing control: you can't make a mutant." in s
 
@@ -280,7 +283,13 @@ In `skills/reviewing-code/code-reviewer.md`, after "**Triaged class:** {TRIAGED_
 After the paragraph that ends "Write the risk register, scored, in your review.", add:
 
 ```markdown
-Check these rows against the spec's `## Risk` and the plan's `## Risk register` at {HEAD_SHA}. A Closed row missing from them is a new closure and stays open; a Closed row in them that is missing here is carried too. For each carried Closed risk, run the reopen check in `assessing-risk`'s closed-risks file: start from `git diff <commit> {HEAD_SHA} -- <test file> <control file>`, then read this diff's changes on the call path from the row's entry point to the control. A touch to the test, its fixtures, the control's cited lines or that path, a touch you can't rule out, or an unreachable commit makes the risk open: score it in your register, and report it under the **Risk escalation** heading below, which stops the merge, whatever the class. A carried risk that passes stays Closed and doesn't set the class. Don't accept a new closure by an existing control: you can't make a mutant.
+Check these rows against the spec's `## Risk` and the plan's `## Risk register` at {HEAD_SHA}. A Closed row missing from them is a new closure and stays open; a Closed row in them that is missing here is carried too. For each carried Closed risk, run the reopen check in `assessing-risk`'s closed-risks file: start from `git diff <commit> {HEAD_SHA} -- <test file> <control file>`, then read this diff's changes on the call path from the row's entry point to the control. A touch to the test, its fixtures, the control's cited lines or that path, a touch you can't rule out, or an unreachable commit makes the risk open: score it in your register, and report it under the **Risk escalation** heading below, which stops the merge, whatever the class, naming the reopened row. A carried risk that passes stays Closed and doesn't set the class. Don't accept a new closure by an existing control: you can't make a mutant.
+```
+
+In `skills/reviewing-code/SKILL.md` step 4, replace "- A risk escalation (the diff is above its triaged class) stops the merge until the owner" with:
+
+```markdown
+- A risk escalation (the diff is above its triaged class, or a carried Closed risk reopened) stops the merge until the owner
 ```
 
 In `skills/assessing-risk/SKILL.md`, "Where this runs", replace the Code review row with:
@@ -304,7 +313,7 @@ git commit -m "feat(#142): code reviewer checks the carried Closed risks and esc
 
 ## Dry run
 
-Before review, the plan writer applied plan 1 and then this plan to a scratch worktree, by script, from the plans' own blocks, and deleted both afterwards; nothing from it is kept. On today's code the new tests all failed, and the must-not-change tests and `test_writing_plans_fits_compaction` passed. After both plans, `uv run pytest -q --ignore-glob='tests/scripts/test_architecture_*'` gave 1,593 passed and 7 failed; the same 7 fail on the untouched branch (likec4 and graphviz are missing here; `npm ci`). `writing-plans/SKILL.md` measured 19,917 bytes; `check-skill.py --strict` was `ok` for `writing-plans`, `reviewing-code` and `assessing-risk`.
+Before review, the plan writer applied plan 1 and then this plan to a scratch worktree, by script, from the plans' own blocks, and deleted both afterwards; nothing from it is kept. On today's code the new tests all failed, and the must-not-change tests and `test_writing_plans_fits_compaction` passed. After both plans, `uv run pytest -q --ignore-glob='tests/scripts/test_architecture_*'` gave 1,595 passed and 7 failed; the same 7 fail on the untouched branch (likec4 and graphviz are missing here; `npm ci`). `writing-plans/SKILL.md` measured 19,917 bytes; `check-skill.py --strict` was `ok` for `writing-plans`, `reviewing-code` and `assessing-risk`.
 
 ## Plan end
 

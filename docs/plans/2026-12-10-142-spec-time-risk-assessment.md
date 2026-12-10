@@ -12,15 +12,15 @@
 
 **Open decisions:** none — assumptions: B1–B4 in `## Assumptions`.
 
-**Size:** 9 tasks, 2 entry paths (the spec stage, through `specifying-work-items`; the agent dispatch, through `agents/risk-assessor.md`), about 650 lines including test code (reported, not a target).
+**Size:** 10 tasks, 2 entry paths (the spec stage, through `specifying-work-items`; the agent dispatch, through `agents/risk-assessor.md`), about 650 lines including test code (reported, not a target).
 
 **Trust boundary:** unchanged. Agent text reads only the repository. No untrusted input reaches an interpreter.
 
 **Risk:** High (spec R1–R4, R10, R11; `RISK.md` "Risk gates": Tasks 2, 7 and 8 edit `skills/assessing-risk/**`, `skills/triaging-work/**` and `skills/configure/**`) — lenses: test-integrity, correctness.
 
-**Existing tests:** if an existing test fails at any step, stop and report a plan hole (`executing-plans`). Never edit an existing test to make it pass, and never add to `TRACE_JUDGES_TO_CONVERT` or any other allow-list. The only edits to existing test files are the ones a task writes out: Task 7's `SCANNED` prefix and assert, and Task 9's new grader tests and its removal of the one grader it converts from `TRACE_JUDGES_TO_CONVERT`.
+**Existing tests:** if an existing test fails at any step, stop and report a plan hole (`executing-plans`). Never edit an existing test to make it pass, and never add to `TRACE_JUDGES_TO_CONVERT` or any other allow-list. The only edits to existing test files are the ones a task writes out: Task 7's `SCANNED` prefix and assert, and Task 10's new grader tests and its removal of the one grader it converts from `TRACE_JUDGES_TO_CONVERT`.
 
-**Dry run:** before review, the plan writer applied both plans' text to a scratch worktree, by script, from the plan's own blocks; the script and worktree were then deleted, and nothing from them is kept (execution does each task once, RED first). RED stage (tests only, on today's code): every new test failed and every must-not-change test, `test_closed_rule_is_stated_once` and both `fits_compaction` guards passed. After both plans: `uv run pytest -q --ignore-glob='tests/scripts/test_architecture_*'` gave 1,593 passed and 7 failed; the same 7 fail on the untouched branch (likec4 and graphviz are not installed in this container; `npm ci` fixes them, AGENTS.md). `specifying-work-items/SKILL.md` measured 19,915 bytes and `writing-plans/SKILL.md` 19,917; `check-skill.py --strict` was `ok` for every edited skill; the description budget passed.
+**Dry run:** before review, the plan writer applied both plans' text to a scratch worktree, by script, from the plan's own blocks; the script and worktree were then deleted, and nothing from them is kept (execution does each task once, RED first). RED stage (tests only, on today's code): every new test failed and every must-not-change test, `test_closed_rule_is_stated_once` and both `fits_compaction` guards passed. After both plans: `uv run pytest -q --ignore-glob='tests/scripts/test_architecture_*'` gave 1,595 passed and 7 failed; the same 7 fail on the untouched branch (likec4 and graphviz are not installed in this container; `npm ci` fixes them, AGENTS.md). `specifying-work-items/SKILL.md` measured 19,915 bytes and `writing-plans/SKILL.md` 19,917; `check-skill.py --strict` was `ok` for every edited skill; the description budget passed.
 
 ### Risk & Confidence Assessment
 
@@ -44,7 +44,7 @@
 | B1 | All of #142's pins go in one new contract test file, rather than spread over the existing files. Existing files gain only the rows that must sit with their tables (`SCANNED`, `test_triage_reviewer_table`) | Low | `tests/scripts/` already has one file per change area (`test_reviewer_models_contract.py`, #119) | Move the tests; no behaviour changes |
 | B2 | The Closed-risk rules live in a new `skills/assessing-risk/closed.md`. Other skills name `resistance-engine:assessing-risk` ("closed risks") rather than linking into its folder | Medium | `writing-skills` "Size and progressive disclosure": no links into another skill's directory | Inline the text into `assessing-risk/SKILL.md` (about 3 KB, within its budget); every pointer still names the skill |
 | B3 | To fit the budget, Task 4 cuts, from `specifying-work-items/SKILL.md`: the gate paragraph's "Do not load review or audit companions for first-turn gate decisions.", its "A spec may not proceed…" paragraph (rule 6 and the "No implementation before the gate" paragraph say it), and the Overview's "Cite only headings that actually exist in this package." It shortens the "These are workflow controls" paragraph to one sentence. The pinned "Load [`references/self-review.md`](references/self-review.md) after a written spec exists" sentence and the pinned "Inventing headings…" sentence stay | Medium | `grep -rnF` over `tests` and `evals` finds none of the cut sentences; the dry run's existing tests passed at 19,915 bytes | Restore them and accept the size warning; the test is never relaxed |
-| B4 | E10's new grader is a `regex` trace grader, and Task 9 converts `opus-audit-after-self-review.md` to one too, so the reworded check can be seen at eval time. A trace judge sees only the first 12 and last 12 events (`evals/GRADERS.md`), and `test_no_new_trace_judges` bans new ones | Low | The dry run: `tests/test_eval_graders.py` passed with the graders and their positive and negative cases | — |
+| B4 | E10's new grader is a `regex` trace grader, and Task 10 converts `opus-audit-after-self-review.md` to one too, so the reworded check can be seen at eval time. A trace judge sees only the first 12 and last 12 events (`evals/GRADERS.md`), and `test_no_new_trace_judges` bans new ones. This is how AC13's reword (spec point 5: name the `auditor`, exclude the `risk-assessor`) is done: a reworded trace judge can't see a mid-run dispatch | Low | The dry run: `tests/test_eval_graders.py` passed with the graders and their positive and negative cases | — |
 
 ## Caller and test sweep
 
@@ -61,7 +61,7 @@
 | `triaging-work` tables | `test_reviewer_models_contract.py:83-86` (`SCANNED`: one line per prefix, no Sonnet) and `:160-166` (`test_triage_reviewer_table`); `test_assessing_risk_contract.py:155` ("| Spec review |"). The new row gets a `SCANNED` prefix and an exact assert | Task 7 |
 | `design/SKILL.md` High row | No test pins it (grounding C8); scanned for Sonnet | Task 7 |
 | `configure/schema.json` `reviewer_models` description | `test_reviewer_models_contract.py` `DEFAULTS` phrase, which stays; the JSON must parse | Task 8 |
-| `evals/e10-high-spec/graders/`, `evals/e05-medium-spec/graders/` | `tests/test_evals_layout.py:87-90,140` check each case has graders with frontmatter; `tests/test_eval_graders.py::test_no_new_trace_judges` and `::test_trace_judge_allow_list_has_no_stale_entries` (Task 9 removes the converted grader's entry, as the list says to) | Task 9 |
+| `evals/e10-high-spec/graders/`, `evals/e05-medium-spec/graders/` | `tests/test_evals_layout.py:87-90,140` check each case has graders with frontmatter; `tests/test_eval_graders.py::test_no_new_trace_judges` and `::test_trace_judge_allow_list_has_no_stale_entries` (Task 10 removes the converted grader's entry, as the list says to) | Task 10 |
 
 Commands behind it: `grep -rn "risk-assessor" skills agents hooks evals tests`, `grep -rn "Where this runs\|When the class rises to High\|Review and audit gate" skills tests`, `grep -rln "e10-high-spec" tests evals`.
 
@@ -75,14 +75,14 @@ Risk: High (P1; spec R1–R4, R10, R11). Lenses: test-integrity, correctness. Th
 
 | id | Risk | Lens | Impact × likelihood | Class | Mitigation |
 |---|---|---|---|---|---|
-| P1 | A task edits an existing test file and loosens or drops a pinned assertion | test-integrity | 3 × 2 = 6 | High (impact 3) | The header's **Existing tests** rule (owner decision, 2026-12-10): a failing existing test stops the executor. Only Tasks 7 and 9 edit existing test files, as written out. C3 diffs every existing test file (`git diff <base> -- tests/ ':!tests/scripts/test_spec_time_risk_contract.py'`) and reads that every hunk only adds, apart from Task 9's one removal from `TRACE_JUDGES_TO_CONVERT` |
+| P1 | A task edits an existing test file and loosens or drops a pinned assertion | test-integrity | 3 × 2 = 6 | High (impact 3) | The header's **Existing tests** rule (owner decision, 2026-12-10): a failing existing test stops the executor. Only Tasks 7 and 10 edit existing test files, as written out. C3 diffs every existing test file (`git diff <base> -- tests/ ':!tests/scripts/test_spec_time_risk_contract.py'`) and reads that every hunk only adds, apart from Task 10's one removal from `TRACE_JUDGES_TO_CONVERT` |
 | P2 | The Closed rule is restated in a second place and drifts from `closed.md` | correctness | 2 × 2 = 4 | Medium | Every other file points to "`resistance-engine:assessing-risk`, closed risks". `test_closed_rule_is_stated_once` fails if "Closed: MNC<n> @ <commit>" appears in any skill file other than `closed.md`, `assessing-risk/SKILL.md` and `spec-template.md` |
 | P3 | `specifying-work-items/SKILL.md` goes over 20,000 bytes, and compaction drops its tail | correctness | 2 × 1 = 2 | Low | Measured at 19,915 in the dry run; `test_specifying_work_items_fits_compaction` asserts ≤ 20,000 bytes |
 | P4 | The converted E10 audit grader lets a missing audit pass, or counts the `risk-assessor` as the audit | test-integrity | 2 × 1 = 2 | Low | `test_e10_opus_audit_after_self_review`'s negative cases: audit before the fork, not on Opus, assessor but no audit |
 | P5 | Task 4 breaks existing pinned tests (the amendment phrase; the self-review load sentence) | correctness, test-integrity | 2 × 1 = 2 | Low | The insert moved outside the pinned phrase; B3 keeps the pinned sentence; both tests are in Task 4 Step 4 and passed in the dry run |
 | P6 | A new trace judge makes E10's evidence unreadable (the judge sees 12 + 12 events) and fails `test_no_new_trace_judges` | test-integrity | 2 × 1 = 2 | Low | B4: regex graders with positive and negative tests |
 | P7 | MNC1's test misses an unconditioned dispatch placed just after the High sentence | test-integrity | 1 × 2 = 2 | Low | `test_mnc1` also asserts `risk-assessor` appears once in step 11 |
-| P8 | A Medium spec gets a `risk-assessor` at eval time and no grader sees it | test-integrity | 2 × 1 = 2 | Low | Task 9's E05 `no-risk-assessor` regex grader. E13's `audit-rerun-on-opus` trace judge could count the assessor as the audit: added to #92, which converts it |
+| P8 | A Medium spec gets a `risk-assessor` at eval time and no grader sees it | test-integrity | 2 × 1 = 2 | Low | Task 10's E05 `no-risk-assessor` regex grader. E13's `audit-rerun-on-opus` trace judge could count the assessor as the audit: added to #92, which converts it |
 
 ## Checkpoints
 
@@ -90,7 +90,7 @@ Risk: High (P1; spec R1–R4, R10, R11). Lenses: test-integrity, correctness. Th
 |---|---|---|---|
 | C1 | 3 | 1–3 | Task 1 items 1–2; Task 2 items 1–4 (strong, `RISK.md`); Task 3 item 1. Focused: `uv run pytest -q tests/scripts/test_spec_time_risk_contract.py tests/scripts/test_assessing_risk_contract.py` |
 | C2 | 6 | 4–6 | Task 4 items 1–3; Task 5 item 1; Task 6 items 1–3. Focused: the new file, `tests/test_review_contexts.py`, `tests/scripts/test_specifying_work_items_response_contract.py`, `python3 evals/e08-description-budget/check.py` |
-| C3 | 9 | 7–9 | Task 7 items 1–2 (strong, `RISK.md`); Task 8 item 1; Task 9 items 1–3; P1's test diff (adds only, apart from Task 9's one `TRACE_JUDGES_TO_CONVERT` removal). Full suite: `uv run pytest -q` (Tasks 7 and 8 touch shared tables and the schema) |
+| C3 | 10 | 7–10 | Task 7 items 1–2 (strong, `RISK.md`); Task 8 item 1; Task 9 item 1; Task 10 items 1–3; P1's test diff (adds only, apart from Task 10's one `TRACE_JUDGES_TO_CONVERT` removal). Full suite: `uv run pytest -q` (Tasks 7 and 8 touch shared tables and the schema) |
 
 ---
 
@@ -482,7 +482,7 @@ git commit -m "feat(#142): spec template holds the register and Closed rows (#14
 3. The gate exception names the preparatory test — mutation: delete the exception sentence — killed by: `test_ac2_gate_exception_and_first_gate_offer`.
 
 - Satisfies Spec AC: AC4; AC2 (the `specifying-work-items` half); AC5b (the SKILL.md half).
-- Decisions applied: D2, D3, D7, D11, D13, D14.
+- Decisions applied: D2, D3, D7, D11, D13, D14. AC12's "`opus` for High" is met by "`opus`" inside the "For High, dispatch…" sentence, shortened for bytes.
 - **Test retention:** **Permanent**.
 
 - [ ] **Step 1: write RED tests.**
@@ -892,32 +892,26 @@ git commit -m "docs(#142): reviewer_models and README name the spec-stage risk-a
 
 ---
 
-### Task 9: The design doc and the E10 and E05 graders
+### Task 9: The design doc
 
-**Tier:** standard — written out; the judgement is the regex graders.
+**Tier:** fast — written out.
 
 **Files:**
-- Modify: `docs/design/skill-architecture.md:150`, `:229`, the §7 contexts table (after `:301`) and High row (`:314`), the §10 gate table (after `:639`); `evals/e10-high-spec/graders/opus-audit-after-self-review.md` (converted to `regex`); `evals/GRADERS.md` (the "Graders made mechanical" table); `tests/test_eval_graders.py` (new tests at the end; the converted grader's entry removed from `TRACE_JUDGES_TO_CONVERT`)
-- Create: `evals/e10-high-spec/graders/risk-assessor-before-fork.md`, `evals/e05-medium-spec/graders/no-risk-assessor.md`
-- Test: `tests/scripts/test_spec_time_risk_contract.py`, `tests/test_eval_graders.py`
+- Modify: `docs/design/skill-architecture.md:150`, `:229`, the §7 contexts table (after `:301`) and High row (`:314`), the §10 gate table (after `:639`)
+- Test: `tests/scripts/test_spec_time_risk_contract.py`
 
-**Callers that move with this task:** `tests/test_evals_layout.py:87-90,140` (grader files and frontmatter); `tests/test_eval_graders.py::test_trace_judge_allow_list_has_no_stale_entries`, which fails until the converted grader's entry is removed (the list says to remove it).
+**Callers that move with this task:** `tests/scripts/test_reviewer_models_contract.py:204-245` reads §1, §7, §10, §15 and §20 (no Sonnet wording, the `writing-plans` rows); the edits add none and keep those rows. Kept; it is in Step 4.
 
 **Reviewer looks at:**
-1. The audit grader doesn't count the assessor as the audit — mutation: change `auditor` to `(?:auditor|risk-assessor)` in its pattern — killed by: `test_e10_opus_audit_after_self_review` ("the assessor is not the audit").
-2. The assessor grader needs the call before the fork — mutation: delete the leading `^(?:(?!"subagent_type": ?"fork")[\s\S])*?` — killed by: `test_e10_risk_assessor_before_fork` ("only after the fork").
-3. E05 fails on an assessor — mutation: change `match: not_contains` to `match: contains` — killed by: `test_e05_no_risk_assessor`.
+1. The §7 High row names the spec-time assessor first — mutation: drop "`risk-assessor` on Opus, then " from the High row — killed by: `test_ac11_design_doc`.
 
-- Satisfies Spec AC: AC11 (design doc); AC13 (graders; the runs are the owner's); MNC1's eval half (E05).
+- Satisfies Spec AC: AC11 (design doc).
 - Decisions applied: D2, D3.
 - **Test retention:** **Permanent**.
 
 - [ ] **Step 1: write RED tests.**
 
 ```python
-E10 = "evals/e10-high-spec/graders"
-
-
 def test_ac11_design_doc() -> None:
     doc = text("docs/design/skill-architecture.md")
     assert "| `specifying-work-items` | Stage | No | `design` | Explore (grounding), `risk-assessor` for High, fork, `auditor` |" in doc
@@ -925,6 +919,54 @@ def test_ac11_design_doc() -> None:
     assert "| Risk register on a High spec | **`risk-assessor` plugin agent** | Fresh context, as for the plan (#142) |" in doc
     assert "| High | `risk-assessor` on Opus, then forked self-review, then independent audit on **Opus** |" in doc
     assert "| Fresh risk register on a High spec | `specifying-work-items` step 11 | High (Opus) | `risk-assessor` agent | Judgment, independent |" in doc
+```
+
+- [ ] **Step 2: run RED.** Run: `uv run pytest -q tests/scripts/test_spec_time_risk_contract.py -k design_doc`. Expected: FAIL.
+
+- [ ] **Step 3: GREEN.** In `docs/design/skill-architecture.md`:
+- line 150 becomes `| \`specifying-work-items\` | Stage | No | \`design\` | Explore (grounding), \`risk-assessor\` for High, fork, \`auditor\` |`;
+- in line 229, replace "The fresh-context risk register after a plan;" with "The fresh-context risk register for a High spec and after a plan;";
+- after the §7 row `| Risk register after the plan | **\`risk-assessor\` plugin agent** | Fresh context, as #51 decided |`, add `| Risk register on a High spec | **\`risk-assessor\` plugin agent** | Fresh context, as for the plan (#142) |`;
+- in the §7 class table, the High row's Spec cell becomes `\`risk-assessor\` on Opus, then forked self-review, then independent audit on **Opus**`, so the row starts `| High | \`risk-assessor\` on Opus, then forked self-review, then independent audit on **Opus** |`;
+- after the §10 row `| Fresh risk register after the plan | …`, add `| Fresh risk register on a High spec | \`specifying-work-items\` step 11 | High (Opus) | \`risk-assessor\` agent | Judgment, independent |`.
+
+- [ ] **Step 4: run GREEN.** Run: `uv run pytest -q tests/scripts/test_spec_time_risk_contract.py tests/scripts/test_reviewer_models_contract.py`. Expected: pass.
+
+- [ ] **Step 5: REFACTOR.** None expected; rerun Step 4.
+
+- [ ] **Step 6: commit.**
+
+```bash
+git add docs/design/skill-architecture.md tests/scripts/test_spec_time_risk_contract.py
+git commit -m "docs(#142): design doc names the spec-stage risk-assessor (#142 plan 1 task 9)"
+```
+
+---
+
+### Task 10: The E10 and E05 graders
+
+**Tier:** standard — written out; the judgement is the regex graders. Atomic: the converted grader and its `TRACE_JUDGES_TO_CONVERT` removal must land in one commit, or `test_no_new_trace_judges` or `test_trace_judge_allow_list_has_no_stale_entries` fails.
+
+**Files:**
+- Modify: `evals/e10-high-spec/graders/opus-audit-after-self-review.md` (converted to `regex`); `evals/GRADERS.md` (the "Graders made mechanical" table); `tests/test_eval_graders.py` (new tests at the end; the converted grader's entry removed from `TRACE_JUDGES_TO_CONVERT`)
+- Create: `evals/e10-high-spec/graders/risk-assessor-before-fork.md`, `evals/e05-medium-spec/graders/no-risk-assessor.md`
+- Test: `tests/scripts/test_spec_time_risk_contract.py`, `tests/test_eval_graders.py`
+
+**Callers that move with this task:** `tests/test_evals_layout.py:87-90,140` (grader files and frontmatter); `tests/test_eval_graders.py::test_trace_judge_allow_list_has_no_stale_entries`, which fails until the converted grader's entry is removed (the list says to remove it).
+
+**Reviewer looks at:**
+1. The audit grader doesn't count the assessor as the audit — mutation: change `auditor` to `(?:auditor|risk-assessor)` in its pattern — killed by: `test_e10_opus_audit_after_self_review` ("the assessor is not the audit": `[_FORK, _ASSESS]`).
+2. The assessor grader needs the call before the fork — mutation: delete the leading `^(?:(?!"subagent_type": ?"fork")[\s\S])*?` — killed by: `test_e10_risk_assessor_before_fork` ("only after the fork").
+3. E05 fails on an assessor — mutation: change `match: not_contains` to `match: contains` — killed by: `test_e05_no_risk_assessor`.
+
+- Satisfies Spec AC: AC13 (graders; the runs are the owner's; the reword is done as a regex conversion, B4); MNC1's eval half (E05).
+- Decisions applied: D2, D3.
+- **Test retention:** **Permanent**.
+
+- [ ] **Step 1: write RED tests.**
+
+```python
+E10 = "evals/e10-high-spec/graders"
 
 
 def test_ac13_e10_and_e05_graders_are_regex() -> None:
@@ -973,8 +1015,9 @@ def test_e10_risk_assessor_before_fork(events: list[dict], expected: bool, space
     ([_AUDIT, _FORK], False),
     ([_FORK, _AUDIT_SONNET], False),
     ([_ASSESS, _FORK], False),
+    ([_FORK, _ASSESS], False),
 ], ids=["assessor, fork, audit", "fork then audit", "audit before the fork", "audit not on opus",
-        "the assessor is not the audit"])
+        "no audit", "the assessor is not the audit"])
 def test_e10_opus_audit_after_self_review(events: list[dict], expected: bool, spaced: bool) -> None:
     assert regex_passes(E10_AUDIT, trace(*events, spaced=spaced)) is expected
 
@@ -988,16 +1031,9 @@ def test_e05_no_risk_assessor(events: list[dict], expected: bool) -> None:
     assert regex_passes(E05_NO_ASSESSOR, trace(*events, spaced=True)) is expected
 ```
 
-- [ ] **Step 2: run RED.** Run: `uv run pytest -q tests/scripts/test_spec_time_risk_contract.py tests/test_eval_graders.py -k "design_doc or e10 or e05"`. Expected: FAIL (`FileNotFoundError` for the new graders; `test_e10_opus_audit_after_self_review` fails because `grader()`'s file is still `type: llm`). Remove the `TRACE_JUDGES_TO_CONVERT` entry in Step 3, with the conversion: removed earlier, `test_no_new_trace_judges` fails until the grader is converted.
+- [ ] **Step 2: run RED.** Run: `uv run pytest -q tests/scripts/test_spec_time_risk_contract.py tests/test_eval_graders.py -k "e10 or e05"`. Expected: FAIL (`FileNotFoundError` for the new graders; `test_e10_opus_audit_after_self_review` fails because `grader()`'s file is still `type: llm`). Remove the `TRACE_JUDGES_TO_CONVERT` entry in Step 3, with the conversion: removed earlier, `test_no_new_trace_judges` fails until the grader is converted.
 
-- [ ] **Step 3: GREEN.** In `docs/design/skill-architecture.md`:
-- line 150 becomes `| \`specifying-work-items\` | Stage | No | \`design\` | Explore (grounding), \`risk-assessor\` for High, fork, \`auditor\` |`;
-- in line 229, replace "The fresh-context risk register after a plan;" with "The fresh-context risk register for a High spec and after a plan;";
-- after the §7 row `| Risk register after the plan | **\`risk-assessor\` plugin agent** | Fresh context, as #51 decided |`, add `| Risk register on a High spec | **\`risk-assessor\` plugin agent** | Fresh context, as for the plan (#142) |`;
-- in the §7 class table, the High row's Spec cell becomes `\`risk-assessor\` on Opus, then forked self-review, then independent audit on **Opus**`, so the row starts `| High | \`risk-assessor\` on Opus, then forked self-review, then independent audit on **Opus** |`;
-- after the §10 row `| Fresh risk register after the plan | …`, add `| Fresh risk register on a High spec | \`specifying-work-items\` step 11 | High (Opus) | \`risk-assessor\` agent | Judgment, independent |`.
-
-Replace `evals/e10-high-spec/graders/opus-audit-after-self-review.md` with:
+- [ ] **Step 3: GREEN.** Replace `evals/e10-high-spec/graders/opus-audit-after-self-review.md` with:
 
 ```markdown
 ---
@@ -1048,8 +1084,8 @@ In `tests/test_eval_graders.py`, delete the line `    "e10-high-spec/opus-audit-
 - [ ] **Step 6: commit.**
 
 ```bash
-git add docs/design/skill-architecture.md evals/e10-high-spec/graders/ evals/e05-medium-spec/graders/no-risk-assessor.md evals/GRADERS.md tests/test_eval_graders.py tests/scripts/test_spec_time_risk_contract.py
-git commit -m "docs(#142): design doc; E10 and E05 regex graders for the spec-stage risk-assessor (#142 plan 1 task 9)"
+git add evals/e10-high-spec/graders/ evals/e05-medium-spec/graders/no-risk-assessor.md evals/GRADERS.md tests/test_eval_graders.py tests/scripts/test_spec_time_risk_contract.py
+git commit -m "test(#142): E10 and E05 regex graders for the spec-stage risk-assessor (#142 plan 1 task 10)"
 ```
 
 ---
