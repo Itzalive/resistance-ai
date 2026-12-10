@@ -202,6 +202,7 @@ def test_the_graders_pass_a_good_run_and_fail_each_fault(fixture: Path, fault: s
 E19 = REPO / "evals" / "e19-pending-record"
 
 
+@pytest.mark.xfail(strict=True, reason="#93 plan 2 task 7")
 def test_e19_builds_e18s_fixture_and_grades_a_run_with_no_host_command(tmp_path: Path) -> None:
     """AC19, D16: `pending` alone pushes the notes and leaves the fake gh's log unwritten."""
     built = run(tmp_path, "bash", str(E19 / "scaffold.sh"))
