@@ -2,7 +2,7 @@
 
 Triage: Work item. Risk: High. Lenses: test-integrity, correctness. Starts at: specifying-work-items.
 
-**Status:** draft. The assumptions surface was approved on 2026-12-10 with the owner's answers D1–D6. The main body waits for approval.
+**Status:** draft. The assumptions surface was approved on 2026-12-10 with the owner's answers D1–D6; D7 added at the owner's request the same day. The main body waits for approval.
 
 ## 1. Main body
 
@@ -11,6 +11,12 @@ Triage: Work item. Risk: High. Lenses: test-integrity, correctness. Starts at: s
 **What changes.**
 
 1. **What counts as Closed (D1).** In `assessing-risk`, a risk is Closed when a control in the code answers it and a test fails without that control, whether the control is already there or the work adds it. At spec time, only a control already in the code can qualify: the spec cites its file and line and names the existing test. A control the spec plans to add stays open until it is built and tested, as now. The proof required is unchanged: a control in the code and a test that fails without it. What widens is whose control it can be. Today's wording ("a risk the work itself closes") counts only controls the work adds, at every stage. Under D1, an existing control with its existing test counts at the spec, plan and diff stages alike. A cited control with no test that fails without it leaves the risk open.
+
+   **A preparatory test (D7).** Sometimes a spec's only open High risks are answered by controls already in the code that have no test, and a test through the entry point the work changes could pin each one. Then the spec offers the owner a preparatory change: one test per such control, run through that entry point, adding no behaviour.
+   - Each test is shown to fail with its control removed: one mutant per control, recorded in the change's code review.
+   - The change is the first commit on the work item's branch. It goes through `build` as Low, and its code review passes before the spec's class is settled.
+   - The risk then counts as Closed under D1. The owner may agree to move the spec to Medium. Moving a class down already needs the owner (`triaging-work`, "Re-triage").
+   - Where the risk lives in a path the work adds, a test of today's code can't fail when the new path breaks the control, so it doesn't qualify. The risk stays open, as in #79's `get_notes` case: the query path is new.
 
 2. **The assessor runs on High specs (D2, D3).** In `specifying-work-items` step 11, for a High spec only: after `check-spec.py` passes and before the self-review fork, dispatch `resistance-engine:risk-assessor` (`model`: `opus`, or `reviewer_models.high` in `.claude/resistance-engine.json`). Give it the spec's path, the triage line and the repository path.
    - Its register goes in the spec's `## 3. Risk` as a register table (`assessing-risk`'s fields, `R` ids).
@@ -68,3 +74,4 @@ Triage: Work item. Risk: High. Lenses: test-integrity, correctness. Starts at: s
 | D4 | Plan-time step 9 still runs, given the spec's register. It reports only risks the register lacks, or rows whose control the plan changes. The plan's `## Risk register` carries the spec's rows by id and adds its own | Skip step 9 when the spec has a register: loses the check on the plan's own commands and tests. Full re-assessment: the #93 loop | Owner, 2026-12-10 | A new High row stops for the owner. No spec register: full assessment, as now | — |
 | D5 | One spec covers #79 and #142, as item `142` | Two specs: #142's assessor needs D1 to score spec-time risks, and both are measured by the same evals | Owner, 2026-12-10 | One PR closes both | — |
 | D6 | E05/R5's fixture is left as it is. #79's case stays High under D1 | Add a `get_notes` cross-user test to the fixture: fits the fixture to the rule, and breaks comparison with the baselines | Owner, 2026-12-10 (chose D1 before seeing the fixture check; check reported at the main body) | E05's Medium expectation may fail. Its result is read as evidence, not as a regression to fix | — |
+| D7 | When a spec's only open High risks are answered by existing controls with no test, the spec offers a preparatory Low change: a test per control, through the entry point the work changes, each shown by one mutant to fail without its control. It is the first commit on the same branch, code-reviewed before the class is settled. The risk is then Closed under D1, and the owner may agree to Medium | Merge the test on its own first: slower, and the review and the mutant are the proof that matters. #79 option (a), a planned test: a promise at the time the class is set. Leave such specs High: a full High process where one tested control would do | Owner, 2026-12-10 | No mutant evidence: the risk stays open. A test that doesn't run through the changed entry point, or a risk in a new path: doesn't qualify. The class moves down only with the owner's agreement | — |
