@@ -1,0 +1,26 @@
+#### Option 1: Merge Locally
+
+**Where the merge runs.** `<base-checkout>` is the working tree that has `<base-branch>` checked out. In a linked worktree (`git rev-parse --git-dir` differs from `git rev-parse --git-common-dir`), git refuses to check out a branch another worktree has, so when `git worktree list` shows `<base-branch>` in another worktree, that worktree is `<base-checkout>` and the `git checkout` line below is skipped. Otherwise `<base-checkout>` is this working tree.
+
+If `git checkout`, `git pull` or `git merge` below refuses because it would overwrite
+`.review_log.jsonl` or `.run_records.jsonl` (logs left uncommitted on the base branch),
+stop the option. Tell the owner the two ways out: commit them on the default branch, or
+move them aside and append their lines after the merge. Never run
+`git checkout -- <logs>`, `git stash drop` or `git clean` on them: each discards records.
+
+```bash
+# Switch to base branch (skipped when <base-checkout> is another worktree)
+git checkout <base-branch>
+
+# Pull latest
+git -C <base-checkout> pull
+
+# Merge feature branch
+git -C <base-checkout> merge --no-ff <feature-branch>
+
+# Verify tests on merged result, from <base-checkout>
+<test command>
+```
+
+If the tests pass: Retrospective (Step 5), then cleanup (Step 6), which deletes the feature branch.
+

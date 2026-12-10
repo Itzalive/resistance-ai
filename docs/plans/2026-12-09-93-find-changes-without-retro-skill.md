@@ -14,9 +14,9 @@
 
 **Must not change:** MNC1 (Task 3 edits the scope text: the item, since-last and `--all` scopes stay as they are, pinned by `tests/scripts/test_retrospective_gather.py::test_one_item_reads_only_that_items_records`, `::test_across_items_starts_after_the_last_retrospective` and `::test_all_runs_ignores_the_marker`, and by `test_the_scope_names_pending_and_comment`'s `A work item id means that item only` assert); MNC2 (Task 4: `ship` Steps 1–4 and 6 as #82 leaves them, pinned by the `ship` rows of the sweep table).
 
-**Drafts:** the new and replaced text is drafted in full in `docs/plans/2026-12-09-93-tests/`: `hosts.md`, `finished-changes.md`, `ship-step-5.md` and `test_retrospective_pending_contract.py`. Applied to a scratch copy of the tree, the contract file's 19 tests fail on today's skills and pass with the drafts, and the existing skill contract tests, `test_skill_map.py`, `test_check_skill_all.py` and `check-skill.py` on both skills still pass (144 passed). Task 1 moves the test file into `tests/scripts/` and marks the Task 3 and Task 4 sections `xfail(strict=True)`; each later task removes its own section's marks.
+**Drafts:** the new and replaced text is drafted in full in `docs/plans/2026-12-09-93-tests/`: `hosts.md`, `finished-changes.md`, `ship-option-1.md`, `ship-option-4.md`, `ship-step-5.md`, `ship-step-6.md` and `test_retrospective_pending_contract.py`. **#124 and #125 folded in (owner, 2026-12-10):** Task 4 also moves Options 1 and 4 and Step 6 (C10, C11); with every draft applied to a scratch copy, the contract file's 23 tests and the moved `ship` tests pass (140 passed), and its 5 new #124/#125 tests fail on today's `ship`. Applied to a scratch copy of the tree, the contract file's 19 tests fail on today's skills and pass with the drafts, and the existing skill contract tests, `test_skill_map.py`, `test_check_skill_all.py` and `check-skill.py` on both skills still pass (144 passed). Task 1 moves the test file into `tests/scripts/` and marks the Task 3 and Task 4 sections `xfail(strict=True)`; each later task removes its own section's marks.
 
-**Size:** 5 tasks, 2 entry paths (`running-retrospectives` with `pending` or `comment <change>`; `ship` Option 1), ~650 lines including the drafts (reported, not a target).
+**Size:** 5 tasks, 2 entry paths (`running-retrospectives` with `pending` or `comment <change>`; `ship` Options 1 and 4), ~720 lines including the drafts (reported, not a target). Option 4 is a branch of `ship`'s same Step 4 choice, not a new entry path.
 
 **Trust boundary:** changed — see Trust-boundary table.
 
@@ -78,13 +78,17 @@ From the `risk-assessor` (opus), 2026-12-09. **Risk: High (R1–R5, R7).** Same 
 | C7 | `ship` Step 5 drops its "skip when there is no friction" clause: Option 1 records every merge to the default branch, with a one-line report when there is nothing to analyse, so `pending` doesn't select it again | Medium | spec A7 ("a change with no log lines gets a one-line report … recorded the same way") | Task 4's Step 5 text; restoring the skip makes `pending` re-select those merges |
 | C8 | The `pending` routine's report shows `start` and `remaining`, and shows the owner any note `fetch` dropped with the command it printed | Low | plan 1 B7, B8 | Task 3's step 1 and step 7 text |
 | C9 | E17's prompt gives the start point ("start from the last merge into main"), so the eval doesn't stop at the first-run question | Low | spec AC11 | E17's prompt and graders |
+| C10 | #125, folded in by the owner (2026-12-10): `ship` names `<base-checkout>`, the working tree that has the base branch. In a linked worktree whose base is checked out in another worktree, Options 1 and 4 skip `git checkout <base-branch>` and run `pull` and `merge` with `git -C <base-checkout>`; Step 5 takes the merge id from `git -C <base-checkout> rev-parse HEAD`; Step 6 removes the worktree from `<base-checkout>`, then deletes the branch (`-d` for Option 1, `-D` for Option 4) | Medium | Probed this session in a scratch repository: `git checkout main` in a linked worktree fails with "already used by worktree"; `git -C <main> merge --no-ff feat` succeeds and the worktree's own `HEAD` stays on `feat`; `git branch -d feat` fails while the worktree exists and succeeds after `git worktree remove` | Task 4's Option 1, Option 4 and Step 6 text and its 3 #125 tests. Text only, undone by a revert; a wrong `<base-checkout>` makes git refuse, it doesn't merge elsewhere |
+| C11 | #124, folded in by the owner (2026-12-10): Option 4 goes straight to Step 6, since spec A11 gives a discard no retrospective, so nothing reads the logs after the base is checked out. `test_every_option_goes_on_to_the_retrospective` changes from four options to three, plus Option 4 pointing at Step 6 | Low | spec A11 and step 7 ("Option 4 (discard) gets none") | Task 4's Option 4 text and its test; revert |
 
 ## Caller and test sweep
 
 | Changed | Caller or test | Moves in |
 |---|---|---|
 | `running-retrospectives/SKILL.md` frontmatter, scope and "proposes and never applies" paragraph | `tests/scripts/test_retrospective_change_contract.py` (`argument-hint` keeps `change <rev>`; the scope keeps `A work item id means that item only` and `--item <id>`); `tests/scripts/test_run_record_contract.py::test_the_retrospective_reads_through_its_script_and_applies_nothing` (`never applies`); `tests/scripts/test_log_ship_contract.py::step(RETRO, 7)` (the first `7. ` in the file stays step 7 of `## Steps`) | Task 3 — unchanged, pinned; checked on the scratch copy |
-| `ship/SKILL.md` Step 5 and Option 1's merge line | `tests/scripts/test_run_record_contract.py`: `test_ship_starts_the_retrospective_for_the_item_after_integrating` (`resistance-engine:running-retrospectives` after Step 4), `test_ship_runs_the_retrospective_before_the_worktree_and_its_logs_are_removed`, `test_every_option_goes_on_to_the_retrospective` (`Retrospective (Step 5)` four times, unchanged); `tests/scripts/test_log_ship_contract.py::test_ship_step_5_no_longer_says_the_logs_go_with_the_worktree` and the Option 1 refused-merge test | Task 4 — unchanged, pinned; checked on the scratch copy |
+| `ship/SKILL.md` Step 5, Option 1, Option 4 and Step 6 | `tests/scripts/test_run_record_contract.py`: `test_ship_starts_the_retrospective_for_the_item_after_integrating` (`resistance-engine:running-retrospectives` after Step 4, unchanged); `tests/scripts/test_log_ship_contract.py::test_ship_step_5_no_longer_says_the_logs_go_with_the_worktree` and the Option 1 refused-merge test (the drafted Option 1 keeps that paragraph word for word, unchanged) | Task 4 — unchanged, pinned; checked on the scratch copy |
+| `ship/SKILL.md` Step 6's `git worktree remove` becomes `git -C <base-checkout> worktree remove` (C10) | `tests/scripts/test_run_record_contract.py::test_ship_runs_the_retrospective_before_the_worktree_and_its_logs_are_removed`: its `text.index("git worktree remove")` becomes `text.index("worktree remove <worktree-path>")`. The rule it guards (the retrospective comes before the worktree goes) is unchanged | Task 4: literal edit below |
+| `ship/SKILL.md` Option 4 no longer goes to Step 5 (C11, #124) | `tests/scripts/test_run_record_contract.py::test_every_option_goes_on_to_the_retrospective`: `== 4` becomes `== 3`, and it asserts Option 4 says `Then: cleanup (Step 6)` and not `Retrospective (Step 5)` | Task 4: literal edit below |
 | `docs/design/skill-architecture.md:160`, "`ship` (one item), a scheduled task (across items)" | none (no test reads it) | Task 4: literal edit below |
 | `configure/schema.json` new `code_host` | `tests/test_configure.py`: `KEYS` (line 18), `test_every_key_with_a_reader_names_one` (line 216), `test_wrong_types_are_errors` (line 93), `test_a_file_of_non_default_values_passes` (line 70); `test_each_named_reader_reads_the_key_from_the_defaults_file` needs a `running-retrospectives` `.md` naming `resistance-engine.json` and `` `code_host` `` (Task 1's `hosts.md` does); `check-defaults.py` validates `enum` keys generically (`check-defaults.py:35-42`) | Task 2 |
 | `configure/SKILL.md` step 4's table | none beyond the above | Task 2 |
@@ -104,7 +108,7 @@ From the `risk-assessor` (opus), 2026-12-09. **Risk: High (R1–R5, R7).** Same 
 | Checkpoint | After task | Tasks covered | Reviewer looks at |
 |---|---|---|---|
 | C1 | 3 | 1–3 | Task 1 items 1–3; Task 2 items 1–2; Task 3 items 1–5; `uv run pytest -q` (full suite: Task 2 touches the configure schema every skill reads) |
-| C2 | 5 | 4–5 | Task 4 items 1–3; Task 5 items 1–3; the focused tests (`test_retrospective_pending_contract.py`, `test_run_record_contract.py`, `test_log_ship_contract.py`, `tests/test_eval_graders.py -k e17`); `grep -c xfail tests/scripts/test_retrospective_pending_contract.py` prints 0 |
+| C2 | 5 | 4–5 | Task 4 items 1–7; Task 5 items 1–3; the focused tests (`test_retrospective_pending_contract.py`, `test_run_record_contract.py`, `test_log_ship_contract.py`, `tests/test_eval_graders.py -k e17`); `grep -c xfail tests/scripts/test_retrospective_pending_contract.py` prints 0 |
 
 ### Task 1: `references/hosts.md`
 
@@ -134,7 +138,7 @@ git mv docs/plans/2026-12-09-93-tests/test_retrospective_pending_contract.py tes
 Then mark every test in the `# --- Task 3` and `# --- Task 4` sections with `@pytest.mark.xfail(strict=True, reason="#93 plan 2 task 3")` (task 4 for the Task 4 section), one decorator line per test, above any `parametrize`, with the Edit tool.
 
 Run: `uv run pytest -q -p no:cacheprovider tests/scripts/test_retrospective_pending_contract.py`
-Expected: the 7 Task 1 tests FAIL (`FileNotFoundError` on `references/hosts.md`), the 9 Task 3 and 3 Task 4 tests xfail.
+Expected: the 7 Task 1 tests FAIL (`FileNotFoundError` on `references/hosts.md`), the 9 Task 3 and 7 Task 4 tests xfail.
 
 - [ ] **Step 2: GREEN.**
 
@@ -230,7 +234,7 @@ git commit -m "feat(#93): configure's code_host key (#93 plan 2 task 2)"
 - [ ] **Step 1: remove the Task 3 xfail marks (RED).**
 
 Run: `uv run pytest -q -p no:cacheprovider tests/scripts/test_retrospective_pending_contract.py`
-Expected: the 9 Task 3 tests FAIL; the 7 Task 1 tests pass; the 3 Task 4 tests xfail.
+Expected: the 9 Task 3 tests FAIL; the 7 Task 1 tests pass; the 7 Task 4 tests xfail.
 
 - [ ] **Step 2: GREEN.** Four edits to `skills/running-retrospectives/SKILL.md`, with the Edit tool:
   1. Line 6, the `argument-hint` value becomes:
@@ -254,42 +258,64 @@ git add skills/running-retrospectives/SKILL.md tests/scripts/test_retrospective_
 git commit -m "feat(#93): running-retrospectives pending and comment record, push and comment (#93 plan 2 task 3)"
 ```
 
-### Task 4: `ship` Step 5 and Option 1
+### Task 4: `ship` Step 5, Options 1 and 4, and Step 6 (with #124 and #125)
 
 **Tier:** standard — the text is drafted in full and checked on a scratch copy.
 
 **Files:**
-- Modify: `skills/ship/SKILL.md` (Option 1's `git merge <feature-branch>` line; `### Step 5: Retrospective` up to `### Step 6`)
+- Modify: `skills/ship/SKILL.md` (`#### Option 1: Merge Locally` up to `#### Option 2`; `#### Option 4: Discard` up to `### Step 5`; `### Step 5: Retrospective` up to `### Step 6`; `### Step 6: Cleanup Worktree` up to `## Quick Reference`)
 - Modify: `docs/design/skill-architecture.md:160`
+- Modify: `tests/scripts/test_run_record_contract.py` (two asserts, sweep rows C10 and C11)
 - Test: `tests/scripts/test_retrospective_pending_contract.py` (remove the Task 4 section's xfail marks)
 
-**Callers that move with this task:** `docs/design/skill-architecture.md:160`.
+**Callers that move with this task:** `docs/design/skill-architecture.md:160`; `tests/scripts/test_run_record_contract.py::test_ship_runs_the_retrospective_before_the_worktree_and_its_logs_are_removed` and `::test_every_option_goes_on_to_the_retrospective`.
 
 **Reviewer looks at:**
-- `--no-ff`. Mutation: back to `git merge <feature-branch>`. Killed by: `test_option_1_merges_with_no_ff`.
-- Default branch only. Mutation: delete "When the base isn't the default branch, record nothing". Killed by: `test_step_5_records_option_1_on_the_default_branch_only`.
-- No inline retrospective for Options 2–4. Mutation: restore "with this item's id as its argument". Killed by: `test_step_5_runs_nothing_for_options_2_to_4`.
+1. `--no-ff`. Mutation: back to `git -C <base-checkout> merge <feature-branch>`. Killed by: `test_option_1_merges_with_no_ff`.
+2. Default branch only. Mutation: delete "When the base isn't the default branch, record nothing". Killed by: `test_step_5_records_option_1_on_the_default_branch_only`.
+3. No inline retrospective for Options 2–4. Mutation: restore "with this item's id as its argument". Killed by: `test_step_5_runs_nothing_for_options_2_to_4`.
+4. #125, the merge runs where the base is checked out. Mutation: drop the "Where the merge runs" paragraph, or `-C <base-checkout>` from `pull` or `merge`. Killed by: `test_option_1_merges_in_the_worktree_that_has_the_base_branch`.
+5. #125, the merge id. Mutation: `git rev-parse HEAD` instead of `git -C <base-checkout> rev-parse HEAD` (in a worktree the note would land on the feature branch's tip). Killed by: `test_step_5_takes_the_merge_id_from_the_base_checkout`.
+6. #125, the branch goes after the worktree. Mutation: put `branch -d` back in Option 1's block, or before `worktree remove` in Step 6. Killed by: `test_step_6_removes_the_worktree_then_deletes_the_branch` and `test_option_1_merges_in_the_worktree_that_has_the_base_branch` (`git branch -d` not in Option 1).
+7. #124, a discard reads no logs. Mutation: Option 4 back to "Then: Retrospective (Step 5)". Killed by: `test_option_4_goes_straight_to_cleanup_with_no_retrospective` and `test_every_option_goes_on_to_the_retrospective`.
 
-- Satisfies Spec AC: AC10 (`ship` half), AC16 (`--no-ff` and the default-branch condition), MNC2.
-- Decisions applied: A11, C7, R8 (accepted).
+- Satisfies Spec AC: AC10 (`ship` half), AC16 (`--no-ff` and the default-branch condition), MNC2; #124's and #125's proposals.
+- Decisions applied: A11, C7, C10, C11, R8 (accepted).
 - **Test retention:** Permanent.
 
 - [ ] **Step 1: remove the Task 4 xfail marks (RED).**
 
 Run: `uv run pytest -q -p no:cacheprovider tests/scripts/test_retrospective_pending_contract.py`
-Expected: the 3 Task 4 tests FAIL; the other 16 pass.
+Expected: the 7 Task 4 tests FAIL; the other 16 pass.
 
-- [ ] **Step 2: GREEN.**
-  1. In `skills/ship/SKILL.md` Option 1's code block, `git merge <feature-branch>` becomes `git merge --no-ff <feature-branch>`.
-  2. Replace everything from `### Step 5: Retrospective` up to (not including) `### Step 6: Cleanup Worktree` with the whole of `docs/plans/2026-12-09-93-tests/ship-step-5.md` (it ends with a blank line), then `git rm -q docs/plans/2026-12-09-93-tests/ship-step-5.md`.
-  3. In `docs/design/skill-architecture.md:160`, "`ship` (one item), a scheduled task (across items), or the person" becomes "`ship` Option 1 (its merge), `pending` from a scheduled task or the person (finished changes), or the person (one item, or across items)".
-- [ ] **Step 3:** run `uv run pytest -q -p no:cacheprovider tests/scripts/test_retrospective_pending_contract.py tests/scripts/test_run_record_contract.py tests/scripts/test_log_ship_contract.py tests/test_skill_map.py` and `python3 skills/writing-skills/scripts/check-skill.py skills/ship`. Expected: PASS (18 passed in the pending contract file, no xfail); `ship: ok`. Then `grep -c xfail tests/scripts/test_retrospective_pending_contract.py` prints 0.
-- [ ] **Step 4: REFACTOR.** Check the Quick Reference table and Step 6 still describe Option 1 rightly (they do: it still merges and cleans up). Rerun Step 3.
+- [ ] **Step 2: GREEN.** Each draft replaces its section whole, heading included; each ends with a blank line. Replace, in this order (so earlier offsets don't move):
+  1. From `### Step 6: Cleanup Worktree` up to (not including) `## Quick Reference` with the whole of `docs/plans/2026-12-09-93-tests/ship-step-6.md`.
+  2. From `### Step 5: Retrospective` up to (not including) `### Step 6: Cleanup Worktree` with the whole of `docs/plans/2026-12-09-93-tests/ship-step-5.md`.
+  3. From `#### Option 4: Discard` up to (not including) `### Step 5: Retrospective` with the whole of `docs/plans/2026-12-09-93-tests/ship-option-4.md`.
+  4. From `#### Option 1: Merge Locally` up to (not including) `#### Option 2` with the whole of `docs/plans/2026-12-09-93-tests/ship-option-1.md`.
+  5. `git rm -q docs/plans/2026-12-09-93-tests/ship-step-6.md docs/plans/2026-12-09-93-tests/ship-step-5.md docs/plans/2026-12-09-93-tests/ship-option-4.md docs/plans/2026-12-09-93-tests/ship-option-1.md`.
+  6. In `docs/design/skill-architecture.md:160`, "`ship` (one item), a scheduled task (across items), or the person" becomes "`ship` Option 1 (its merge), `pending` from a scheduled task or the person (finished changes), or the person (one item, or across items)".
+  7. In `tests/scripts/test_run_record_contract.py`, `test_ship_runs_the_retrospective_before_the_worktree_and_its_logs_are_removed`:
+
+```python
+    assert text.index("### Step 4: Execute Choice") < retro < text.index("worktree remove <worktree-path>")
+```
+
+  replaces its `text.index("git worktree remove")` line, and `test_every_option_goes_on_to_the_retrospective`'s last line becomes:
+
+```python
+    assert options.count("Retrospective (Step 5)") == 3
+    option4 = options.split("#### Option 4: Discard", 1)[1]
+    assert "Then: cleanup (Step 6)" in option4 and "Retrospective (Step 5)" not in option4
+```
+
+- [ ] **Step 3:** run `uv run pytest -q -p no:cacheprovider tests/scripts/test_retrospective_pending_contract.py tests/scripts/test_run_record_contract.py tests/scripts/test_log_ship_contract.py tests/test_skill_map.py tests/test_check_skill_all.py` and `python3 skills/writing-skills/scripts/check-skill.py skills/ship`. Expected: PASS (23 passed in the pending contract file, no xfail); `ship: ok`. Then `grep -c xfail tests/scripts/test_retrospective_pending_contract.py` prints 0. (Checked on a scratch copy with every draft applied: 140 passed.)
+- [ ] **Step 4: REFACTOR.** Check the Quick Reference table, the Red Flags and Option 3's text still describe Options 1 and 4 rightly (branch cleanup now in Step 6); fix any line that says the branch is deleted inside the option. Rerun Step 3.
 - [ ] **Step 5: commit.**
 
 ```bash
-git add skills/ship/SKILL.md docs/design/skill-architecture.md tests/scripts/test_retrospective_pending_contract.py
-git commit -m "feat(#93): ship records Option 1's merge and leaves other changes to pending (#93 plan 2 task 4)"
+git add skills/ship/SKILL.md docs/design/skill-architecture.md tests/scripts/test_run_record_contract.py tests/scripts/test_retrospective_pending_contract.py
+git commit -m "feat(#93): ship records Option 1's merge, merges from the base's worktree, and discards without a retrospective (#93 plan 2 task 4, #124, #125)"
 ```
 
 ### Task 5: eval E17

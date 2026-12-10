@@ -164,8 +164,38 @@ def _step5() -> str:
 
 def test_option_1_merges_with_no_ff() -> None:
     option1 = between(_ship(), "#### Option 1: Merge Locally", "#### Option 2")
-    assert "git merge --no-ff <feature-branch>" in option1
-    assert re.search(r"^git merge <feature-branch>$", option1, re.M) is None
+    assert "git -C <base-checkout> merge --no-ff <feature-branch>" in option1
+    assert re.search(r"^git (?:-C \S+ )?merge <feature-branch>$", option1, re.M) is None
+
+
+def test_option_1_merges_in_the_worktree_that_has_the_base_branch() -> None:
+    """#125: in a linked worktree git won't check out a base another worktree holds."""
+    option1 = between(_ship(), "#### Option 1: Merge Locally", "#### Option 2")
+    assert "`git rev-parse --git-dir` differs from `git rev-parse --git-common-dir`" in option1
+    assert "that worktree is `<base-checkout>` and the `git checkout` line below is skipped" in option1
+    for command in ("git -C <base-checkout> pull", "git -C <base-checkout> merge --no-ff <feature-branch>"):
+        assert command in option1, command
+    assert "git branch -d" not in option1
+
+
+def test_step_5_takes_the_merge_id_from_the_base_checkout() -> None:
+    assert "`git -C <base-checkout> rev-parse HEAD` right after the merge" in _step5()
+
+
+def test_step_6_removes_the_worktree_then_deletes_the_branch() -> None:
+    """#125: git refuses to delete a branch a worktree still has checked out."""
+    step6 = between(_ship(), "### Step 6: Cleanup Worktree", "## Quick Reference")
+    remove = step6.index("git -C <base-checkout> worktree remove <worktree-path>")
+    assert remove < step6.index("git -C <base-checkout> branch -d <feature-branch>")
+    assert remove < step6.index("git -C <base-checkout> branch -D <feature-branch>")
+
+
+def test_option_4_goes_straight_to_cleanup_with_no_retrospective() -> None:
+    """#124: a discard has no retrospective, so nothing reads the logs after the base is checked out."""
+    option4 = between(_ship(), "#### Option 4: Discard", "### Step 5: Retrospective")
+    assert "Then: cleanup (Step 6)" in option4 and "no retrospective" in option4
+    assert "Then: Retrospective (Step 5)" not in option4
+    assert "git branch -D" not in option4
 
 
 def test_step_5_records_option_1_on_the_default_branch_only() -> None:
