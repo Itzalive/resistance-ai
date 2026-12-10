@@ -423,7 +423,9 @@ def test_a_comment_checks_ids_markers_and_reads_the_stored_note() -> None:
 def test_the_comment_entry_point() -> None:
     tail = between(_routine(), "For `comment <change>`")
     assert "run step 6 for that change only" in tail
-    assert "which counts as `--comment`: run `changes.py push` first, and if it fails, post nothing" in tail  # D8
+    assert ("which counts as `--comment`: run `changes.py fetch`, then `changes.py push`; if either fails, "
+            "post nothing") in tail  # D8: a clone without the note fetches it first
+    assert "after `changes.py fetch`, `git notes --ref retrospectives list` lists every noted commit" in _routine()
     assert tail.index("changes.py push") < tail.index("run step 6")
     assert "exits 2" in tail and "full commit id" in tail
     assert "no retrospective recorded on <target>" in tail and "post nothing" in tail
