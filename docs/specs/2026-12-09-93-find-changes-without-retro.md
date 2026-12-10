@@ -96,7 +96,8 @@ routine fetches the ref before it selects and pushes it after it records (D2).
    `^[A-Z][A-Z0-9]+-[0-9]+$` for `jira`, and so on), else no comment; a review request number must match
    `^[0-9]+$` before it goes into any command (D7). The body is the report file, passed as a
    file (`-F body=@<file>` or the tool's equivalent), never on a command line. A failed comment is reported and does
-   not undo the note: the note is the record.
+   not undo the note: the note is the record. This path is proved against a fake `gh` and a bare `origin` (eval
+   E18, D13), so the order, the marker skip and the repository option are checked without posting anywhere.
 7. **Report** to the person who started it: each change recorded, each comment posted or failed, `remaining`, and the
    proposals from the reports. The routine writes no run record and commits nothing (#80's A6; #82's no-commit-on-the-default-branch rule).
 
@@ -168,7 +169,7 @@ ai-and-model, correctness. The owner decided the outward actions (D1, D2); the r
 | R11 | A fork's closed request brings anyone's log text into a run whose schedule pre-granted a wildcard host command, so injected text posts without a prompt | ai-and-model, agent-actions | 3×2 | High (one-way door) | Owner decision D11: same-repository requests by default, `--forks` only from the person; exact commands, no wildcard grants; AC16 |
 | R12 | A repository that set `issue_tracker` for other skills starts getting retrospective comments | external-contracts | 3×2 | High (one-way door) | Owner decision D12: `tracker_comments`, default `false`; AC10, AC16 |
 | R13 | The comment path is pinned only as text: a wrong order or a missing check posts for real | test-integrity, agent-actions | 3×2 | High (one-way door) | Owner decision D13: eval E18 drives it against a fake `gh` and a bare origin; AC17 |
-| R14 | `ship` Option 1 publishes a note on a merge `origin` doesn't have | external-contracts | 3×2 | High (one-way door) | Owner decision D14: Option 1 records nothing; `pending` covers the merge once it's on the walked ref; AC10, AC16 |
+| R14 | `ship` Option 1 publishes a note on a merge `origin` doesn't have | external-contracts | 3×2 | Closed | D14: Option 1 records nothing; `pending` covers the merge once it's on the walked ref; AC10, AC16 pin no `changes.py record` or `push` in Step 5 |
 
 ## Threat Model (CIA)
 
@@ -270,8 +271,10 @@ may have written reaches the prompt.
   item scope, the scope since the last retrospective and `--all` behave as today (`test_retrospective_gather.py`
   passes as #82 leaves it, among them `test_one_item_reads_only_that_items_records`,
   `test_across_items_starts_after_the_last_retrospective` and `test_all_runs_ignores_the_marker`).
-- **MNC2.** **Given** `ship` Options 2–4, **when** they run, **then** Steps 1–4 and Step 6 are as #82 leaves them; only Step 5
-  changes.
+- **MNC2.** **Given** `ship` Options 2 and 3, **when** they run, **then** Steps 1–4 and Step 6 are as #82 leaves them; only Step 5
+  changes. Options 1 and 4 and Step 6 also change only as #124 and #125, folded in by the owner on 2026-12-10, need:
+  in a linked worktree the merge runs in the worktree that has the base branch, Option 4 goes straight to Step 6
+  with no retrospective, and Step 6 removes the worktree before deleting the branch.
 
 ## 6. Future work
 
@@ -305,4 +308,4 @@ Read in context: `configure/schema.json` (`issue_tracker` enum; no code-host key
 | D11 | Closed requests are listed only when their head is in this repository; forks only in a `pending --forks` run, an argument the person gives and a schedule's prompt never passes. `hosts.md` names exact commands to pre-grant, never a wildcard | All closed requests: anyone's log text reaches a run that may post without a prompt | Owner, 2026-12-10 | R11 | — |
 | D12 | Tracker comments need `tracker_comments: true` (boolean, default `false`), a key of their own | Reuse `issue_tracker`: repositories that set it for `executing-plans` would start getting comments unasked | Owner, 2026-12-10 | R12 | — |
 | D13 | Eval E18 drives the comment path against a fake `gh` on `PATH` and a bare origin; run only when the owner asks | Text-only contract tests: a wrong order or a missing check is found only by posting for real | Owner, 2026-12-10 | R13 | — |
-| D14 | `ship` Option 1 runs no retrospective and records nothing; `pending` covers its merge once it's on the walked ref (`origin`'s default branch, or the local one with no `origin`) | Option 1 records and pushes (A11 as approved): publishes a report on a merge `origin` doesn't have. Option 1 records locally and `pending` pushes later: a notes ref is pushed whole, so a `pending` run before the merge is pushed publishes it anyway (self-review, 2026-12-10). A push that holds while any note's commit is off `origin`: more code, and closed-request heads need tracking | Owner, 2026-12-10 | R14 | — |
+| D14 | `ship` Option 1 runs no retrospective and records nothing; `pending` covers its merge once it's on the walked ref (`origin`'s default branch, or the local one with no `origin`) | Option 1 records and pushes (A11 as approved): publishes a report on a merge `origin` doesn't have (this replaces A11's approved Option 1 text). Option 1 records locally and `pending` pushes later: a notes ref is pushed whole, so a `pending` run before the merge is pushed publishes it anyway (self-review, 2026-12-10). A push that holds while any note's commit is off `origin`: more code, and closed-request heads need tracking | Owner, 2026-12-10 | R14 | — |
