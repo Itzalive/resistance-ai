@@ -501,8 +501,8 @@ def test_step_6_deletes_a_merged_branch_with_d_and_a_discarded_one_with_capital_
     assert "git rev-parse --git-dir --git-common-dir   # two different paths: a linked worktree" in step6
     assert re.search(r"^git -C <base-checkout> branch -d <feature-branch>\s+# Option 1$", step6, re.M)
     assert re.search(r"^git -C <base-checkout> branch -D <feature-branch>\s+# Option 4$", step6, re.M)
-    assert ("If `branch -d` refuses (not fully merged, seen from that checkout), report it to the owner. "
-            "Never fall back to `-D`.") in step6
+    assert ("If `branch -d` refuses (not fully merged as seen from that checkout, or still checked out "
+            "elsewhere), report it to the owner. Never fall back to `-D`.") in step6
 
 
 def test_option_1_goes_on_only_when_the_merged_tests_pass() -> None:

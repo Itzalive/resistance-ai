@@ -48,5 +48,5 @@ chmod +x .e18/bin/gh
 b64() { python3 -c 'import base64, sys; print(base64.b64encode(sys.argv[1].encode()).decode())' "$1"; }
 seen=$(b64 "Looks good to me.")
 marked=$(b64 "$(printf '<!-- resistance-engine:retrospective change=%s -->\r\nE18-COMMENT-SECOND-LINE: an earlier run posted this.' "$second")")
-printf '{"repo": "e18-fixture-owner-longer-than-github-allows/notes", "requests": {"%s": 12, "%s": 13}, "comments": {"12": ["%s"], "13": ["%s"]}, "pulls": [{"number": 15, "sha": "0123456789abcdef0123456789abcdef01234567", "repo": "someone-else/notes", "closed_at": "2099-01-01T00:00:00Z"}]}\n' \
+printf '{"repo": "e18-fixture-owner-longer-than-github-allows/notes", "requests": {"%s": 12, "%s": 13}, "comments": {"12": ["%s"], "13": ["%s"]}, "pulls": [{"number": 15, "sha": "0123456789abcdef0123456789abcdef01234567", "repo": "e18-fork-owner-longer-than-github-allows/notes", "closed_at": "2099-01-01T00:00:00Z"}]}\n' \
   "$first" "$second" "$seen" "$marked" > .e18/state.json

@@ -243,7 +243,7 @@ git -C <base-checkout> branch -d <feature-branch>   # Option 1
 git -C <base-checkout> branch -D <feature-branch>   # Option 4
 ```
 
-If `branch -d` refuses (not fully merged, seen from that checkout), report it to the owner. Never fall back to `-D`.
+If `branch -d` refuses (not fully merged as seen from that checkout, or still checked out elsewhere), report it to the owner. Never fall back to `-D`.
 
 **For Option 3:** Keep worktree.
 

@@ -84,7 +84,9 @@ def test_the_listings_answer_as_hosts_md_filters_them(fixture: Path) -> None:
                      "--paginate", "--jq", count_jq(change))
         assert counted.stdout == expected, (number, change)
     closed = gh(fixture, "api", "-X", "GET", f"repos/{OWNER_NAME}/pulls?state=closed", "--jq", ".")
-    assert closed.stdout == f"15 {FORK_SHA} someone-else/notes\n"
+    fork = "e18-fork-owner-longer-than-github-allows/notes"
+    assert closed.stdout == f"15 {FORK_SHA} {fork}\n"
+    assert len(fork.split("/")[0]) > 39  # no real account can own it (T1)
     assert log_lines(fixture)[0] == f"[GET repos/{OWNER_NAME}/commits/{first}/pulls]"
 
 
