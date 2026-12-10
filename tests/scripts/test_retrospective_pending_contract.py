@@ -306,6 +306,17 @@ def test_a_full_listing_page_lists_nothing_and_fails(value: str, label: str) -> 
     assert full.returncode != 0 and full.stdout == "", full.stdout
 
 
+@pytest.mark.parametrize("label, key", [("**A merge commit's request:**", "lastMergeCommit"),
+                                        ("**A closed request by its head**", "lastMergeSourceCommit")])
+def test_an_azure_lookup_still_finds_its_request_on_a_full_page(label: str, key: str) -> None:
+    """Only a full page with no match is unknown: a match on it is still the request."""
+    code, _ = _listing_filter("azure-devops", label)
+    page = [{"pullRequestId": i, key: {"commitId": SHA if i == 99 else "c" * 40}} for i in range(100)]
+    run = subprocess.run([sys.executable, "-I", "-c", code, SHA], input=json.dumps(page),
+                         capture_output=True, text=True, check=False)
+    assert run.returncode == 0 and run.stdout == "99\n", run.stderr
+
+
 def test_github_lists_closed_requests_across_pages() -> None:
     github = entry(between(text(HOSTS_PATH), "## `code_host`", "## `issue_tracker`"), "github")
     assert "--paginate" in between(github, "**Closed without merging:**", "Same-repository test")
