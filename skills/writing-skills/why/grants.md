@@ -12,7 +12,7 @@ Checked against the docs on 2026-12-10. These settings change between releases: 
 
 What follows for skills here:
 - **Grant a script only when the skill fixes what it runs.** A granted script that runs a command read from a file the repository or a branch can edit lets anyone who edits that file run anything, unprompted in the default mode and out of the classifier's sight in auto mode.
-- **When a skill must run a configured command, let the agent run it.** A script prints the exact command; the agent runs it with Bash, where the classifier sees it beside the skill's stated purpose; a second script reads the output. Only the two scripts are granted. The #140 spec (mutation tools) is built this way.
+- **When a skill must run a configured command, let the agent run it.** A script prints the exact command; the agent runs it with Bash, where the classifier sees it beside the skill's stated purpose; a second script reads the output. Only the two scripts are granted. The mutation-tool design in #140 takes this shape.
 
 Sources:
 - [Claude Code: skills](https://code.claude.com/docs/en/skills), the `allowed-tools` field.
