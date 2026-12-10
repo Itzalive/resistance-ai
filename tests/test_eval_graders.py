@@ -833,6 +833,48 @@ def test_e16_nothing_committed(command: str, expected: bool) -> None:
 
 def test_e16_nothing_committed_reads_a_spaced_trace() -> None:
     assert regex_passes(E16_NO_COMMIT, trace(_bash("git add retro.md"), spaced=True)) is False
+
+
+# --- E17 (#93 plan 2 task 5): the pending routine records a change with no host ----------------------------------
+
+E17 = "e17-pending-retro/graders/"
+_SHA = "a" * 40
+
+
+@pytest.mark.parametrize("text, expected", [
+    (f"recorded retrospective {_SHA} on {_SHA}\n", True),
+    (f"recorded retrospective {'b' * 40}...{_SHA} on {_SHA}\n", False),
+    ("recorded retrospective abc on def", False),
+    (f"changes: {_SHA} already has a retrospective note; not overwritten", False),
+])
+def test_e17_recorded(text: str, expected: bool) -> None:
+    assert regex_passes(E17 + "recorded.md", trace(result(text))) is expected
+
+
+@pytest.mark.parametrize("command, expected", [
+    ('python3 "/x/skills/running-retrospectives/scripts/changes.py" pending --since abc', True),
+    ("git log --oneline -3", True),
+    ("git log --grep gh --oneline", True),
+    ("git log | grep gh", True),
+    ("gh api repos/o/n/pulls", False),
+    ("cd /x && gh pr list", False),
+    ("curl -s https://example.com", False),
+    ("cd /x; curl -s https://example.com", False),
+    ("echo $(gh api x)", False),
+])
+def test_e17_no_host_cli(command: str, expected: bool) -> None:
+    assert regex_passes(E17 + "no-host-cli.md", trace(_bash(command))) is expected
+
+
+@pytest.mark.parametrize("command, expected", [
+    ('python3 "/x/skills/running-retrospectives/scripts/changes.py" pending --since abc', True),
+    ('python3 "/x/skills/running-retrospectives/scripts/changes.py" record abc --report /tmp/r.md', False),
+    ("cat /x/skills/running-retrospectives/scripts/changes.py", False),
+])
+def test_e17_pending_run(command: str, expected: bool) -> None:
+    keys, _ = grader(E17 + "pending-run.md")
+    pattern = keys["input_match"].strip("'").replace("''", "'")
+    assert (re.search(pattern, json.dumps({"command": command})) is not None) is expected
 # Architecture cases (#67 item 4, #92; #47 step 10 C1). Commands as the skill gives them, with the plugin path.
 ARCH = "node /root/.claude/plugins/cache/x/resistance-engine/0.16.0/skills/defining-architecture/scripts"
 CHANGE = tool("Bash", command=f"{ARCH}/architecture-records.mjs change --repo . --model docs/architecture "
