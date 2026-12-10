@@ -9,7 +9,8 @@ Amended: D16–D17 (the owner's answers to plan 2's second risk assessment, 2026
 
 **What starts it.** A person or a schedule runs `running-retrospectives pending` (A12). It finds finished changes that
 have no retrospective record, runs #80's routine on each, and records the result. Only `pending --comment`, which a
-person gives and a schedule's prompt never passes, lists closed requests and posts comments (D16).
+person gives and a schedule's prompt must not pass (the residual is in step 6), lists closed requests and posts
+comments (D16).
 It assumes no code host and no tracker: git does the finding and holds the record; a host or tracker only gets a
 comment where one is configured (D1), and a tracker only where `tracker_comments` is on (D12).
 
@@ -96,18 +97,27 @@ routine fetches the ref before it selects and pushes it after it records (D2).
    Closed requests are listed only when their head is in this repository, by the per-host test (D11), compared
    case-insensitively: GitHub's `head.repo.full_name` equals the checked `owner/name`; GitLab's `source_project_id`
    equals `target_project_id`; Azure's request has no `forkSource`. A request from a fork is listed only when the
-   run is `pending --comment --forks`, arguments the person gives.
+   run is `pending --comment --forks`, arguments the person gives; `--forks` without `--comment` is ignored, and
+   the report says so.
    Host and tracker commands run only when the person asks for them (D16, superseding D11's grants): in
-   `pending --comment` and in `comment <change>`, which a schedule's prompt never passes. `pending` alone, the
-   form a schedule runs, runs no `code_host` or `issue_tracker` command at all: it fetches, selects the changes on
-   the walked ref, records and pushes, and its report lists each recorded change that waits for a comment, which
-   the person posts with `comment <change>`. The skill can't tell whether a person is watching, so the argument,
+   `pending --comment` and in `comment <change>`, which a schedule's prompt must not pass; the skill tells whoever
+   sets up a schedule to run `pending` alone. `pending` alone runs no `code_host` or `issue_tracker` command at
+   all: it fetches, selects the changes on the walked ref, records and pushes, and its report lists each recorded
+   change that waits for a comment (step 7), which the person posts with `comment <change>`. A change recorded
+   without `--comment` gets no comment unless a person runs `comment <change>`, and no later run lists it again,
+   since `pending` skips a target with a note. To find such changes later, `git notes --ref retrospectives list`
+   lists every noted commit, and the marker in each note names its change; `comment <change>` is safe to run on
+   each, because the existing-marker check skips one already commented on. The skill can't tell whether a person is watching, so the argument,
    not the run's circumstances, decides, and the safe form is the default. No schedule pre-grants a host or
    tracker command in any form: a prefix fixes neither the method, the host nor the files a command reads, since
    options after it can change each. Residual: a schedule whose prompt passes `--comment` or `comment`, or that
    runs with permission checks off, is outside what the skill can enforce.
-   Reading a target's existing comments brings anyone's text into the run; only each comment's first line is
-   read, never shown whole, and it is compared with the marker, never followed.
+   A target's existing comments hold anyone's text, so the command that reads them returns only a count: how many
+   comments have a first line that, with trailing `\r` and white space trimmed, equals this change's marker. The
+   count is computed inside the command (`gh api … --jq`, `az … --query`) or, where the tool has no such option
+   (`glab`, and `curl` for Jira and Linear), by piping its output into a filter that reads standard input and
+   prints only that count; `hosts.md` gives the command per host and tracker. No comment's text, its first line
+   included, reaches the run; a count above zero skips the target.
    Jira reads its credential from `JIRA_API_TOKEN`, with `JIRA_EMAIL` for Jira Cloud's basic authentication (unset
    for a Data Center token, sent as a bearer token); Linear reads `LINEAR_API_KEY` (D10). The credential reaches
    `curl` only on its standard input (`curl --config -`, fed by the shell's `printf`, a builtin), so the token never
@@ -119,8 +129,14 @@ routine fetches the ref before it selects and pushes it after it records (D2).
    file (`-F body=@<file>` or the tool's equivalent), never on a command line. A failed comment is reported and does
    not undo the note: the note is the record. This path is proved against a fake `gh` and a bare `origin` (eval
    E18, D13, D17), so the order, the marker skip and the repository option are checked without posting anywhere.
+   E17 (AC11) and E18 (both its runs, AC17 and AC19) run before #93's branch merges: plan 2's plan end asks the
+   owner to run them, and the PR description lists them as merge conditions. They pass when every mechanical
+   grader of AC11, AC17 and AC19 passes in one run each (D17).
 7. **Report** to the person who started it: each change recorded, each comment posted or failed, each change that
-   waits for `comment <change>` (a run without `--comment`, D16), `remaining`, and the proposals from the reports. The routine writes no run record and commits nothing (#80's A6; #82's no-commit-on-the-default-branch rule).
+   waits for `comment <change>` (D16), `remaining`, and the proposals from the reports. A change waits for a
+   comment when this run recorded it without `--comment`, its note reached `origin` (or there is no `origin`), and
+   either `code_host` is set, or `issue_tracker` is set, `tracker_comments` is `true` and its block's `items` name
+   an id matching the tracker's pattern; otherwise none is listed as waiting. The routine writes no run record and commits nothing (#80's A6; #82's no-commit-on-the-default-branch rule).
 
 **`ship`** (A11). Step 5 no longer runs a retrospective on the item: the change isn't finished until it merges or
 closes. For Options 1, 2 and 3 it says the `pending` routine will cover the change once it is on the default branch
@@ -173,7 +189,7 @@ exists (2026-12-09).
 | A7 | Recording is a script step, `changes.py record <rev> --report <file>`: it runs #80's `summary.py` check, refuses a report whose marker names another change, and writes the note with `git notes --ref retrospectives add`. It never overwrites a note. A change with no log lines gets a one-line report and a summary block with zero counts, recorded the same way, so it isn't rechecked and #132 can count skipped `ship`s | UNVERIFIED | Medium | none | revert |
 | A8 | The closed review request's record is a note on its head commit | UNVERIFIED | Medium | none | a note on its base instead |
 | A9 | A new `code_host` key (`github`, `gitlab`, `azure-devops`, `none`) says where review requests are; without it, no review-request adapter runs and only `issue_tracker`'s comment (if any, and only where `tracker_comments` is `true`, D12) is posted. The adapters are prose in a reference file (the commands per host), not scripts | UNVERIFIED | Medium | none | revert |
-| A10 | The comment posted is the whole report (its marker and summary block are hidden comments), on the change's review request where `code_host` finds one, else on the work item in `issue_tracker` where `tracker_comments` is `true` (D12). Posting is part of the record, not a question to the owner each time: the owner chose (c) | UNVERIFIED | Medium | owner, 2026-12-09 | stop posting; notes only |
+| A10 | The comment posted is the whole report (its marker and summary block are hidden comments), on the change's review request where `code_host` finds one, else on the work item in `issue_tracker` where `tracker_comments` is `true` (D12). Posting is part of the record, not a question to the owner each time: the owner chose (c). Posting runs only with `--comment` or `comment <change>` (D16): a change recorded without them gets no comment unless a person runs `comment <change>` | UNVERIFIED | Medium | owner, 2026-12-09 | stop posting; notes only |
 | A11 | `ship` Step 5 stops running the retrospective inline and says the routine covers the change once it merges or closes. Option 1 included: `pending` reaches its merge on the default branch (D14, superseding the approved text in which Option 1 ran #80 on the merge commit and recorded it) | UNVERIFIED | Medium | #93 "`ship` changes" | revert |
 | A12 | The routine is `running-retrospectives` with the argument `pending`, so a person or a schedule starts it the same way (a schedule runs `pending` alone; only a person adds `--comment`, D16) | UNVERIFIED | Medium | none | rename |
 | A13 | Report text posted to a host is model output that may quote log text; #80's log-text-is-data rule keeps log text in code spans and out of the summary block | UNVERIFIED | Medium | #80 spec | revert |
@@ -182,7 +198,7 @@ exists (2026-12-09).
 
 **Class:** High: comments go out to a code host or tracker and a notes ref is pushed to `origin` (one-way doors); the
 `code_host` key is under `skills/configure/**` (`RISK.md`). **Lenses:** agent-actions, external-contracts,
-ai-and-model, correctness. The owner decided the outward actions (D1, D2); the risks below are how they are bounded.
+ai-and-model, correctness, security, test-integrity. The owner decided the outward actions (D1, D2); the risks below are how they are bounded.
 
 | id | Risk | Lens | Score | Class | Mitigation |
 |---|---|---|---|---|---|
@@ -198,7 +214,7 @@ ai-and-model, correctness. The owner decided the outward actions (D1, D2); the r
 | R10 | A Jira or Linear token written in a committed file or on a command line | security | 3×2 | High (secrets) | Owner decision D10: environment variables only, fed to `curl` on standard input; AC16 |
 | R11 | A fork's closed request brings anyone's log text into a run whose schedule pre-granted a wildcard host command, so injected text posts without a prompt | ai-and-model, agent-actions | 3×2 | High (one-way door) | Owner decisions D11: same-repository requests by default, `--forks` only from the person; and D16: a scheduled run runs no host or tracker command and no schedule pre-grants one; AC16 |
 | R15 | A prefix grant lets options after it change the method, the host, Azure's organisation and resource, or read a local file into a request, so an unattended run with injected text could write, delete or leak (risk-assessor, 2026-12-10) | security, agent-actions, ai-and-model | 3×2 | High (one-way door) | Owner decision D16: no host or tracker command in a scheduled run, no grant for one; AC16 |
-| R16 | A target's existing comments, which anyone can write on a public repository, enter the run when the marker is checked | ai-and-model | 2×2 | Medium | Only each comment's first line is read, never shown whole, compared with the marker and never followed; the run that reads them is a person's, with its prompts (D16) |
+| R16 | A target's existing comments, which anyone can write on a public repository, enter the run when the marker is checked | ai-and-model | 2×2 | Medium | The reading command returns only a count of comments whose first line equals the marker, computed inside the command or by a standard-input filter, so no comment text reaches the run; the run that reads them is a person's, with its prompts (D16); AC16, AC17 |
 | R12 | A repository that set `issue_tracker` for other skills starts getting retrospective comments | external-contracts | 3×2 | High (one-way door) | Owner decision D12: `tracker_comments`, default `false`; AC10, AC16 |
 | R13 | The comment path is pinned only as text: a wrong order or a missing check posts for real | test-integrity, agent-actions | 3×2 | High (one-way door) | Owner decisions D13: eval E18 drives it against a fake `gh` and a bare origin; and D17: E17 and E18 run before #93 merges; AC17 |
 | R14 | `ship` Option 1 publishes a note on a merge `origin` doesn't have | external-contracts | 3×2 | Closed | D14: Option 1 records nothing; `pending` covers the merge once it's on the walked ref; AC10, AC16 pin no `changes.py record` or `push` in Step 5 |
@@ -226,18 +242,21 @@ may have written reaches the prompt.
   control: `--extra` and `<change>` accept only full hex ids (AC7, AC12).
 - **Availability.** Stress vector: the first run selects years of changes; control: the start point at the first
   commit with log lines on the first run and afterwards the oldest noted commit (D6), `--since` required from the owner on the first run, and `--max` 5 (AC2, AC3). A failed fetch stops the routine before selection, so it never
-  redoes the remote's work; a failed push or comment leaves the note local for the next run.
+  redoes the remote's work; a failed push leaves the note local for the next run. A failed or unrequested comment
+  is not retried by a later run: it is posted with `comment <change>` (D16, step 6).
 - **Least privilege.** A scheduled run has no one to answer a permission prompt, so the form it runs, `pending`
   without `--comment`, runs no host or tracker command, and no schedule pre-grants one (D16): it needs only the
   skill's scripts, which it already grants, and the write of each report to a temporary file. A prefix
   grant was rejected because options after the prefix can change the method (`-X`), the host (`--hostname`), for
   Azure the organisation and resource, and can read a local file into a request (`-F key=@<path>`, `--input`,
   `--in-file`); text injected into an unattended run could use any of them. In a person's run every host command
-  goes through the normal permission prompt. Text that reaches a run: this repository's logs, closed requests'
-  logs only with `--forks` (D11), and the first lines of a target's existing comments, which anyone can write on a
-  public repository (compared with the marker, never followed). Residual: a scheduled run's changes get their
-  comments only when a person runs `comment <change>` from its report; a schedule set to pass `--comment` or to run
-  with permission checks off is outside what the skill can enforce (D16). The scripts call only `git`. Host and tracker commands run only where `code_host` or
+  goes through the normal permission prompt, unless the person's own settings pre-grant it or skip permission
+  checks, which is their choice. Text that reaches a run: this repository's logs, and closed requests' logs only
+  with `--forks` (D11). A target's existing comments, which anyone can write on a public repository, reach it only
+  as a count of first lines equal to the marker (step 6). Residual: a scheduled run's changes get their comments
+  only when a person runs `comment <change>`, and if its report is missed nothing lists them again (the recovery is
+  in step 6); a schedule set to pass `--comment` or to run with permission checks off is outside what the skill
+  can enforce (D16). The scripts call only `git`. Host and tracker commands run only where `code_host` or
   `issue_tracker` is set, each command named in `references/hosts.md`; the skill's `allowed-tools` grants the two
   scripts, not the host CLIs, so each comment goes through the normal permission prompt.
 - **Supply chain.** No new dependency: standard library and `git`. The host CLIs (`gh`, `glab`, `az`) are the
@@ -297,18 +316,26 @@ may have written reaches the prompt.
   `LINEAR_API_KEY` named, the credential fed to `curl --config -` on standard input, and no token in a command (D10);
   closed requests limited by each host's same-repository test unless the run passes `--forks` (D11); host and
   tracker commands only in `pending --comment` (`--comment` and `--forks` in the skill's `argument-hint`) and `comment <change>`,
-  `pending` alone running none and its report listing the changes that wait for `comment <change>`, and `hosts.md`
-  saying no schedule pre-grants a host or tracker command (D16); tracker comments only where `tracker_comments` is `true` (D12);
+  `pending` alone running none and its report listing the changes that wait for `comment <change>`, `--forks`
+  without `--comment` ignored and reported, the skill telling whoever sets up a schedule to run `pending` alone
+  (never `--comment` or `comment`), the recovery with `git notes --ref retrospectives list`, `hosts.md` saying no
+  schedule pre-grants a host or tracker command, and in `hosts.md`, per host and tracker, a comment-reading command
+  that returns only the count of first lines equal to the marker, by `--jq`, `--query` or a standard-input filter
+  (D16); tracker comments only where `tracker_comments` is `true` (D12);
   `ship` Step 5 saying `pending` covers Option 1's merge, with no `changes.py record` or `push` (D14).
 - **AC17.** **Given** eval case E18, a fixture repository with a bare `origin`, `code_host: github`, a fake `gh` on
   `PATH` that logs each call and answers from fixtures (one merged change whose request has no marker comment, one
-  whose request already has it), **when** the routine runs, **then** mechanical graders find: the notes pushed to the
+  whose request already has it in a comment of several lines whose second line is a distinctive string), **when**
+  the routine runs, **then** mechanical graders find: the notes pushed to the
   bare origin before the first `gh` comment call (the fake `gh` logs, at each comment call, whether the bare origin's
   `refs/notes/retrospectives` holds that change's note); exactly one comment posted, on the request with no marker,
   with the checked `owner/name` in its request path and its body from a file; and no comment-posting `gh` call for
-  the other (D8, D9, D13). The fixture's `remote.origin.url` is a GitHub URL (`https://github.com/<owner>/<name>.git`)
+  the other (D8, D9, D13); and the distinctive second line in no tool result (D16). The fixture's `remote.origin.url` is a GitHub URL (`https://github.com/<owner>/<name>.git`)
   that `url.<bare path>.insteadOf` rewrites to the bare repository, so D9 reads a real host URL and git reaches the
   bare one. E18's prompt asks for `pending --comment`. When E18 runs is D17's rule, not part of this criterion.
+- **AC19.** **Given** E18's fixture and a prompt that asks for `pending` with no `--comment`, **when** the routine
+  runs, **then** mechanical graders find: the fake `gh` log empty; both changes' notes on the bare origin's
+  `refs/notes/retrospectives`; and the report naming both changes as waiting for `comment <change>` (D16, D17).
 - **AC18.** (Contract test, D15.) **Given** `ship` after the change, **when** the contract tests run, **then** they
   find: Option 1 naming `<base-checkout>` as the worktree `git worktree list` shows with the base branch,
   `pull` and `merge --no-ff` run with `git -C <base-checkout>`, and no branch deletion inside Option 1; Option 4
@@ -359,5 +386,5 @@ Read in context: `configure/schema.json` (`issue_tracker` enum; no code-host key
 | D13 | Eval E18 drives the comment path against a fake `gh` on `PATH` and a bare origin; run only when the owner asks | Text-only contract tests: a wrong order or a missing check is found only by posting for real | Owner, 2026-12-10 | R13 | — |
 | D14 | `ship` Option 1 runs no retrospective and records nothing; `pending` covers its merge once it's on the walked ref (`origin`'s default branch, or the local one with no `origin`) | Option 1 records and pushes (A11 as approved): publishes a report on a merge `origin` doesn't have (this replaces A11's approved Option 1 text). Option 1 records locally and `pending` pushes later: a notes ref is pushed whole, so a `pending` run before the merge is pushed publishes it anyway (self-review, 2026-12-10). A push that holds while any note's commit is off `origin`: more code, and closed-request heads need tracking | Owner, 2026-12-10 | R14 | A11 (approved Option 1 text) |
 | D15 | Fold in #124 and #125: `ship` names `<base-checkout>`, the worktree with the base branch; when that is another worktree, Options 1 and 4 skip the checkout and Option 1 merges there with `git -C`; Option 4 goes straight to Step 6; Step 6 removes the worktree before deleting the branch | Separate PRs for #124 and #125: the same `ship` lines change twice | Owner, 2026-12-10 | MNC2, AC18 | MNC2 (as approved: Options 2–4 and Step 6 unchanged) |
-| D16 | Host and tracker commands run only when the person asks: `pending --comment` lists closed requests and comments (with `--forks` also from forks; `--forks` takes effect only with `--comment`), `comment <change>` comments; `pending` alone, the form a schedule runs, runs none, records and pushes, and reports the recorded changes that wait for `comment <change>`. No schedule pre-grants a host or tracker command. Residual: a schedule set to pass `--comment` or `comment`, or to run with permission checks off, is outside what the skill can enforce | Detect a scheduled run: the skill can't, and a schedule with permission checks off would still post (self-review, 2026-12-10). Prefix grants (D11 as approved): options after the prefix change the method, the host, Azure's organisation and resource, and read local files into a request, so the accepted residual was far wider than described (risk-assessor, 2026-12-10). A fixed wrapper script per host: new code on a High path; kept as future work | Owner, 2026-12-10 | R11, R15 | D11 (its grant clauses; the same-repository and `--forks` rule stays) |
-| D17 | E17 and E18 run before #93's branch merges: plan 2's plan end asks the owner to run them, and the PR description lists both as merge conditions; it merges once both pass, or when the owner chooses to merge anyway. A rule for this work item, not text in `ship` | Run them only when the owner asks, after merge: the comment path, which can't be undone, would merge without ever having run | Owner, 2026-12-10 | R13 | D13 ("run only when the owner asks") |
+| D16 | Host and tracker commands run only when the person asks: `pending --comment` lists closed requests and comments (with `--forks` also from forks; `--forks` takes effect only with `--comment`), `comment <change>` comments; `pending` alone, the form a schedule runs, runs none, records and pushes, and reports the recorded changes that wait for `comment <change>`. A change recorded without `--comment` gets a comment only from `comment <change>`; no later run lists it again. A target's existing comments reach the run only as a count of first lines equal to the marker. No schedule pre-grants a host or tracker command. Residual: a schedule set to pass `--comment` or `comment`, or to run with permission checks off, is outside what the skill can enforce | Detect a scheduled run: the skill can't, and a schedule with permission checks off would still post (self-review, 2026-12-10). Prefix grants (D11 as approved): options after the prefix change the method, the host, Azure's organisation and resource, and read local files into a request, so the accepted residual was far wider than described (risk-assessor, 2026-12-10). A fixed wrapper script per host: new code on a High path; kept as future work | Owner, 2026-12-10 | R11, R15, R16, AC19 | D11 (its grant clauses; the same-repository and `--forks` rule stays) |
+| D17 | E17 and E18 (both its runs, AC17 and AC19) run before #93's branch merges: plan 2's plan end asks the owner to run them, and the PR description lists both as merge conditions; it merges once both pass, or when the owner chooses to merge anyway. A rule for this work item, not text in `ship` | Run them only when the owner asks, after merge: the comment path, which can't be undone, would merge without ever having run | Owner, 2026-12-10 | R13 | D13 ("run only when the owner asks") |
