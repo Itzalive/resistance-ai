@@ -43,6 +43,7 @@ Triage: Work item. Risk: High. Lenses: test-integrity, correctness. Starts at: s
 
 **Primary risks.** This is on the `RISK.md` floor (`skills/assessing-risk/**`, `skills/triaging-work/**`, `skills/configure/**`), because it changes the gates every later piece of work gets.
 - D1 could be read as loosening the Closed rule.
+- D7 gives the writer a way to lower the class. The mutant and the owner's agreement are the guard.
 - D4 scopes the plan-time check down, so a risk the spec's register mis-scored is no longer re-derived at plan time.
 - Section 3 and the Risk section say how each is answered.
 
