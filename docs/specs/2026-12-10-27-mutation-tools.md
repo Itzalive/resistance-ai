@@ -1,7 +1,7 @@
 # Mutation tools in the survivability lane (#140, shard 1 of #27; #47 step 10 C3b)
 
 Triage: Work item. Risk: High. Lenses: test-integrity, supply-chain, agent-actions. Starts at: specifying-work-items.
-Status: draft. The owner answered Q1–Q3 on 2026-12-10 (D1–D3). Main body presented for approval.
+Status: draft. The owner answered Q1–Q3 on 2026-12-10 (D1–D3). Main body revised for survivor triage (D4, pending Q4–Q5).
 
 ## 1. Main body
 
@@ -58,12 +58,18 @@ Exit codes:
 - **`--first-slate` keeps its meaning:** the hand slate's first result, before any hardening.
 - **The tool's result goes in `--reason`** as `tool_killed=<k>/<n> tool_survivors_changed=<m>`.
 
-**When round 1 fails.** It is `FAIL` when the hand slate has a survivor, or the tool left a survivor on a changed line.
-- When the entry has no `survivor_pattern`, any tool survivor in a changed file counts, because the run can't place it (A14).
-- Each tool survivor is a `critical:weak-test:<tool> <file>:<line>` finding (`<file>` alone without a line).
-- Survivors the tool placed outside the changed lines are pre-existing. Each is a `minor:weak-test` finding, listed for the owner, and none fails the gate.
-- Exit 1 from the script fails round 1 with a `tool-error` finding. That is a new finding kind, added to `review-log.py` and to `recording-runs`. The lane doesn't fall back to hand probes silently.
-- Hardening and round 2 work as they do today.
+**Survivor triage (D4, pending).** Every survivor, from the tool or a hand probe, gets one of these:
+- **`equivalent`:** no test could tell the mutant from the original, because observable behaviour is the same. An example is `i >= 1` against `i > 0` on integers. It is logged as `minor:weak-test:equivalent <location>: <why no test can tell them apart>`, it leaves the slate's total, and it never fails the gate. The reason is required, so the log shows why a survivor was waved through.
+- **`outside-diff`:** the tool placed it outside the changed lines, so it is pre-existing. It is logged as `minor:weak-test:outside-diff <location>` for the owner and doesn't fail the gate.
+- **`weak-test`:** a real gap, rated by the risk of the behaviour the mutant changed (`resistance-engine:assessing-risk`).
+  - High or Medium: `critical:weak-test:<location>`, and round 1 is `FAIL`. High means the decision point is high-risk by A13's definition.
+  - Low: the mutant changes only something nobody relies on, such as log or message wording, or a debug-only path. It is logged as `minor:weak-test:low-risk <location>: <why>`, listed for the owner, and doesn't fail the gate.
+
+  Without a `survivor_pattern`, every tool survivor in a changed file is `weak-test`, rated as above (A14).
+
+**When round 1 fails.** It is `FAIL` when any survivor is a High or Medium `weak-test`. It is also `FAIL` when the script exits 1, with a `tool-error` finding, which is a new finding kind added to `review-log.py` and `recording-runs`; the lane doesn't fall back to hand probes silently. Hardening and round 2 work as they do today.
+
+**The CLI rule changes to match (A15).** Today `review-log.py` rejects any round 1 with surviving mutants that isn't `FAIL`. With triage, a round 1 can pass with survivors, so the rule becomes this. Round 1 must be `FAIL` if it has a `critical:weak-test` finding. Otherwise, every hand survivor (total minus killed) needs its own `minor:weak-test` finding (`equivalent`, `outside-diff` or `low-risk`). A survivor no finding accounts for is rejected, so none can be dropped silently.
 
 **Trust.** Every input from outside the agent and where it goes:
 
@@ -73,7 +79,7 @@ Exit codes:
 | Changed file names | `git diff` | argv | One argv entry each (A6). |
 | The tool's output | the tool | the patterns | Parsed only by the patterns. Only the parsed counts, files and lines reach the summary and the log, never raw output. |
 
-**Primary risks.** The gate measures less than it says (test-integrity): the narrowed hand slate (A13) and the file-level fallback (A14) are where that would happen. A tool run with side effects (agent-actions): A7's tracked-file check. Recommending a tool (supply-chain): S2's job, and the engine only names one.
+**Primary risks.** The gate measures less than it says (test-integrity): the narrowed hand slate (A13), survivors waved through as `equivalent` or `low-risk` (D4; each needs its written reason, and code review sees the log), and the file-level fallback (A14). A tool run with side effects (agent-actions): A7's tracked-file check. Recommending a tool (supply-chain): S2's job, and the engine only names one.
 
 ## 2. Assumptions surface
 
@@ -101,9 +107,10 @@ Exit codes:
 | A12 | `mutation_tools` lives in the defaults file, not a new overlay file | Low | #27 comment item 3 | revert |
 | A13 | **New, applying D1.** A file a tool covered gets one hand probe per changed decision point that a `RISK.md` area, a Medium or High row of the plan's risk register or trust-boundary table, or the spec's `## Risk` names. There is at least 1 probe (the riskiest point) and at most 5. | Medium | VERIFIED: `RISK.md` globs are machine-readable (`risk-paths.py` `parse()`); register rows carry "where" in free text (`assessing-risk` SKILL.md) | change the rule in `survivability` |
 | A14 | **New.** Without a `survivor_pattern`, any tool survivor in a changed file fails round 1, since the run can't tell which lines it is on | Medium | none (new): mutmut names functions, not lines; Stryker, cargo-mutants and gremlins print file:line | add `survivor_pattern` to the entry |
+| A15 | **New, applying D4.** `review-log.py`'s round-1 rule changes from "survivors mean FAIL" to "a `critical:weak-test` finding means FAIL, and every hand survivor has a finding" | Medium | VERIFIED: `survivability_fields` in `review-log.py` (round 1 with killed < total must be FAIL); the CLI accepts PASS with minor findings (checked) | revert |
 
 #### Applied unless you object
-A2, A3, A4, A5, A6, A7 (revised), A8 (revised), A9 (revised), A11, A13 and A14. A13 and A14 set how much the gate measures, so they're the two to read first.
+A2, A3, A4, A5, A6, A7 (revised), A8 (revised), A9 (revised), A11, A13, A14 and A15. A13 and A14 set how much the gate measures, so they're the two to read first.
 
 ## Decision log
 
