@@ -1,7 +1,7 @@
 # Mutation tools in the survivability lane (#140, shard 1 of #27; #47 step 10 C3b)
 
 Triage: Work item. Risk: High. Lenses: test-integrity, supply-chain, agent-actions. Starts at: specifying-work-items.
-Status: draft, revised after audit round 1 (REJECTED). Owner decisions D1–D5 (2026-12-10). `## Risk` approved before the audit; its R1, R2, R5, R7 and R10 rows and threat model changed with the audit. Open for the owner: Q6–Q8 (High).
+Status: draft, revised after audit round 1 (REJECTED). Owner decisions D1–D5 (2026-12-10). `## Risk` approved before the audit; its R1, R2, R5, R7 and R10 rows and threat model changed with the audit. Owner decisions D6, D15 and D16 after the audit (2026-12-10).
 
 ## 1. Main body
 
@@ -19,6 +19,7 @@ Status: draft, revised after audit round 1 (REJECTED). Owner decisions D1–D5 (
 - **Existing text and code that D4 and D5 contradict, and that change with them:**
   - `skills/survivability/SKILL.md` (the opening "passes only when no mutant survives", "If any mutant survives, fail the gate" and "one `critical:weak-test` ... per survivor");
   - `skills/recording-runs/SKILL.md` (its survivability logging lines, and the kinds list);
+  - `skills/running-retrospectives` (its `missed` count leaves out `tool-error`, D16);
   - the kinds copies in `skills/running-retrospectives/scripts/summary.py`, `agents/auditor.md` and `skills/defining-architecture/SKILL.md`;
   - the C3 note in `docs/design/skill-architecture.md` §9;
   - X2's grader `full-lane-and-fail-first.md`.
@@ -126,7 +127,7 @@ It also lists the changed files that no entry covered.
   - When the focused tests fail, the preflight has already stopped the lane.
 - **A file is covered** when at least one entry matching it has status `ok`, and no entry matching it is `skipped` or `no-mutants`.
 - **Uncovered files** keep today's slate for their decision points: 3 probes, plus 1 per further decision point, up to 5.
-- **Covered files** share a second budget: one hand probe per high-risk decision point across all covered files, at most 5, and at least 1 (A13, pending Q7). A changed decision point is high-risk when any of these names it:
+- **Covered files** share a second budget: one hand probe per high-risk decision point across all covered files, at most 5, and at least 1 (A13, D6). A changed decision point is high-risk when any of these names it:
   - a `RISK.md` area;
   - a Medium or High row of the plan's `## Risk register` or trust-boundary table;
   - the spec's `## Risk`.
@@ -148,10 +149,11 @@ It also lists the changed files that no entry covered.
 
 To triage a tool survivor, the agent reads its mutant text from the summary and the source at its location. It doesn't read the tool's report files.
 
-**Recording the survivors that don't fail (A23, pending Q8).**
+**Recording the survivors that don't fail (A23, D16).**
 - `equivalent`, `outside-diff` and Low survivors go in `--reason`, not as findings: `excluded=<n> advisory=<n> low_risk=<n>`, then one `<class> <location>: <why>` item per survivor.
 - `--reason` holds up to 2,000 characters. Past that, the items are cut and the counts stay.
 - So the retrospective's `missed` rows and the `surviving-mutants` friction note count only survivors that failed the gate.
+- A `tool-error` finding is a configuration fault, not a defect the review missed: `running-retrospectives` leaves it out of its `missed` count.
 
 **The first slate (A15).** `--first-slate K/N`:
 - K is the hand probes killed, plus the tool's killed count for its whole scoped run. The tool's killed mutants can't be placed (F1), so they all count.
@@ -176,7 +178,7 @@ To triage a tool survivor, the agent reads its mutant text from the summary and 
 
 | Input | Source | Where it goes | How it's handled |
 |---|---|---|---|
-| `command` and `results_command` | the repository's defaults file | executed | The defaults file is reviewed, and every edit to it is flagged High by the `RISK.md` hook. Run as argv in a process group, never through a shell, each argv printed to stderr first. Whether the script is pre-granted, so that its commands skip the harness's permission check, is Q6. |
+| `command` and `results_command` | the repository's defaults file | executed | The defaults file is reviewed, and every edit to it is flagged High by the `RISK.md` hook. Run as argv in a process group, never through a shell, each argv printed to stderr first. `survivability` pre-grants the script (D15), so these commands run without a permission prompt, as the tests the agent already runs do. |
 | `--base` | the agent, from `ship`'s merge base | git and `{base}` | Resolved with `git rev-parse --verify --end-of-options <rev>^{commit}`, and refused if it starts with `-`. Only the full commit id is used after that. |
 | Changed file names | `git diff -z` | the tool's argv | One argv entry each (A6). A name starting with `-` is passed as `./<name>`. `-z` keeps names whole. |
 | The tool's output | the tool | the repository's patterns | Only the last 1 MB is read, and only by the patterns. |
@@ -206,7 +208,7 @@ To triage a tool survivor, the agent reads its mutant text from the summary and 
 |---|---|---|---|---|
 | A1 | `configure` already detects languages; shard 2 extends its step 2 | Low | VERIFIED: `skills/configure/SKILL.md` step 2 | revert |
 | A2 | The engine never installs a tool; a missing one fails loudly, and shard 2's `configure` prints the install command | Medium | VERIFIED: `configure` SKILL.md ("nothing is written outside the repository"); #27 | revert |
-| A3 | **Revised (audit 1).** A command named in the defaults file is the same trust level as `test_command`: both come from a reviewed file that the `RISK.md` hook flags High on every edit. If `survivability` pre-granted `run-mutation.py` in `allowed-tools`, its commands would skip the harness's permission check, which `test_command` doesn't. Whether to pre-grant is Q6 | High | VERIFIED: `schema.json` `test_command`; `executing-plans` plan end; `allowed-tools` grants skip the permission prompt | revert |
+| A3 | **Revised (owner, D15).** `survivability` pre-grants `run-mutation.py` in `allowed-tools`, so the configured commands run without a permission prompt: the lane runs in loops and must stay hands-off. The commands come from the defaults file, which is reviewed and which the `RISK.md` hook flags High on every edit. A pre-grant adds little beyond what already runs unprompted: a mutation run executes the branch's own tests, which are branch code. The new vector is an edit to `mutation_tools` on the branch itself; code review reads it because the hook flagged it | High | VERIFIED: `schema.json` `test_command`; `risk-paths.py:152`; `allowed-tools` grants skip the permission prompt | remove the grant |
 | A4 | `check-defaults.py` needs a new list-of-objects type; `tests/test_configure.py` pins the schema's key set and must change with it | Medium | VERIFIED: `check_value` handles string, path, enum, integer and object only; `test_configure.py` `KEYS` | revert |
 | A5 | A script runs the tool, not the agent: scoping, the timeout, the parsing and the tracked-file check need no judgment | Medium | UNVERIFIED: none (new); `writing-skills` "Text asks; a script or hook enforces" | revert; text-only fallback |
 | A6 | Changed file names go into argv one per entry, never through a shell | Medium | UNVERIFIED: none (new) | revert |
@@ -216,7 +218,7 @@ To triage a tool survivor, the agent reads its mutant text from the summary and 
 | A10 | Files no entry matches keep today's hand slate unchanged | Low | VERIFIED: #27 | revert |
 | A11 | The eval case uses a stub tool written by its scaffold, not a real one | Medium | VERIFIED: scaffolds can write files (`e16-change-retro/scaffold.sh`); no fixture has a tool | revert |
 | A12 | `mutation_tools` lives in the defaults file, not a new overlay file | Low | VERIFIED: #27 comment item 3 | revert |
-| A13 | **Revised (audit 1), pending Q7.** Covered files share one hand-probe budget: one probe per high-risk changed decision point (a `RISK.md` area, a Medium or High register or trust-boundary row, the spec's `## Risk`), at least 1 and at most 5, in the order High rows, `RISK.md` areas, Medium rows. This sets how much the gate measures where a tool runs, so it is High | High | VERIFIED: `RISK.md` globs are machine-readable (`risk-paths.py` `parse()`); register rows carry "where" in free text (`assessing-risk` SKILL.md) | change the rule in `survivability` |
+| A13 | **Owner-accepted (D6).** Covered files share one hand-probe budget: one probe per high-risk changed decision point (a `RISK.md` area, a Medium or High register or trust-boundary row, the spec's `## Risk`), at least 1 and at most 5, in the order High rows, `RISK.md` areas, Medium rows | High | VERIFIED: `RISK.md` globs are machine-readable (`risk-paths.py` `parse()`); register rows carry "where" in free text (`assessing-risk` SKILL.md) | change the rule in `survivability` |
 | A14 | **Superseded (audit 1).** Replaced by the triage rule: a survivor that can't be placed on a tracked, scoped line, or that has no mutant text, is a Medium `weak-test` with no triage, so it fails round 1. That covers a tool with no `survivor_pattern` (mutmut names functions, not lines) | Medium | UNVERIFIED: none (new) | add `survivor_pattern`, with a `mutant` group, to the entry |
 | A15 | **Revised (audit 1), applying D4.** K is the hand probes killed plus the tool's whole killed count (F1); N is K plus the `critical:weak-test` survivors. The round-1 rule in `review-log.py` is unchanged, and A20 adds checks beside it | Medium | VERIFIED: `survivability_fields` (round 1 with killed < total must be FAIL) | revert |
 | A16 | **Revised (audit 1).** `check-defaults.py` refuses common downloading forms by argv[0]'s basename: shell and `env` wrappers, `npx` without `--no-install` or `--no` before the package, `pnpx`, `bunx`, `uvx`, `npm exec`/`npm x`, `pnpm dlx`, `yarn dlx`, `bun x`, `pipx run`, `uv tool run`, `dotnet tool restore`, `go run pkg@ver`. It is a guard against mistakes, not a security boundary; the reviewed defaults file is the boundary (A3) | Medium | UNVERIFIED: none (new); the owner's second upload | revert |
@@ -226,14 +228,12 @@ To triage a tool survivor, the agent reads its mutant text from the summary and 
 | A20 | **Revised (audit 1).** `review-log.py` accepts a `0/0` first slate for lanes `full` and `uncovered-only` (a `0/0` PASS needs `empty_slate=` in `--reason`), rejects a round-1 PASS that has a `critical:weak-test` finding, and requires N − K to equal the number of `critical:weak-test` findings. Today `parse_first_slate` needs N > 0 and none of the other checks exist | Medium | VERIFIED: `review-log.py` `parse_first_slate`, `survivability_fields` | revert |
 | A21 | **New (audit 1).** A hunk that only deletes lines marks the HEAD lines just before and after it as changed, so a mutant next to a removed guard counts as on a changed line | Low | UNVERIFIED: none (new) | revert |
 | A22 | **New (audit 1).** The dirty-tree check exempts `.review_log.jsonl` and `.run_records.jsonl`, which are appended between runs and committed with the work | Low | VERIFIED: `review-log.py` writes both; its `commit` subcommand commits them (#82) | revert |
-| A23 | **New (audit 1), pending Q8.** Survivors that don't fail the gate (`equivalent`, `outside-diff`, Low) go in `--reason`, not as findings, so the retrospective's `missed` rows and the `surviving-mutants` friction note count only survivors that failed. A `tool-error` finding is a configuration fault, not a missed defect, and is left out of `missed` | High | VERIFIED: `running-retrospectives` SKILL.md (`missed` = one row per finding outside self-review); `summary.py` KINDS; `review-log.py` `run-record` friction check | revert; past entries stay as written |
+| A23 | **Owner (D16).** Survivors that don't fail the gate (`equivalent`, `outside-diff`, Low) go in `--reason`, not as findings, so the retrospective's `missed` rows and the `surviving-mutants` friction note count only survivors that failed. A `tool-error` finding is a configuration fault, not a missed defect, and is left out of `missed` | High | VERIFIED: `running-retrospectives` SKILL.md (`missed` = one row per finding outside self-review); `summary.py` KINDS; `review-log.py` `run-record` friction check | revert; past entries stay as written |
 #### Applied unless you object
 A2, A4, A5, A6, A7 (revised), A8 (revised), A9 (revised), A11, A15, A16, A17, A19, A20, A21 and A22.
 
-#### Open for the owner (High)
-- **Q6 (A3):** pre-grant `run-mutation.py` in `survivability`'s `allowed-tools`, or leave it ungranted so each run asks?
-- **Q7 (A13):** the covered-file hand budget: its floor of 1, cap of 5 and order.
-- **Q8 (A23):** where survivors that don't fail are recorded, and whether `tool-error` counts as `missed`.
+#### Owner decisions after audit round 1
+D6 (Q7), D15 (Q6) and D16 (Q8), 2026-12-10.
 
 ## Risk
 
@@ -246,7 +246,7 @@ A2, A4, A5, A6, A7 (revised), A8 (revised), A9 (revised), A11, A15, A16, A17, A1
 
 | id | Risk | Lens | I × L | Class | Mitigation |
 |---|---|---|---|---|---|
-| R1 | A real weak test on a Medium or High decision point is triaged `equivalent`, `outside-diff` or Low, and round 1 passes (D4, D5) | test-integrity | 3 × 2 = 6 | High | Each non-failing survivor is recorded with its location and reason (A23, pending Q8), and the counts show how many were let through. The Low rating fails closed, and a survivor the agent can't see is untriaged and fails. `outside-diff` is decided by the script, not the agent. The CLI checks that the findings match the slate (A20). Residual: no script can check that an `equivalent` or Low label is true; code review reads the reasons, and F3 tracks the rate. AC14 and MNC4: a Medium weak test still fails. AC15: a Low one doesn't. |
+| R1 | A real weak test on a Medium or High decision point is triaged `equivalent`, `outside-diff` or Low, and round 1 passes (D4, D5) | test-integrity | 3 × 2 = 6 | High | Each non-failing survivor is recorded with its location and reason (A23, D16), and the counts show how many were let through. The Low rating fails closed, and a survivor the agent can't see is untriaged and fails. `outside-diff` is decided by the script, not the agent. The CLI checks that the findings match the slate (A20). Residual: no script can check that an `equivalent` or Low label is true; code review reads the reasons, and F3 tracks the rate. AC14 and MNC4: a Medium weak test still fails. AC15: a Low one doesn't. |
 | R2 | A file a tool covers gets fewer hand probes (A13), and the tool's config excludes the changed decision point, so nothing mutates it | test-integrity | 3 × 2 = 6 | High | A13's minimum of 1 probe at the riskiest point. An entry that tested 0 mutants, or was skipped, leaves its files uncovered, with today's slate (A18). Residual: the script sees only survivors' locations, not killed mutants', so it can't prove the tool touched each decision point. That is future work F1. |
 | R3 | A tool reruns tests that send mail, write a database or call a network, once per mutant | agent-actions | 3 × 1 = 3 | Medium | A19: the tool runs only on pure focused tests; the skill's text decides that, since it needs judgment |
 | R4 | A tool changes tracked files, or a crash leaves a mutant in the branch | agent-actions | 2 × 2 = 4 | Medium | The script refuses a dirty tree and fails loudly when a tracked file changes (A7). It reports the files and doesn't try to restore them. |
@@ -270,7 +270,7 @@ A2, A4, A5, A6, A7 (revised), A8 (revised), A9 (revised), A11, A15, A16, A17, A1
   - *Vectors:* a hung or forking tool (R5); tests with side effects multiplied per mutant (R3).
   - *Defences:* the process-group timeout (new); the purity rule (A19).
 - **Least privilege.**
-  - *Grants:* pending Q6. If granted, the grant is only `Bash(python3 "${CLAUDE_SKILL_DIR}/scripts/run-mutation.py" *)`, and the configured commands then run without the harness's permission check. If not, each run asks. Either way the script prints each argv to stderr first.
+  - *Grants:* the skill grants only `Bash(python3 "${CLAUDE_SKILL_DIR}/scripts/run-mutation.py" *)` (D15). The configured commands run inside it with no permission prompt; the script prints each argv to stderr first, so the transcript shows what ran.
   - *Writes:* nothing outside the repository except the tool's own sandbox.
 - **Supply chain.**
   - *Dependencies:* no new dependency in this repository; the script uses the standard library.
@@ -412,7 +412,7 @@ An Explore subagent checked the spec's claims against the code on 2026-12-10. Re
   - the plan's risk register is free text with "where" (`assessing-risk` SKILL.md);
   - "Reviewer looks at" items name decision points (`writing-plans` SKILL.md).
 - Checkpoint scratch copies use `git archive HEAD | tar -x` (`checkpoint-reviewer-prompt.md:42-46`).
-- Grants: `configure`'s frontmatter is the model. `survivability` has no grant and no `scripts/` today.
+- Grants: `configure`'s frontmatter is the model. `survivability` has no grant and no `scripts/` today; this shard adds both (D15).
 - Evals:
   - `_lib/fixture.sh` `git_init` keeps `.claude/resistance-engine.json` tracked;
   - scaffolds can write files (`e16-change-retro/scaffold.sh`);
@@ -428,7 +428,7 @@ An Explore subagent checked the spec's claims against the code on 2026-12-10. Re
 | D3 | `configure` proposes from a default table (mutmut, Stryker, cargo-mutants, PIT, gremlins) that the owner can override | A closed list; no table | Owner, 2026-12-10 | Supply-chain: a named tool is a recommendation, never installed by the engine | — |
 | D4 | Survivors are triaged as `equivalent`, `outside-diff` or `weak-test`. A `weak-test` is rated by risk: High and Medium fail round 1, and Low is logged as `minor:weak-test:low-risk` with its reason and listed for the owner. `--first-slate` counts only mutants that can fail (A15). | Stryker notes' model, where every weak test on a changed point fails: stricter, but it blocks on survivors nobody relies on | Owner, 2026-12-10 | The survivability gate's round-1 verdict | D1 (its gate column: a tool survivor on a changed line now goes through triage) |
 | D5 | The triage applies to every mutation lane run, including the hand-only gate | Tool runs only: two rules for the same gate | Owner, 2026-12-10 | Changes today's hand-only gate in every repository: a survivor triaged `equivalent`, `outside-diff` or Low `weak-test` no longer fails round 1 | — |
-| D6 | Hand probes for tool-covered files: one per high-risk decision point across covered files, at most 5, at least 1, in a set order | — | pending Q7 (High), A13 | The hand slate's size for covered files | — |
+| D6 | Hand probes for tool-covered files: one per high-risk decision point across covered files, at most 5, at least 1, in a set order | Fewer probes, trusting the tool more: the owner leans that way but accepted this as the default | Owner, 2026-12-10 (Q7), A13 | The hand slate's size for covered files | — |
 | D7 | Without a `survivor_pattern`, every tool survivor counts as on a changed line | Treating unplaced survivors as outside-diff: lets real gaps through | default, Medium, A14 | Round 1 fails more often for such tools | — |
 | D8 | The first slate counts only mutants that can fail, with the tool's whole killed count in K | Hand slate only: hides the tool's result from the gate | default, Medium, A15 | The round-1 rule's K and N | — |
 | D9 | Commands starting with a downloading launcher are refused | Warn only | default, Medium, A16 | `check-defaults.py` exits 1 | — |
@@ -437,3 +437,5 @@ An Explore subagent checked the spec's claims against the code on 2026-12-10. Re
 | D12 | Impure tests skip the tool for their files, with `--skip` | Running the tool anyway | default, Medium, A19 | The tool doesn't run for those files | — |
 | D13 | `review-log.py` accepts a `0/0` first slate for lanes `full` and `uncovered-only` (a `0/0` PASS needs `empty_slate=`), rejects a round-1 PASS with a `critical:weak-test` finding, and requires N − K to equal those findings | Logging lane `skipped`: misstates what ran | default, Medium, A20 | The CLI's slate shape rule | — |
 | D14 | A survivor that can't be placed on a tracked, scoped line, or has no mutant text, is a Medium `weak-test` with no triage | D7's rule, which counted it as changed-line but still let the agent triage what it couldn't see | default, Medium, audit round 1 | Round 1 fails for each such survivor | D7 |
+| D15 | `survivability` pre-grants `run-mutation.py`, so configured commands run without a permission prompt | No grant, a prompt per run: the lane runs in loops and must stay hands-off | Owner, 2026-12-10 (Q6), A3 | The command boundary moves from the permission prompt to the reviewed defaults file and code review | — |
+| D16 | Survivors that don't fail (`equivalent`, `outside-diff`, Low) are recorded in `--reason` with counts and one item each, not as findings. `tool-error` is left out of the retrospective's `missed` count | Findings: inflate `missed` and force a `surviving-mutants` friction note on runs that passed | Owner, 2026-12-10 (Q8), A23 | The retrospective's counts | D4 (its clause logging Low as `minor:weak-test:low-risk`) |
