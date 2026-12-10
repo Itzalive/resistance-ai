@@ -41,6 +41,16 @@ def test_schema_lists_every_key_with_type_default_and_description() -> None:
         assert len(spec["description"]) > 20, name
 
 
+def test_the_about_line_and_the_table_name_every_key_and_type() -> None:
+    data = schema()
+    types = data["about"].split("Types:", 1)[1]
+    for kind in {spec["type"] for spec in data["keys"].values()}:
+        assert re.search(rf"\b{kind} \(|\b{kind},", types), kind
+    rows = [line for line in (SKILL / "SKILL.md").read_text(encoding="utf-8").splitlines() if line.startswith("   | `")]
+    for key in KEYS:
+        assert any(f"`{key}`" in row or f"`{key}." in row for row in rows), key
+
+
 def test_overlay_paths_default_to_the_root_files() -> None:
     overlays = schema()["keys"]["overlays"]
     assert overlays["type"] == "object"
@@ -54,6 +64,7 @@ def test_defaults_match_what_the_skills_say_today() -> None:
     assert keys["plans_dir"]["default"] == "docs/plans"
     assert keys["inline_max_tasks"]["default"] == 3
     assert keys["tracker_comments"]["default"] is False
+    assert keys["code_host"]["default"] is None  # no review-request command runs until the owner sets one
 
 
 @pytest.mark.parametrize("name", ["friction_threshold"])

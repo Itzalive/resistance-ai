@@ -248,6 +248,80 @@ def test_tracker_comments_need_their_own_key() -> None:
     assert between(body, "## `issue_tracker`", "| Value |").strip() == "Only where `tracker_comments` is `true`."
 
 
+def test_no_post_puts_the_body_on_a_command_line() -> None:
+    """The body as a file: a `<file>` inside `$(cat …)` still names the file, so check how it is passed."""
+    body = text(HOSTS_PATH)
+    assert "$(" not in body and "cat <file>" not in body
+    for post in re.findall(r"\*\*Post:\*\*.*", body):
+        assert re.search(r"(?:-F|--field) body=@<file>`|open\(sys\.argv\[1\], encoding=\"utf-8\"\)\.read\(\)", post), post
+
+
+def test_github_listings_print_only_ids() -> None:
+    """Spec D11, R16: GitHub's listings go through a `--jq` that prints numbers, commits and the repository only."""
+    github = entry(between(text(HOSTS_PATH), "## `code_host`", "## `issue_tracker`"), "github")
+    closed = between(github, "**Closed without merging:**", "Same-repository test")
+    jq = r"""--jq '.[] | select(.merged_at == null and .closed_at >= "<start date>") | "\(.number) \(.head.sha) \(.head.repo.full_name // "")"'"""
+    assert jq in closed
+    for label in ("**A merge commit's request:**", "**A closed request by its head**"):
+        line = re.search(rf"^- {re.escape(label)}(.*)$", github, re.M).group(1)
+        assert re.search(r"--jq '\.\[\] \| select\([^']*\) \| \.number'`", line), label
+
+
+@pytest.mark.parametrize("value, check", [
+    ("gitlab", "then check that `git rev-parse FETCH_HEAD` prints `<sha>`, else skip it"),
+    ("azure-devops", "a commit that `git cat-file -e <sha>^{commit}` doesn't find (its branch was deleted) is skipped"),
+])
+def test_gitlab_and_azure_check_the_listed_head(value: str, check: str) -> None:
+    hosts = entry(between(text(HOSTS_PATH), "## `code_host`", "## `issue_tracker`"), value)
+    assert check in between(hosts, "**Closed without merging:**", "**A merge commit's request:**")
+
+
+@pytest.mark.parametrize("value, good, bad", [
+    ("github", ["https://github.com/o/n.x", "git@github.com:o/n", "ssh://git@github.com/o/n"],
+     ["https://github.com/o/n/../x", "https://github.com.evil/o/n", "git@github-work:o/n", "https://u:t@github.com/o/n"]),
+    ("gitlab", ["https://gitlab.com/g/s/n", "git@gitlab.com:g/n"], ["https://gitlab.example.com/g/n", "https://gitlab.com/n"]),
+    ("azure-devops", ["https://dev.azure.com/org/p/_git/r", "git@ssh.dev.azure.com:v3/org/p/r"],
+     ["https://dev.azure.com/org/p/_git/r/x", "https://dev.azure.com.evil/org/p/_git/r"]),
+])
+def test_each_repository_pattern_matches_only_its_host(value: str, good: list[str], bad: list[str]) -> None:
+    """#93 D9: the URL must match in full, and no segment may be `.` or `..` where a pattern allows dots."""
+    body = text(HOSTS_PATH)
+    assert "and no path segment may be `.` or `..`" in between(body, "**Rules for every entry:**", "## `code_host`")
+    hosts = between(body, "## `code_host`", "## `issue_tracker`")
+    pattern = re.search(r"^- \*\*Pattern:\*\* `(\^[^`]+\$)`", entry(hosts, value), re.M).group(1)
+    assert all(re.fullmatch(pattern, url) for url in good), value
+    assert not any(re.fullmatch(pattern, url) for url in bad), value
+
+
+def test_the_marker_line_is_the_one_changes_py_writes() -> None:
+    """A different marker would count no existing comment, and every run would post again (spec D8)."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("changes", RETRO_DIR / "scripts" / "changes.py")
+    changes = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(changes)
+    rules = between(text(HOSTS_PATH), "**Rules for every entry:**", "## `code_host`")
+    marker = re.search(r"\*\*The marker line\*\* is the note's first line, `([^`]+)`", rules).group(1)
+    assert changes.MARKER.fullmatch(marker.replace("<change>", "a" * 40))
+    assert marker.replace("<change>", "a" * 40) == MARKER
+
+
+def test_the_rules_keep_credentials_and_patterns_tight() -> None:
+    body = text(HOSTS_PATH)
+    rules = between(body, "**Rules for every entry:**", "## `code_host`")
+    assert "With a variable unset, post nothing and report it." in rules
+    trackers = between(body, "## `issue_tracker`")
+    assert "| `linear` | `^[A-Z][A-Z0-9]*-[0-9]+$` |" in trackers
+    assert r"| `beads` | `^[a-z][a-z0-9]*-[a-z0-9]+(\.[0-9]+)*$` |" in trackers
+
+
+def test_the_azure_count_reads_each_threads_first_comment_only() -> None:
+    code = _filter(_existing_comments("azure-devops", "code_host"))
+    sample = {"value": [{"comments": [{"content": "reply"}, {"content": MARKER}]}, {"comments": [{"content": MARKER}]}]}
+    run = subprocess.run([sys.executable, "-I", "-c", code, MARKER], input=json.dumps(sample),
+                         capture_output=True, text=True, check=False)
+    assert run.returncode == 0 and run.stdout == "1\n", run.stderr
+
+
 # --- Task 3: running-retrospectives' pending and comment ----------------------------------------------------------
 
 def _retro() -> tuple[str, str]:
@@ -358,6 +432,23 @@ def test_the_comment_entry_point() -> None:
 def test_the_routine_commits_nothing_and_writes_no_run_record() -> None:
     step7 = between(_routine(), "7. **Report**", "For `comment <change>`")
     assert "writes no run record and commits nothing" in step7
+
+
+def test_the_routine_stops_or_skips_rather_than_redo_a_change() -> None:
+    """Spec D8: a failed fetch stops, a noted target skips, and a failed push says how to post later."""
+    routine = _routine()
+    assert "An id from a host listing, a log or a report reaches a command only after the check named for it." in routine
+    assert "A non-zero exit stops the routine with its message" in between(routine, "1. **Fetch", "2. **Select")
+    assert "Exit 1 (the target already has a note) skips the change" in between(routine, "4. **Record", "5. **Push")
+    step5 = between(routine, "5. **Push the records", "6. **Comment")
+    assert "list the changes it left local" in step5 and "`comment <change>` posts each one once a later push" in step5
+
+
+def test_one_comment_per_change_and_none_without_a_note() -> None:
+    routine = _routine()
+    assert "One comment per change." in between(routine, "6. **Comment, where configured.**", "7. **Report")
+    tail = between(routine, "For `comment <change>`")
+    assert "`no retrospective recorded on <target>` when there is no note: report that and post nothing." in tail
 
 
 # --- Task 4: ship ------------------------------------------------------------------------------------------------
