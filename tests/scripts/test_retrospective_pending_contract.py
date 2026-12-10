@@ -259,7 +259,6 @@ def _routine() -> str:
     return between(_retro()[1], "## Finished changes")
 
 
-@pytest.mark.xfail(strict=True, reason="#93 plan 2 task 3")
 def test_the_frontmatter_takes_pending_and_comment_and_grants_changes_py() -> None:
     front, _ = _retro()
     hint = re.search(r"^argument-hint: (.*)$", front, re.M).group(1)
@@ -272,7 +271,6 @@ def test_the_frontmatter_takes_pending_and_comment_and_grants_changes_py() -> No
     assert "Run by ship" not in description and "`pending`" in description  # #93 D14: ship runs none
 
 
-@pytest.mark.xfail(strict=True, reason="#93 plan 2 task 3")
 def test_the_scope_names_pending_and_comment() -> None:
     scope = _retro()[1].split("**Scope:**", 1)[1].split("\n\n", 1)[0]
     assert "`pending`" in scope and "`comment <change>`" in scope
@@ -280,7 +278,6 @@ def test_the_scope_names_pending_and_comment() -> None:
     assert "(`ship` starts it this way)" not in scope  # D14
 
 
-@pytest.mark.xfail(strict=True, reason="#93 plan 2 task 3")
 def test_the_carve_out_keeps_proposals_unapplied() -> None:
     body = _retro()[1]
     applies = body.split("It **proposes and never applies**", 1)[1].split("\n\n", 1)[0]
@@ -288,7 +285,6 @@ def test_the_carve_out_keeps_proposals_unapplied() -> None:
     assert "still apply no proposal" in applies
 
 
-@pytest.mark.xfail(strict=True, reason="#93 plan 2 task 3")
 def test_the_routine_runs_steps_one_to_seven_with_changes_py() -> None:
     routine = _routine()
     for number, name in enumerate(("Fetch the records", "Select", "Retrospect", "Record", "Push the records",
@@ -299,7 +295,6 @@ def test_the_routine_runs_steps_one_to_seven_with_changes_py() -> None:
     assert "references/hosts.md" in routine
 
 
-@pytest.mark.xfail(strict=True, reason="#93 plan 2 task 3")
 def test_the_routine_pushes_before_it_comments() -> None:
     routine = _routine()
     assert routine.index("5. **Push the records") < routine.index("6. **Comment")
@@ -307,13 +302,11 @@ def test_the_routine_pushes_before_it_comments() -> None:
     assert "If it fails, post no comment in step 6" in routine
 
 
-@pytest.mark.xfail(strict=True, reason="#93 plan 2 task 3")
 def test_the_first_run_asks_the_owner_for_a_start_point() -> None:
     step2 = between(_routine(), "2. **Select.**", "3. **Retrospect")
     assert "ask the owner for a start point" in step2 and "never choose one yourself" in step2
 
 
-@pytest.mark.xfail(strict=True, reason="#93 plan 2 task 3")
 def test_closed_requests_are_this_repositorys_unless_the_person_passes_forks() -> None:
     step2 = between(_routine(), "2. **Select.**", "3. **Retrospect")
     assert "Only with `--comment`, and where `code_host` is set" in step2
@@ -321,7 +314,6 @@ def test_closed_requests_are_this_repositorys_unless_the_person_passes_forks() -
     assert step2.index("changes.py pending [--since <rev>]") < step2.index("--extra <base>...<head>")
 
 
-@pytest.mark.xfail(strict=True, reason="#93 plan 2 task 3")
 def test_pending_alone_runs_no_host_command() -> None:
     """#93 D16: the form a schedule runs records and pushes, and lists what waits for a person."""
     routine = _routine()
@@ -338,7 +330,6 @@ def test_pending_alone_runs_no_host_command() -> None:
     assert "`git notes --ref retrospectives list`" in step7 and "No later run lists these again" in step7
 
 
-@pytest.mark.xfail(strict=True, reason="#93 plan 2 task 3")
 def test_a_comment_checks_ids_markers_and_reads_the_stored_note() -> None:
     step6 = between(_routine(), "6. **Comment, where configured.**", "7. **Report")
     assert "`^[0-9]+$`" in step6
@@ -355,7 +346,6 @@ def test_a_comment_checks_ids_markers_and_reads_the_stored_note() -> None:
     assert "scheduled" not in step6  # D16: the argument decides, not the run's circumstances
 
 
-@pytest.mark.xfail(strict=True, reason="#93 plan 2 task 3")
 def test_the_comment_entry_point() -> None:
     tail = between(_routine(), "For `comment <change>`")
     assert "run step 6 for that change only" in tail
@@ -365,7 +355,6 @@ def test_the_comment_entry_point() -> None:
     assert "no retrospective recorded on <target>" in tail and "post nothing" in tail
 
 
-@pytest.mark.xfail(strict=True, reason="#93 plan 2 task 3")
 def test_the_routine_commits_nothing_and_writes_no_run_record() -> None:
     step7 = between(_routine(), "7. **Report**", "For `comment <change>`")
     assert "writes no run record and commits nothing" in step7
