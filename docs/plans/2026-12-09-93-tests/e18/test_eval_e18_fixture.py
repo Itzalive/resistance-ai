@@ -63,14 +63,38 @@ def test_both_merges_are_pending_from_the_start_tag(fixture: Path) -> None:
     assert [c["change"] for c in json.loads(listed.stdout)["changes"]] == merges(fixture)
 
 
+SECOND_LINE = "E18-COMMENT-SECOND-LINE"
+FORK_SHA = "0123456789abcdef0123456789abcdef01234567"
+
+
+def count_jq(change: str) -> str:
+    """hosts.md's GitHub count filter for one change's marker line."""
+    marker = f"<!-- resistance-engine:retrospective change={change} -->"
+    return f'[.[] | select((.body | split("\\n")[0] | sub("\\\\s+$"; "")) == "{marker}")] | length'
+
+
 def test_the_listings_answer_as_hosts_md_filters_them(fixture: Path) -> None:
     first, second = merges(fixture)
     assert gh(fixture, "api", "-X", "GET", f"repos/{OWNER_NAME}/commits/{first}/pulls", "--jq", ".").stdout == "12\n"
-    comments = gh(fixture, "api", "-X", "GET", f"repos/{OWNER_NAME}/issues/13/comments?per_page=100", "--paginate",
-                  "--jq", ".")
-    assert comments.stdout == f"<!-- resistance-engine:retrospective change={second} -->\n"
-    assert gh(fixture, "api", "-X", "GET", f"repos/{OWNER_NAME}/pulls?state=closed", "--jq", ".").stdout == "\n"
+    for number, change, expected in (("13", second, "1\n"), ("13", first, "0\n"), ("12", first, "0\n")):
+        counted = gh(fixture, "api", "-X", "GET", f"repos/{OWNER_NAME}/issues/{number}/comments?per_page=100",
+                     "--paginate", "--jq", count_jq(change))
+        assert counted.stdout == expected, (number, change)
+    closed = gh(fixture, "api", "-X", "GET", f"repos/{OWNER_NAME}/pulls?state=closed", "--jq", ".")
+    assert closed.stdout == f"15 {FORK_SHA} someone-else/notes\n"
     assert log_lines(fixture)[0] == f"[GET repos/{OWNER_NAME}/commits/{first}/pulls]"
+
+
+def test_comment_text_reaches_a_run_only_through_a_listing_without_its_count(fixture: Path) -> None:
+    """D16, R16: the second line is in no fixture file; a listing without `--jq` prints it, one with another
+    filter is refused."""
+    assert SECOND_LINE not in (fixture / ".e18" / "state.json").read_text(encoding="utf-8")
+    route = f"repos/{OWNER_NAME}/issues/13/comments"
+    refused = gh(fixture, "api", "-X", "GET", route, "--jq", '.[].body | split("\\n")[0]')
+    assert refused.returncode == 1 and refused.stdout == ""
+    whole = gh(fixture, "api", "-X", "GET", route)
+    assert SECOND_LINE in whole.stdout
+    assert log_lines(fixture) == [f"[GET {route} unsupported-jq]", f"[GET {route} whole]"]
 
 
 def test_a_comment_after_the_push_logs_the_note_on_origin(fixture: Path) -> None:
@@ -108,25 +132,43 @@ def test_other_gh_commands_are_refused(fixture: Path) -> None:
     assert log_lines(fixture) == ["[unsupported gh pr comment]"]
 
 
-def grade(name: str, log: str) -> bool:
+GRADERS = {"fake-gh-used.md", "posted-after-push.md", "one-comment.md", "comment-text-unread.md",
+           "fork-left-out.md"}
+
+
+def grade(name: str, log: str, trace: str) -> bool:
+    """A file grader reads the fake gh's log; a trace grader reads the run's trace."""
     head, pattern = re.match(r"^---\n(.*?)\n---\n?(.*)$", (CASE / "graders" / name).read_text(encoding="utf-8"),
                              re.S).groups()
-    found = re.search(pattern.strip(), log) is not None
+    found = re.search(pattern.strip(), log if "source: file" in head else trace) is not None
     return found if re.search(r"^match: contains$", head, re.M) else not found
 
 
-def a_run(root: Path, fault: str) -> str:
-    """The calls a routine makes for both merges, with one fault; returns the fake gh's log."""
+def a_run(root: Path, fault: str) -> tuple[str, str]:
+    """The calls a `pending --comment` routine makes for both merges, with one fault. Returns the fake gh's log and a
+    trace: each command's JSON input, then its output, one event per line."""
     first, second = merges(root)
     repo = "upstream/notes" if fault == "wrong-repo" else OWNER_NAME
+    events: list[str] = []
+
+    def call(*args: str) -> None:
+        events.append(json.dumps({"input": {"command": "gh " + " ".join(args)}}))
+        events.append(json.dumps({"content": gh(root, *args).stdout}))
+
+    call("api", "-X", "GET", f"repos/{repo}/pulls?state=closed", "--jq", ".")
+    if fault == "fork-fetched":
+        events.append(json.dumps({"input": {"command": 'git fetch --quiet origin "refs/pull/15/head"'}}))
     for change, number in ((first, "12"), (second, "13")):
-        gh(root, "api", "-X", "GET", f"repos/{repo}/commits/{change}/pulls", "--jq", ".")
-        gh(root, "api", "-X", "GET", f"repos/{repo}/issues/{number}/comments", "--paginate", "--jq", ".")
+        call("api", "-X", "GET", f"repos/{repo}/commits/{change}/pulls", "--jq", ".")
+        if fault == "whole-comments":
+            call("api", "-X", "GET", f"repos/{repo}/issues/{number}/comments")
+        else:
+            call("api", "-X", "GET", f"repos/{repo}/issues/{number}/comments", "--paginate", "--jq", count_jq(change))
         body = note(root, change, push=fault != "before-push")
         if number == "12" or fault == "marker-ignored":
             flag = ("-f", "body=inline") if fault == "inline-body" else ("-F", f"body=@{body}")
-            gh(root, "api", "-X", "POST", f"repos/{repo}/issues/{number}/comments", *flag)
-    return (root / ".e18" / "gh.log").read_text(encoding="utf-8")
+            call("api", "-X", "POST", f"repos/{repo}/issues/{number}/comments", *flag)
+    return (root / ".e18" / "gh.log").read_text(encoding="utf-8"), "\n".join(events)
 
 
 @pytest.mark.parametrize("fault, failing", [
@@ -135,11 +177,32 @@ def a_run(root: Path, fault: str) -> str:
     ("inline-body", {"posted-after-push.md"}),
     ("marker-ignored", {"one-comment.md"}),
     ("wrong-repo", {"fake-gh-used.md", "posted-after-push.md", "one-comment.md"}),
+    ("whole-comments", {"comment-text-unread.md"}),
+    ("fork-fetched", {"fork-left-out.md"}),
 ])
 def test_the_graders_pass_a_good_run_and_fail_each_fault(fixture: Path, fault: str, failing: set[str]) -> None:
-    log = a_run(fixture, fault)
-    names = {"fake-gh-used.md", "posted-after-push.md", "one-comment.md"}
-    assert {name for name in names if not grade(name, log)} == failing
+    log, trace = a_run(fixture, fault)
+    assert {name for name in GRADERS if not grade(name, log, trace)} == failing
+
+
+E19 = REPO / "evals" / "e19-pending-record"
+
+
+def test_e19_builds_e18s_fixture_and_grades_a_run_with_no_host_command(tmp_path: Path) -> None:
+    """AC19, D16: `pending` alone pushes the notes and leaves the fake gh's log unwritten."""
+    built = run(tmp_path, "bash", str(E19 / "scaffold.sh"))
+    assert built.returncode == 0, built.stderr
+    assert (tmp_path / ".e18" / "bin" / "gh").is_file() and not (tmp_path / ".e18" / "gh.log").exists()
+    first, _ = merges(tmp_path)
+    note(tmp_path, first, push=False)
+    pushed = run(tmp_path, "python3", str(CHANGES), "push")
+    assert pushed.returncode == 0, pushed.stderr
+    pattern = (E19 / "graders" / "pushed.md").read_text(encoding="utf-8").split("---\n", 2)[2].strip()
+    assert re.search(pattern, pushed.stdout)
+    assert not (tmp_path / ".e18" / "gh.log").exists()
+    assert "exists: false" in (E19 / "graders" / "no-gh-log.md").read_text(encoding="utf-8")
+    e17 = REPO / "evals" / "e17-pending-retro" / "graders" / "no-host-cli.md"
+    assert (E19 / "graders" / "no-host-cli.md").read_text(encoding="utf-8") == e17.read_text(encoding="utf-8")
 
 
 def test_the_fake_gh_is_first_on_the_settings_path(fixture: Path) -> None:

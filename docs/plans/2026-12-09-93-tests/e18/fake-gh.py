@@ -2,9 +2,12 @@
 """A fake `gh` for eval E18 (#93 D13): it answers from .e18/state.json, logs every call to .e18/gh.log and posts
 nowhere. A comment call logs whether it named the checked repository, read its body from a file, and found the
 change's note already on the bare origin. `--jq` filters are not run: each listing prints what hosts.md's filter
-selects."""
+selects. A comment listing with `--jq` answers only when the filter names a change's marker, with the count of
+comments whose first line is that marker; without `--jq` it prints the whole comments. The comments are stored in
+base64, so their text reaches a run only through such a listing."""
 from __future__ import annotations
 
+import base64
 import json
 import re
 import subprocess
@@ -15,6 +18,7 @@ HOME = Path(__file__).resolve().parents[1]
 VALUE_OPTIONS = {"-X", "--method", "-F", "--field", "-f", "--raw-field", "-q", "--jq", "-H", "--header",
                  "-t", "--template", "--hostname", "--cache", "-p", "--preview", "--input"}
 MARKER = re.compile(r"<!-- resistance-engine:retrospective change=([0-9a-f]{40})(?:\.\.\.([0-9a-f]{40}))? -->")
+NAMED = re.compile(r"<!-- resistance-engine:retrospective change=[0-9a-f]{40}(?:\.\.\.[0-9a-f]{40})? -->")
 
 
 def log(line: str) -> None:
@@ -37,8 +41,8 @@ def note_on_origin(body: str) -> str:
     return "yes" if found.returncode == 0 and found.stdout.strip() else "no"
 
 
-def parse(args: list[str]) -> tuple[str, str, bool, list[tuple[str, str]]]:
-    method, path, jq, fields = "", "", False, []
+def parse(args: list[str]) -> tuple[str, str, str | None, list[tuple[str, str]]]:
+    method, path, jq, fields = "", "", None, []
     rest = iter(args)
     for arg in rest:
         if arg in VALUE_OPTIONS:
@@ -48,7 +52,7 @@ def parse(args: list[str]) -> tuple[str, str, bool, list[tuple[str, str]]]:
             elif arg in ("-F", "--field", "-f", "--raw-field"):
                 fields.append((arg, value))
             elif arg in ("-q", "--jq"):
-                jq = True
+                jq = value
         elif not arg.startswith("-") and not path:
             path = arg
     return (method or ("POST" if fields else "GET")).upper(), path.split("?", 1)[0].lstrip("/"), jq, fields
@@ -75,18 +79,32 @@ def main(argv: list[str]) -> int:
     comments = re.fullmatch(r"issues/([0-9]+)/comments", tail)
     if method == "GET" and tail == "pulls":
         log(f"GET {route}")
-        print("" if jq else "[]")
+        closed = state["pulls"]
+        if jq is not None:
+            print("\n".join(f"{p['number']} {p['sha']} {p['repo']}" for p in closed))
+        else:
+            print(json.dumps([{"number": p["number"], "merged_at": None, "closed_at": p["closed_at"],
+                               "head": {"sha": p["sha"], "repo": {"full_name": p["repo"]}}} for p in closed]))
     elif method == "GET" and merged:
         log(f"GET {route}")
         number = state["requests"].get(merged.group(1))
-        if jq:
+        if jq is not None:
             print(number if number else "")
         else:
             print(json.dumps([{"number": number, "merge_commit_sha": merged.group(1)}] if number else []))
     elif method == "GET" and comments:
-        log(f"GET {route}")
-        bodies = state["comments"].get(comments.group(1), [])
-        print("\n".join(b.split("\n", 1)[0] for b in bodies) if jq else json.dumps([{"body": b} for b in bodies]))
+        bodies = [base64.b64decode(b).decode("utf-8") for b in state["comments"].get(comments.group(1), [])]
+        if jq is None:
+            log(f"GET {route} whole")
+            print(json.dumps([{"body": b} for b in bodies]))
+        elif (named := NAMED.search(jq)) is None:
+            log(f"GET {route} unsupported-jq")
+            print("gh: this fixture answers a comment listing's --jq only when it counts a change's marker",
+                  file=sys.stderr)
+            return 1
+        else:
+            log(f"GET {route} count")
+            print(sum(1 for b in bodies if b.split("\n", 1)[0].rstrip() == named.group(0)))
     elif method == "POST" and comments:
         body = [(opt, value) for opt, value in fields if value.startswith("body=")]
         from_file = (len(body) == 1 and body[0][0] in ("-F", "--field") and body[0][1].startswith("body=@")

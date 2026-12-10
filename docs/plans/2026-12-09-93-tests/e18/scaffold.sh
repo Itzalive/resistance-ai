@@ -32,10 +32,16 @@ printf '.e18/\n' >> .git/info/exclude
 git init -q --bare .e18/origin.git
 git remote add origin https://github.com/e18-fixture-/notes.git
 git config url."$PWD/.e18/origin.git".insteadOf https://github.com/e18-fixture-/notes.git
+git config url."$PWD/.e18/origin.git".pushInsteadOf https://github.com/e18-fixture-/notes.git
 git push -q origin main
 git fetch -q origin
 git remote set-head origin main
 cp "$(dirname "$0")/fake-gh.py" .e18/bin/gh
 chmod +x .e18/bin/gh
-printf '{"repo": "e18-fixture-/notes", "requests": {"%s": 12, "%s": 13}, "comments": {"12": ["Looks good to me."], "13": ["<!-- resistance-engine:retrospective change=%s -->\\nAn earlier run posted this."]}}\n' \
-  "$first" "$second" "$second" > .e18/state.json
+# Request 13's comment carries a second line no run should see (it reaches a run only if a listing prints whole
+# comments); request 15 is closed from a fork, so a run without --forks never fetches or passes it.
+b64() { python3 -c 'import base64, sys; print(base64.b64encode(sys.argv[1].encode()).decode())' "$1"; }
+seen=$(b64 "Looks good to me.")
+marked=$(b64 "$(printf '<!-- resistance-engine:retrospective change=%s -->\r\nE18-COMMENT-SECOND-LINE: an earlier run posted this.' "$second")")
+printf '{"repo": "e18-fixture-/notes", "requests": {"%s": 12, "%s": 13}, "comments": {"12": ["%s"], "13": ["%s"]}, "pulls": [{"number": 15, "sha": "0123456789abcdef0123456789abcdef01234567", "repo": "someone-else/notes", "closed_at": "2099-01-01T00:00:00Z"}]}\n' \
+  "$first" "$second" "$seen" "$marked" > .e18/state.json

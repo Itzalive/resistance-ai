@@ -12,6 +12,8 @@ If yes, remove it from `<base-checkout>`, since this directory goes with it:
 git -C <base-checkout> worktree remove <worktree-path>
 ```
 
+If it refuses (the worktree has uncommitted or untracked files), stop and ask the owner. Never add `--force`: it deletes them.
+
 **For Options 1 and 4,** delete the feature branch once no worktree has it checked out (git refuses before):
 ```bash
 git -C <base-checkout> branch -d <feature-branch>   # Option 1

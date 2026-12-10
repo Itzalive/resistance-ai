@@ -123,25 +123,53 @@ def test_tracker_credentials_come_from_the_environment_on_standard_input() -> No
     assert len(requests) == 2 and all('"$JIRA_BASE_URL/rest/api/2/issue/<id>/comment"' in c for c in requests)
 
 
-def test_closed_requests_come_from_this_repository_and_grants_are_fixed_prefixes() -> None:
-    """#93 D11: forks only from the person; a schedule's grants never open the whole CLI."""
+def test_closed_requests_come_from_this_repository_unless_the_person_passes_forks() -> None:
+    """#93 D11: requests from forks only when the person asks for them."""
     body = text(HOSTS_PATH)
     rules = between(body, "**Rules for every entry:**", "## `code_host`")
-    assert "`pending --forks`" in rules and "a schedule's prompt never passes it" in rules
-    assert "Never grant `gh api *`, `glab api *`, `curl *`, or any form without the repository path" in rules
-    assert "The owner accepted that residual (#93 D11)" in rules
-    assert "post no Jira or Linear comment" in rules
+    assert "Requests from forks are listed only in a `pending --comment --forks` run" in rules
     hosts = between(body, "## `code_host`", "## `issue_tracker`")
-    same = {"github": ("the third field equals `<owner>/<name>`, case-insensitively", "repos/<owner>/<name>/"),
-            "gitlab": ("`source_project_id` equals `target_project_id`", "projects/<project>/"),
-            "azure-devops": ("the request has no `forkSource`", "<repository> ")}
-    for value, (test, fixed) in same.items():
-        host = entry(hosts, value)
-        assert f"Same-repository test: {test}" in host, value
-        grants = re.findall(r"`Bash\(([^`]*)\)`", between(host, "**Grant:**", "\n- "))
-        assert len(grants) == 2 and all(fixed in grant for grant in grants), value
-    for value in ("jira", "linear"):
-        assert "No grant: a scheduled run posts no" in entry(between(body, "## `issue_tracker`"), value), value
+    same = {"github": "the third field equals `<owner>/<name>`, case-insensitively",
+            "gitlab": "`source_project_id` equals `target_project_id`",
+            "azure-devops": "the request has no `forkSource`"}
+    for value, test in same.items():
+        assert f"Same-repository test: {test}" in entry(hosts, value), value
+
+
+def test_host_commands_run_only_when_the_person_asks_and_none_is_granted() -> None:
+    """#93 D16: `pending` alone runs no host command, and no schedule pre-grants one, a prefix included."""
+    body = text(HOSTS_PATH)
+    rules = between(body, "**Rules for every entry:**", "## `code_host`")
+    assert "Run a command from this file only in `pending --comment` or `comment <change>`" in rules
+    assert "`pending` alone, the form a schedule runs, runs none of them (#93 D16)" in rules
+    assert "No schedule pre-grants a command from this file, in any form, a prefix included" in rules
+    for option in ("`-X`", "`--hostname`", "`-F key=@<path>`", "`--input`", "`--in-file`"):
+        assert option in rules, option
+    assert "is outside what this file can enforce (#93 D16)" in rules
+    assert "**Grant:**" not in body and "Bash(" not in body and "No grant:" not in body
+    assert "scheduled run posts" not in body
+
+
+def test_existing_comments_print_only_a_count_of_marker_lines() -> None:
+    """#93 D16, R16: anyone can write a comment, so no comment's text reaches the run."""
+    body = text(HOSTS_PATH)
+    rules = between(body, "**Rules for every entry:**", "## `code_host`")
+    assert "the entry's command prints only a count" in rules and "never print a comment" in rules
+    assert "with trailing `\\r` and white space trimmed" in rules
+    assert "If the command fails, post nothing for that change and report it" in rules
+    jq = """--jq '[.[] | select((.body | split("\\n")[0] | sub("\\\\s+$"; "")) == "<marker line>")] | length'"""
+    count = """if (b or "").split("\\n", 1)[0].rstrip() == sys.argv[1]))' '<marker line>'"""
+    hosts = between(body, "## `code_host`", "## `issue_tracker`")
+    trackers = between(body, "## `issue_tracker`")
+    places = {"github": (entry(hosts, "github"), jq), "gitlab": (entry(hosts, "gitlab"), count),
+              "azure-devops": (entry(hosts, "azure-devops"), count),
+              "tracker github": (entry(trackers, "github"), jq), "tracker gitlab": (entry(trackers, "gitlab"), count),
+              "jira": (entry(trackers, "jira"), count), "linear": (entry(trackers, "linear"), count)}
+    for name, (place, filter_) in places.items():
+        line = re.search(r"^- \*\*Existing comments:\*\* (.*)$", place, re.M).group(1)
+        assert filter_ in line, name
+        if filter_ is count:
+            assert "| python3 -c 'import json, sys; print(sum(1 for b in (" in line, name
 
 
 def test_tracker_comments_need_their_own_key() -> None:
@@ -165,7 +193,7 @@ def _routine() -> str:
 def test_the_frontmatter_takes_pending_and_comment_and_grants_changes_py() -> None:
     front, _ = _retro()
     hint = re.search(r"^argument-hint: (.*)$", front, re.M).group(1)
-    assert "pending [--since <rev>] [--forks]" in hint and "comment <change>" in hint
+    assert "pending [--since <rev>] [--comment] [--forks]" in hint and "comment <change>" in hint
     for python in ("python", "python3"):
         assert f'Bash({python} "${{CLAUDE_SKILL_DIR}}/scripts/changes.py" *)' in front
     for cli in ("gh", "glab", "az", "curl"):
@@ -198,7 +226,7 @@ def test_the_routine_runs_steps_one_to_seven_with_changes_py() -> None:
 def test_the_routine_pushes_before_it_comments() -> None:
     routine = _routine()
     assert routine.index("5. **Push the records") < routine.index("6. **Comment")
-    assert "Only after step 5 pushed, or when there is no `origin`" in routine
+    assert "only after step 5 pushed, or when there is no `origin`" in routine
     assert "If it fails, post no comment in step 6" in routine
 
 
@@ -209,9 +237,25 @@ def test_the_first_run_asks_the_owner_for_a_start_point() -> None:
 
 def test_closed_requests_are_this_repositorys_unless_the_person_passes_forks() -> None:
     step2 = between(_routine(), "2. **Select.**", "3. **Retrospect")
-    assert "keeping only those from this repository unless the person passed `--forks`" in step2
-    assert "a schedule's prompt never does" in step2
+    assert "Only with `--comment`, and where `code_host` is set" in step2
+    assert "keeping only those from this repository unless the person also passed `--forks`" in step2
     assert step2.index("changes.py pending [--since <rev>]") < step2.index("--extra <base>...<head>")
+
+
+def test_pending_alone_runs_no_host_command() -> None:
+    """#93 D16: the form a schedule runs records and pushes, and lists what waits for a person."""
+    routine = _routine()
+    rule = between(routine, "**Comments only when the person asks (#93 D16).**", "1. **Fetch")
+    assert "`pending` alone runs no command from `references/hosts.md`" in rule
+    assert "A schedule's prompt must not pass either" in rule and "tell them to run `pending` alone" in rule
+    assert "`--forks` takes effect only with `--comment`; given without it, it is ignored, and the report says so" in rule
+    step6 = between(routine, "6. **Comment, where configured.**", "7. **Report")
+    assert "Only with `--comment`, and only after step 5 pushed" in step6
+    assert "Without `--comment`, skip this step" in step6
+    step7 = between(routine, "7. **Report**", "For `comment <change>`")
+    assert "In a run without `--comment`, list each change that waits for a comment" in step7
+    assert "Otherwise list none" in step7
+    assert "`git notes --ref retrospectives list`" in step7 and "No later run lists these again" in step7
 
 
 def test_a_comment_checks_ids_markers_and_reads_the_stored_note() -> None:
@@ -219,13 +263,14 @@ def test_a_comment_checks_ids_markers_and_reads_the_stored_note() -> None:
     assert "`^[0-9]+$`" in step6
     assert "`items` of the summary block in `show`'s output, never the prose or a log" in step6
     assert "that tracker's pattern in `references/hosts.md`" in step6
-    assert "already starts with this change's marker line" in step6
+    assert "which prints only the count; never read the comments themselves" in step6  # D16, R16
+    assert "Skip the target when the count is above zero" in step6
     assert "never step 3's file" in step6
     assert "never on a command line" in step6
     assert "doesn't undo the note" in step6
     assert "`issue_tracker` is set and `tracker_comments` is `true`" in step6  # D12
     assert "as `references/hosts.md` checks it from `origin`'s URL" in step6  # D9
-    assert "(a scheduled run), post no Jira or Linear comment" in step6  # D11
+    assert "scheduled" not in step6  # D16: the argument decides, not the run's circumstances
 
 
 def test_the_comment_entry_point() -> None:
@@ -265,11 +310,15 @@ def test_option_1_merges_in_the_worktree_that_has_the_base_branch() -> None:
     for command in ("git -C <base-checkout> pull", "git -C <base-checkout> merge --no-ff <feature-branch>"):
         assert command in option1, command
     assert "git branch -d" not in option1
+    dirty = option1.index("git -C <base-checkout> status --porcelain")
+    assert dirty < option1.index("git -C <base-checkout> pull")
+    assert "anything other than `.review_log.jsonl` and `.run_records.jsonl`, stop the option" in option1
 
 
 def test_step_6_removes_the_worktree_then_deletes_the_branch() -> None:
     """#125: git refuses to delete a branch a worktree still has checked out."""
     step6 = between(_ship(), "### Step 6: Cleanup Worktree", "## Quick Reference")
+    assert "stop and ask the owner. Never add `--force`" in step6
     remove = step6.index("git -C <base-checkout> worktree remove <worktree-path>")
     assert remove < step6.index("git -C <base-checkout> branch -d <feature-branch>")
     assert remove < step6.index("git -C <base-checkout> branch -D <feature-branch>")

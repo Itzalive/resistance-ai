@@ -2,6 +2,8 @@
 
 **Where the merge runs.** `<base-checkout>` is the working tree that has `<base-branch>` checked out. Git refuses to check out a branch another worktree has, so when `git worktree list` shows `<base-branch>` checked out in another worktree (the main checkout or a linked one), that worktree is `<base-checkout>` and the `git checkout` line below is skipped. Otherwise, including when no worktree has `<base-branch>`, `<base-checkout>` is this working tree.
 
+**Before the pull,** when `<base-checkout>` is another worktree, run `git -C <base-checkout> status --porcelain`. If it lists anything other than `.review_log.jsonl` and `.run_records.jsonl`, stop the option and tell the owner that worktree has uncommitted work the merge would land on.
+
 If `git checkout`, `git pull` or `git merge` below refuses because it would overwrite
 `.review_log.jsonl` or `.run_records.jsonl` (logs left uncommitted on the base branch),
 stop the option. Tell the owner the two ways out: commit them on the default branch, or
