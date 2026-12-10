@@ -2,7 +2,7 @@
 
 Triage: Work item. Risk: High. Lenses: test-integrity, correctness. Starts at: specifying-work-items.
 
-**Status:** draft. The assumptions surface was approved on 2026-12-10 with the owner's answers D1–D6; D7 and D8 added at the owner's request the same day. Main body approved 2026-12-10. Sections 3–6 written in one pass (D9), under review.
+**Status:** draft, in review. The assumptions surface was approved on 2026-12-10 with the owner's answers D1–D6, and the main body after D7 and D8 were added. Sections 3–6 were written in one pass (D9). Audit round 1 led to D10 and D11 and the owner's decisions D12–D14. Audit round 2 rejected with one finding, which waits for the owner.
 
 ## 1. Main body
 
@@ -18,7 +18,7 @@ Triage: Work item. Risk: High. Lenses: test-integrity, correctness. Starts at: s
    A cited control with no test that fails without it leaves the risk open.
 
    **A preparatory test (D7).** `assessing-risk` states this beside the Closed rule, and `specifying-work-items` states it where High questions are raised. Sometimes a spec's only open High risks are answered by controls already in the code that have no test, and a test through the entry point the work changes could pin each one. Then the spec offers the owner a preparatory change: one test per such control, run through that entry point, adding no behaviour.
-   - **The entry point** is named in the spec's assumptions surface. It is the outermost function, command or endpoint that callers outside the change reach, and that the code the work will change sits under. With several, one test per entry point.
+   - **The entry point** is named in the spec's assumptions surface. It is the outermost function, command or endpoint that callers outside the change reach, from which the code the work will change is reached through calls. With several, one test per entry point.
    - **Floors stay.** D7 never lowers a class set by a floor (`assessing-risk`'s floors, or a `RISK.md` path). A spec held High by one stays High.
    - **When it's offered.** It's offered with the High questions at the first gate (the assumptions surface), because accepting it can move the spec to Medium (D11). For a High risk the step 11 assessor raises later, it is offered with the `[SPEC-APPROVED]` request instead (D14). Accepted, the test is committed and reviewed, and the owner then decides on Medium. Declined, the spec stays High. Either way, the test is committed only after the owner accepts. It is the one exception to `specifying-work-items`' "No implementation before the gate", stated there: test-only, with no change to behaviour (D11).
    - Each test is shown to fail with its control removed: one mutant per control, recorded in the change's code review.
@@ -113,7 +113,7 @@ Risk: High (R1, R2, R3, R4, R10). Lenses: test-integrity, correctness. The floor
   - it says that at diff time only a control the work adds counts (D12);
   - it still contains "is recorded as **Closed** with that test, and doesn't set the class".
 - **AC2 (D7).** Given `skills/specifying-work-items/SKILL.md` and `skills/assessing-risk/SKILL.md`, when a spec's only open High risks are answered by existing controls with no test, then the text says the spec offers a preparatory Low change. The text also states each of these:
-  - one test per control, through the entry point named in the assumptions surface: the outermost function, command or endpoint that callers outside the change reach, and that the code the work will change sits under. With several, one test per entry point;
+  - one test per control, through the entry point named in the assumptions surface: the outermost function, command or endpoint that callers outside the change reach, from which the code the work will change is reached through calls. With several, one test per entry point;
   - D7 never lowers a class set by a floor or a `RISK.md` path;
   - offered with the High questions at the first gate, or with the `[SPEC-APPROVED]` request for a High risk the step 11 assessor raises (D14), and committed only after the owner accepts, as the one stated exception to "No implementation before the gate" (D11);
   - each test shown by one mutant to fail without its control;
@@ -123,7 +123,7 @@ Risk: High (R1, R2, R3, R4, R10). Lenses: test-integrity, correctness. The floor
 - **AC3 (D8).** Given the same two files and `references/spec-template.md`, when a risk is counted as Closed under D1 or D7, then the text says each of these:
   - each Closed risk under D1 or D7 has a `## Must not change` row citing its test;
   - the register row reads `Closed: MNC<n>`;
-  - a test that already existed needs one mutant, made by the spec writer in a scratch worktree, with the command and failing output in the spec's evidence;
+  - a test that already existed needs one mutant, made by the spec writer in a scratch worktree (at plan time, by the plan writer, as AC1 says), with the command and failing output in the spec's evidence;
   - with no mutant, or a mutant the test survives, the risk stays open;
   - a plan task with a diff hunk in the test's body, its fixtures or the control's cited lines reopens the risk and re-triages;
   - any spec, of any class, with a risk Closed under D1 or D7 has a §3 register table with `R` ids.
