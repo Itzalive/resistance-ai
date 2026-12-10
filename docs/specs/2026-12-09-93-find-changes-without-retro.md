@@ -2,7 +2,7 @@
 
 Triage: Work item. Risk: High (one-way door: comments posted to a code host or tracker, a notes ref pushed to `origin`; `RISK.md`: `skills/configure/**` for the new `code_host` and `tracker_comments` keys). Lenses: agent-actions, external-contracts, ai-and-model, correctness, security (D10), test-integrity (D13).
 Status: assumptions surface approved by the owner, 2026-12-09 (D3). Self-review: 2 rounds; audit round 3 APPROVED - INDEPENDENT AUDIT; `[SPEC-APPROVED]` by the owner, 2026-12-09. Depends on #82 and #80.
-Amended: D9–D15 (the owner's answers to plan 2's High risks, and the #124/#125 fold-in, 2026-12-10), awaiting audit and the owner's sign-off.
+Amended: D9–D15 (the owner's answers to plan 2's High risks, and the #124/#125 fold-in, 2026-12-10). Self-review: 2 rounds; audit round 3 APPROVED - INDEPENDENT AUDIT; `[SPEC-APPROVED]` by the owner, 2026-12-10.
 
 ## 1. Main body
 
