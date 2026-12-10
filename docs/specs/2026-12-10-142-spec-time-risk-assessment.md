@@ -2,7 +2,7 @@
 
 Triage: Work item. Risk: High. Lenses: test-integrity, correctness. Starts at: specifying-work-items.
 
-**Status:** draft, in review. The assumptions surface was approved on 2026-12-10 with the owner's answers D1–D6, and the main body after D7 and D8 were added. Sections 3–6 were written in one pass (D9). Audit round 1 led to D10 and D11 and the owner's decisions D12–D14. Audit round 2 rejected with one finding, answered by the owner's D15. Audit round 3: `APPROVED - INDEPENDENT AUDIT`. Waiting for the owner's `[SPEC-APPROVED]`.
+**Status:** `[SPEC-APPROVED]` by the owner on 2026-12-10, after the Opus audit (`APPROVED - INDEPENDENT AUDIT`, round 3). Decisions D1–D15.
 
 ## 1. Main body
 
