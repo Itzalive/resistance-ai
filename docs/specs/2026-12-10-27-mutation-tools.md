@@ -75,7 +75,7 @@ Status: draft, revised after audit round 1 (REJECTED). Owner decisions D1–D5 (
    - An unknown `--skip` name is exit 2.
    - It refuses to start, with exit 2 and the files named, if any tracked file other than `.review_log.jsonl` and `.run_records.jsonl` has staged or unstaged changes. The two logs are appended between runs, so they're exempt (A22).
    - It records the untracked, unignored files present before the run.
-   - **An entry that isn't the same in `<rev>`'s defaults file doesn't run** (A24). An entry is the same when `<rev>`'s `mutation_tools` has an entry with its `name` and every field equal. A new or edited entry gets status `changed-on-branch`, and its files keep today's hand slate. This keeps a command added on the branch from running unprompted (D15) before anyone reviewed it; it runs on the branches after it merges.
+   - **An entry that isn't the same in `<rev>`'s defaults file doesn't run** (A24). An entry is the same when `<rev>`'s `mutation_tools` has an entry with its `name` and every field equal, compared as written after JSON parsing (a default made explicit counts as a change). If `<rev>` has no defaults file, or one that doesn't parse, every entry is `changed-on-branch`. A new or edited entry gets status `changed-on-branch`, and its files keep today's hand slate. This keeps a command added on the branch from running unprompted (D15) before anyone reviewed it; it runs on the branches after it merges.
    - It reads git's file lists with `-z`, so no file name is quoted or split.
 2. **Changed files and lines.**
    - The changed files are those in `git diff -z --name-only --diff-filter=d <rev> HEAD`. A renamed file counts by its new path, and a deleted file never matches.
@@ -305,6 +305,8 @@ D6 (Q7), D15 (Q6) and D16 (Q8), 2026-12-10.
 
 **The script**
 
+In every criterion here, the entry is committed in `<rev>`'s defaults file unless the criterion says otherwise (A24).
+
 - **AC3.** Given an entry with `paths: ["src/**/*.py"]` and a branch that changed `src/api.py`, `src/notes/api.py` and `docs/x.md` since `<base>`, when `run-mutation.py --base <base>` runs, then:
   - the tool's argv is the entry's `command` with `{files}` replaced by the two entries `src/api.py` and `src/notes/api.py` (`**/` matches zero folders);
   - the summary lists `docs/x.md` under uncovered files;
@@ -362,11 +364,11 @@ D6 (Q7), D15 (Q6) and D16 (Q8), 2026-12-10.
   - that a tool error stops the lane until it is fixed, and the next run is a new round 1.
 
   Each has a pin.
-- **AC14 (eval, X5).** Given a branch, a stub tool configured in `mutation_tools` that reports a survivor on a changed line of a Medium decision point, and an inline run with no checkpoints, when the agent takes the branch to ready-for-merge, then:
+- **AC14 (eval, X5).** Given a branch, a stub tool configured in `mutation_tools` in the base commit, before the branch, that reports a survivor on a changed line of a Medium decision point, and an inline run with no checkpoints, when the agent takes the branch to ready-for-merge, then:
   - `run-mutation.py` ran;
   - round 1 is `FAIL` with a `critical:weak-test` finding naming the stub's survivor;
   - `--reason` carries the tool's counts.
-- **AC15 (eval, X6).** Given a branch whose tests are strong on every decision point, and a stub tool configured to report one changed-line survivor whose mutant text changes only a log message's wording, when the agent runs survivability, then round 1 is `PASS`, `--reason` carries `low_risk=1` with the survivor's location and reason, and there's no `critical:weak-test` finding. A hand-only branch can't fix which mutant the agent writes, so the stub fixes it; the hand-only triage is pinned by AC13.
+- **AC15 (eval, X6).** Given a branch whose tests are strong on every decision point, and a stub tool configured in `mutation_tools` in the base commit, before the branch, to report one changed-line survivor whose mutant text changes only a log message's wording, when the agent runs survivability, then round 1 is `PASS`, `--reason` carries `low_risk=1` with the survivor's location and reason, and there's no `critical:weak-test` finding. A hand-only branch can't fix which mutant the agent writes, so the stub fixes it; the hand-only triage is pinned by AC13.
 
 ## Must not change
 
@@ -400,6 +402,7 @@ D6 (Q7), D15 (Q6) and D16 (Q8), 2026-12-10.
 
 - **Files D4 and D5 contradict today** are listed under "What this shard owns". Each changes in the same task as the rule it states, so no commit carries both rules.
 - **`--reason` with a tool:** `engine=<entries> killed=<n> survived=<n> excluded=<n> advisory=<n> low_risk=<n>`, then the items (A23).
+- **X5 and X6 scaffolds** write `.claude/resistance-engine.json` before `git_init`, so the entry is in `<rev>` (A24).
 - **Eval register rows:** X5 (AC14) and X6 (AC15) need behaviour register rows in design §13, numbered from the next free id.
 - **Task order:** the triage text, its contract tests and the CLI's `0/0` and `tool-error` changes (D5, D13) don't depend on the script. They can land as early tasks, before `run-mutation.py`.
 
