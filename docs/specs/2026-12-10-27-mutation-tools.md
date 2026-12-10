@@ -340,7 +340,7 @@ In every criterion here, the entry is committed in `<rev>`'s defaults file unles
 - **AC22.** Given output `Killed: 1` followed later by `Killed: 5`, when the script parses `killed_pattern` `Killed: (\d+)`, then killed is 5.
 - **AC23.** Given unstaged changes to `.review_log.jsonl` and `.run_records.jsonl` only, when the script runs, then it doesn't refuse (A22).
 
-- **AC25.** Given an entry whose `command` differs from the same-named entry in `<rev>`'s defaults file, or an entry `<rev>` doesn't have, when the script runs, then its tool doesn't run, its status is `changed-on-branch`, its files are listed for the hand slate, and it exits 0 if every other entry is `ok`. Given the entry unchanged since `<rev>`, it runs.
+- **AC25.** Given an entry whose `command` differs from the same-named entry in `<rev>`'s defaults file, or an entry `<rev>` doesn't have, when the script runs, then its tool doesn't run, its status is `changed-on-branch`, its files are listed for the hand slate, and it exits 0 if every other entry is `ok`. Given the entry unchanged since `<rev>`, it runs. Given `<rev>` has no `.claude/resistance-engine.json`, every entry's status is `changed-on-branch` and the script exits 0.
 
 **The log**
 
