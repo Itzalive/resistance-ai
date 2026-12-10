@@ -2,7 +2,7 @@
 
 Triage: Work item. Risk: High. Lenses: test-integrity, correctness. Starts at: specifying-work-items.
 
-**Status:** draft, in review. The assumptions surface was approved on 2026-12-10 with the owner's answers D1–D6, and the main body after D7 and D8 were added. Sections 3–6 were written in one pass (D9). Audit round 1 led to D10 and D11 and the owner's decisions D12–D14. Audit round 2 rejected with one finding, answered by the owner's D15.
+**Status:** draft, in review. The assumptions surface was approved on 2026-12-10 with the owner's answers D1–D6, and the main body after D7 and D8 were added. Sections 3–6 were written in one pass (D9). Audit round 1 led to D10 and D11 and the owner's decisions D12–D14. Audit round 2 rejected with one finding, answered by the owner's D15. Audit round 3: `APPROVED - INDEPENDENT AUDIT`. Waiting for the owner's `[SPEC-APPROVED]`.
 
 ## 1. Main body
 
@@ -28,7 +28,9 @@ Triage: Work item. Risk: High. Lenses: test-integrity, correctness. Starts at: s
 
    **Keeping a Closed risk closed (D8).** `assessing-risk` and `references/spec-template.md` (section 5) state this. Each risk counted as Closed under D1 or D7 gets a row in `## Must not change` (the spec's, or for a risk the plan newly closes under D12, the plan's): the behaviour the control gives, in Given/When/Then form with concrete values, citing the test that pins it. The register row's class reads `Closed: MNC<n> @ <commit>`, so the two can't drift apart. The must-not-change row names the test file and the control's file and lines (D15). `<commit>` is the commit the evidence was taken against, and it must be one a rebase won't remove:
    - for a control and test already on the default branch, the branch's base commit on it (`git merge-base HEAD <default branch>`);
-   - for D7's preparatory test, that test's commit.
+   - for D7's preparatory test, that test's commit. It sits on the work branch, so the branch isn't rebased after it (merge instead, as `AGENTS.md` already asks for pushed branches); after a rebase, the row is re-recorded with the new commit.
+
+   Because `git diff <commit> HEAD` also shows default-branch changes merged in later, someone else's edit to the test or control can reopen a risk. That is conservative by design, not a fault of the work.
    - **The test must bite.** A test that already existed must be shown to fail with the control removed, like D7's test: one mutant, made in a scratch worktree outside the checkout (`git worktree add "$(mktemp -d)/mutant"`, then `git worktree remove --force`), so the checkout is never changed. The spec writer (the main session) makes it. The read-only `risk-assessor` only checks that the evidence is there. The command and its failing output go in the spec's evidence section. The commands run under the session's normal permission prompts, and `specifying-work-items` gets no new `allowed-tools` grant (A7). With no mutant, or a mutant the test survives, the risk stays open.
    - **The row is enforced like any other must-not-change row.** `writing-plans` puts it first and pins it, and the executor never edits it.
    - **Changing the test or the path reopens the risk.** The risk reopens when a change touches any of these:
@@ -106,7 +108,7 @@ Risk: High (R1, R2, R3, R4, R10, R11). Lenses: test-integrity, correctness. The 
 | R3 | D4's narrower plan-time check misses a risk the spec's register scored wrong | correctness | 3 × 2 = 6 | High (floor: `RISK.md`) | The assessor still reads the whole plan against the code, and reports spec rows whose control or test the plan changes (AC7, AC8). The plan reviewer still needs a full `## Risk register` (MNC5). Owner decision D4 |
 | R4 | The contract-test edits drop or loosen an assertion that pins a gate | test-integrity | 3 × 1 = 3 | High (impact 3) | Tests only gain assertions. The assertions cited in MNC2, MNC4, MNC5 and MNC7 stay word for word (AC12). The code reviewer checks the test diff |
 | R10 | D10 lets an agent count a risk Closed on an existing test nobody showed to bite | test-integrity | 3 × 2 = 6 | High (floor: `RISK.md`) | D12: a mutant at spec time (D8) or plan time (plan writer), or the spec's evidence carried by reference; no widening at diff time. AC1 pins it |
-| R11 | A carried Closed row's commit is rebased away, or the reviewer misses a change on the call path that routes around the control, so a reopened risk stays Closed | test-integrity | 3 × 1 = 3 | High (impact 3) | The commit is a base commit on the default branch, or D7's test commit. An unreachable commit fails closed, and a touch the reviewer can't rule out reopens the risk. The reviewer's escalation stops the merge (AC14) |
+| R11 | A carried Closed row's commit is rebased away, or the reviewer misses a change on the call path that routes around the control, so a reopened risk stays Closed | test-integrity | 3 × 1 = 3 | High (impact 3) | The commit is a base commit on the default branch, or D7's test commit, whose branch isn't rebased after it (or the row is re-recorded). An unreachable commit fails closed, and a touch the reviewer can't rule out reopens the risk. The reviewer's escalation stops the merge (AC14) |
 | R5 | E10's grader counts the spec-time assessor as "an audit before the self-review" | correctness | 2 × 2 = 4 | Medium | The grader is reworded in this change to name the `auditor` and exclude the `risk-assessor` (point 5, AC13). AC13 runs E10 |
 | R6 | The agent text for a spec confuses the plan-time run (it suggests changes to the spec when given a plan) | correctness | 2 × 2 = 4 | Medium | The agent's steps branch on what it was given (AC7). Its return names the spec, the plan or a test |
 | R7 | Each High spec costs one more Opus run | availability-and-cost | 2 × 3 = 6 | Medium (impact 2 cap) | Accepted by D2: High only. Measured in F5 |
@@ -169,7 +171,7 @@ Risk: High (R1, R2, R3, R4, R10, R11). Lenses: test-integrity, correctness. The 
   - the `reviewer_models` description in `skills/configure/schema.json`;
   - `docs/design/skill-architecture.md` §5 (lines 150 and 229), §7 and §10;
   - `README.md` lines 10-12.
-- **AC12.** Given the change's test diff, when it is reviewed, then contract tests pin AC1–AC10, and no existing assertion is removed or loosened. The step 11 dispatch gets its own assertion (`opus` for High, `reviewer_models`, `.claude/resistance-engine.json`). The new `| Spec: `risk-assessor` |` row is added to `SCANNED` in `test_reviewer_models_contract.py`.
+- **AC12.** Given the change's test diff, when it is reviewed, then contract tests pin AC1–AC10, AC5b and AC14, and no existing assertion is removed or loosened. The step 11 dispatch gets its own assertion (`opus` for High, `reviewer_models`, `.claude/resistance-engine.json`). The new `| Spec: `risk-assessor` |` row is added to `SCANNED` in `test_reviewer_models_contract.py`.
 - **AC14 (D15).** Given `skills/reviewing-code/SKILL.md` and `skills/reviewing-code/code-reviewer.md`, when a change whose spec or plan has `Closed: MNC<n> @ <commit>` rows is reviewed, then:
   - the skill fills `{CLOSED_RISKS}` with those rows ("none" when there are none);
   - the reviewer starts each row's check from `git diff <commit> HEAD -- <test file> <control file>`, and reads the diff's changes on the call path from the entry point to the control;
