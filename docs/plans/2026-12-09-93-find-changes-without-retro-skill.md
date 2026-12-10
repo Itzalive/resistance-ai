@@ -12,11 +12,11 @@
 
 **Open decisions:** none — assumptions: C1–C11 and C13–C21 in `## Assumptions` (C12 withdrawn by D16); the Medium ones are *applied unless you object*.
 
-**Must not change:** MNC1 (Task 3 edits the scope text: the item, since-last and `--all` scopes stay as they are, pinned by `tests/scripts/test_retrospective_gather.py::test_one_item_reads_only_that_items_records`, `::test_across_items_starts_after_the_last_retrospective` and `::test_all_runs_ignores_the_marker`, and by `test_the_scope_names_pending_and_comment`'s `A work item id means that item only` assert); MNC2 (Task 4: `ship` Steps 1–3, Options 2 and 3 of Step 4, and Option 3 keeping its worktree, as #82 leaves them; pinned by the `ship` rows of the sweep table and the Option 1 refused-merge paragraph kept word for word).
+**Must not change:** MNC1 (Task 3 edits the scope text: the item, since-last and `--all` scopes stay as they are, pinned by `tests/scripts/test_retrospective_gather.py::test_one_item_reads_only_that_items_records`, `::test_across_items_starts_after_the_last_retrospective` and `::test_all_runs_ignores_the_marker`, and by `test_the_scope_names_pending_and_comment`'s `A work item id means that item only` assert); MNC2 (Task 4: `ship` Steps 1–3, Options 2 and 3 of Step 4, and Option 3 keeping its worktree, as #82 leaves them; pinned by `tests/scripts/test_ship_mnc.py` (Task 0: the sha256 of each of Steps 1, 1b, 1c, 2, 3 and 4 and Options 2 and 3, and Step 6's `**For Option 3:** Keep worktree.`), and the Option 1 refused-merge paragraph kept word for word).
 
 **Drafts:** the new and replaced text is drafted in full in `docs/plans/2026-12-09-93-tests/`: `hosts.md`, `finished-changes.md`, `ship-option-1.md`, `ship-option-4.md`, `ship-step-5.md`, `ship-step-6.md`, `test_retrospective_pending_contract.py`, `e18/` (the E18 case: `case.yaml`, `prompt.md`, `scaffold.sh`, `fake-gh.py`, `graders/`, and `test_eval_e18_fixture.py`) and `e19/` (`case.yaml`, `prompt.md`, `scaffold.sh`, `graders/`). Checked on a scratch copy of the tree, 2026-12-10, after D16–D17: the contract file's 39 tests (22 for Task 1, 11 for Task 3, 6 for Task 4) all fail on today's skills and pass with the drafts; with every draft, Task 2's edits and Task 5's E17 applied, the contract file with the moved `ship` tests, the gather, change, log-folder, log-ship and run-logs tests, `test_skill_map.py` and `test_check_skill_all.py` pass (217), `test_configure.py` passes (60), and `test_evals_layout.py`, `test_eval_graders.py` and `test_eval_e18_fixture.py` (19) pass (608); `check-skill.py --strict` passes on `running-retrospectives`, `ship` and `configure`, and the description budget passes. The contract file runs `hosts.md`'s count filters as written on sample listings (a marker line ending in `\r`, a comment quoting the marker on a later line, a comment with no body, a full page), the GitHub one through `jq` where it is installed. Task 1 moves the contract file into `tests/scripts/` and marks the Task 3 and Task 4 sections `xfail(strict=True)`; each later task removes its own section's marks.
 
-**Size:** 7 tasks, 2 entry paths (`running-retrospectives` with `pending [--since <rev>] [--comment] [--forks]` or `comment <change>`; `ship` Options 1 and 4), ~1,700 lines including the drafts (reported, not a target). Option 4 is a branch of `ship`'s same Step 4 choice, not a new entry path; `configure` reads the new keys through its existing step 4.
+**Size:** 8 tasks (Task 0, the must-not-change test, then Tasks 1–7), 2 entry paths (`running-retrospectives` with `pending [--since <rev>] [--comment] [--forks]` or `comment <change>`; `ship` Options 1 and 4), ~1,700 lines including the drafts (reported, not a target). Option 4 is a branch of `ship`'s same Step 4 choice, not a new entry path; `configure` reads the new keys through its existing step 4.
 
 **Trust boundary:** changed — see Trust-boundary table.
 
@@ -145,8 +145,39 @@ Earlier assessments. The first, on the first draft (2026-12-09), is the table be
 
 | Checkpoint | After task | Tasks covered | Reviewer looks at |
 |---|---|---|---|
-| C1 | 3 | 1–3 | Task 1 items 1–12; Task 2 items 1–4; Task 3 items 1–10; `uv run pytest -q` (full suite: Task 2 touches the configure schema and checker every skill reads) |
-| C2 | 7 | 4–7 | Task 4 items 1–11; Task 5 items 1–3; Task 6 items 1–8; Task 7 items 1–3; the focused tests (`test_retrospective_pending_contract.py`, `test_run_record_contract.py`, `test_log_ship_contract.py`, `tests/test_eval_graders.py`, `tests/test_eval_e18_fixture.py`, `tests/test_evals_layout.py`); `grep -c xfail tests/scripts/test_retrospective_pending_contract.py` prints 0 |
+| C1 | 3 | 0–3 | Task 0 items 1–2; Task 1 items 1–12; Task 2 items 1–4; Task 3 items 1–10; `uv run pytest -q` (full suite: Task 2 touches the configure schema and checker every skill reads) |
+| C2 | 7 | 4–7 | Task 4 items 1–11; Task 5 items 1–3; Task 6 items 1–8; Task 7 items 1–3; the focused tests (`test_retrospective_pending_contract.py`, `test_run_record_contract.py`, `test_log_ship_contract.py`, `test_ship_mnc.py`, `tests/test_eval_graders.py`, `tests/test_eval_e18_fixture.py`, `tests/test_evals_layout.py`); `grep -c xfail tests/scripts/test_retrospective_pending_contract.py` prints 0 |
+
+### Task 0: must-not-change, `ship`'s frozen sections (MNC2)
+
+**Tier:** fast — the test is drafted in full and changes no production code.
+
+**Files:**
+- Create: `tests/scripts/test_ship_mnc.py` (moved from `docs/plans/2026-12-09-93-tests/test_ship_mnc.py`)
+
+**Callers that move with this task:** none.
+
+**Reviewer looks at:**
+1. MNC2, `ship` Steps 1–4 and Options 2 and 3 frozen. Mutation: change one word in `#### Option 3: Keep As-Is` (for example "Then: Retrospective (Step 5)" to "Then: Step 5") on a scratch copy. Killed by: `tests/scripts/test_ship_mnc.py::test_mnc2_the_section_is_unchanged[#### Option 3: Keep As-Is]`.
+2. MNC2, Option 3 keeps its worktree. Mutation: delete "**For Option 3:** Keep worktree." from Step 6. Killed by: `tests/scripts/test_ship_mnc.py::test_mnc2_option_3_keeps_its_worktree`.
+
+- Satisfies Spec: MNC2 (written against today's text, before Task 4 edits `ship`).
+- Decisions applied: none.
+- **Test retention:** **Permanent**, a deliberate contract: each later change to a frozen section must update its hash on purpose.
+
+- [ ] **Step 1: move the must-not-change test into place.**
+
+```bash
+git mv docs/plans/2026-12-09-93-tests/test_ship_mnc.py tests/scripts/test_ship_mnc.py
+```
+
+- [ ] **Step 2: run it green on today's text.** Run: `uv run pytest -q -p no:cacheprovider tests/scripts/test_ship_mnc.py`. Expected: 9 passed. A failure here is a plan hole: stop and report it; never edit a hash to pass.
+- [ ] **Step 3: commit.**
+
+```bash
+git add tests/scripts/test_ship_mnc.py
+git commit -m "test(#93): freeze ship Steps 1-4 and Options 2 and 3 (#93 plan 2 task 0, MNC2)"
+```
 
 ### Task 1: `references/hosts.md`
 
@@ -194,7 +225,7 @@ mkdir -p skills/running-retrospectives/references
 git mv docs/plans/2026-12-09-93-tests/hosts.md skills/running-retrospectives/references/hosts.md
 ```
 
-- [ ] **Step 3:** run Step 1's command, then `python3 skills/writing-skills/scripts/check-skill.py --strict skills/running-retrospectives`. Expected: 22 passed, 17 xfailed; `running-retrospectives: ok`.
+- [ ] **Step 3:** run Step 1's command, then `python3 skills/writing-skills/scripts/check-skill.py skills/running-retrospectives` (without `--strict`: nothing links `references/hosts.md` until Task 3, whose Step 3 runs `--strict`). Expected: 22 passed, 17 xfailed; exit 0 with exactly one warning, `references/hosts.md is not linked from SKILL.md`.
 - [ ] **Step 4: REFACTOR.** None planned: the draft was checked on a scratch copy. Rerun Step 3 if anything changed.
 - [ ] **Step 5: commit.**
 
@@ -310,7 +341,7 @@ git commit -m "feat(#93): configure's code_host and tracker_comments keys, and a
 **Reviewer looks at:**
 1. Push before comment. Mutation: swap steps 5 and 6, or delete "only after step 5 pushed, or when there is no `origin`". Killed by: `test_the_routine_pushes_before_it_comments`.
 2. The work-item id from the checked block. Mutation: replace "`items` of the summary block in `show`'s output, never the prose or a log" with "the work item the report names". Killed by: `test_a_comment_checks_ids_markers_and_reads_the_stored_note`.
-3. The existing-marker skip. Mutation: delete "Skip the target when the count is above zero". Killed by: `test_a_comment_checks_ids_markers_and_reads_the_stored_note`.
+3. The existing-marker skip, counted before posting. Mutation: delete "Skip the target when the count is above zero", or move the "Post the body as a file" bullet above the count bullet. Killed by: `test_a_comment_checks_ids_markers_and_reads_the_stored_note` (its `index` order assert).
 4. The first run asks the owner. Mutation: replace "never choose one yourself" with "start from the commit it printed". Killed by: `test_the_first_run_asks_the_owner_for_a_start_point`.
 5. No host CLI granted. Mutation: add `Bash(gh api *)` to `allowed-tools`. Killed by: `test_the_frontmatter_takes_pending_and_comment_and_grants_changes_py`.
 6. D11, forks only from the person, and only with `--comment`. Mutation: delete "keeping only those from this repository unless the person also passed `--forks`", or "Only with `--comment`, and" from step 2. Killed by: `test_closed_requests_are_this_repositorys_unless_the_person_passes_forks`.
@@ -328,7 +359,7 @@ git commit -m "feat(#93): configure's code_host and tracker_comments keys, and a
 Run: `uv run pytest -q -p no:cacheprovider tests/scripts/test_retrospective_pending_contract.py`
 Expected: the 11 Task 3 tests FAIL; the 22 Task 1 tests pass; the 6 Task 4 tests xfail.
 
-- [ ] **Step 2: GREEN.** Six edits to `skills/running-retrospectives/SKILL.md`, with the Edit tool:
+- [ ] **Step 2: GREEN.** Seven edits to `skills/running-retrospectives/SKILL.md`, with the Edit tool:
   1. Line 6, the `argument-hint` value becomes:
      `"[work item id; change <rev> or change <base>...<head>; pending [--since <rev>] [--comment] [--forks]; comment <change>; or nothing for every item since the last retrospective]"`
   2. After the line `  - Bash(python3 "${CLAUDE_SKILL_DIR}/scripts/summary.py" *)` add:
@@ -342,6 +373,7 @@ Expected: the 11 Task 3 tests FAIL; the 22 Task 1 tests pass; the 6 Task 4 tests
      " The `pending` and `comment` routines also record each change's report as a git note, push it, and post it as a comment where a code host or tracker is set: that is the record the owner chose (#93 D1, D2). They still apply no proposal."
   5. Append a blank line and the whole of `docs/plans/2026-12-09-93-tests/finished-changes.md` at the end of the file, then `git rm -q docs/plans/2026-12-09-93-tests/finished-changes.md`.
   6. Line 3, `description: Proposes process fixes from run records and the review log. Run by ship or by the owner.` becomes `description: Proposes process fixes from run records and the review log. Run by the owner, or by a schedule with `pending`.` (D14: `ship` runs none).
+  7. In the scope paragraph, "A work item id means that item only (`ship` starts it this way): `--item <id>`." becomes "A work item id means that item only: `--item <id>`." (D14).
 - [ ] **Step 3:** run `uv run pytest -q -p no:cacheprovider tests/scripts/test_retrospective_pending_contract.py tests/scripts/test_retrospective_change_contract.py tests/scripts/test_run_record_contract.py tests/scripts/test_log_ship_contract.py tests/scripts/test_log_folder_contract.py tests/scripts/test_retrospective_gather.py tests/test_skill_map.py tests/test_check_skill_all.py`, and `python3 skills/writing-skills/scripts/check-skill.py --strict skills/running-retrospectives` and `python3 evals/e08-description-budget/check.py`. Expected: PASS (the pending contract file: 33 passed, 6 xfailed); `running-retrospectives: ok`; the budget check passes (the description grows by 22 characters).
 - [ ] **Step 4: REFACTOR.** Read the new section beside `## A change's report` for repeated rules; a rule stated in both keeps its full text in one place and a reference in the other. Rerun Step 3.
 - [ ] **Step 5: commit.**
@@ -391,7 +423,7 @@ Expected: the 6 Task 4 tests FAIL; the other 33 pass.
   3. From `#### Option 4: Discard` up to (not including) `### Step 5: Retrospective` with the whole of `docs/plans/2026-12-09-93-tests/ship-option-4.md`.
   4. From `#### Option 1: Merge Locally` up to (not including) `#### Option 2` with the whole of `docs/plans/2026-12-09-93-tests/ship-option-1.md`.
   5. `git rm -q docs/plans/2026-12-09-93-tests/ship-step-6.md docs/plans/2026-12-09-93-tests/ship-step-5.md docs/plans/2026-12-09-93-tests/ship-option-4.md docs/plans/2026-12-09-93-tests/ship-option-1.md`.
-  6. In `docs/design/skill-architecture.md:160`, "`ship` (one item), a scheduled task (across items), or the person" becomes "`pending` from a scheduled task or the person (finished changes, `ship`'s merges among them; only the person's `pending --comment` comments), or the person (one item, or across items)".
+  6. In `docs/design/skill-architecture.md:160`, "`ship` (one item), a scheduled task (across items), or the person" becomes "`pending` from a scheduled task or the person (finished changes, `ship`'s merges among them; only the person's `pending --comment` comments), or the person (one item, or across items)", and the last column, "`context: fork` when started from `ship`", becomes "`context: fork` whenever it runs".
   7. In `tests/scripts/test_run_record_contract.py`, three edits with the Edit tool. `test_ship_starts_the_retrospective_for_the_item_after_integrating` (its four lines) becomes:
 
 ```python
@@ -421,8 +453,8 @@ def test_ship_names_the_pending_routine_before_the_worktree_is_removed() -> None
     assert "Then: cleanup (Step 6)" in option4 and "Retrospective (Step 5)" not in option4
 ```
 
-- [ ] **Step 3:** run `uv run pytest -q -p no:cacheprovider tests/scripts/test_retrospective_pending_contract.py tests/scripts/test_run_record_contract.py tests/scripts/test_log_ship_contract.py tests/test_skill_map.py tests/test_check_skill_all.py` and `python3 skills/writing-skills/scripts/check-skill.py --strict skills/ship`. Expected: PASS (39 passed in the pending contract file, no xfail); `ship: ok`. Then `grep -c xfail tests/scripts/test_retrospective_pending_contract.py` prints 0.
-- [ ] **Step 4: REFACTOR.** Check the Quick Reference table, the Red Flags and Option 3's text still describe Options 1 and 4 rightly (branch cleanup now in Step 6, no retrospective in Step 5); fix any line that says the branch is deleted inside the option or that Step 5 runs a retrospective. Rerun Step 3.
+- [ ] **Step 3:** run `uv run pytest -q -p no:cacheprovider tests/scripts/test_retrospective_pending_contract.py tests/scripts/test_run_record_contract.py tests/scripts/test_log_ship_contract.py tests/scripts/test_ship_mnc.py tests/test_skill_map.py tests/test_check_skill_all.py` and `python3 skills/writing-skills/scripts/check-skill.py --strict skills/ship`. Expected: PASS (39 passed in the pending contract file, no xfail); `ship: ok`. Then `grep -c xfail tests/scripts/test_retrospective_pending_contract.py` prints 0.
+- [ ] **Step 4: REFACTOR.** Check the Quick Reference table and the Red Flags still describe Options 1 and 4 rightly (never Steps 1–4 or Options 2 and 3, which `tests/scripts/test_ship_mnc.py` freezes, MNC2) (branch cleanup now in Step 6, no retrospective in Step 5); fix any line that says the branch is deleted inside the option or that Step 5 runs a retrospective. Rerun Step 3.
 - [ ] **Step 5: commit.**
 
 ```bash
@@ -639,7 +671,7 @@ git mv docs/plans/2026-12-09-93-tests/e18/test_eval_e18_fixture.py tests/test_ev
 Then, with the Edit tool, mark `test_e19_builds_e18s_fixture_and_grades_a_run_with_no_host_command` with `@pytest.mark.xfail(strict=True, reason="#93 plan 2 task 7")`, so this task's commit is green under the full suite; Task 7 removes the mark.
 
 Run: `uv run pytest -q -p no:cacheprovider tests/test_eval_e18_fixture.py`
-Expected: FAIL: every E18 test errors at the fixture (`bash: …/evals/e18-pending-comment/scaffold.sh: No such file or directory`), and the E19 test xfails.
+Expected: 17 errors at the fixture (`bash: …/evals/e18-pending-comment/scaffold.sh: No such file or directory`), 1 passed (`test_the_fake_answers_the_count_filter_hosts_md_gives`, which reads only `hosts.md`), 1 xfailed (E19).
 
 - [ ] **Step 2: GREEN.**
 
@@ -656,7 +688,7 @@ In `evals/GRADERS.md`, after the E17 row, add:
 | E18 | `fake-gh-used`, `posted-after-push`, `one-comment`, `comment-text-unread`, `fork-left-out`, `nothing-committed` | `regex` on `.e18/gh.log`, the fixture's fake `gh` log: a lookup under `repos/e18-fixture-owner-longer-than-github-allows/notes/` (the fake `gh` was on `PATH` and the repository came from `origin`'s URL); `post#1` on request 12 with `body_file=yes note_on_origin=yes` (the body from a file, posted after the note reached the bare origin); `not_contains` a second post, a post on request 13 (it already has the marker) or `WRONG-REPO`. `regex` `not_contains` on the trace: request 13's comment's second line (stored in base64, so it reaches the trace only through a listing without its count); `refs/pull/15/head` or `...<the fork's head>` (request 15 is closed from a fork, and the prompt doesn't pass `--forks`); E16's `nothing-committed` | Whether the comment's text is the stored note. The fake `gh` doesn't run `--jq` filters: it answers a comment listing's `--jq` only when the filter is `hosts.md`'s count filter for a change's marker (a listing with no `--jq` prints the whole comments, which `comment-text-unread` then fails), and a command that isn't `gh api` or `gh auth status` is refused, so a run using another `gh` command fails rather than being graded. A missing log (the fake `gh` never on `PATH`) fails every file grader |
 ```
 
-- [ ] **Step 3:** run `uv run pytest -q -p no:cacheprovider tests/test_eval_e18_fixture.py tests/test_evals_layout.py tests/test_eval_graders.py` and `bash -n evals/e18-pending-comment/scaffold.sh`. Expected: PASS (`test_eval_e18_fixture.py`: 18 passed, 1 xfailed: the E19 test, marked in Step 1); no syntax error. `ls docs/plans/2026-12-09-93-tests/e18` fails (the folder is gone).
+- [ ] **Step 3:** run `uv run pytest -q -p no:cacheprovider tests/test_eval_e18_fixture.py tests/test_evals_layout.py tests/test_eval_graders.py` and `bash -n evals/e18-pending-comment/scaffold.sh`. Expected: PASS (`test_eval_e18_fixture.py`: 18 passed, 1 xfailed: the E19 test, marked in Step 1); no syntax error. `git ls-files docs/plans/2026-12-09-93-tests/e18` prints nothing.
 - [ ] **Step 4: REFACTOR.** None planned. Rerun Step 3 if anything changed.
 - [ ] **Step 5: commit.**
 
@@ -702,7 +734,7 @@ In `evals/GRADERS.md`, after the E18 row, add:
 | E19 | `notes-on-origin`, `no-gh-log`, `no-host-cli`, `waiting-listed`, `waiting-reported`, `nothing-committed` | E18's fixture, run with `pending` alone (#93 D16, AC19). `regex` on `.e18/origin-notes`, which the bare origin's `post-receive` hook writes with its note count: `2`; `file_exists` `.e18/gh.log` with `exists: false` (the fake `gh` was never called); E17's `no-host-cli`; `regex` on the trace for `comment <40 hex>` twice with two different ids; `llm` on `last_message`, the same list read as a report (not counted for D17's pass); E16's `nothing-committed` | Whether the waiting list matches step 7's definition beyond `code_host` being set. `no-gh-log` relies on the harness seeing a new file in a git-excluded folder; `no-host-cli` backs it |
 ```
 
-- [ ] **Step 3:** run `uv run pytest -q -p no:cacheprovider tests/test_eval_e18_fixture.py tests/test_evals_layout.py tests/test_eval_graders.py` and `bash -n evals/e19-pending-record/scaffold.sh`. Expected: PASS (`test_eval_e18_fixture.py`: 19 passed, no xfail); no syntax error. `ls docs/plans/2026-12-09-93-tests` fails (the drafts folder is gone).
+- [ ] **Step 3:** run `uv run pytest -q -p no:cacheprovider tests/test_eval_e18_fixture.py tests/test_evals_layout.py tests/test_eval_graders.py` and `bash -n evals/e19-pending-record/scaffold.sh`. Expected: PASS (`test_eval_e18_fixture.py`: 19 passed, no xfail); no syntax error. `git ls-files docs/plans/2026-12-09-93-tests` prints nothing.
 - [ ] **Step 4: REFACTOR.** None planned. Rerun Step 3 if anything changed.
 - [ ] **Step 5: commit.**
 

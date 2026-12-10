@@ -275,6 +275,7 @@ def test_the_scope_names_pending_and_comment() -> None:
     scope = _retro()[1].split("**Scope:**", 1)[1].split("\n\n", 1)[0]
     assert "`pending`" in scope and "`comment <change>`" in scope
     assert "A work item id means that item only" in scope  # MNC1
+    assert "(`ship` starts it this way)" not in scope  # D14
 
 
 def test_the_carve_out_keeps_proposals_unapplied() -> None:
@@ -336,6 +337,7 @@ def test_a_comment_checks_ids_markers_and_reads_the_stored_note() -> None:
     assert "that tracker's pattern in `references/hosts.md`" in step6
     assert "which prints only the count; never read the comments themselves" in step6  # D16, R16
     assert "Skip the target when the count is above zero" in step6
+    assert step6.index("Count the target's comments") < step6.index("Post the body as a file")
     assert "never step 3's file" in step6
     assert "never on a command line" in step6
     assert "doesn't undo the note" in step6
