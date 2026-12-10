@@ -90,7 +90,7 @@ Risk: High (R1, R2, R3, R4). Lenses: test-integrity, correctness. The floor is `
 | R6 | The agent text for a spec confuses the plan-time run (it suggests changes to the spec when given a plan) | correctness | 2 × 2 = 4 | Medium | The agent's steps branch on what it was given (AC7). Its return names the spec, the plan or a test |
 | R7 | Each High spec costs one more Opus run | availability-and-cost | 2 × 3 = 6 | Medium (impact 2 cap) | Accepted by D2: High only. Measured in F5 |
 | R8 | A D8 mutant changes the checkout, or leaves a worktree behind | test-integrity | 1 × 2 = 2 | Low | Made in `git worktree add` and removed after, with the commands in the evidence (AC3) |
-| R9 | The description budget is exceeded | correctness | 1 × 1 = 1 | Low | 2,748 of 3,000 today, and the change adds about 9 characters; `check.py` runs in the tests (AC12) |
+| R9 | The description budget is exceeded | correctness | 1 × 1 = 1 | Low | 2,748 of 3,000 today, and the change adds about 9 characters; `evals/e08-description-budget/check.py` runs in the test suite at plan verification |
 
 ## 4. Acceptance criteria
 
