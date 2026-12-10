@@ -114,6 +114,8 @@ def check_report(text_path: Path | str, change: str) -> int | None:
         first = f.readline().decode("utf-8", errors="replace").rstrip("\n").removesuffix("\r")
     marker = MARKER.fullmatch(first)
     marked = marker.group(1) if marker else None
+    if marked is None:
+        return fail(2, "changes: the report's first line is not a retrospective marker")
     if marked != change:
         return fail(2, f"changes: the report is for {marked}, not {change}")
     return None
@@ -212,14 +214,19 @@ def fetch_notes(root: Path) -> int:
     result = run(root, "fetch", "--quiet", "origin", f"+{NOTES}:{ORIGIN_NOTES}", network=True)
     if result.returncode != 0:
         return fail(1, *result.stderr.splitlines())
-    # B7: a note both clones hold with different text loses this clone's copy; name its blob before the merge.
-    ours, theirs = note_blobs(root, "retrospectives"), note_blobs(root, "origin-retrospectives")
-    dropped = [(obj, ours[obj]) for obj in sorted(ours) if obj in theirs and theirs[obj] != ours[obj]]
+    # B7: every note this clone held that the merge replaced or removed is named, with its blob.
+    ours = note_blobs(root, "retrospectives")
     result = run(root, "notes", "--ref", "retrospectives", "merge", "-s", "theirs", ORIGIN_NOTES)
     if result.returncode != 0:
         return fail(1, *result.stderr.splitlines())
-    for obj, blob in dropped:
-        print(f"changes: kept origin's retrospective on {obj}; this clone's was dropped (git cat-file -p {blob})")
+    after = note_blobs(root, "retrospectives")
+    for obj in sorted(ours):
+        if obj not in after:
+            print(f"changes: origin removed the retrospective on {obj}; this clone's was dropped "
+                  f"(git cat-file -p {ours[obj]})")
+        elif after[obj] != ours[obj]:
+            print(f"changes: kept origin's retrospective on {obj}; this clone's was dropped "
+                  f"(git cat-file -p {ours[obj]})")
     print(f"changes: fetched {default} and the retrospective notes")
     return 0
 
@@ -259,7 +266,7 @@ def walked_ref(root: Path, default: str) -> str | None:
 def first_parent_line(root: Path, walked: str) -> tuple[list[str], dict[str, set[str]]] | int:
     """The walked ref's first-parent commits, oldest first, and each one's changed files, from one git log (B9)."""
     result = run(root, "log", "--first-parent", "--diff-merges=first-parent", "--root", "--name-only",
-                 "--format=%x00%H", "--reverse", walked, "--")
+                 "--no-show-signature", "--no-renames", "--format=%x00%H", "--reverse", walked, "--")
     if result.returncode != 0:
         return fail(1, *result.stderr.splitlines())
     line, files = [], {}
@@ -371,7 +378,7 @@ def start_index(root: Path, since: str | None, walked: str, line: list[str], not
     first = next((index for index, sha in enumerate(line) if log_lines(sha)[0] > 0), None)
     if first is None:
         return None, None
-    return None, fail(2, f"changes: no retrospective is recorded on {walked} yet. The first change with log lines "
+    return None, fail(2, f"changes: no retrospective is recorded on {walked}'s first-parent line yet. The first change with log lines "
                          f"is {line[first]}, with {len(candidates(first))} candidates from it; pass --since <rev> "
                          "to choose where to start (D4)")
 

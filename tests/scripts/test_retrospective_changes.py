@@ -611,6 +611,34 @@ def test_fetch_names_no_note_dropped_when_both_clones_hold_the_same_one(remote: 
     assert "dropped" not in out and note(repo, rev) == report(rev)
 
 
+def test_fetch_names_no_note_dropped_when_only_this_clone_changed_it(remote: tuple[Path, Path]) -> None:
+    _, repo = remote
+    rev = git(repo, "rev-parse", "HEAD")
+    add_note(repo, rev)
+    git(repo, "push", "-q", "origin", NOTES)
+    edited = report(rev).replace("Nothing to analyse.", "Edited here.")
+    path = repo.parent / "edited.md"
+    path.write_text(edited, encoding="utf-8")
+    git(repo, "notes", "--ref", "retrospectives", "add", "-f", "-F", str(path), rev)
+    out = changes(repo, "fetch")
+    assert "dropped" not in out and note(repo, rev) == edited
+
+
+def test_fetch_names_a_note_origin_removed(remote: tuple[Path, Path], tmp_path: Path) -> None:
+    origin, repo = remote
+    rev = git(repo, "rev-parse", "HEAD")
+    add_note(repo, rev)
+    git(repo, "push", "-q", "origin", NOTES)
+    other = clone(origin, tmp_path / "other")
+    git(other, "fetch", "-q", "origin", f"{NOTES}:{NOTES}")
+    git(other, "notes", "--ref", "retrospectives", "remove", rev)
+    git(other, "push", "-q", "origin", NOTES)
+    blob = git(repo, "notes", "--ref", "retrospectives", "list", rev)
+    out = changes(repo, "fetch")
+    assert note(repo, rev) is None
+    assert f"origin removed the retrospective on {rev}; this clone's was dropped (git cat-file -p {blob})" in out
+
+
 def test_fetch_follows_a_rewritten_default_branch(remote: tuple[Path, Path], tmp_path: Path) -> None:
     origin, repo = remote
     other = clone(origin, tmp_path / "other")
