@@ -296,6 +296,7 @@ def test_the_first_run_asks_for_a_start_point(main_repo: Path) -> None:
     out = changes(main_repo, "pending", rc=2)
     assert first_logs in out and "--since" in out
     assert "2 candidates" in out
+    assert "no retrospective is recorded on refs/heads/main's first-parent line yet" in out
 
 
 def test_the_first_run_counts_only_candidates(main_repo: Path) -> None:

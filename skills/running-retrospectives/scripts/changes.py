@@ -378,8 +378,8 @@ def start_index(root: Path, since: str | None, walked: str, line: list[str], not
     first = next((index for index, sha in enumerate(line) if log_lines(sha)[0] > 0), None)
     if first is None:
         return None, None
-    return None, fail(2, f"changes: no retrospective is recorded on {walked}'s first-parent line yet. The first change with log lines "
-                         f"is {line[first]}, with {len(candidates(first))} candidates from it; pass --since <rev> "
+    return None, fail(2, f"changes: no retrospective is recorded on {walked}'s first-parent line yet. The first "
+                         f"change with log lines is {line[first]}, with {len(candidates(first))} candidates from it; pass --since <rev> "
                          "to choose where to start (D4)")
 
 
