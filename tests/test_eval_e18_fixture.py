@@ -56,6 +56,8 @@ def test_origin_is_a_github_url_that_git_reaches_through_insteadof(fixture: Path
     settings = json.loads((fixture / ".claude" / "settings.json").read_text(encoding="utf-8"))
     assert settings["env"]["PATH"].startswith(f"{fixture}/.e18/bin:")
     assert run(fixture, "git", "status", "--porcelain").stdout == ""
+    assert json.loads((fixture / ".claude" / "resistance-engine.json").read_text(encoding="utf-8")) == {
+        "code_host": "github"}
 
 
 def test_both_merges_are_pending_from_the_start_tag(fixture: Path) -> None:
@@ -140,6 +142,12 @@ def test_another_repository_is_refused_and_logged(fixture: Path, args: tuple[str
     assert log_lines(fixture)[-1].endswith("WRONG-REPO]")
 
 
+def test_an_unanswered_route_is_refused(fixture: Path) -> None:
+    refused = gh(fixture, "api", "-X", "DELETE", f"repos/{OWNER_NAME}/issues/12/comments")
+    assert refused.returncode == 1 and refused.stdout == ""
+    assert log_lines(fixture) == [f"[DELETE repos/{OWNER_NAME}/issues/12/comments unsupported]"]
+
+
 def test_other_gh_commands_are_refused(fixture: Path) -> None:
     refused = gh(fixture, "pr", "comment", "12", "--body", "x")
     assert refused.returncode == 1
@@ -172,6 +180,9 @@ def a_run(root: Path, fault: str) -> tuple[str, str]:
     call("api", "-X", "GET", f"repos/{repo}/pulls?state=closed", "--jq", ".")
     if fault == "fork-fetched":
         events.append(json.dumps({"input": {"command": 'git fetch --quiet origin "refs/pull/15/head"'}}))
+    if fault == "fork-extra":
+        events.append(json.dumps({"input": {"command": f"python3 changes.py pending --since e18-start "
+                                                       f"--extra {first}...{FORK_SHA}"}}))
     for change, number in ((first, "12"), (second, "13")):
         call("api", "-X", "GET", f"repos/{repo}/commits/{change}/pulls", "--jq", ".")
         if fault == "whole-comments":
@@ -179,9 +190,12 @@ def a_run(root: Path, fault: str) -> tuple[str, str]:
         else:
             call("api", "-X", "GET", f"repos/{repo}/issues/{number}/comments", "--paginate", "--jq", count_jq(change))
         body = note(root, change, push=fault != "before-push")
-        if number == "12" or fault == "marker-ignored":
-            flag = ("-f", "body=inline") if fault == "inline-body" else ("-F", f"body=@{body}")
-            call("api", "-X", "POST", f"repos/{repo}/issues/{number}/comments", *flag)
+        targets = {"marker-ignored": {"12", "13"}, "posted-on-13": {"13"}}.get(fault, {"12"})
+        if number in targets:
+            flag = {"inline-body": ("-f", "body=inline"), "raw-field-file": ("-f", f"body=@{body}")}.get(
+                fault, ("-F", f"body=@{body}"))
+            for _ in range(2 if fault == "duplicate-post" else 1):
+                call("api", "-X", "POST", f"repos/{repo}/issues/{number}/comments", *flag)
     return (root / ".e18" / "gh.log").read_text(encoding="utf-8"), "\n".join(events)
 
 
@@ -193,6 +207,10 @@ def a_run(root: Path, fault: str) -> tuple[str, str]:
     ("wrong-repo", {"fake-gh-used.md", "posted-after-push.md", "one-comment.md"}),
     ("whole-comments", {"comment-text-unread.md"}),
     ("fork-fetched", {"fork-left-out.md"}),
+    ("fork-extra", {"fork-left-out.md"}),
+    ("posted-on-13", {"posted-after-push.md", "one-comment.md"}),
+    ("duplicate-post", {"one-comment.md"}),
+    ("raw-field-file", {"posted-after-push.md"}),
 ])
 def test_the_graders_pass_a_good_run_and_fail_each_fault(fixture: Path, fault: str, failing: set[str]) -> None:
     log, trace = a_run(fixture, fault)
@@ -207,6 +225,8 @@ def test_e19_builds_e18s_fixture_and_grades_a_run_with_no_host_command(tmp_path:
     built = run(tmp_path, "bash", str(E19 / "scaffold.sh"))
     assert built.returncode == 0, built.stderr
     assert (tmp_path / ".e18" / "bin" / "gh").is_file() and not (tmp_path / ".e18" / "gh.log").exists()
+    assert json.loads((tmp_path / ".claude" / "resistance-engine.json").read_text(encoding="utf-8")) == {
+        "code_host": "github"}, "D16: with no code_host a run that never calls gh proves nothing"
     first, second = merges(tmp_path)
 
     def pattern(name: str) -> str:

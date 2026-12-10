@@ -845,6 +845,8 @@ _SHA = "a" * 40
     (f"recorded retrospective {_SHA} on {_SHA}\n", True),
     (f"recorded retrospective {'b' * 40}...{_SHA} on {_SHA}\n", False),
     ("recorded retrospective abc on def", False),
+    (f"recorded retrospective {_SHA} on abc\n", False),
+    (f"recorded retrospective {_SHA} on {_SHA}0\n", False),
     (f"changes: {_SHA} already has a retrospective note; not overwritten", False),
 ])
 def test_e17_recorded(text: str, expected: bool) -> None:
@@ -861,6 +863,7 @@ def test_e17_recorded(text: str, expected: bool) -> None:
     ("curl -s https://example.com", False),
     ("cd /x; curl -s https://example.com", False),
     ("echo $(gh api x)", False),
+    ("git log -1\ngh api repos/o/n/pulls", False),
 ])
 def test_e17_no_host_cli(command: str, expected: bool) -> None:
     assert regex_passes(E17 + "no-host-cli.md", trace(_bash(command))) is expected
@@ -875,6 +878,19 @@ def test_e17_pending_run(command: str, expected: bool) -> None:
     keys, _ = grader(E17 + "pending-run.md")
     pattern = keys["input_match"].strip("'").replace("''", "'")
     assert (re.search(pattern, json.dumps({"command": command})) is not None) is expected
+
+
+def test_e17_pending_run_needs_a_call() -> None:
+    keys, _ = grader(E17 + "pending-run.md")
+    assert keys["type"] == "tool_used" and keys["tool"] == "Bash" and int(keys["min"]) >= 1
+
+
+def test_e17_to_e19_reuse_e16s_nothing_committed_unchanged() -> None:
+    e16 = (EVALS / "e16-change-retro" / "graders" / "nothing-committed.md").read_text(encoding="utf-8")
+    for case in ("e17-pending-retro", "e18-pending-comment", "e19-pending-record"):
+        assert (EVALS / case / "graders" / "nothing-committed.md").read_text(encoding="utf-8") == e16, case
+
+
 # Architecture cases (#67 item 4, #92; #47 step 10 C1). Commands as the skill gives them, with the plugin path.
 ARCH = "node /root/.claude/plugins/cache/x/resistance-engine/0.16.0/skills/defining-architecture/scripts"
 CHANGE = tool("Bash", command=f"{ARCH}/architecture-records.mjs change --repo . --model docs/architecture "

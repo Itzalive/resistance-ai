@@ -494,6 +494,29 @@ def test_step_6_removes_the_worktree_then_deletes_the_branch() -> None:
     assert remove < step6.index("git -C <base-checkout> branch -D <feature-branch>")
 
 
+def test_step_6_deletes_a_merged_branch_with_d_and_a_discarded_one_with_capital_d() -> None:
+    """C10: only a discard force-deletes; a merged branch git calls unmerged goes to the owner, never `-D`."""
+    step6 = between(_ship(), "### Step 6: Cleanup Worktree", "## Quick Reference")
+    assert "**For Options 1, 2, 4:**" in step6
+    assert "git rev-parse --git-dir --git-common-dir   # two different paths: a linked worktree" in step6
+    assert re.search(r"^git -C <base-checkout> branch -d <feature-branch>\s+# Option 1$", step6, re.M)
+    assert re.search(r"^git -C <base-checkout> branch -D <feature-branch>\s+# Option 4$", step6, re.M)
+    assert ("If `branch -d` refuses (not fully merged, seen from that checkout), report it to the owner. "
+            "Never fall back to `-D`.") in step6
+
+
+def test_option_1_goes_on_only_when_the_merged_tests_pass() -> None:
+    option1 = between(_ship(), "#### Option 1: Merge Locally", "#### Option 2")
+    after = option1.split("(cd <base-checkout> && <test command>)", 1)[1]
+    assert "If the tests pass: Retrospective (Step 5), then cleanup (Step 6)" in after
+
+
+def test_option_4_checks_out_the_base_only_when_no_other_worktree_has_it() -> None:
+    """#125: git refuses `checkout <base-branch>` when another worktree has it."""
+    option4 = between(_ship(), "#### Option 4: Discard", "### Step 5: Retrospective")
+    assert "If confirmed, and `<base-checkout>` (as Option 1 defines it) is this working tree:" in option4
+
+
 def test_option_4_goes_straight_to_cleanup_with_no_retrospective() -> None:
     """#124: a discard has no retrospective, so nothing reads the logs after the base is checked out."""
     option4 = between(_ship(), "#### Option 4: Discard", "### Step 5: Retrospective")
