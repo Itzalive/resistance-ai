@@ -1,8 +1,8 @@
-# Risk assessment at spec time for High work, and what counts as Closed before the code exists (#142, #79)
+# Spec-time risk assessment for High work, and what counts as Closed before the code exists (#142, #79)
 
 Triage: Work item. Risk: High. Lenses: test-integrity, correctness. Starts at: specifying-work-items.
 
-**Status:** draft. The assumptions surface was approved on 2026-12-10 with the owner's answers D1–D6; D7 and D8 added at the owner's request the same day. The main body waits for approval.
+**Status:** draft. The assumptions surface was approved on 2026-12-10 with the owner's answers D1–D6; D7 and D8 added at the owner's request the same day. Main body approved 2026-12-10. Sections 3–6 written in one pass (D9), under review.
 
 ## 1. Main body
 
@@ -70,6 +70,119 @@ Triage: Work item. Risk: High. Lenses: test-integrity, correctness. Starts at: s
 
 **Applied unless you object:** A2, A4, A5.
 
+## 3. Risk
+
+Risk: High (R1, R2, R3, R4). Lenses: test-integrity, correctness. The floor is `RISK.md`'s "Risk gates" area: the change edits `skills/assessing-risk/**`, `skills/triaging-work/**` and `skills/configure/**`. No security, privacy or AI and model lens applies: nothing is sent out of the system, no untrusted input reaches an interpreter, and no prompt takes outside text. So no CIA threat model is needed.
+
+| id | Risk | Lens | Impact × likelihood | Class | Mitigation |
+|---|---|---|---|---|---|
+| R1 | D1's wording is read as letting a *planned* control count as Closed, so later specs are classed too low | correctness | 3 × 2 = 6 | High (floor: `RISK.md`) | The text says "already in the code" and "a control the spec plans to add stays open"; AC1 pins both. Owner decision D1 |
+| R2 | D7 becomes a routine way to lower the class, or its mutant is skipped | test-integrity | 3 × 2 = 6 | High (floor: `RISK.md`) | One mutant per control in the code review, and a downgrade only with the owner's agreement (AC2). D8's must-not-change row keeps the test from being edited later (AC3). Owner decision D7 |
+| R3 | D4's narrower plan-time check misses a risk the spec's register scored wrong | correctness | 3 × 2 = 6 | High (floor: `RISK.md`) | The assessor still reads the whole plan against the code, and reports spec rows whose control or test the plan changes (AC7, AC8). The plan reviewer still needs a full `## Risk register` (MNC5). Owner decision D4 |
+| R4 | The contract-test edits drop or loosen an assertion that pins a gate | test-integrity | 3 × 1 = 3 | High (impact 3) | Tests only gain assertions. Every assertion in MNC2–MNC8 stays word for word (AC12). The code reviewer checks the test diff |
+| R5 | E10's grader counts the spec-time assessor as "an audit before the self-review" | correctness | 2 × 2 = 4 | Medium | A5: the grader names the `auditor`. AC13 runs E10. If it fails for this reason, the grader is reworded to name the `auditor` |
+| R6 | The agent text for a spec confuses the plan-time run (it suggests changes to the spec when given a plan) | correctness | 2 × 2 = 4 | Medium | The agent's steps branch on what it was given (AC7). Its return names the spec, the plan or a test |
+| R7 | Each High spec costs one more Opus run | availability-and-cost | 2 × 3 = 6 | Medium (impact 2 cap) | Accepted by D2: High only. Measured in AC13 and future work F5 |
+| R8 | A D8 mutant changes the checkout, or leaves a worktree behind | test-integrity | 1 × 2 = 2 | Low | Made in `git worktree add` and removed after, with the commands in the evidence (AC3) |
+| R9 | The description budget is exceeded | correctness | 1 × 1 = 1 | Low | 2,748 of 3,000 today, and the change adds about 9 characters; `check.py` runs in the tests (AC12) |
+
+## 4. Acceptance criteria
+
+- **AC1 (D1).** Given `skills/assessing-risk/SKILL.md`, when the Closed paragraph is read, then:
+  - it counts a control already in the code or one the work adds, each with a test that fails without it;
+  - it says that at spec time only a control already in the code qualifies, cited by file and line with its existing test;
+  - it says that a control the spec plans to add stays open;
+  - it still contains "is recorded as **Closed** with that test, and doesn't set the class".
+- **AC2 (D7).** Given `skills/specifying-work-items/SKILL.md` and `skills/assessing-risk/SKILL.md`, when a spec's only open High risks are answered by existing controls with no test, then the text says the spec offers a preparatory Low change. The text also states each of these:
+  - one test per control, through the entry point the work changes;
+  - each test shown by one mutant to fail without its control;
+  - the first commit on the work item's branch, through `build`, with its code review passed before the class is settled;
+  - the risk then Closed under D1, and Medium only with the owner's agreement;
+  - a risk in a path the work adds doesn't qualify.
+- **AC3 (D8).** Given the same two files and `references/spec-template.md`, when a risk is counted as Closed under D1 or D7, then the text says each of these:
+  - each Closed risk under D1 or D7 has a `## Must not change` row citing its test;
+  - the register row reads `Closed: MNC<n>`;
+  - a test that already existed needs one mutant, made in a scratch worktree, with the command and failing output in the spec's evidence;
+  - with no mutant, or a mutant the test survives, the risk stays open;
+  - a plan task or diff that changes the test or the control reopens the risk and re-triages.
+- **AC4 (D2, D3).** Given `skills/specifying-work-items/SKILL.md` step 11, when the spec is High, then it dispatches `resistance-engine:risk-assessor`, and step 11's text has, in this order: `check-spec.py`, the `risk-assessor` dispatch, `references/self-review.md`, `references/audit.md`. Further:
+  - The dispatch names `opus`, `reviewer_models` and `.claude/resistance-engine.json`.
+  - The register goes in `## Risk`. Low and Medium mitigations are applied, with Medium listed as *applied unless you object*. High risks become open questions that go to the owner with the `[SPEC-APPROVED]` request.
+  - For Medium, step 11 dispatches no `risk-assessor`.
+- **AC5 (D3).** Given `references/audit.md`'s "When the class rises to High", then its step 3 runs the `risk-assessor` before the self-review is run again.
+- **AC6.** Given `references/spec-template.md` section 3, when the spec is High, then it says that for High the section holds the `risk-assessor`'s register table, with `assessing-risk`'s fields and `R` ids.
+- **AC7 (D4, D8).** Given `agents/risk-assessor.md`, then:
+  - its inputs are a spec or a plan, plus a spec's register when it is given a plan whose spec has one;
+  - on a spec, it checks the rules, decisions, mechanics and acceptance criteria against the code and applies D1 and D8 to anything it calls Closed;
+  - on a plan with a spec register, it reports only risks the register lacks, plus rows whose control or test the plan changes or drops;
+  - return item 4 names the change to the spec, the plan or a test;
+  - its description names a spec or a plan;
+  - its tools stay read-only, and `model` stays `inherit`.
+- **AC8 (D4).** Given `skills/writing-plans/SKILL.md` step 9, then it passes the spec's register when the spec has one. The plan's `## Risk register` carries the spec's rows by id, with the class and mitigation as approved, plus the new rows. A plan with no spec, or whose spec has no register, gets a full assessment. The item still contains "dispatch the `resistance-engine:risk-assessor` agent", "`opus` for Medium", "reviewer_models", ".claude/resistance-engine.json" and "assess the written plan's risk before any review".
+- **AC9 (D4).** Given `skills/writing-plans/plan-document-reviewer-prompt.md`, then:
+  - it accepts a register whose spec rows are carried by id;
+  - it treats a carried High row as decided when the spec's decision log holds the owner's decision;
+  - it still rejects a missing `## Risk register`, or a new High row with no owner decision.
+- **AC10.** Given `skills/triaging-work/SKILL.md`, when its tables are read, then:
+  - the "Spec review" row's High cell names the `risk-assessor` on Opus before the self-review;
+  - "Reviewer models" has the row `| Spec: `risk-assessor` | not run | not run | `opus` |`;
+  - the `reviewer_models` sentence covers the spec-time assessor;
+  - no line names Sonnet for a reviewer.
+- **AC11.** Given these files, when each is read, then each names the spec-time assessor for High:
+  - `skills/design/SKILL.md` step 4's High row;
+  - the "Where this runs" table in `skills/assessing-risk/SKILL.md`;
+  - the `reviewer_models` description in `skills/configure/schema.json`;
+  - `docs/design/skill-architecture.md` §4, §7 and §10.
+- **AC12.** Given the change, when `uv run pytest -q`, `python3 evals/e08-description-budget/check.py` and `python3 skills/writing-skills/scripts/check-skill.py` run on each changed skill, then all pass. Contract tests pin AC1–AC10, and no existing assertion is removed or loosened.
+- **AC13 (D2, D3).** Given eval E10, when it runs on the working tree at the owner's request, then the trace shows a `risk-assessor` dispatch on Opus before the self-review fork, and E10's graders pass. E10 gains a grader for that dispatch. E05 and R5 are run too, and their results are recorded as evidence under D6.
+
+## 5. Must not change
+
+- **MNC1.** Given a Medium spec, when `specifying-work-items` step 11 runs, then it runs `check-spec.py`, the self-review fork, then the `auditor` on Sonnet (or `reviewer_models.medium`), and dispatches no `risk-assessor`.
+- **MNC2.** Given `skills/assessing-risk/SKILL.md`, when `test_assessing_risk_contract.py` runs, then the scoring and floor sentences that `test_assessing_risk_contract.py::test_scoring_floors_and_highest_wins` asserts are still present word for word: impact-3 is High, impact-2 is at most Medium, use the higher, the floors, and the highest class wins.
+- **MNC3.** Given a plan task that adds a control and a test that fails without it, when the plan or diff is assessed, then the risk is recorded as Closed with that test and doesn't set the class.
+- **MNC4.** Given a Medium or High plan, when `writing-plans` step 9 runs, then it dispatches the `risk-assessor` with `opus` (or `reviewer_models.<class>`). If the class it returns is higher than triage recorded, the plan stops for the owner before review (`test_reviewer_models_contract.py::test_dispatch_site_names_opus_and_the_override`).
+- **MNC5.** Given a plan with no `## Risk register`, or with a High row and no owner decision recorded, when the alignment auditor reviews it, then the plan is rejected (`plan-document-reviewer-prompt.md:46-48`).
+- **MNC6.** Given a plan with no spec, when step 9 runs, then the assessor is given "none" for the spec and does a full assessment.
+- **MNC7.** Given `agents/risk-assessor.md` and `agents/auditor.md`, when `tests/test_review_contexts.py` runs, then both keep read-only tools and `model: inherit` (`tests/test_review_contexts.py`, the parametrized tests at lines 37 and 44).
+- **MNC8.** Given a spec whose class rises to High during review, then the review goes on without waiting for the owner, and the owner answers against an audited spec (`audit.md`, "When the class rises to High", step 3).
+
+## 6. Future work
+
+| id | Item | Priority | Effort |
+|---|---|---|---|
+| F1 | #143: limit plan-driven amendments, and offer a split or descope after two | High | Small |
+| F2 | Scope plan-time re-assessment after an amendment to the changed tasks, with the same assessor resumed (point C from the #93 review; to be placed under #143 or an issue of its own) | Medium | Small |
+| F3 | An eval for D7 and D8: a fixture where the change sits beside an existing, untested control, graded on the preparatory test, its mutant and the owner's downgrade | Medium | Medium |
+| F4 | A review-log phase for assessor runs, if A4's spec-and-amendment counts don't show the effect | Low | Medium (High path: `review-log.py`) |
+| F5 | Retrospective check after release: plan-driven amendments per High item, before vs after, using `--reason "amendment D<n>"` entries | Medium | Small |
+| F6 | Revisit E05 and R5's Medium expectations against D1 (D6) | Low | Small |
+
+## Evidence
+
+Grounding report, Explore subagent, 2026-12-10, run from the repository root against `a87180a`. All 14 claims were confirmed; C3 was confirmed with a correction (the spec is the agent's secondary input). Condensed:
+
+- **C1.** `grep -n "closed only by\|Closed" skills/assessing-risk/SKILL.md`: line 39 holds both sentences. `grep -rn "Closed" tests/scripts/test_assessing_risk_contract.py` gives line 81, which pins only "is recorded as **Closed** with that test, and doesn't set the class". No test pins "still open".
+- **C2.** `grep -rln "risk-assessor" skills agents hooks evals tests`: the only dispatch is `writing-plans` step 9 (`SKILL.md:29`). Other mentions:
+  - `assessing-risk:139-147`: the Specifying row of "Where this runs" is inline;
+  - `triaging-work:26,43,58,61`;
+  - `configure/schema.json:39`;
+  - `test_review_contexts.py:37,44,95`;
+  - `test_reviewer_models_contract.py:17,68,86,119,132,167`;
+  - `test_assessing_risk_contract.py:96-102`.
+- **C3.** `cat agents/risk-assessor.md`: the description is "Fresh-context, read-only risk register for a written plan." (58 characters). The inputs are the plan's path, then the spec's path or "none". Steps 2–3 and return item 4 are worded for plans.
+- **C4.** Step 11 runs `check-spec.py`, then `self-review.md`, then `audit.md`. `test_review_contexts.py:65-89` asserts that `self-review.md` comes before `audit.md` in step 11.
+- **C5.** `audit.md:55-62`, "When the class rises to High", runs the self-review again and then an Opus audit without waiting for the owner. The heading is pinned at `test_assessing_risk_contract.py:165`. The auditor builds no register.
+- **C6.** `check-spec.py` checks for `## Risk`, the class and the lenses, and for the threat model under security, privacy or AI. It has no register or `R`-id check.
+- **C7.** `triaging-work` table lines 41, 43 and 58. Pinned by prefix at `test_reviewer_models_contract.py:83-86`, which allows exactly one line per prefix and no Sonnet. Line 167 asserts the Plan row exactly. `test_assessing_risk_contract.py:155` asserts the rows exist.
+- **C8.** `design/SKILL.md:26`: no test pins the High row. The file is scanned for "no Sonnet".
+- **C9.** `python3 evals/e08-description-budget/check.py`: 2,748 of 3,000 characters, PASS.
+- **C10.** E10's graders: self-review in a fork; an Opus `auditor` after the self-review; findings applied in the main session; the spec written. None requires the first Agent call to be the fork.
+- **C11.** `test_reviewer_models_contract.py:130-145`: the step 9 item must stay one numbered item, containing "dispatch the `resistance-engine:risk-assessor` agent", "`opus` for Medium", "reviewer_models" and ".claude/resistance-engine.json".
+- **C12.** `evals/fixtures/notes-service`: `store.py:34-39` `list_notes` filters by owner, and `api.py:15-17` `get_notes` calls it. The only cross-user test, `tests/test_api.py:19-23`, uses `get_note`. `grep -rn get_notes tests/` finds only line 11 (alice).
+- **C13.** `plan-document-reviewer-prompt.md:32,46-48` expects a `## Risk register` "from the plan-stage assessment", and rejects one that is missing or has a High row without an owner decision. Pinned at `test_assessing_risk_contract.py:101`.
+- **C14.** `docs/design/skill-architecture.md`: §4 (agents table, line 229; writing-plans row, line 151), §7 (lines 301 and 313-314, where the High Spec column has no assessor) and §10 (gate table, line 639).
+
 ## Decision log
 
 | id | Decision | Alternatives rejected, and why | Decided by | Gates or thresholds it crosses, and what happens at each | Supersedes |
@@ -82,3 +195,4 @@ Triage: Work item. Risk: High. Lenses: test-integrity, correctness. Starts at: s
 | D6 | E05/R5's fixture is left as it is. #79's case stays High under D1 | Add a `get_notes` cross-user test to the fixture: fits the fixture to the rule, and breaks comparison with the baselines | Owner, 2026-12-10 (chose D1 before seeing the fixture check; check reported at the main body) | E05's Medium expectation may fail. Its result is read as evidence, not as a regression to fix | — |
 | D7 | When a spec's only open High risks are answered by existing controls with no test, the spec offers a preparatory Low change: a test per control, through the entry point the work changes, each shown by one mutant to fail without its control. It is the first commit on the same branch, code-reviewed before the class is settled. The risk is then Closed under D1, and the owner may agree to Medium | Merge the test on its own first: slower, and the review and the mutant are the proof that matters. #79 option (a), a planned test: a promise at the time the class is set. Leave such specs High: a full High process where one tested control would do | Owner, 2026-12-10 | No mutant evidence: the risk stays open. A test that doesn't run through the changed entry point, or a risk in a new path: doesn't qualify. The class moves down only with the owner's agreement | — |
 | D8 | Each risk Closed under D1 or D7 has a must-not-change row citing the test that pins it, and the register row reads `Closed: MNC<n>`. A test that already existed is shown by one mutant, made in a scratch worktree, to fail without its control, with the evidence in the spec. A plan task or diff that changes the test or the control reopens the risk and re-triages | The register row alone: nothing reads it once the plan starts. No mutant for an existing test: "fails without it" would rest on the writer's word, a weaker proof than D7 needs | Owner, 2026-12-10 | No mutant, or the test survives it: the risk stays open. The test or the control changed: the risk reopens and the work re-triages | — |
+| D9 | After the main body's approval, sections 3–6 are written in one pass, reviewed, then sent for `[SPEC-APPROVED]` | Section by section: one stop per section for small sections that follow from an approved body | Owner, 2026-12-10 | One approval of the whole spec after the audit | — |
