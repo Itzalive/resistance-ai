@@ -52,7 +52,7 @@ Triage: Work item. Risk: High. Lenses: test-integrity, correctness. Starts at: s
 | V6 | E05/R5's fixture has the control (`store.py:38`), but no test shows that `get_notes` leaves out another user's notes. Under D1, #79's own case stays High | — | VERIFIED: grounding C12 | — |
 | A1 | One spec and one PR close both issues; the item id is `142` | Medium | UNVERIFIED; owner D5 | Split into two PRs before the plan |
 | A2 | The existing `risk-assessor` agent is reused, not a second agent (the description budget is 2,748 of 3,000) | Medium | VERIFIED: budget, grounding C9 | Add an agent; costs about 60 characters of budget |
-| A3 | Floors, "impact-3 is High", "use the higher" and the Closed rule for code added by the work stay as they are | Low | VERIFIED: pinned at `test_assessing_risk_contract.py:75-82` | — |
+| A3 | Floors, "impact-3 is High", "use the higher" and the Closed rule for code added by the work stay as they are | Low | VERIFIED: pinned at `test_assessing_risk_contract.py:75-82` | revert |
 | A4 | Spec-time assessor runs get no review-log entry, as plan-time runs get none today. Their effect is read from the spec's §3 and from amendment counts | Medium | VERIFIED: step 9 logs nothing, and `review-log.py` has no assessor phase | Add a phase to `review-log.py` (a High path's tests change) |
 | A5 | E10's grader "an audit before the self-review fails" won't count the assessor as the audit, because it requires the `auditor` | Medium | UNVERIFIED: grounding C10 | Reword the grader |
 
