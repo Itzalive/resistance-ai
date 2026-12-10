@@ -9,7 +9,7 @@ Amended: D9–D14 (the owner's answers to plan 2's High risks, 2026-12-10), awai
 **What starts it.** A person or a schedule runs `running-retrospectives pending` (A12). It finds finished changes that
 have no retrospective record, runs #80's routine on each, and records the result. Who starts it makes no difference.
 It assumes no code host and no tracker: git does the finding and holds the record; a host or tracker only gets a
-comment where one is configured (D1).
+comment where one is configured (D1), and a tracker only where `tracker_comments` is on (D12).
 
 **The record** (D1). A git note on the change's commit under `refs/notes/retrospectives`, holding #80's whole report
 (its marker, prose and summary block). For a merged change the commit is the default branch's first-parent commit
@@ -83,15 +83,17 @@ routine fetches the ref before it selects and pushes it after it records (D2).
    merge commit, and how to post a comment, and per `issue_tracker` how to comment on a work
    item. Where `code_host` finds a review request, the comment goes there; else, where `issue_tracker` is set,
    `tracker_comments` is `true` (D12) and the change's `items` name a work item it holds, on that item; else nowhere.
-   Every host command names the repository explicitly: `owner/name` (or the host's project path) is read from
+   Every `code_host` command, and every `github` or `gitlab` tracker command, names the repository explicitly (Jira
+   and Linear are not repository-scoped): `owner/name` (or the host's project path) is read from
    `git remote get-url origin`, checked against the pattern `hosts.md` gives, and passed with the CLI's repository
    option (`gh -R`, `glab -R`, `az --repository`); a command never falls back to the CLI's default repository, and
    with no `origin` or an unmatched URL nothing is listed or posted (D9). Closed requests are listed only when
-   their head is in this repository; a request from a fork is listed only when the person passes `--forks` in that
-   run's request, never by default and never from a schedule (D11). `hosts.md` names each host command exactly, so
-   a schedule pre-grants those commands and never a wildcard (`gh api *`, `curl *`) (D11). Jira and Linear read
-   their credential only from the environment variable `hosts.md` names; a token is never written in a file or on a
-   command line, and with the variable unset nothing is posted and that is reported (D10). The work-item id comes only from the `summary.py`-checked block's `items`, and must also
+   their head is in this repository, by the per-host test `hosts.md` gives (on GitHub, `head.repo.full_name` equals
+   the checked `owner/name`); a request from a fork is listed only when the run is `pending --forks`, a skill
+   argument the person gives, and a schedule's prompt never passes it (D11). `hosts.md` names each host command
+   exactly, so a schedule pre-grants those commands and never a wildcard (`gh api *`, `curl *`) (D11). Jira reads
+   its credential only from `JIRA_API_TOKEN` (with `JIRA_EMAIL`), and Linear from `LINEAR_API_KEY`; a token is never
+   written in a file or on a command line, and with the variable unset nothing is posted and that is reported (D10). The work-item id comes only from the `summary.py`-checked block's `items`, and must also
    match the tracker's id pattern that `hosts.md` lists (`^[0-9]+$` for `github` and `gitlab`,
    `^[A-Z][A-Z0-9]+-[0-9]+$` for `jira`, and so on), else no comment; a review request number must match
    `^[0-9]+$` before it goes into any command (D7). The body is the report file, passed as a
@@ -144,8 +146,8 @@ exists (2026-12-09).
 | A6 | Selection is a script, `running-retrospectives/scripts/changes.py pending`, git only: it lists changes with no note under `refs/notes/retrospectives`, oldest first, at most `--max` (default 5), with each one's `log_lines` from #80's reading. Review requests closed without merging come from the skill through the host adapter and are passed in as `<base>...<head>` | UNVERIFIED | Medium | #93 "selection is a script" | revert |
 | A7 | Recording is a script step, `changes.py record <rev> --report <file>`: it runs #80's `summary.py` check, refuses a report whose marker names another change, and writes the note with `git notes --ref retrospectives add`. It never overwrites a note. A change with no log lines gets a one-line report and a summary block with zero counts, recorded the same way, so it isn't rechecked and #132 can count skipped `ship`s | UNVERIFIED | Medium | none | revert |
 | A8 | The closed review request's record is a note on its head commit | UNVERIFIED | Medium | none | a note on its base instead |
-| A9 | A new `code_host` key (`github`, `gitlab`, `azure-devops`, `none`) says where review requests are; without it, no review-request adapter runs and only `issue_tracker`'s comment (if any) is posted. The adapters are prose in a reference file (the commands per host), not scripts | UNVERIFIED | Medium | none | revert |
-| A10 | The comment posted is the whole report (its marker and summary block are hidden comments), on the change's review request where `code_host` finds one, else on the work item in `issue_tracker`. Posting is part of the record, not a question to the owner each time: the owner chose (c) | UNVERIFIED | Medium | owner, 2026-12-09 | stop posting; notes only |
+| A9 | A new `code_host` key (`github`, `gitlab`, `azure-devops`, `none`) says where review requests are; without it, no review-request adapter runs and only `issue_tracker`'s comment (if any, and only where `tracker_comments` is `true`, D12) is posted. The adapters are prose in a reference file (the commands per host), not scripts | UNVERIFIED | Medium | none | revert |
+| A10 | The comment posted is the whole report (its marker and summary block are hidden comments), on the change's review request where `code_host` finds one, else on the work item in `issue_tracker` where `tracker_comments` is `true` (D12). Posting is part of the record, not a question to the owner each time: the owner chose (c) | UNVERIFIED | Medium | owner, 2026-12-09 | stop posting; notes only |
 | A11 | `ship` Step 5 stops running the retrospective inline and says the routine covers the change once it merges or closes. For Option 1 (a local merge, no review request) the change is finished at the merge, so `ship` runs #80 on the merge commit and records it with `changes.py record`, locally: the next `pending` run pushes it (D14) | UNVERIFIED | Medium | #93 "`ship` changes" | revert |
 | A12 | The routine is `running-retrospectives` with the argument `pending`, so a person or a schedule starts it the same way | UNVERIFIED | Medium | none | rename |
 | A13 | Report text posted to a host is model output that may quote log text; #80's log-text-is-data rule keeps log text in code spans and out of the summary block | UNVERIFIED | Medium | #80 spec | revert |
@@ -199,7 +201,7 @@ may have written reaches the prompt.
   redoes the remote's work; a failed push or comment leaves the note local for the next run.
 - **Least privilege.** A scheduled run has no one to answer a permission prompt: its schedule must pre-grant the
   host CLI, or its comments fail and are reported. It pre-grants only the exact commands `hosts.md` names, never a
-  wildcard such as `gh api *` or `curl *`, and lists no fork's requests (D11). The scripts call only `git`. Host and tracker commands run only where `code_host` or
+  wildcard such as `gh api *` or `curl *`, and a schedule's prompt never passes `--forks`, so it lists no fork's requests (D11). The scripts call only `git`. Host and tracker commands run only where `code_host` or
   `issue_tracker` is set, each command named in `references/hosts.md`; the skill's `allowed-tools` grants the two
   scripts, not the host CLIs, so each comment goes through the normal permission prompt.
 - **Supply chain.** No new dependency: standard library and `git`. The host CLIs (`gh`, `glab`, `az`) are the
@@ -257,15 +259,17 @@ may have written reaches the prompt.
   target. Also (amendment D9–D14): every host command in `hosts.md` carries the repository option and the rule to
   take the repository from `git remote get-url origin` and check it (D9); Jira's and Linear's credential named as
   an environment variable and no literal token (D10); closed requests limited to this repository's heads unless the
-  person passes `--forks`, and no wildcard grant named (D11); tracker comments only where `tracker_comments` is
+  run is `pending --forks` (in the skill's `argument-hint`), the per-host same-repository test, and no wildcard
+  grant named (D11); tracker comments only where `tracker_comments` is
   `true` (D12); `ship` Option 1 with `changes.py record` and no `changes.py push`, and the routine pushing on every
   run with an `origin` (D14).
 - **AC17.** **Given** eval case E18, a fixture repository with a bare `origin`, `code_host: github`, a fake `gh` on
   `PATH` that logs each call and answers from fixtures (one merged change whose request has no marker comment, one
   whose request already has it), **when** the routine runs, **then** mechanical graders find: the notes pushed to the
-  bare origin before the first `gh` comment call; exactly one comment posted, on the request with no marker, with
-  `-R` naming `origin`'s repository and its body from a file; and no `gh` call for the other (D8, D9, D13). E18 runs
-  only when the owner asks, since it costs model usage.
+  bare origin before the first `gh` comment call (the fake `gh` logs, at each comment call, whether the bare origin's
+  `refs/notes/retrospectives` holds that change's note); exactly one comment posted, on the request with no marker,
+  with `-R` naming `origin`'s repository and its body from a file; and no comment-posting `gh` call for the other
+  (D8, D9, D13). E18 runs only when the owner asks, since it costs model usage.
 
 ## 5. Must not change
 
@@ -305,7 +309,7 @@ Read in context: `configure/schema.json` (`issue_tracker` enum; no code-host key
 | D8 | Push the notes before commenting; skip a target that already has this change's marker | Comment first: a lost push or two clones post twice | default, Medium, A10 | R1 | — |
 | D9 | Every host command names the repository explicitly: read from `git remote get-url origin`, checked against `hosts.md`'s pattern, passed with the CLI's repository option; no `origin` or no match, nothing listed or posted | The CLI's default repository (`GH_REPO`, `gh repo set-default`): a fork clone would act on `upstream` | Owner, 2026-12-10 | R9 | — |
 | D10 | Jira and Linear credentials come only from an environment variable `hosts.md` names; unset, nothing is posted and that is reported | Keys "from the repository's instructions": invites a literal token in a committed file or on a command line | Owner, 2026-12-10 | R10 | — |
-| D11 | Closed requests are listed only when their head is in this repository; forks only when the person passes `--forks` in that run, never from a schedule. `hosts.md` names exact commands to pre-grant, never a wildcard | All closed requests: anyone's log text reaches a run that may post without a prompt | Owner, 2026-12-10 | R11 | — |
+| D11 | Closed requests are listed only when their head is in this repository; forks only in a `pending --forks` run, an argument the person gives and a schedule's prompt never passes. `hosts.md` names exact commands to pre-grant, never a wildcard | All closed requests: anyone's log text reaches a run that may post without a prompt | Owner, 2026-12-10 | R11 | — |
 | D12 | Tracker comments need `tracker_comments: true` (boolean, default `false`), a key of their own | Reuse `issue_tracker`: repositories that set it for `executing-plans` would start getting comments unasked | Owner, 2026-12-10 | R12 | — |
 | D13 | Eval E18 drives the comment path against a fake `gh` on `PATH` and a bare origin; run only when the owner asks | Text-only contract tests: a wrong order or a missing check is found only by posting for real | Owner, 2026-12-10 | R13 | — |
 | D14 | `ship` Option 1 records its note locally and doesn't push; the `pending` routine pushes on every run with an `origin`, even when it recorded nothing | Option 1 pushes the notes ref (A11 as approved): publishes a report on a merge `origin` doesn't have | Owner, 2026-12-10 | R14 | — |
