@@ -32,8 +32,7 @@ routine fetches the ref before it selects and pushes it after it records (D2).
    JSON object `{"changes": [{change, target, log_lines}, ...], "remaining": n}`: merged changes oldest first,
    then `--extra` changes in the order given, at most `--max` (default 5, D5) of both together:
    - **The ref walked** is `refs/remotes/origin/<default>` when `origin` exists (fetched in step 1), else the local
-     `<default>`; a local `ship` Option 1 merge not yet pushed is recorded by `ship` itself (below), not selected
-     here. Under `run_logs: main-checkout` (#82) the changes hold no logs, so `pending` exits 2 saying the
+     `<default>`; a local `ship` Option 1 merge not yet pushed is selected once it reaches `origin` (D14). Under `run_logs: main-checkout` (#82) the changes hold no logs, so `pending` exits 2 saying the
      retrospectives can't read changes under that setting.
    - **Merged changes:** the default branch is the branch `origin/HEAD` names, else `main` when it exists, else
      `master` when it exists (the #82 rule); with none, it exits 2. Its first-parent commits from the start point on (`git rev-list --first-parent --reverse`) are the
@@ -66,8 +65,7 @@ routine fetches the ref before it selects and pushes it after it records (D2).
 5. **Push the records** (D2, D8). When `origin` exists: `changes.py push`. It runs
    `git push origin refs/notes/retrospectives`; when the push is rejected as not a fast-forward, it runs `fetch`
    (step 1) once and pushes again. A second rejection, or any other failure, is reported with git's message; the
-   notes stay local and the next run pushes them. The routine pushes on every run with an `origin`, even when it
-   recorded nothing, so notes `ship` Option 1 recorded locally reach `origin` on the next run (D14). Comments come after the push, so a change is commented on only
+   notes stay local and the next run pushes them. Comments come after the push, so a change is commented on only
    once its note reached `origin` (or when there is no `origin`). When the push fails, no comment is posted: the
    report lists those changes, and `running-retrospectives comment <change>` posts one later. That entry point
    reads the note with `changes.py show <change>`, which accepts only a full id or a `<base>...<head>` pair of full
@@ -103,14 +101,11 @@ routine fetches the ref before it selects and pushes it after it records (D2).
    proposals from the reports. The routine writes no run record and commits nothing (#80's A6; #82's no-commit-on-the-default-branch rule).
 
 **`ship`** (A11). Step 5 no longer runs a retrospective on the item: the change isn't finished until it merges or
-closes. For Options 2 and 3 it says the `pending` routine will cover the change once it merges or closes. For
-Option 1, the change is finished at the local merge, so `ship` runs #80's routine on the merge commit and records it
-with `changes.py record` (steps 3–4). It doesn't push the note: Option 1 doesn't push the merge either, and a note
-on a commit `origin` lacks would publish a report about unpublished work; the next `pending` run pushes it (step 5,
-D14). It merges with
-`--no-ff`, so the change is one merge commit, and records only when the base is the default branch; it posts no comment,
-since a local merge has no review request. If that merge commit is rewritten before it is pushed, the note points at a
-commit the remote never sees and `pending` selects the rewritten one again; accepted (R8). Option 4 (discard) gets none.
+closes. For Options 1, 2 and 3 it says the `pending` routine will cover the change once it is on the default branch
+the routine walks (`origin`'s, or the local one when there is no `origin`) or its review request closes. Option 1
+records nothing itself: a note made before the merge is pushed would be published by the next `pending` run's push
+while `origin` lacks the merge, since a notes ref is pushed whole (D14). Option 1 merges with `--no-ff`, so the
+change is one merge commit when `pending` reaches it. Option 4 (discard) gets none.
 
 **Settings.** `configure/schema.json` gains `code_host` (enum `github`, `gitlab`, `azure-devops`, `none`; default
 unset, which means no review-request adapter runs), read by `running-retrospectives`, and `tracker_comments`
@@ -148,7 +143,7 @@ exists (2026-12-09).
 | A8 | The closed review request's record is a note on its head commit | UNVERIFIED | Medium | none | a note on its base instead |
 | A9 | A new `code_host` key (`github`, `gitlab`, `azure-devops`, `none`) says where review requests are; without it, no review-request adapter runs and only `issue_tracker`'s comment (if any, and only where `tracker_comments` is `true`, D12) is posted. The adapters are prose in a reference file (the commands per host), not scripts | UNVERIFIED | Medium | none | revert |
 | A10 | The comment posted is the whole report (its marker and summary block are hidden comments), on the change's review request where `code_host` finds one, else on the work item in `issue_tracker` where `tracker_comments` is `true` (D12). Posting is part of the record, not a question to the owner each time: the owner chose (c) | UNVERIFIED | Medium | owner, 2026-12-09 | stop posting; notes only |
-| A11 | `ship` Step 5 stops running the retrospective inline and says the routine covers the change once it merges or closes. For Option 1 (a local merge, no review request) the change is finished at the merge, so `ship` runs #80 on the merge commit and records it with `changes.py record`, locally: the next `pending` run pushes it (D14) | UNVERIFIED | Medium | #93 "`ship` changes" | revert |
+| A11 | `ship` Step 5 stops running the retrospective inline and says the routine covers the change once it merges or closes. Option 1 included: `pending` reaches its merge on the default branch (D14, superseding the approved text in which Option 1 ran #80 on the merge commit and recorded it) | UNVERIFIED | Medium | #93 "`ship` changes" | revert |
 | A12 | The routine is `running-retrospectives` with the argument `pending`, so a person or a schedule starts it the same way | UNVERIFIED | Medium | none | rename |
 | A13 | Report text posted to a host is model output that may quote log text; #80's log-text-is-data rule keeps log text in code spans and out of the summary block | UNVERIFIED | Medium | #80 spec | revert |
 
@@ -167,13 +162,13 @@ ai-and-model, correctness. The owner decided the outward actions (D1, D2); the r
 | R5 | A report recorded on the wrong commit | correctness | 2×2 | Medium | `record` matches the marker and block `change` to the argument; AC7 |
 | R6 | A fork's review request head carries instructions into the prompt | ai-and-model | 2×2 | Medium | #80's log-text-is-data rule (a) |
 | R7 | Many old changes selected on the first run, each a model run | availability-and-cost | 2×3 | Medium | D4: the first run needs `--since` from the owner; `--max` 5 by default (D5); AC2, AC3 |
-| R8 | `ship` Option 1's note points at a local merge commit later rewritten | correctness | 1×2 | Low | Accepted; `pending` selects the rewritten commit again |
+| R8 | `ship` Option 1's note points at a local merge commit later rewritten | correctness | 1×2 | Closed | D14: Option 1 records nothing; `pending` reads only the walked ref |
 | R9 | A host CLI's default repository (`GH_REPO`, `gh repo set-default`) differs from `origin`, so a fork clone lists or comments on `upstream`'s requests | external-contracts | 3×2 | High (one-way door) | Owner decision D9: the repository from `origin`, checked and passed explicitly; AC16 |
 | R10 | A Jira or Linear token written in a committed file or on a command line | security | 3×2 | High (secrets) | Owner decision D10: an environment variable named in `hosts.md` only; AC16 |
 | R11 | A fork's closed request brings anyone's log text into a run whose schedule pre-granted a wildcard host command, so injected text posts without a prompt | ai-and-model, agent-actions | 3×2 | High (one-way door) | Owner decision D11: same-repository requests by default, `--forks` only from the person; exact commands, no wildcard grants; AC16 |
 | R12 | A repository that set `issue_tracker` for other skills starts getting retrospective comments | external-contracts | 3×2 | High (one-way door) | Owner decision D12: `tracker_comments`, default `false`; AC10, AC16 |
 | R13 | The comment path is pinned only as text: a wrong order or a missing check posts for real | test-integrity, agent-actions | 3×2 | High (one-way door) | Owner decision D13: eval E18 drives it against a fake `gh` and a bare origin; AC17 |
-| R14 | `ship` Option 1 publishes a note on a merge `origin` doesn't have | external-contracts | 3×2 | High (one-way door) | Owner decision D14: Option 1 records locally; the next `pending` run pushes; AC16 |
+| R14 | `ship` Option 1 publishes a note on a merge `origin` doesn't have | external-contracts | 3×2 | High (one-way door) | Owner decision D14: Option 1 records nothing; `pending` covers the merge once it's on the walked ref; AC10, AC16 |
 
 ## Threat Model (CIA)
 
@@ -237,7 +232,7 @@ may have written reaches the prompt.
 - **AC10.** **Given** the skills after the change, **when** the contract tests run, **then** they find: the `pending`
   scope and steps 1–7 in `running-retrospectives`, with `changes.py fetch`, `pending`, `record`, `push` and `show`;
   `references/hosts.md` with an entry per `code_host` and `issue_tracker` value, listing closed requests and fetching their heads per `code_host`, and the body passed as a file; `ship`
-  Step 5 with no inline retrospective for Options 2–4 and `changes.py record` for Option 1; `code_host` and
+  Step 5 with no inline retrospective and no `changes.py` call for any option (D14); `code_host` and
   `tracker_comments` in the schema, `configure`'s table and `KEYS` (D12).
 - **AC11.** **Given** eval case E17, a fixture repository with no remote and no code host and one merged change with
   log lines, **when** the routine runs, **then** a mechanical grader finds `recorded retrospective [0-9a-f]{40} on [0-9a-f]{40}`
@@ -252,8 +247,7 @@ may have written reaches the prompt.
   `pending` run, **then** that merge is listed.
 - **AC16.** (Contract test.) **Given** the skill after the change, **when** the contract tests run, **then** they find:
   push before comment, the existing-marker check before posting, the work-item id taken from the checked block and
-  matched to the tracker's pattern in `hosts.md`, `^[0-9]+$` for request numbers, and `ship` Option 1's `--no-ff` and
-  default-branch condition; `comment <change>` in the skill's `argument-hint` and scope text, with its full-id check
+  matched to the tracker's pattern in `hosts.md`, `^[0-9]+$` for request numbers, and `ship` Option 1's `--no-ff`; `comment <change>` in the skill's `argument-hint` and scope text, with its full-id check
   (exit 2), its no-note report that posts nothing, the existing-marker check, the D7 id checks, and the body read
   from the stored note. `changes.py show` given `HEAD` or `--upload-pack=x` exits 2, and given a full id with no note exits 1 naming the
   target. Also (amendment D9–D14): every host command in `hosts.md` carries the repository option and the rule to
@@ -261,8 +255,7 @@ may have written reaches the prompt.
   an environment variable and no literal token (D10); closed requests limited to this repository's heads unless the
   run is `pending --forks` (in the skill's `argument-hint`), the per-host same-repository test, and no wildcard
   grant named (D11); tracker comments only where `tracker_comments` is
-  `true` (D12); `ship` Option 1 with `changes.py record` and no `changes.py push`, and the routine pushing on every
-  run with an `origin` (D14).
+  `true` (D12); `ship` Step 5 saying `pending` covers Option 1's merge, with no `changes.py record` or `push` (D14).
 - **AC17.** **Given** eval case E18, a fixture repository with a bare `origin`, `code_host: github`, a fake `gh` on
   `PATH` that logs each call and answers from fixtures (one merged change whose request has no marker comment, one
   whose request already has it), **when** the routine runs, **then** mechanical graders find: the notes pushed to the
@@ -308,8 +301,8 @@ Read in context: `configure/schema.json` (`issue_tracker` enum; no code-host key
 | D7 | Ids that pick a comment target are checked: work-item ids from the checked block and the tracker's pattern, request numbers `^[0-9]+$` | Trusting log text or host listings | default, Medium, A13 | R1 | — |
 | D8 | Push the notes before commenting; skip a target that already has this change's marker | Comment first: a lost push or two clones post twice | default, Medium, A10 | R1 | — |
 | D9 | Every host command names the repository explicitly: read from `git remote get-url origin`, checked against `hosts.md`'s pattern, passed with the CLI's repository option; no `origin` or no match, nothing listed or posted | The CLI's default repository (`GH_REPO`, `gh repo set-default`): a fork clone would act on `upstream` | Owner, 2026-12-10 | R9 | — |
-| D10 | Jira and Linear credentials come only from an environment variable `hosts.md` names; unset, nothing is posted and that is reported | Keys "from the repository's instructions": invites a literal token in a committed file or on a command line | Owner, 2026-12-10 | R10 | — |
+| D10 | Jira and Linear credentials come only from environment variables (`JIRA_API_TOKEN` with `JIRA_EMAIL`; `LINEAR_API_KEY`); unset, nothing is posted and that is reported | Keys "from the repository's instructions": invites a literal token in a committed file or on a command line | Owner, 2026-12-10 | R10 | — |
 | D11 | Closed requests are listed only when their head is in this repository; forks only in a `pending --forks` run, an argument the person gives and a schedule's prompt never passes. `hosts.md` names exact commands to pre-grant, never a wildcard | All closed requests: anyone's log text reaches a run that may post without a prompt | Owner, 2026-12-10 | R11 | — |
 | D12 | Tracker comments need `tracker_comments: true` (boolean, default `false`), a key of their own | Reuse `issue_tracker`: repositories that set it for `executing-plans` would start getting comments unasked | Owner, 2026-12-10 | R12 | — |
 | D13 | Eval E18 drives the comment path against a fake `gh` on `PATH` and a bare origin; run only when the owner asks | Text-only contract tests: a wrong order or a missing check is found only by posting for real | Owner, 2026-12-10 | R13 | — |
-| D14 | `ship` Option 1 records its note locally and doesn't push; the `pending` routine pushes on every run with an `origin`, even when it recorded nothing | Option 1 pushes the notes ref (A11 as approved): publishes a report on a merge `origin` doesn't have | Owner, 2026-12-10 | R14 | — |
+| D14 | `ship` Option 1 runs no retrospective and records nothing; `pending` covers its merge once it's on the walked ref (`origin`'s default branch, or the local one with no `origin`) | Option 1 records and pushes (A11 as approved): publishes a report on a merge `origin` doesn't have. Option 1 records locally and `pending` pushes later: a notes ref is pushed whole, so a `pending` run before the merge is pushed publishes it anyway (self-review, 2026-12-10). A push that holds while any note's commit is off `origin`: more code, and closed-request heads need tracking | Owner, 2026-12-10 | R14 | — |
