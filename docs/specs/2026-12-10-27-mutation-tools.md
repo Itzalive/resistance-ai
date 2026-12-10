@@ -41,7 +41,7 @@ Status: draft, redesigned after audit round 2 (REJECTED): D21 splits the script 
   "killed_pattern": "Killed: (\\d+), Timeout: (\\d+)",
   "survived_pattern": "Survived: (\\d+), NoCoverage: (\\d+)",
   "survivor_pattern": "SURVIVED (?P<file>\\S+):(?P<line>\\d+) (?P<mutant>.*)",
-  "timeout_seconds": 600
+  "timeout_seconds": 540
 }]}
 ```
 
@@ -51,10 +51,10 @@ Status: draft, redesigned after audit round 2 (REJECTED): D21 splits the script 
   - `{files}`, at most once, as a whole element, becomes the matched changed files, one shell-quoted word each (A6);
   - `{base}`, anywhere inside an element, becomes the resolved base commit, for tools that scope themselves to a diff.
 - **`ok_exit_codes`** is optional, a list of integers. Without it, any exit code is accepted, since several tools exit non-zero when mutants survive. A code outside the list is status `failed`.
-- **`results_command`** is optional. If it's given, it runs only when `command` exited with an accepted code, so it can't report a previous run's results. The patterns then read its output; otherwise they read `command`'s.
+- **`results_command`** is optional. If it's given, `plan` prints it as its own step after the command step, and `parse` reads its output only when the command step exited with an accepted code, so a previous run's report is never counted. The patterns then read its output; otherwise they read `command`'s.
 - **`killed_pattern` and `survived_pattern`** are required regular expressions. The last match in the output counts, and its capture groups are summed, so the example counts timed-out mutants as killed and no-coverage mutants as survived. A group that didn't take part in the match is a parse error.
 - **`survivor_pattern`** is optional, with named groups `file` and `line`, and an optional `mutant` (what the mutant changed). Every match is one survivor.
-- **`timeout_seconds`** defaults to 600. It is each command's hard bound, and the tool's own flags in `command` set any mutant cap.
+- **`timeout_seconds`** defaults to 540 and may be at most 570, so a step, with its 10-second kill grace, fits the agent's 600-second limit on one Bash call (A28). It is each command's hard bound, and the tool's own flags in `command` set any mutant cap. A tool that needs longer is scoped down by its flags.
 
 **The schema.** `mutation_tools` is a new key, with type list of objects and default `null`. An empty list equals "no tools", so `check-defaults.py` treats `[]` as the default and asks for it to be left out. The schema's `about` lists the new type. The key's description names `survivability` as its reader.
 
@@ -81,6 +81,7 @@ Status: draft, redesigned after audit round 2 (REJECTED): D21 splits the script 
    - If neither `timeout` nor `gtimeout` (GNU coreutils) is on the PATH, it exits 2: the printed commands need one.
    - It refuses, with exit 2 and the files named, if any tracked file other than `.review_log.jsonl` and `.run_records.jsonl` has staged or unstaged changes. The two logs are appended between runs, so they're exempt (A22).
    - It records the untracked, unignored files present now.
+   - It deletes run folders under `<git dir>/resistance-mutation/` older than 7 days.
    - **An entry that isn't the same in `<rev>`'s defaults file isn't planned** (A24). An entry is the same when `<rev>`'s `mutation_tools` has an entry with its `name` and every field equal, compared as written after JSON parsing (a default made explicit counts as a change). If `<rev>` has no defaults file, or one that doesn't parse, every entry is `changed-on-branch`. A new or edited entry gets status `changed-on-branch`, and its files keep today's hand slate. A command added on the branch is run only after it has merged through review.
    - It reads git's file lists with `-z`, so no file name is quoted or split.
 2. **Changed files and lines.**
@@ -95,12 +96,12 @@ Status: draft, redesigned after audit round 2 (REJECTED): D21 splits the script 
    - If `{files}` would make the line longer than 100,000 bytes, the files are split across several steps, whose counts are summed. An entry with a `results_command` isn't split, because its report may cover every step, and its status is `too-long`.
    - A `results_command` is its own step, after the entry's command step.
    - `plan` prints a JSON plan on stdout: the run id, and for each entry its name, matched files, status (`planned`, `skipped`, `changed-on-branch` or `too-long`) and its steps in order. It exits 0, or 1 if any entry is `too-long`.
-4. **Running the steps.** The agent runs each step's line with Bash, exactly as printed, in the printed order, one Bash call per step. It doesn't edit, combine or skip a step. A command whose permission check refuses it is not retried in another form: the agent stops the lane and tells the owner, who decides.
+4. **Running the steps.** The agent runs each step's line with Bash, exactly as printed, in the printed order, one Bash call per step, with the call's timeout set to `(timeout_seconds + 20) × 1000` ms (A28). It doesn't edit, combine or skip a step. If the permission check refuses a step, the agent doesn't retry it in another form: it runs none of that entry's later steps, still runs `parse`, and the refused step, having no `.rc`, is `not-run`. Round 1 is then `FAIL` with a `tool-error` finding naming the refused step, and the lane stops as for any tool error; the owner decides.
 
 **`parse --run <run id>`:**
 5. **What ran.** For each step it reads `<step>.rc` and the last 1 MB of `<step>.out`.
-   - A step with no `.rc` file is `not-run`.
-   - An `.rc` of 127 is `missing` (the binary isn't found). 124 or 137 is `timeout`. Any other code outside `ok_exit_codes` is `failed`.
+   - A step with no `.rc` file, or with an `.out` or `.rc` older than the run's state file, is `not-run`, so a previous run's files never pass for this one.
+   - An `.rc` of 127 is `missing` (the binary isn't found), and 126 is `missing` with the reason not executable. 124 or 137 is `timeout`. Any other code outside `ok_exit_codes` is `failed`.
    - A `results_command` step counts only when its entry's command step exited with an accepted code. Otherwise its output is ignored, so it can't report a previous run's results.
    - The script can't prove which command produced an `.out` file. An agent that ran something else is visible in the transcript, to the permission mode and to code review, not to the script (R11).
 6. **Reading the counts.** The patterns read the last 1 MB of the output each entry counts from: its `results_command` step if it has one, else its command steps.
@@ -121,7 +122,7 @@ Status: draft, redesigned after audit round 2 (REJECTED): D21 splits the script 
      - fewer matches than the survived count, for the survivors left over.
    - A `mutant` value that isn't printable text of 200 characters or fewer is dropped, and that survivor has no mutant text.
    - A set `survivor_pattern` that matches nothing is `unparsed` only when the survived count is above 0. More matches than the survived count is `unparsed`.
-8. **Side effects.** Against `plan`'s snapshot, a tracked file that changed, or an untracked, unignored file that wasn't there before, is an error for the run, named in the summary. The script can't tell which entry caused it when several ran. Reports expose the code's structure and stay out of commits, so a tool's own report files go to an ignored folder or outside the repository (A7, A17).
+8. **Side effects.** Against `plan`'s snapshot, a tracked file that changed, or an untracked, unignored file that wasn't there before, is an error: `parse` sets `changed-tracked` or `unignored-output` on every entry that had a step run, since it can't tell which one caused it, and names the files. Reports expose the code's structure and stay out of commits, so a tool's own report files go to an ignored folder or outside the repository (A7, A17).
 9. **No mutants.** An entry whose counts are 0 killed and 0 survived leaves its files to today's hand slate. That is normal when the diff changes no mutable code (A18).
 
 **The summary.** `parse` prints one JSON summary on stdout. For each entry it gives:
@@ -253,8 +254,9 @@ To triage a tool survivor, the agent reads its mutant text from the summary and 
 | A25 | **New (audit 2).** The script computes `<rev>` as `ship` does (`git merge-base HEAD main`, else `master`) and takes no `--base`, so the agent can't pick the base A24 compares against | High | VERIFIED: `ship` SKILL.md (merge base with `main` or `master`) | restore `--base` |
 | A26 | **New (owner, D21).** The agent runs each configured command itself with Bash, so the permission mode sees the real command; in auto mode, the classifier judges it with the skill's purpose in the transcript. Running it inside a granted script would hide it from that review | High | VERIFIED: `writing-skills/why/grants.md` (what the classifier sees; the script-contents point is marked inferred) | revert to D15 |
 | A27 | **New (D21).** GNU `timeout` (or `gtimeout`) signals the command's process group, and `-k` sends a kill after the grace period. `plan` exits 2 when neither is installed, so a Mac needs coreutils | Medium | UNVERIFIED: GNU coreutils manual (`timeout` runs the command in its own process group unless `--foreground`) | the script wraps the command in its own runner |
+| A28 | **New (D21).** One Bash call in Claude Code runs at most 600 seconds (default 120), so `timeout_seconds` is capped at 570 and defaults to 540, and the agent sets each call's timeout from it | Medium | VERIFIED: the Bash tool's `timeout` parameter (max 600000 ms) | run steps in the background and wait |
 #### Applied unless you object
-A2, A4, A5, A6, A7 (revised), A8 (revised), A9 (revised), A11, A15, A16, A17, A19, A20, A21, A22 and A27.
+A2, A4, A5, A6, A7 (revised), A8 (revised), A9 (revised), A11, A15, A16, A17, A19, A20, A21, A22, A27 and A28.
 
 A24 and A25 are High and back D21: they are in front of you with the spec's sign-off, with A3's residual.
 
@@ -275,13 +277,13 @@ D18 (Q7) and D16 (Q8), then D21, which supersedes D15 (Q6), 2026-12-10.
 | R1 | A real weak test on a Medium or High decision point is triaged `equivalent`, `outside-diff` or Low, and round 1 passes (D4, D5) | test-integrity | 3 × 2 = 6 | High | The counts of non-failing survivors are always recorded, and each one's location and reason up to the 2,000-character cap (A23, D16). The Low rating fails closed, and a survivor the agent can't see is untriaged and fails. `outside-diff` is decided by the script, not the agent. The CLI checks that the findings match the slate (A20). Residual: no script can check that an `equivalent` or Low label is true; code review reads the reasons, and F3 tracks the rate. AC14 and MNC4: a Medium weak test still fails. AC15: a Low one doesn't. |
 | R2 | A file a tool covers gets fewer hand probes (A13), and the tool's config excludes the changed decision point, so nothing mutates it | test-integrity | 3 × 2 = 6 | High | A13's minimum of 1 probe at the riskiest point. An entry that tested 0 mutants, or was skipped, leaves its files uncovered, with today's slate (A18). Residual: the script sees only survivors' locations, not killed mutants', so it can't prove the tool touched each decision point. That is future work F1. |
 | R3 | A tool reruns tests that send mail, write a database or call a network, once per mutant | agent-actions | 3 × 1 = 3 | Medium | A19: the tool runs only on pure focused tests; the skill's text decides that, since it needs judgment |
-| R4 | A tool changes tracked files, or a crash leaves a mutant in the branch | agent-actions | 2 × 2 = 4 | Medium | The script refuses a dirty tree and fails loudly when a tracked file changes (A7). It reports the files and doesn't try to restore them. |
+| R4 | A tool changes tracked files, or a crash leaves a mutant in the branch | agent-actions | 2 × 2 = 4 | Medium | `plan` refuses a dirty tree, and `parse` fails loudly when a tracked file changed (A7). It reports the files and doesn't try to restore them. |
 | R5 | A run hangs, or a tool forks children that outlive the timeout | availability-and-cost | 2 × 2 = 4 | Medium | Each printed line runs inside `timeout -k`, which signals the process group and kills it after the grace period (A27); `parse` reports `timeout`. Residual: a child that calls `setsid` leaves the group and survives. |
 | R6 | A command fetches and runs code from a registry | supply-chain | 3 × 2 = 6 | High | A16: `check-defaults.py` refuses downloading launchers. The engine never installs (A2). The defaults file is a reviewed `RISK.md`-flagged file (R8). |
 | R7 | A tool's report, which exposes the code's structure, reaches a commit or the review log; or its output carries text into files the code reviewer and the retrospective read | security (confidentiality, integrity) | 2 × 2 = 4 | Medium | A17: new untracked, unignored output fails the run. Only parsed counts, and bounded `file`, `line` and `mutant` values, reach the summary; the skill treats mutant text as data (AC18). |
 | R8 | A malicious or careless edit to `mutation_tools`, or to a file an entry runs, executes arbitrary code during a mutation run | security (integrity) | 3 × 1 = 3 | Medium | The scripts execute nothing configured; the agent runs each command with Bash, under the permission mode, so in auto mode the classifier reviews it (D21, A26). Only entries unchanged since `<rev>` are planned (A24), so an edit to the entry itself runs only after it merged through review; the `RISK.md` hook flags every edit to `.claude/resistance-engine.json` as High (`risk-paths.py:152`). Residuals: an edit already on the base branch that review missed; an unchanged entry runs branch-modified files (tests, tool configs, scripts it names), as any test run does. AC25. |
 | R9 | A changed file's name injects arguments or shell syntax into the printed line | security (integrity) | 3 × 1 = 3 | Medium | Every element is `shlex.quote`d (A6). A name starting with `-` is written as `./<name>`. AC6. |
-| R10 | The tool's results are misread: a pattern matches nothing or the wrong text, an earlier line in the output, or a report left from a previous run | test-integrity | 3 × 2 = 6 | High | A count pattern that matches nothing, or a group that didn't take part, is `unparsed` (A9), never 0. The last match counts. An exit code outside `ok_exit_codes` is `failed`, and `results_command` runs only after an accepted exit. Residual: a tool that exits 0 on an aborted run and leaves an old report is caught only if its patterns don't match. The eval's stub checks a matching pattern. |
+| R10 | The tool's results are misread: a pattern matches nothing or the wrong text, an earlier line in the output, or a report left from a previous run | test-integrity | 3 × 2 = 6 | High | A count pattern that matches nothing, or a group that didn't take part, is `unparsed` (A9), never 0. The last match counts. An exit code outside `ok_exit_codes` is `failed`, and `parse` ignores the `results_command` output unless the command step exited with an accepted code. Residual: a tool that exits 0 on an aborted run and leaves an old report is caught only if its patterns don't match. The eval's stub checks a matching pattern. |
 | R11 | The agent runs something other than the printed line, or skips a step and writes the output itself | test-integrity, agent-actions | 3 × 1 = 3 | Medium | The skill says to run each line as printed. A missing `.rc` is `not-run`, a tool error. What ran is in the transcript, seen by the permission mode and code review. Residual: `parse` can't prove which command wrote an output file. |
 
 ### Threat model (CIA)
@@ -320,7 +322,7 @@ D18 (Q7) and D16 (Q8), then D21, which supersedes D15 (Q6), 2026-12-10.
   - a `killed_pattern` with no capture group, or one that doesn't compile;
   - a `survivor_pattern` without groups `file` and `line`;
   - an empty `paths`;
-  - `timeout_seconds` of 0, or a non-integer in `ok_exit_codes`;
+  - `timeout_seconds` of 0 or of 571, or a non-integer in `ok_exit_codes`;
   - `command` starting `["npx", "stryker"]` (no `--no-install` before the package), `["/usr/bin/npx", ...]`, `["uvx", ...]`, `["npm", "exec", ...]`, `["sh", "-c", ...]`, `["env", ...]` or `["go", "run", "x@v1"]`.
 
   Given `"mutation_tools": []`, it asks for the key to be left out, as for any key set to its default.
@@ -335,8 +337,8 @@ In every criterion here, the entry is committed in `<rev>`'s defaults file unles
   - it exits 0.
 - **AC4.** Given a tracked file with staged or unstaged changes, when `plan` runs, then it plans nothing and exits 2 with a message naming the file. Given an untracked, unignored file present before `plan`, when the run completes, then that file alone doesn't cause `unignored-output`.
 - **AC5.** Given any one of these, when the run completes, then `parse` exits 1 and the entry's status names the cause:
-  - a step wasn't run, so it has no `.rc` file (`not-run`);
-  - the binary is missing, exit 127 (`missing`);
+  - a step wasn't run, or the permission check refused it, so it has no `.rc` file; or its files predate the plan (`not-run`);
+  - the binary is missing or not executable, exit 127 or 126 (`missing`);
   - the exit code is outside `ok_exit_codes` (`failed`), and then the `results_command` step's output is ignored even if it ran;
   - the run exceeds `timeout_seconds`, exit 124 or 137 (`timeout`);
   - either count pattern matches nothing, or a summed group didn't take part in the match; a set `survivor_pattern` matches nothing while the survived count is above 0; or it matches more than the survived count (`unparsed`);
@@ -387,6 +389,8 @@ In every criterion here, the entry is committed in `<rev>`'s defaults file unles
   - the behavioural-hardening rule;
   - the `engine=hand (<reason>)` fallback with `--skip`;
   - when a file is covered;
+  - to run each step's line exactly as printed, one Bash call per step, with the Bash timeout of A28;
+  - after a refused step, to still run `parse`, log the tool error, and not retry the command in another form;
   - that a tool error stops the lane until it is fixed, and the next run is a new round 1.
 
   Each has a pin.
