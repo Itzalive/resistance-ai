@@ -51,6 +51,7 @@ def note(root: Path, change: str, *, push: bool) -> Path:
 def test_origin_is_a_github_url_that_git_reaches_through_insteadof(fixture: Path) -> None:
     url = run(fixture, "git", "config", "--get", "remote.origin.url").stdout.strip()
     assert url == f"https://github.com/{OWNER_NAME}.git"
+    assert len(OWNER_NAME.split("/")[0]) > 39
     assert run(fixture, "git", "ls-remote", "origin", "main").stdout.split()[0] == merges(fixture)[-1]
     settings = json.loads((fixture / ".claude" / "settings.json").read_text(encoding="utf-8"))
     assert settings["env"]["PATH"].startswith(f"{fixture}/.e18/bin:")
