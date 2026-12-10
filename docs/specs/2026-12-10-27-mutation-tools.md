@@ -43,7 +43,7 @@ Status: draft. Owner decisions D1–D5 (2026-12-10). The main body is taken as a
 
 **The run.** `survivability/scripts/run-mutation.py --base <sha> [--skip <name> ...]` does all of this, so none of it is left to judgment (A5). `<sha>` is the merge base with the branch's base, the same commit `ship` uses.
 
-1. **Clean tree.** It refuses to start, with exit 2 and the files named, if any tracked file has staged or unstaged changes. It records the untracked, unignored files present before the run (`git status --porcelain --untracked-files=all`).
+1. **Before anything runs.** An unknown `--skip` name is exit 2. It refuses to start, with exit 2 and the files named, if any tracked file has staged or unstaged changes. It records the untracked, unignored files present before the run (`git status --porcelain --untracked-files=all`).
 2. **Changed files and lines.**
    - The changed files are those in `git diff --name-only --diff-filter=d <base> HEAD`. A renamed file counts by its new path, and a deleted file never matches.
    - The changed lines are the added or modified lines of `git diff -U0 <base> HEAD`, numbered as in HEAD.
@@ -52,7 +52,6 @@ Status: draft. Owner decisions D1–D5 (2026-12-10). The main body is taken as a
    - A command still running at `timeout_seconds` has its whole process group killed.
    - A file name starting with `-` is passed as `./<name>`, so the tool can't read it as an option.
    - If `{files}` would make the command longer than 100,000 bytes, the files are split across several calls, whose counts are summed. An entry with a `results_command` isn't split, because its report may cover every call, and its status is `too-long`.
-   - An unknown `--skip` name is exit 2.
 4. **Reading the counts.**
    - The patterns read at most the last 1 MB of each command's output (stdout and stderr together).
    - A tool's exit status is not an error by itself, because several tools exit non-zero when mutants survive.
@@ -60,7 +59,8 @@ Status: draft. Owner decisions D1–D5 (2026-12-10). The main body is taken as a
 5. **Placing survivors.**
    - A survivor's `file` is made relative to the repository root: an absolute path under the root loses the root; a relative one is taken from the root.
    - A `file` that isn't a printable path of 200 characters or fewer, or a `line` that isn't an integer, loses its location, and the summary counts the drops. Only the location is dropped, never the survivor.
-   - A survivor on a changed line of a changed file is a changed-line survivor. Any other is outside-diff.
+   - A survivor on a changed line of a changed file is a changed-line survivor. Any other placed survivor is outside-diff.
+   - If `survivor_pattern` places more survivors than the survived count, the status is `unparsed`.
    - An unplaced survivor counts as a changed-line survivor, so the rating fails closed (A14). Unplaced means one of:
      - there is no `survivor_pattern`;
      - the pattern placed fewer survivors than the survived count, and this survivor is one of the rest;
@@ -244,7 +244,7 @@ A2, A3, A4, A5, A6, A7 (revised), A8 (revised), A9 (revised), A11, A13, A14, A15
 - **AC5.** Given any one of these, when the script runs, then it exits 1 and the entry's status names the cause:
   - the binary is missing (`missing`);
   - the run exceeds `timeout_seconds` (`timeout`);
-  - either count pattern, or a set `survivor_pattern`, matches nothing (`unparsed`);
+  - either count pattern, or a set `survivor_pattern`, matches nothing, or the pattern places more survivors than the survived count (`unparsed`);
   - the tool changes a tracked file (`changed-tracked`);
   - the tool leaves an untracked file git doesn't ignore (`unignored-output`).
 - **AC6.** Given a changed file named `-x.py` and one named `a;touch pwned.py`, when the script runs, then:
