@@ -85,13 +85,16 @@ def run(root: Path, *args: str, network: bool = False) -> subprocess.CompletedPr
                           errors="replace", env=env, start_new_session=group) as proc:
         try:
             out, err = proc.communicate(timeout=timeout)
-        except subprocess.TimeoutExpired:
-            # A timed-out transport (ssh, a remote helper) is killed with git, not left running.
+        except BaseException as error:
+            # A timed-out or interrupted transport (ssh, a remote helper) is killed with git, not left running.
+            # wait(), not communicate(): a detached process still holding the pipes must not hold this call.
             if group:
                 os.killpg(proc.pid, signal.SIGKILL)
             proc.kill()
-            proc.communicate()
-            return subprocess.CompletedProcess(command, 1, "", f"changes: git {args[0]} timed out")
+            proc.wait()
+            if isinstance(error, subprocess.TimeoutExpired):
+                return subprocess.CompletedProcess(command, 1, "", f"changes: git {args[0]} timed out")
+            raise
     return subprocess.CompletedProcess(command, proc.returncode, out, err)
 
 
@@ -388,8 +391,8 @@ def start_index(root: Path, since: str | None, walked: str, line: list[str], not
     if first is None:
         return None, None
     return None, fail(2, f"changes: no retrospective is recorded on {walked}'s first-parent line yet. The first "
-                         f"change with log lines is {line[first]}, with {len(candidates(first))} candidates from it; pass --since <rev> "
-                         "to choose where to start (D4)")
+                         f"change with log lines is {line[first]}, with {len(candidates(first))} candidates from "
+                         "it; pass --since <rev> to choose where to start (D4)")
 
 
 def parser_for() -> argparse.ArgumentParser:
@@ -410,6 +413,8 @@ def parser_for() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
+    # SIGTERM becomes SystemExit, so run() kills a network git's process group on the way out.
+    signal.signal(signal.SIGTERM, lambda signum, _frame: sys.exit(128 + signum))
     parser = parser_for()
     args, extras = parser.parse_known_args(argv)
     if args.command in ("record", "show") and args.change is None:

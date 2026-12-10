@@ -7,6 +7,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -810,3 +811,75 @@ def test_a_timed_out_network_call_leaves_no_process_behind(main_repo: Path, monk
         assert left == []
     finally:
         subprocess.run(["pkill", "-f", "sleep 37.25"], check=False)
+
+
+@pytest.mark.skipif(not hasattr(os, "killpg") or shutil.which("setsid") is None, reason="POSIX setsid")
+def test_a_timed_out_network_call_returns_though_a_detached_process_holds_its_pipes(
+        main_repo: Path, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    hang = tmp_path / "detach-93"
+    hang.write_text("#!/bin/sh\nsetsid sleep 23.75 &\nsleep 300\n", encoding="utf-8")
+    hang.chmod(0o755)
+    git(main_repo, "config", "protocol.ext.allow", "always")
+    git(main_repo, "remote", "add", "origin", f"ext::{hang} %S")
+    module = load(CHANGES, "changes_93_detached")
+    monkeypatch.setattr(module, "NETWORK_TIMEOUT", 1)
+    try:
+        started = time.monotonic()
+        assert module.fetch_notes(main_repo) == 1
+        assert time.monotonic() - started < 10
+    finally:
+        subprocess.run(["pkill", "-f", "sleep 23.75"], check=False)
+        subprocess.run(["pkill", "-f", str(hang)], check=False)
+
+
+@pytest.mark.skipif(not hasattr(os, "killpg"), reason="process groups are POSIX")
+def test_a_terminated_fetch_leaves_no_process_behind(main_repo: Path, tmp_path: Path) -> None:
+    hang = tmp_path / "term-93"
+    hang.write_text("#!/bin/sh\nsleep 43.25\n", encoding="utf-8")
+    hang.chmod(0o755)
+    git(main_repo, "config", "protocol.ext.allow", "always")
+    git(main_repo, "remote", "add", "origin", f"ext::{hang} %S")
+    proc = subprocess.Popen([sys.executable, str(CHANGES), "fetch"], cwd=main_repo, stdout=subprocess.DEVNULL,
+                            stderr=subprocess.DEVNULL)
+    try:
+        deadline = time.monotonic() + 10
+        while not subprocess.run(["pgrep", "-f", "sleep 43.25"], capture_output=True, check=False).stdout:
+            assert time.monotonic() < deadline
+            time.sleep(0.1)
+        proc.terminate()
+        assert proc.wait(timeout=10) == 128 + 15
+        left = subprocess.run(["pgrep", "-f", "sleep 43.25"], capture_output=True, text=True,
+                              check=False).stdout.split()
+        assert left == []
+    finally:
+        proc.kill()
+        subprocess.run(["pkill", "-f", "sleep 43.25"], check=False)
+
+
+@pytest.mark.skipif(not hasattr(os, "killpg"), reason="process groups are POSIX")
+def test_an_interrupted_network_call_leaves_no_process_behind(main_repo: Path, monkeypatch: pytest.MonkeyPatch,
+                                                              tmp_path: Path) -> None:
+    hang = tmp_path / "interrupt-93"
+    hang.write_text("#!/bin/sh\nsleep 41.5\n", encoding="utf-8")
+    hang.chmod(0o755)
+    git(main_repo, "config", "protocol.ext.allow", "always")
+    git(main_repo, "remote", "add", "origin", f"ext::{hang} %S")
+    module = load(CHANGES, "changes_93_interrupt")
+    real = subprocess.Popen.communicate
+
+    def interrupted(self: subprocess.Popen, *args: object, timeout: float | None = None, **kwargs: object) -> tuple:
+        if timeout is None:
+            return real(self, *args, **kwargs)
+        time.sleep(0.5)
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(subprocess.Popen, "communicate", interrupted)
+    try:
+        with pytest.raises(KeyboardInterrupt):
+            module.fetch_notes(main_repo)
+        monkeypatch.undo()
+        left = subprocess.run(["pgrep", "-f", "sleep 41.5"], capture_output=True, text=True,
+                              check=False).stdout.split()
+        assert left == []
+    finally:
+        subprocess.run(["pkill", "-f", "sleep 41.5"], check=False)
