@@ -461,14 +461,12 @@ def _step5() -> str:
     return between(_ship(), "### Step 5: Retrospective", "### Step 6")
 
 
-@pytest.mark.xfail(strict=True, reason="#93 plan 2 task 4")
 def test_option_1_merges_with_no_ff() -> None:
     option1 = between(_ship(), "#### Option 1: Merge Locally", "#### Option 2")
     assert "git -C <base-checkout> merge --no-ff --no-edit <feature-branch>" in option1
     assert re.search(r"^git (?:-C \S+ )?merge <feature-branch>$", option1, re.M) is None
 
 
-@pytest.mark.xfail(strict=True, reason="#93 plan 2 task 4")
 def test_option_1_merges_in_the_worktree_that_has_the_base_branch() -> None:
     """#125: git won't check out a base another worktree holds, the main checkout included."""
     option1 = between(_ship(), "#### Option 1: Merge Locally", "#### Option 2")
@@ -484,7 +482,6 @@ def test_option_1_merges_in_the_worktree_that_has_the_base_branch() -> None:
     assert "anything other than `.review_log.jsonl` and `.run_records.jsonl`, stop the option" in option1
 
 
-@pytest.mark.xfail(strict=True, reason="#93 plan 2 task 4")
 def test_step_6_removes_the_worktree_then_deletes_the_branch() -> None:
     """#125: git refuses to delete a branch a worktree still has checked out."""
     step6 = between(_ship(), "### Step 6: Cleanup Worktree", "## Quick Reference")
@@ -497,7 +494,6 @@ def test_step_6_removes_the_worktree_then_deletes_the_branch() -> None:
     assert remove < step6.index("git -C <base-checkout> branch -D <feature-branch>")
 
 
-@pytest.mark.xfail(strict=True, reason="#93 plan 2 task 4")
 def test_option_4_goes_straight_to_cleanup_with_no_retrospective() -> None:
     """#124: a discard has no retrospective, so nothing reads the logs after the base is checked out."""
     option4 = between(_ship(), "#### Option 4: Discard", "### Step 5: Retrospective")
@@ -506,7 +502,6 @@ def test_option_4_goes_straight_to_cleanup_with_no_retrospective() -> None:
     assert "git branch -D" not in option4
 
 
-@pytest.mark.xfail(strict=True, reason="#93 plan 2 task 4")
 def test_step_5_records_nothing_for_any_option() -> None:
     """#93 D14: a note on a merge `origin` lacks would be published by the next push of the whole notes ref."""
     step5 = _step5()
@@ -518,7 +513,6 @@ def test_step_5_records_nothing_for_any_option() -> None:
         assert gone not in step5, gone
 
 
-@pytest.mark.xfail(strict=True, reason="#93 plan 2 task 4")
 def test_step_5_names_the_item_scope_under_main_checkout() -> None:
     """`pending` refuses `run_logs: main-checkout`, so the owner is told how this item's records are read."""
     tail = between(_step5(), "Under `run_logs: main-checkout`")

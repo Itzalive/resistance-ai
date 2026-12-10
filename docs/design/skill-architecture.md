@@ -157,7 +157,7 @@ Otherwise it is a reference file of the skill that uses it. Conditional parts of
 | `recording-runs` (new, from `skills/shared`) | Shared | No | The last step of every phase and of every skill run directly; any step that writes a review entry | — |
 | `debugging` (renamed from `systematic-debugging`) | Run directly | Yes | Person; triage sends bugs here first. The fix then goes through triage to `build`. | — |
 | `writing-skills` | Run directly | Yes | Person, or a session editing a skill | — |
-| `running-retrospectives` (#6) | Run directly, operations suite | Yes | `ship` (one item), a scheduled task (across items), or the person | `context: fork` when started from `ship` |
+| `running-retrospectives` (#6) | Run directly, operations suite | Yes | `pending` from a scheduled task or the person (finished changes, `ship`'s merges among them; only the person's `pending --comment` comments), or the person (one item, or across items) | `context: fork` whenever it runs |
 | `configure` | Run directly, repo setup | Yes | The person only: `disable-model-invocation: true`, so it costs nothing in the skill list and Claude never starts it on its own | `context: fork` is not used, because it asks the owner questions |
 
 **Dropped as skills**, each only if its eval case holds without it (Q4):
