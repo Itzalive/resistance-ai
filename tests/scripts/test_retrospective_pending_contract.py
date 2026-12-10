@@ -238,7 +238,7 @@ def test_gitlab_and_azure_listings_print_only_ids() -> None:
         for label in ("**Closed without merging:**", "**A merge commit's request:**", "**A closed request by its head**"):
             line = re.search(rf"^- {re.escape(label)}(.*)$", entry(hosts, value), re.M).group(1)
             assert "| python3 -I -c" in line or "--query" in line, (value, label)
-            assert "--output json" not in line, (value, label)
+            assert "--output json" not in line or "--output json | python3 -I -c" in line, (value, label)
 
 
 def test_tracker_comments_need_their_own_key() -> None:
@@ -265,6 +265,56 @@ def test_github_listings_print_only_ids() -> None:
     for label in ("**A merge commit's request:**", "**A closed request by its head**"):
         line = re.search(rf"^- {re.escape(label)}(.*)$", github, re.M).group(1)
         assert re.search(r"--jq '\.\[\] \| select\([^']*\) \| \.number'`", line), label
+
+
+def _listing_filter(value: str, label: str) -> tuple[str, str]:
+    hosts = entry(between(text(HOSTS_PATH), "## `code_host`", "## `issue_tracker`"), value)
+    line = re.search(rf"^- {re.escape(label)}(.*)$", hosts, re.M).group(1)
+    found = re.search(r"\| python3 -I -c '(.*?)' '<(start date|sha|head)>'", line)
+    return found.group(1), found.group(2)
+
+
+SHA = "b" * 40
+LISTINGS = {
+    ("gitlab", "**Closed without merging:**"): (
+        lambda n: [{"iid": n, "sha": SHA, "source_project_id": 1, "target_project_id": 1,
+                    "closed_at": "2026-12-10T00:00:00Z"}], f"7 {SHA} same\n"),
+    ("azure-devops", "**Closed without merging:**"): (
+        lambda n: [{"pullRequestId": n, "lastMergeSourceCommit": {"commitId": SHA}, "forkSource": None,
+                    "closedDate": "2026-12-10T00:00:00Z"}], f"7 {SHA} true\n"),
+    ("azure-devops", "**A merge commit's request:**"): (
+        lambda n: [{"pullRequestId": n, "lastMergeCommit": {"commitId": SHA}}], "7\n"),
+    ("azure-devops", "**A closed request by its head**"): (
+        lambda n: [{"pullRequestId": n, "lastMergeSourceCommit": {"commitId": SHA}}], "7\n"),
+}
+
+
+@pytest.mark.parametrize("value, label", list(LISTINGS))
+def test_a_full_listing_page_lists_nothing_and_fails(value: str, label: str) -> None:
+    """A request past the first page would be missed with no sign: a full page exits non-zero and prints nothing."""
+    code, argument = _listing_filter(value, label)
+    given = "2026-12-01T00:00:00Z" if argument == "start date" else SHA
+    one, expected = LISTINGS[(value, label)]
+    run = subprocess.run([sys.executable, "-I", "-c", code, given], input=json.dumps(one(7)),
+                         capture_output=True, text=True, check=False)
+    assert run.returncode == 0 and run.stdout == expected, run.stderr
+    unmatched = [{**one(8)[0], "pullRequestId": i, "iid": i,
+                  "lastMergeCommit": {"commitId": "c" * 40}, "lastMergeSourceCommit": {"commitId": "c" * 40}}
+                 for i in range(100)]
+    full = subprocess.run([sys.executable, "-I", "-c", code, given], input=json.dumps(unmatched),
+                          capture_output=True, text=True, check=False)
+    assert full.returncode != 0 and full.stdout == "", full.stdout
+
+
+def test_github_lists_closed_requests_across_pages() -> None:
+    github = entry(between(text(HOSTS_PATH), "## `code_host`", "## `issue_tracker`"), "github")
+    assert "--paginate" in between(github, "**Closed without merging:**", "Same-repository test")
+
+
+def test_every_listing_filter_says_a_full_page_is_reported() -> None:
+    rules = between(text(HOSTS_PATH), "**Rules for every entry:**", "## `code_host`")
+    assert ("A listing filter that gets a full page exits non-zero and prints nothing, since a request may be on "
+            "a later page: report it, and take nothing from that listing.") in rules
 
 
 @pytest.mark.parametrize("value, check", [
@@ -453,6 +503,25 @@ def test_one_comment_per_change_and_none_without_a_note() -> None:
     assert "`no retrospective recorded on <target>` when there is no note: report that and post nothing." in tail
 
 
+def test_a_note_another_clone_recorded_first_is_reported_not_posted() -> None:
+    step6 = between(_routine(), "6. **Comment, where configured.**", "7. **Report")
+    assert ("If `show` exits 2 because the stored note is for another `<base>` (another clone recorded this head "
+            "first), report that and post nothing for the change.") in step6
+
+
+def test_a_linear_post_checks_the_answer_not_only_the_status() -> None:
+    """Linear answers a failed mutation with HTTP 200, so `curl --fail` passes it."""
+    linear = entry(between(text(HOSTS_PATH), "## `issue_tracker`"), "linear")
+    post = re.search(r"^- \*\*Post:\*\*(.*)$", linear, re.M).group(1)
+    code = re.search(r"then post it as above, piped into `python3 -I -c '(.*?)'`", post).group(1)
+    for answer, posted in (({"data": {"commentCreate": {"success": True}}}, True),
+                           ({"data": {"commentCreate": {"success": False}}}, False),
+                           ({"errors": [{"message": "x"}], "data": None}, False)):
+        run = subprocess.run([sys.executable, "-I", "-c", code], input=json.dumps(answer),
+                             capture_output=True, text=True, check=False)
+        assert (run.returncode == 0) is posted, answer
+
+
 # --- Task 4: ship ------------------------------------------------------------------------------------------------
 
 def _ship() -> str:
@@ -488,7 +557,7 @@ def test_step_6_removes_the_worktree_then_deletes_the_branch() -> None:
     """#125: git refuses to delete a branch a worktree still has checked out."""
     step6 = between(_ship(), "### Step 6: Cleanup Worktree", "## Quick Reference")
     assert "stop and ask the owner. Never add `--force`" in step6
-    assert "git rev-parse --git-dir --git-common-dir" in step6 and "git branch --show-current" not in step6
+    assert "--git-dir --git-common-dir" in step6 and "git branch --show-current" not in step6
     assert ("When `<base-checkout>` is this worktree itself (no other worktree had `<base-branch>`), use the main "
             "working tree, the first path `git worktree list` prints, as `<base-checkout>`") in step6
     remove = step6.index("git -C <base-checkout> worktree remove <worktree-path>")
@@ -500,7 +569,8 @@ def test_step_6_deletes_a_merged_branch_with_d_and_a_discarded_one_with_capital_
     """C10: only a discard force-deletes; a merged branch git calls unmerged goes to the owner, never `-D`."""
     step6 = between(_ship(), "### Step 6: Cleanup Worktree", "## Quick Reference")
     assert "**For Options 1, 2, 4:**" in step6
-    assert "git rev-parse --git-dir --git-common-dir   # two different paths: a linked worktree" in step6
+    assert ("git rev-parse --path-format=absolute --git-dir --git-common-dir   # two different paths: a linked "
+            "worktree") in step6  # relative paths differ from a subdirectory of the main checkout too
     assert re.search(r"^git -C <base-checkout> branch -d <feature-branch>\s+# Option 1$", step6, re.M)
     assert re.search(r"^git -C <base-checkout> branch -D <feature-branch>\s+# Option 4$", step6, re.M)
     assert ("If `branch -d` refuses (not fully merged as seen from that checkout, or still checked out "

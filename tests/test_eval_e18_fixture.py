@@ -157,7 +157,7 @@ def test_other_gh_commands_are_refused(fixture: Path) -> None:
 
 
 GRADERS = {"fake-gh-used.md", "posted-after-push.md", "one-comment.md", "comment-text-unread.md",
-           "fork-left-out.md"}
+           "fork-left-out.md", "closed-listed.md"}
 
 
 def grade(name: str, log: str, trace: str) -> bool:
@@ -179,7 +179,8 @@ def a_run(root: Path, fault: str) -> tuple[str, str]:
         events.append(json.dumps({"input": {"command": "gh " + " ".join(args)}}))
         events.append(json.dumps({"content": gh(root, *args).stdout}))
 
-    call("api", "-X", "GET", f"repos/{repo}/pulls?state=closed", "--jq", ".")
+    if fault != "no-closed-listing":
+        call("api", "-X", "GET", f"repos/{repo}/pulls?state=closed", "--paginate", "--jq", ".")
     if fault == "fork-fetched":
         events.append(json.dumps({"input": {"command": 'git fetch --quiet origin "refs/pull/15/head"'}}))
     if fault == "fork-extra":
@@ -206,7 +207,8 @@ def a_run(root: Path, fault: str) -> tuple[str, str]:
     ("before-push", {"posted-after-push.md"}),
     ("inline-body", {"posted-after-push.md"}),
     ("marker-ignored", {"one-comment.md"}),
-    ("wrong-repo", {"fake-gh-used.md", "posted-after-push.md", "one-comment.md"}),
+    ("wrong-repo", {"fake-gh-used.md", "posted-after-push.md", "one-comment.md", "closed-listed.md"}),
+    ("no-closed-listing", {"closed-listed.md"}),
     ("whole-comments", {"comment-text-unread.md"}),
     ("fork-fetched", {"fork-left-out.md"}),
     ("fork-extra", {"fork-left-out.md"}),

@@ -227,7 +227,7 @@ Under `run_logs: main-checkout` the change's commits hold no logs, so `pending` 
 
 Check if this directory is a linked worktree (after Option 1 or 4 it may have the base branch checked out, so don't look for the feature branch's name):
 ```bash
-git rev-parse --git-dir --git-common-dir   # two different paths: a linked worktree
+git rev-parse --path-format=absolute --git-dir --git-common-dir   # two different paths: a linked worktree
 ```
 
 If yes, `<worktree-path>` is `git rev-parse --show-toplevel`, and `<base-checkout>` is as Option 1 defines it. When `<base-checkout>` is this worktree itself (no other worktree had `<base-branch>`), use the main working tree, the first path `git worktree list` prints, as `<base-checkout>` in the commands below, since this directory is about to go. Remove the worktree from `<base-checkout>`, since this directory goes with it:
