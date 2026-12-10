@@ -11,7 +11,7 @@ What the docs say:
 - **What the classifier sees:** the person's messages, CLAUDE.md as loaded at launch, tool calls other than some read-only lookups such as file reads, part of the transcript, the pending call, and `classifierContext` notes that a `PostToolUse` hook adds to a result.
 - **What can steer it:**
   - `autoMode` rules (`environment`, `allow`, `soft_deny`, `hard_deny`, `classifyAllShell`), read only from the user's `~/.claude/settings.json`, managed settings, and `--settings` or the Agent SDK, never from `.claude/settings.json`. Plugins aren't among the listed places.
-  - an instruction in the project-root CLAUDE.md, which "steer[s] both Claude and the classifier";
+  - an instruction in the project-root CLAUDE.md, which "steer[s] both Claude and the classifier".
   - a `PostToolUse` hook's `classifierContext` (*Inferred:* a plugin's hooks can return it).
 
   A project can also add `permissions.ask` and `permissions.deny` rules, which are applied before the classifier.
