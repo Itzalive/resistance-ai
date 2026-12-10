@@ -22,7 +22,8 @@ Status: draft, revised after audit round 1 (REJECTED). Owner decisions D1–D5 (
   - `skills/running-retrospectives` (its `missed` count leaves out `tool-error`, D16);
   - the kinds copies in `skills/running-retrospectives/scripts/summary.py`, `agents/auditor.md` and `skills/defining-architecture/SKILL.md`;
   - the C3 note in `docs/design/skill-architecture.md` §9;
-  - X2's grader `full-lane-and-fail-first.md`.
+  - X2's grader `full-lane-and-fail-first.md`;
+  - `tests/scripts/test_review_log_cli.py::test_survivability_round_one_with_survivors_logs_fail`, which logs `4/6` with one finding: A20 rejects that, so it changes to two findings.
 
 `configure` proposing entries is shard 2 (#141). Installing a tool is nobody's job in the engine (D3, A2).
 
@@ -74,6 +75,7 @@ Status: draft, revised after audit round 1 (REJECTED). Owner decisions D1–D5 (
    - An unknown `--skip` name is exit 2.
    - It refuses to start, with exit 2 and the files named, if any tracked file other than `.review_log.jsonl` and `.run_records.jsonl` has staged or unstaged changes. The two logs are appended between runs, so they're exempt (A22).
    - It records the untracked, unignored files present before the run.
+   - **An entry that isn't the same in `<rev>`'s defaults file doesn't run** (A24). An entry is the same when `<rev>`'s `mutation_tools` has an entry with its `name` and every field equal. A new or edited entry gets status `changed-on-branch`, and its files keep today's hand slate. This keeps a command added on the branch from running unprompted (D15) before anyone reviewed it; it runs on the branches after it merges.
    - It reads git's file lists with `-z`, so no file name is quoted or split.
 2. **Changed files and lines.**
    - The changed files are those in `git diff -z --name-only --diff-filter=d <rev> HEAD`. A renamed file counts by its new path, and a deleted file never matches.
@@ -108,7 +110,7 @@ Status: draft, revised after audit round 1 (REJECTED). Owner decisions D1–D5 (
 **The summary.** It prints one JSON summary on stdout. For each entry it gives:
 - the name, files, killed, survived, its placed survivors (changed-line and outside-diff, each with file, line and any mutant text), its unplaced count with reasons, and a status;
 - the status is one of:
-  - `ok`, `no-mutants`, `skipped`;
+  - `ok`, `no-mutants`, `skipped`, `changed-on-branch`;
   - `missing` (the binary isn't found), `failed` (an exit code outside `ok_exit_codes`), `timeout`;
   - `unparsed` (a count pattern matched nothing; or a set `survivor_pattern` matched nothing while survivors exist; or it matched more than the survived count);
   - `too-long`, `changed-tracked`, `unignored-output`.
@@ -116,7 +118,7 @@ Status: draft, revised after audit round 1 (REJECTED). Owner decisions D1–D5 (
 It also lists the changed files that no entry covered.
 
 **Exit codes.**
-- 0 when every entry's status is `ok`, `no-mutants` or `skipped`.
+- 0 when every entry's status is `ok`, `no-mutants`, `skipped` or `changed-on-branch`.
 - 1 when any entry has another status.
 - 2 for a bad config, bad arguments (a bad `--base` or an unknown `--skip` name) or a dirty tree. On exit 2 the agent fixes the cause and runs it again. Nothing is logged for a run that exited 2.
 
@@ -125,7 +127,7 @@ It also lists the changed files that no entry covered.
 - **The tool runs only when the focused tests are pure:** no network, database, queue, mail or other external I/O. A tool reruns the tests once per mutant, so side effects multiply.
   - The agent passes `--skip <name>` for an entry whose files' tests aren't pure, and names the reason in `--reason` as `engine=hand (<reason>)` (A19).
   - When the focused tests fail, the preflight has already stopped the lane.
-- **A file is covered** when at least one entry matching it has status `ok`, and no entry matching it is `skipped` or `no-mutants`.
+- **A file is covered** when at least one entry matching it has status `ok`, and no entry matching it is `skipped`, `no-mutants` or `changed-on-branch`.
 - **Uncovered files** keep today's slate for their decision points: 3 probes, plus 1 per further decision point, up to 5.
 - **Covered files** share a second budget: one hand probe per high-risk decision point across all covered files, at most 5, and at least 1 (A13, D6). A changed decision point is high-risk when any of these names it:
   - a `RISK.md` area;
@@ -133,7 +135,7 @@ It also lists the changed files that no entry covered.
   - the spec's `## Risk`.
 
   The order when there are more than 5: High register rows, then `RISK.md` areas, then Medium rows. With none high-risk, the one probe goes to the point with the highest-class register row, else the agent's pick, named in `--reason`.
-- **In the `uncovered-only` lane,** both budgets count only decision points that no checkpoint covered.
+- **In the `uncovered-only` lane,** both budgets count only decision points that no checkpoint covered. The tool still runs on every matched changed file in either lane, and K counts its whole run.
 - **The mutation score is reported, never a threshold.** The gate is the survivor triage below.
 
 **Survivor triage (D4, D5).** Every survivor, from the tool or a hand probe, and with or without a configured tool, is triaged:
@@ -151,7 +153,8 @@ To triage a tool survivor, the agent reads its mutant text from the summary and 
 
 **Recording the survivors that don't fail (A23, D16).**
 - `equivalent`, `outside-diff` and Low survivors go in `--reason`, not as findings: `excluded=<n> advisory=<n> low_risk=<n>`, then one `<class> <location>: <why>` item per survivor.
-- `--reason` holds up to 2,000 characters. Past that, the items are cut and the counts stay.
+- These fields come after today's `mutation_killed=<k>/<n> chaos_passed=<p>/<n>`.
+- The skill keeps `--reason` to 2,000 characters by cutting the items and keeping the counts. The CLI doesn't enforce the cap.
 - So the retrospective's `missed` rows and the `surviving-mutants` friction note count only survivors that failed the gate.
 - A `tool-error` finding is a configuration fault, not a defect the review missed: `running-retrospectives` leaves it out of its `missed` count.
 
@@ -178,7 +181,7 @@ To triage a tool survivor, the agent reads its mutant text from the summary and 
 
 | Input | Source | Where it goes | How it's handled |
 |---|---|---|---|
-| `command` and `results_command` | the repository's defaults file | executed | The defaults file is reviewed, and every edit to it is flagged High by the `RISK.md` hook. Run as argv in a process group, never through a shell, each argv printed to stderr first. `survivability` pre-grants the script (D15), so these commands run without a permission prompt, as the tests the agent already runs do. |
+| `command` and `results_command` | the repository's defaults file | executed | The defaults file is reviewed, and every edit to it is flagged High by the `RISK.md` hook. Run as argv in a process group, never through a shell, each argv printed to stderr first. `survivability` pre-grants the script (D15), so these commands run without a permission prompt. A mutation run executes the branch's own tests, which are branch code. An entry runs only if it is unchanged since `<rev>` (A24). |
 | `--base` | the agent, from `ship`'s merge base | git and `{base}` | Resolved with `git rev-parse --verify --end-of-options <rev>^{commit}`, and refused if it starts with `-`. Only the full commit id is used after that. |
 | Changed file names | `git diff -z` | the tool's argv | One argv entry each (A6). A name starting with `-` is passed as `./<name>`. `-z` keeps names whole. |
 | The tool's output | the tool | the repository's patterns | Only the last 1 MB is read, and only by the patterns. |
@@ -199,7 +202,7 @@ To triage a tool survivor, the agent reads its mutant text from the summary and 
 - **D1:** the tool's mutants are added to the hand slate, and the hand probes become far more targeted at the high-risk decision points.
 - **D2:** two shards: this spec (#140), then `configure` with #135 folded in (#141).
 - **D3:** `configure` proposes from a default table the owner can override (shard 2).
-- **D4:** low-risk survivors don't fail round 1. `equivalent` and `outside-diff` survivors are let through with their reason. A real `weak-test` is rated by risk: High and Medium fail, and Low is logged and listed.
+- **D4:** low-risk survivors don't fail round 1. `equivalent` and `outside-diff` survivors are let through with their reason. A real `weak-test` is rated by risk: High and Medium fail, and Low is logged and listed (the logging clause is superseded by D16).
 - **D5:** the same triage applies to the hand-only gate, with no tool configured.
 
 ### Assumption log
@@ -229,8 +232,11 @@ To triage a tool survivor, the agent reads its mutant text from the summary and 
 | A21 | **New (audit 1).** A hunk that only deletes lines marks the HEAD lines just before and after it as changed, so a mutant next to a removed guard counts as on a changed line | Low | UNVERIFIED: none (new) | revert |
 | A22 | **New (audit 1).** The dirty-tree check exempts `.review_log.jsonl` and `.run_records.jsonl`, which are appended between runs and committed with the work | Low | VERIFIED: `review-log.py` writes both; its `commit` subcommand commits them (#82) | revert |
 | A23 | **Owner (D16).** Survivors that don't fail the gate (`equivalent`, `outside-diff`, Low) go in `--reason`, not as findings, so the retrospective's `missed` rows and the `surviving-mutants` friction note count only survivors that failed. A `tool-error` finding is a configuration fault, not a missed defect, and is left out of `missed` | High | VERIFIED: `running-retrospectives` SKILL.md (`missed` = one row per finding outside self-review); `summary.py` KINDS; `review-log.py` `run-record` friction check | revert; past entries stay as written |
+| A24 | **New (self-review 4).** Only `mutation_tools` entries equal to their version in `<rev>`'s defaults file run; a new or edited entry gets `changed-on-branch` and its files the hand slate. Because the script is pre-granted (D15), and `ship` can run survivability before any review, a command added on the branch would otherwise run unreviewed and unprompted | High | VERIFIED: survivability SKILL.md "When it runs" (`ship` runs it without going back for a review) | remove the check |
 #### Applied unless you object
 A2, A4, A5, A6, A7 (revised), A8 (revised), A9 (revised), A11, A15, A16, A17, A19, A20, A21 and A22.
+
+A24 is High and tightens D15: it is in front of you with the spec's sign-off.
 
 #### Owner decisions after audit round 1
 D6 (Q7), D15 (Q6) and D16 (Q8), 2026-12-10.
@@ -253,7 +259,7 @@ D6 (Q7), D15 (Q6) and D16 (Q8), 2026-12-10.
 | R5 | A run hangs, or a tool forks children that outlive the timeout | availability-and-cost | 2 × 2 = 4 | Medium | `timeout_seconds` on a new process group, killed as a group when it expires; exit 1 with `timeout`. Residual: a child that calls `setsid` leaves the group and survives the kill. |
 | R6 | A command fetches and runs code from a registry | supply-chain | 3 × 2 = 6 | High | A16: `check-defaults.py` refuses downloading launchers. The engine never installs (A2). The defaults file is a reviewed `RISK.md`-flagged file (R8). |
 | R7 | A tool's report, which exposes the code's structure, reaches a commit or the review log; or its output carries text into files the code reviewer and the retrospective read | security (confidentiality, integrity) | 2 × 2 = 4 | Medium | A17: new untracked, unignored output fails the run. Only parsed counts, and bounded `file`, `line` and `mutant` values, reach the summary; the skill treats mutant text as data (AC18). |
-| R8 | A malicious or careless edit to `mutation_tools` runs an arbitrary command | security (integrity) | 3 × 1 = 3 | Medium | Same trust as `test_command` (A3). The `RISK.md` hook flags every edit to `.claude/resistance-engine.json` as High (`risk-paths.py:152`). Run as argv, never through a shell. |
+| R8 | A malicious or careless edit to `mutation_tools` runs an arbitrary command, with no permission prompt (D15) | security (integrity) | 3 × 1 = 3 | Medium | Only entries unchanged since `<rev>` run (A24), so a command runs only after its edit merged through review; the `RISK.md` hook flags every edit to `.claude/resistance-engine.json` as High (`risk-paths.py:152`). Run as argv, never through a shell, each argv printed. Residual: an edit already on the base branch that review missed. AC25. |
 | R9 | A changed file's name injects arguments or shell syntax | security (integrity) | 3 × 1 = 3 | Medium | One argv entry per file, no shell (A6). A name starting with `-` is passed as `./<name>`. AC6. |
 | R10 | The tool's results are misread: a pattern matches nothing or the wrong text, an earlier line in the output, or a report left from a previous run | test-integrity | 3 × 2 = 6 | High | A count pattern that matches nothing, or a group that didn't take part, is `unparsed` (A9), never 0. The last match counts. An exit code outside `ok_exit_codes` is `failed`, and `results_command` runs only after an accepted exit. Residual: a tool that exits 0 on an aborted run and leaves an old report is caught only if its patterns don't match. The eval's stub checks a matching pattern. |
 
@@ -265,6 +271,7 @@ D6 (Q7), D15 (Q6) and D16 (Q8), 2026-12-10.
 - **Integrity.**
   - *Vectors:* an arbitrary command from the defaults file (R8); argument injection through file names (R9); a tracked file changed by the run (R4); a gate passed through mislabelled survivors (R1) or misread results (R10).
   - *Defences:* argv-only `subprocess` with no shell (new); `risk-paths.py:152` (existing); the tracked-file check (new); the round-1 rule (`review-log.py` `survivability_fields`, existing) and the new checks that the findings match the slate and that no PASS has a failing finding (A20, new); the script's placement, which decides `outside-diff` (new); exit 1 on a misread (new).
+  - *Defence for D15's route* (an entry added on the branch, run with no prompt, possibly from `ship` before any review): entries changed since `<rev>` don't run (A24, new).
   - *Not defended:* whether an `equivalent` or Low label is true. That is a judgment the CLI can't check; the recorded reasons and code review are the only control (R1's residual).
 - **Availability.**
   - *Vectors:* a hung or forking tool (R5); tests with side effects multiplied per mutant (R3).
@@ -331,6 +338,8 @@ D6 (Q7), D15 (Q6) and D16 (Q8), 2026-12-10.
 - **AC22.** Given output `Killed: 1` followed later by `Killed: 5`, when the script parses `killed_pattern` `Killed: (\d+)`, then killed is 5.
 - **AC23.** Given unstaged changes to `.review_log.jsonl` and `.run_records.jsonl` only, when the script runs, then it doesn't refuse (A22).
 
+- **AC25.** Given an entry whose `command` differs from the same-named entry in `<rev>`'s defaults file, or an entry `<rev>` doesn't have, when the script runs, then its tool doesn't run, its status is `changed-on-branch`, its files are listed for the hand slate, and it exits 0 if every other entry is `ok`. Given the entry unchanged since `<rev>`, it runs.
+
 **The log**
 
 - **AC12.** Given `--finding "critical:tool-error:mutmut missing"`, when `review-log.py append` runs, then it accepts the finding, and every list of kinds names `tool-error`: `recording-runs`, `summary.py` (its test keeps it equal to the CLI's), `agents/auditor.md` and `defining-architecture`.
@@ -376,7 +385,7 @@ D6 (Q7), D15 (Q6) and D16 (Q8), 2026-12-10.
   - each key keeps its type, default and readers;
   - every existing case passes;
   - the pinned key set gains only `mutation_tools` (type list of objects, default `null`), and the readers set gains only `survivability` for it.
-- **MNC8.** Given a round-1 SURVIVABILITY entry with lane `full`, when `review-log.py append` runs with `--first-slate 0/3`, then it accepts it only as `FAIL`, and `--first-slate 4/3` is rejected.
+- **MNC8.** Given a round-1 SURVIVABILITY entry with lane `full`, `--first-slate 0/3` and three `critical:weak-test` findings, when `review-log.py append` runs, then it accepts it only as `FAIL`. `--first-slate 4/3` is rejected.
 
 ## Future work
 
@@ -439,3 +448,4 @@ An Explore subagent checked the spec's claims against the code on 2026-12-10. Re
 | D14 | A survivor that can't be placed on a tracked, scoped line, or has no mutant text, is a Medium `weak-test` with no triage | D7's rule, which counted it as changed-line but still let the agent triage what it couldn't see | default, Medium, audit round 1 | Round 1 fails for each such survivor | D7 |
 | D15 | `survivability` pre-grants `run-mutation.py`, so configured commands run without a permission prompt | No grant, a prompt per run: the lane runs in loops and must stay hands-off | Owner, 2026-12-10 (Q6), A3 | The command boundary moves from the permission prompt to the reviewed defaults file and code review | — |
 | D16 | Survivors that don't fail (`equivalent`, `outside-diff`, Low) are recorded in `--reason` with counts and one item each, not as findings. `tool-error` is left out of the retrospective's `missed` count | Findings: inflate `missed` and force a `surviving-mutants` friction note on runs that passed | Owner, 2026-12-10 (Q8), A23 | The retrospective's counts | D4 (its clause logging Low as `minor:weak-test:low-risk`) |
+| D17 | Only `mutation_tools` entries unchanged since `<rev>` run | Running every entry: with the pre-grant, an entry added on the branch runs unreviewed | default, High, A24 (for the owner's sign-off) | The tool doesn't run for an entry changed on the branch | — |
