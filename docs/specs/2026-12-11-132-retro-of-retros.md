@@ -246,7 +246,10 @@ D14 goes back to the owner; no step runs on a subagent that holds tools.
   - `target`: a repository-relative path of at most 200 characters, made of `[A-Za-z0-9._/-]`, with no `..`
     segment and no leading `/`;
   - `owner`: a role or handle of at most 40 characters, made of `[A-Za-z0-9._-]`. Never an email address;
-  - `issue`: the tracker's `hosts.md` pattern.
+  - `issue`: the tracker's `hosts.md` pattern;
+  - group id: `g-[0-9a-f]{8}`, assigned by `window.py` from the first 8 hex digits of the SHA-256 of the group's
+    first text id;
+  - text id: `[0-9a-f]{12}:n?[0-9]+`.
 - **Granted in `allowed-tools`:** everything the routine runs, and nothing else:
   - `window.py`;
   - `proposals.py` `fetch`, `record`, `list` and `push`;
@@ -278,6 +281,7 @@ Every such place and its rule:
 | The catch-up's per-change retrospectives (step 2) | Log entries, specs, commit messages | Read by `running-retrospectives` itself, a model that holds `changes.py`'s grants, including the notes push. This is #93's design. Kept, with #93's residual accepted inside this skill too (D23): the same `pending` normally runs on its own schedule, with the same exposure. |
 | Log entries: finding texts and friction notes (steps 5–7) | Free text | Read only by the two tool-less agents, as data (D14). K1's 8-word and token rules stop them reaching a written proposal's prose. |
 | The grouper's and judge's JSON (steps 6–8) | Labels, drafts, moves, cited ids | `window.py` checks the grouper's: unknown ids dropped; labels at most 80 characters, with no control characters. `proposals.py record` checks the judge's in code (step 8): K1's word and token checks on free-prose fields, K2, the 20 KB cap, the five rule fields, the field patterns, cited ids present in `window.py`'s JSON, matched ids present on the branch, and only the routine's own moves, with D7's thresholds recomputed. |
+| Group files on the branch (steps 5–7) | Labels and text ids, from the grouper or anyone with push access | `record` applies K1's 8-word and token rules to each label before writing it. On every read, the group id, the label (at most 80 characters, no control characters) and each text id must match their patterns; a bad file is skipped and reported. Labels reach only the two agents, never a proposal. |
 | Commit messages (step 4) | The message | Only an anchored `This reverts commit <40 or 64 hex>` is matched. |
 | Proposal and run files on the branch (steps 1, 3, 7, 8) | Every field, from anyone with push access (D15) | Parsed strictly, with `version` checked. Every field must match its pattern (the branch section's list), and changes `changes.py`'s full-hex check, on **every read**, before reaching a path, git or a tracker command. A bad file is skipped and reported. Bodies reach only the judge. |
 | Text that `proposals.py` writes (`record`, `decide`) | Reasons, drafts | Taken from files, never from a command line. |
@@ -372,7 +376,7 @@ Ordered by score; a risk closed only by a planned test stays at its class until 
 
 | id | Risk | Lens | I × L (evidence) | Class | Control |
 |---|---|---|---|---|---|
-| R15 | The catch-up runs one main-model retrospective per uncaught change, inline and uncapped. This repository's first run is about 29 changes, and a lapsed schedule grows that | availability-and-cost | 3 × 3 (29 measured; A14 says "no cap") | High (uncapped paid call) | Closed by D20 (which supersedes D17's fixed cap) once its test exists |
+| R15 | The catch-up runs one main-model retrospective per uncaught change, inline and uncapped. This repository's first run is about 29 changes, and a lapsed schedule grows that | availability-and-cost | 3 × 3 (29 measured; A14 says "no cap") | High (uncapped paid call) | Closed by D20 (which supersedes D17's fixed cap) once its test exists; grouping and judging cost: D25 |
 | R12 | Injected text in a finding, friction note or proposal body steers the **main model**, which holds Bash and push rights during a scheduled run. "Read as data" is prompt text only (`running-retrospectives/SKILL.md:85`), and finding texts have no length limit (`review-log.py:163-171`) | ai-and-model, security | 3 × 2 | High | Closed by D14 for steps 5–8 once its test exists. Step 2's catch-up is #93's accepted residual (D23) |
 | R1 | Model-written proposals and run records are pushed to `origin` by a schedule with no review, and in a public repository anyone can read them | external-contracts, agent-actions, privacy | 3 × 2 | High (accepted in D6) | K1, K2, K14 |
 | R2 | A change is never counted, with no error: a late note, a block that fails its check, a forged run record (R13) or an overwritten run record (R19) | data-integrity, correctness | 3 × 2 | High until K3's and A13's tests exist | D5, K3, K5 |
@@ -423,7 +427,7 @@ Ordered by score; a risk closed only by a planned test stays at its class until 
 | K13 | **D7 and the states are made exact.** A change "finished" at its target commit's committer time, in UTC. Every date is ISO 8601 UTC. The rejection's `history` entry stores `items_at`, the cumulative item count. The routine moves `deferred` → `proposed` on every run. A person can decide from `proposed` or `deferred`. Matching includes `archived` proposals, and a recurrence after archiving is reported as "the fix didn't hold", linking the archived id. With no tracker, a person archives by hand | A18, D7, step 6, R9, R26 |
 | K14 | **The first-run ranking is fixed:** ordered by items, then changes, then group id. The "whole review log" means the default branch's committed `.review_log.jsonl`, and its findings are counted once, by finding id | A17, R11 |
 | K15 | **Haiku is batched and fails closed.** At most 200 findings go in one call. A call that fails, refuses or returns invalid or truncated JSON is retried once on `sonnet`; if that fails, the run stops and reports. Labels are capped at 80 characters, and their controls are checked. Haiku stays the grouper only if A13's eval passes: at most one of the fixture's known groups split or merged, in at least two of three runs; otherwise the alias becomes `sonnet` | A22, step 6, R11 |
-| K16 | **The missing tests are added to A13:** `summary.py` accepts `all` and `window.py` drops it; `window.py`'s JSON check (unknown id dropped, non-JSON refused, labels never written); the distinct-items rule in `window.py`'s code; the skill's arguments and step 2's exit handling; and the A22 eval with three runs and a stated pass threshold | A13, R29, R31 |
+| K16 | **The missing tests are added to A13:** `summary.py` accepts `all` and `window.py` drops it; `window.py`'s JSON check (unknown id dropped, non-JSON refused, labels never quoted into a proposal); the distinct-items rule in `window.py`'s code; the skill's arguments and step 2's exit handling; and the A22 eval with three runs and a stated pass threshold | A13, R29, R31 |
 
 ### Threat Model (CIA)
 
@@ -705,6 +709,12 @@ where the criterion says so. Skill-text criteria are contract tests. Behaviour c
 - **AC49.** **Given** a D9 conflict in two proposal files, **when** a person runs `resolve` for one of them, **then**
   it aborts, writes nothing, and lists the other id. **When** they run it with a choice for both, **then** the merge
   commits with the chosen sides, each other move is in `history` as `superseded`, and it pushes (step 8).
+
+**Self-review fixes, round 5**
+- **AC50.** **Given** a grouper label that copies a 20-character token or a path from an input text, **when**
+  `record` would write its group file, **then** the label is refused and the run reports it. **Given** a group file on
+  the branch whose id, label or text ids break their patterns, **when** read, **then** it is skipped and reported (D25,
+  trust rules).
 
 **Evals**
 - **AC35.** **Given** a fixture with two items that share a lens gap, **when** the skill runs, **then** a mechanical
