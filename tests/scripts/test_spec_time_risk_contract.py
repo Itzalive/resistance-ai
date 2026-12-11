@@ -146,7 +146,7 @@ def test_ac2_gate_exception_and_first_gate_offer() -> None:
 def test_ac3_recording_and_reopen_check() -> None:
     s = flat(text(CLOSED))
     assert "With no mutant, or a mutant the test survives, the risk stays open." in s
-    assert "the test file, the entry point (D7's: the outermost function, command or endpoint that callers outside the change reach, even where the test enters below it), and the control's file and lines. A row with no entry point leaves its risk open." in s
+    assert "the test file, the entry point (the outermost function, command or endpoint that callers outside the change reach, even where the test enters below it), and the control's file and lines. A row with no entry point leaves its risk open." in s
     assert "remove the control in a scratch worktree (`git worktree add" in s and "`git worktree remove --force <path>`" in s
     assert "The command and the failing output go in the spec's evidence section." in s
     assert "the test's body or its fixtures" in s and "the work re-triages" in s
@@ -183,7 +183,7 @@ def test_ac6_template_register_and_closed_rows() -> None:
     s = flat(text(TEMPLATE))
     assert "For High, and for any spec that counts a risk Closed by a control already in the code, this section holds the risk register as a table" in s
     assert "at High, the `risk-assessor`'s from step 11; otherwise written inline" in s
-    assert "A risk counted Closed by a control already in the code gets a row here too, naming the test file, the entry point (D7's: the outermost function, command or endpoint that callers outside the change reach, even where the test enters below it), and the control's file and lines; a row with no entry point leaves its risk open" in s
+    assert "A risk counted Closed by a control already in the code gets a row here too, naming the test file, the entry point (the outermost function, command or endpoint that callers outside the change reach, even where the test enters below it), and the control's file and lines; a row with no entry point leaves its risk open" in s
     header = flat(section(TEMPLATE, "## Header"))
     assert "A Medium spec's status line starts `**Status:** `APPROVED - INDEPENDENT AUDIT`` once its gate passes, and a High spec's starts `**Status:** `[SPEC-APPROVED]``." in header
     assert "Code review takes the first commit that adds that line as the spec's baseline" in header
@@ -398,7 +398,7 @@ def test_c2_spec_risk_dispatch_inputs_and_register() -> None:
     assert "Put its register in `## Risk` as a table (`resistance-engine:assessing-risk`'s fields, `R` ids)." in s
     assert "Apply its Low and Medium mitigations to the spec, and list the Medium ones as *applied unless you object*." in s
     assert "Write its High risks into the spec as open questions." in s
-    assert "Where a control already in the code with no test answers one, offer a preparatory test with that request" in s
+    assert "Where controls already in the code with no test answer them, as the closed-risks file's preparatory-test conditions say, offer a preparatory test with that request" in s
     assert "make the mutant yourself, as `assessing-risk` says: the assessor is read-only and only checks that the evidence is there." in s
     assert "The self-review and the audit then read `## Risk` with the register in it." in s
 
@@ -453,6 +453,7 @@ def test_c1p2_baseline_lookup_is_anchored_and_escaped() -> None:
     assert "Compare the Closed rows, and the must-not-change rows behind them, with the file at its baseline (`git show <baseline>:<path>`)" in s
     assert "List every Closed row or must-not-change row added or changed since the baseline" in s
     assert "A baseline row missing from the copy is carried too." in s
+    assert "Run those two patterns with the spec command's flags (`git log --reverse --format=%H -G'…' -- <path>`, first result)." in s
     assert "For each carried Closed risk, run the reopen check in `assessing-risk`'s closed-risks file" in s
 
 

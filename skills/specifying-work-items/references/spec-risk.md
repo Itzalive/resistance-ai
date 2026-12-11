@@ -8,7 +8,7 @@ Once `check-spec.py` passes and before the self-review fork, dispatch the `resis
 
 - Put its register in `## Risk` as a table (`resistance-engine:assessing-risk`'s fields, `R` ids).
 - Apply its Low and Medium mitigations to the spec, and list the Medium ones as *applied unless you object*.
-- Write its High risks into the spec as open questions. They go to the owner with the `[SPEC-APPROVED]` request, once the self-review and the audit have checked them. Where a control already in the code with no test answers one, offer a preparatory test with that request (`resistance-engine:assessing-risk`, closed risks).
+- Write its High risks into the spec as open questions. They go to the owner with the `[SPEC-APPROVED]` request, once the self-review and the audit have checked them. Where controls already in the code with no test answer them, as the closed-risks file's preparatory-test conditions say, offer a preparatory test with that request (`resistance-engine:assessing-risk`, closed risks).
 - For each risk the spec counts Closed by a control already in the code, make the mutant yourself, as `assessing-risk` says: the assessor is read-only and only checks that the evidence is there.
 
 The self-review and the audit then read `## Risk` with the register in it. If a Medium spec's class rises to High during review, run the assessor before the self-review runs again.

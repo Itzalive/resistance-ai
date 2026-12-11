@@ -50,7 +50,7 @@ A Medium spec's status line starts `**Status:** `APPROVED - INDEPENDENT AUDIT`` 
    change sits beside, the callers it shares a function with, the access rules it must keep. Each becomes a test that
    passes on today's code before anything changes (`writing-plans`), so a wrong description of today's code shows up
    before the change, not after it. Required for Medium and High; work with no existing code to keep writes "None".
-   A risk counted Closed by a control already in the code gets a row here too, naming the test file, the entry point (D7's: the outermost function, command or endpoint that callers outside the change reach, even where the test enters below it), and the control's
+   A risk counted Closed by a control already in the code gets a row here too, naming the test file, the entry point (the outermost function, command or endpoint that callers outside the change reach, even where the test enters below it), and the control's
    file and lines; a row with no entry point leaves its risk open. Its register row reads `Closed: MNC<n> @ <commit>` (`resistance-engine:assessing-risk`, closed risks).
 6. **Future work (Downstream Cost)** — an explicit list of anticipated follow-on tasks,
    bugs, or enhancements this architecture will inevitably generate, with rough
