@@ -234,3 +234,20 @@ def test_ac11_where_this_runs_names_the_spec_stage_assessor() -> None:
     table = section(RISK, "## Where this runs")
     row = next(line for line in table.splitlines() if line.startswith("| Specifying |"))
     assert "`resistance-engine:risk-assessor`" in row and "High" in row and "step 11" in row
+
+
+AGENT = "agents/risk-assessor.md"
+
+
+def test_ac7_agent_spec_and_plan_modes() -> None:
+    s = flat(text(AGENT))
+    assert "description: Fresh-context, read-only risk register for a written spec or plan." in text(AGENT)
+    assert "a spec's path (`specifying-work-items` step 11, or an amendment with its scope)" in s
+    assert "and the spec's risk register when the spec has one (`writing-plans` step 9)" in s
+    assert "**A spec:** read its rules, decisions, mechanics and acceptance criteria, and check each against the code" in s
+    assert "Count a risk Closed by an existing control only where the spec's evidence holds the mutant's command and failing output" in s
+    assert "With a spec register, report only the risks it lacks, plus rows whose control, test or call path from the entry point the plan changes or drops" in s
+    assert "only with the spec's carried evidence, or with the plan writer's mutant output and a must-not-change row in the plan" in s
+    assert "the change to the spec, the plan or a test that answers it" in s
+    assert "Don't apply the spec or the plan, or run its tests, even in a copy: check its text against the code by reading." in s
+    assert "tools: Read, Grep, Glob, Bash, Skill" in text(AGENT) and "model: inherit" in text(AGENT)
