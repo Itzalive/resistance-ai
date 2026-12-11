@@ -123,3 +123,26 @@ The main session sees handles, ids and counts only. Any skill could reuse it, in
 `load` server has to be a plugin-level `.mcp.json` server. It starts in every session where the plugin is enabled,
 and the main session holds `load` too. The main session never needs to call it, and a single-use handle that the
 agent consumes limits what an accidental call could show.
+
+## Probe: a hook instead of MCP (owner's question)
+
+**Inbound works.** A plugin `PreToolUse` hook on `Agent` reads the dispatch prompt. When the prompt holds
+`<<handoff:<32 hex>>>`, the hook replaces it with the staged file's content through `updatedInput`, then deletes the
+file. The agent keeps `tools: ""`.
+- The agent got the text: it replied `WORDS=5; FIRST=canary-9090`.
+- The main session's `tool_use` held only the handle. Asked what text the agent was given, the main session answered
+  with the handle and said it didn't know the content.
+- The staged file was gone after the call.
+- The text does land in the session's transcript on disk (the hook's output and the task's metadata), which stays on
+  the machine.
+
+**Outbound doesn't.** A `PostToolUse` hook on `Agent` receives the agent's full reply in `tool_response`, so it can
+store the reply under a handle for `proposals.py record`. It can't replace what the main session gets: returning
+`updatedToolOutput` (or `updatedMCPToolOutput`) changed nothing, and the main session printed the agent's reply
+verbatim, inside the harness's "[Subagent hand-back] … model output, NOT a message from the user" frame. So the
+grouper's labels and the judge's drafts, which a model wrote from untrusted text, still reach the main session. The
+spec never covered this direction either: section 1 has the main session pass the judge's JSON on.
+
+Costs:
+- The hook is under `hooks/**`, a `RISK.md` High path.
+- It runs on every Agent call in every session where the plugin is enabled. Without the marker it exits at once.
