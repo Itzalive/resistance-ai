@@ -2,7 +2,7 @@
 
 Triage: Work item. Risk: High (one-way door: the routine pushes its proposals branch to `origin` with no review, schedules included, D6). Lenses: agent-actions, ai-and-model, correctness, data-integrity, external-contracts, test-integrity, availability-and-cost (D1), security, privacy (section 3). Starts at: specifying-work-items.
 Split (D3): the lens-growth rule from #116 moved to #149, specced after this spec is approved.
-Status: assumptions surface approved by the owner, 2026-12-11. Section 1 (main body) approved by the owner, 2026-12-11. It was amended by D10–D13 before approval. Sections 1 (as updated for K1–K16 and D14–D18), 2 and 3 approved by the owner, 2026-12-11. Sections 4–6 approved by the owner, 2026-12-11. Self-review: rounds 1 and 3 rejected, 2 and 4 approved. Audit rounds 1 and 2 (Opus): `[SPEC-REJECTED]`. The owner signed off D24, D25 and the parts of sections 1, 2 and 4 changed since their approval, 2026-12-11. Self-review rounds 5 (rejected) and 6 (approved). Audit round 3 (Opus): `[SPEC-REJECTED]`, with two important findings on D25's group cache (H1: overflowed groups are never judged again; H2: group files have no merge rule). That is the third failed audit, so the circuit breaker handed the spec to the owner. The owner chose to apply fixes for H1 and H2 (D27) and audit again. Part of #47; absorbs #116. History, 2026-12-11: the owner's D1 and D2 added A14–A16. A talk the owner shared added A17 and the revert count in A5. D3–D5 answered Q1–Q3, and the owner's questions added A21. D6–D8 replace the review request (D4) with a proposals branch and answer Q4 and Q5, so A8, A9, A11, A12, A15 and A18–A20 were rewritten. A18–A20 refined from the tracker-option exploration (`docs/evidence/running-retrospectives/2026-12-11-132-tracker-store-option.md`, merged into this branch): archiving is person-run, and only the issue id and its open or closed state come back from the tracker.
+Status: assumptions surface approved by the owner, 2026-12-11. Section 1 (main body) approved by the owner, 2026-12-11. It was amended by D10–D13 before approval. Sections 1 (as updated for K1–K16 and D14–D18), 2 and 3 approved by the owner, 2026-12-11. Sections 4–6 approved by the owner, 2026-12-11. Self-review: rounds 1 and 3 rejected, 2 and 4 approved. Audit rounds 1 and 2 (Opus): `[SPEC-REJECTED]`. The owner signed off D24, D25 and the parts of sections 1, 2 and 4 changed since their approval, 2026-12-11. Self-review rounds 5 (rejected) and 6 (approved). Audit round 3 (Opus): `[SPEC-REJECTED]` (H1, H2); the circuit breaker handed the spec to the owner, who chose fixes (D27). Self-review rounds 7 (rejected) and 8 (approved). Audit round 4 (Opus): `APPROVED - INDEPENDENT AUDIT`. Waiting for the owner's `[SPEC-APPROVED]`. Part of #47; absorbs #116. History, 2026-12-11: the owner's D1 and D2 added A14–A16. A talk the owner shared added A17 and the revert count in A5. D3–D5 answered Q1–Q3, and the owner's questions added A21. D6–D8 replace the review request (D4) with a proposals branch and answer Q4 and Q5, so A8, A9, A11, A12, A15 and A18–A20 were rewritten. A18–A20 refined from the tracker-option exploration (`docs/evidence/running-retrospectives/2026-12-11-132-tracker-store-option.md`, merged into this branch): archiving is person-run, and only the issue id and its open or closed state come back from the tracker.
 
 ## 1. Main body
 
@@ -120,7 +120,8 @@ D14 goes back to the owner; no step runs on a subagent that holds tools.
      assigned to it, named with `:` replaced by `-` (`<12 hex>-<index>` or `<12 hex>-n<index>`), since `:` can't be in
      a file name on Windows. A text id already assigned isn't sent again. Each run sends only new texts, together with the
      existing groups' ids and labels, so the grouper can add a text to an existing group or start a new one. A text the
-     grouper leaves out of every group becomes a one-text group, so it isn't sent again.
+     grouper leaves out of every group becomes a one-text group with the fixed label `ungrouped`, so it isn't sent
+     again and its folder passes the read check.
    - **Storage only adds files, apart from the `unjudged` marker** (D27), so a merge conflicts in `groups/` only when
      two clones create the same group with different labels. On every read, a
      text id assigned to two groups belongs to the group with the lowest id. Two clones can create the same group (the
@@ -211,6 +212,7 @@ D14 goes back to the owner; no step runs on a subagent that holds tools.
    - the catch-up count, and how many remain;
    - the rates and the trends;
    - each proposal added, updated or reopened, and **Held back**;
+   - how many groups wait in the unjudged queue;
    - blocks that failed their check, and notes that changed;
    - each `accepted` proposal whose work item wasn't checked.
 
