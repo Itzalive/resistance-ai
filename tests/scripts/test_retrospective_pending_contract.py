@@ -489,7 +489,9 @@ def test_pending_alone_runs_no_host_command() -> None:
     step7 = between(routine, "7. **Report**", "For `comment <change>`")
     assert "In a run without `--comment`, list each change that waits for a comment" in step7
     # E19: a fork wrote "`comment <change>` for each", and a caller cut the ids to seven characters.
-    assert "one line per change, as `comment <change>` with the change's full commit id, never a placeholder" in step7
+    assert ("one line per change, as `comment <change>` with the change exactly as `pending` printed it (a full commit"
+            " id or a `<base>...<head>` pair), never a placeholder") in step7
+    assert "When none wait, leave the heading out." in step7
     assert "whoever passes the report on keeps those lines whole" in step7
     # A caller sees only the report: it ends with the lines under a heading that says to pass them on as they are.
     assert "End the report with them under `Waiting for a comment (pass these lines on as they are):`" in step7
