@@ -429,3 +429,12 @@ def test_c2_agent_inputs_closed_rule_and_read_only() -> None:
     assert "You are read-only. Use Bash only for commands that read (`grep`, `ls`, `cat`, `git log`/`diff`/`show`, the repo's `RISK.md` path check). Don't change the spec, the plan or any code, and don't run anything that writes." in s
     assert "`Risk: <class> (<risk ids>). Lenses: <names>.`, and whether that is higher than the recorded triage." in s
     assert "3. For each High risk, what the owner has to decide." in s
+
+
+ALIGNMENT = "skills/writing-plans/references/alignment.md"
+
+
+def test_ac15_alignment_marker() -> None:
+    s = flat(text(ALIGNMENT))
+    assert "On `[APPROVED - READY FOR EXECUTION]`, add `**Alignment:** [APPROVED - READY FOR EXECUTION]` to the plan's header, on a line of its own, in a commit after the approval." in s
+    assert "Code review takes the first commit that adds that line as the plan's baseline for Closed risks (`resistance-engine:assessing-risk`, closed risks); don't add it before the approval or edit it later." in s
