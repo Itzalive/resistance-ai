@@ -1,4 +1,7 @@
-# The issue tracker as the proposals store: an option D6 rejected (#132)
+# The proposals store: the issue tracker, graph-rag, and files first (#132)
+
+§1–6 test the issue tracker, the option D6 rejected. §7 tests graph-rag over a git-backed adapter. §8 holds the current
+recommendation: files first.
 
 Date: 2026-12-11. Scope: a design exploration for #132's retro of retros. It changes no decision in
 `docs/specs/2026-12-11-132-retro-of-retros.md` (D1–D8 stand) and builds nothing.
@@ -8,9 +11,9 @@ Date: 2026-12-11. Scope: a design exploration for #132's retro of retros. It cha
 anyone, and needs an adapter per tracker". This note tests that rejection against the repository.
 
 **Recommendation.** Keep D6. The tracker can't be the store while #93 D16 holds, because a schedule may run no
-tracker command, and the routine is meant to run on a schedule. It would also move R3 from Medium to High, and it
+tracker command, and the routine is meant to run on a schedule. It would also raise the likelihood of R3 and R9 (both stay Medium at the impact-2 cap), and it
 would need a store for `none` anyway. The hybrid A19 already describes (the branch holds state and history; an
-accepted proposal is filed as a tracker issue by a person) is the right split. Two refinements follow in §5.
+accepted proposal is filed as a tracker issue by a person) is the right split. §5's two refinements were adopted into A18–A20 on the spec branch (92dd012).
 
 §7 looks at a different store: `graph-rag` over a git-backed adapter, with proposals as one record type in a wider
 knowledge store for code. §8 replaces §7's recommendation with files first:
@@ -18,7 +21,8 @@ knowledge store for code. §8 replaces §7's recommendation with files first:
 - give product concepts and decisions ids, with typed references in the prose and a linter (#150);
 - keep graph-rag only as an optional query engine for later (Itzalive/graph-rag#1).
 
-`proposals.py` still uses one file per change `seq`.
+§8 also recommends that `proposals.py` write one file per change `seq`. That would amend A8 and A20, which is the
+owner's call; D6's one file per proposal, holding its state, stays.
 
 ## Evidence used
 
@@ -31,8 +35,8 @@ knowledge store for code. §8 replaces §7's recommendation with files first:
   form a schedule runs, runs none of them (#93 D16)", and "No schedule pre-grants a command from this file".
 - `docs/specs/2026-12-09-93-find-changes-without-retro.md` lines 102–105: D16, host and tracker commands run only
   when a person asks.
-- `tests/scripts/test_retrospective_pending_contract.py`: 659 lines and 51 tests pin those two commands per tracker
-  and the code-host listings.
+- `tests/scripts/test_retrospective_pending_contract.py`: 659 lines and 51 tests pin the code-host and tracker
+  comment commands and their shared rules. About four of the tests are about trackers.
 - `skills/running-retrospectives/scripts/changes.py` (448 lines) and `recording-runs/scripts/review-log.py` (572
   lines): the one-writer pattern A19 follows.
 - `RISK.md`: `skills/configure/**` is High.
@@ -44,9 +48,9 @@ knowledge store for code. §8 replaces §7's recommendation with files first:
 | | `proposed` | `accepted` | `rejected` | `deferred` | `archived` | History | D7's counts at rejection |
 |---|---|---|---|---|---|---|---|
 | **github** | open + label `retro:proposed` | open + `retro:accepted`, or the issue itself becomes the work item | closed, `state_reason` `not_planned` + `retro:rejected` | open + `retro:deferred` | closed, `completed` | comments; label and close events in the timeline (with actor) | a comment or a body field |
-| **gitlab** | open + scoped label `retro::proposed` (one scoped label at a time) | `retro::accepted` | closed + `retro::rejected` (no close reason) | `retro::deferred` | closed + `retro::archived` | notes; system notes for label changes | a note or a body field |
+| **gitlab** | open + scoped label `retro::proposed` (one scoped label at a time, a paid-tier feature; on Free a plain label with no exclusivity) | `retro::accepted` | closed + `retro::rejected` (no close reason) | `retro::deferred` | closed + `retro::archived` | notes; system notes for label changes | a note or a body field |
 | **jira** | a status in the project's workflow | a status, or a link to the work item | a resolution such as Won't Do | a status | Done | comments; the changelog | a custom field or a comment |
-| **linear** | a workflow state of type `triage` or `backlog` | `started` | `canceled` | `backlog` | `completed` | comments; issue history | a comment |
+| **linear** | a workflow state of type `triage`, or `backlog` plus a label | `started` | `canceled` | `backlog` plus a label (`backlog` alone can't tell it from `proposed`) | `completed` | comments; issue history | a comment |
 | **beads** | open | in progress, or a dependency link to the work item | closed with a reason | open with a label or priority | closed | comments in git | a field in the issue |
 | **none** | no store: see §2 | | | | | | |
 
@@ -74,8 +78,10 @@ What the mapping shows:
 
 ## 2. `issue_tracker: none`, and unset
 
-`none` and unset are the defaults (`schema.json`, default `null`), and this repository leaves the key unset. With
-the tracker as the store, those repositories have nowhere to keep proposals. The choices:
+Unset is the default (`schema.json`, default `null`), and this repository leaves the key unset. With the key unset,
+`executing-plans` uses the tracker AGENTS.md or CLAUDE.md names (GitHub here), while `hosts.md` runs nothing; `none`
+runs nothing anywhere. With the tracker as the store, repositories with `none`, or unset where `hosts.md` decides,
+have nowhere to keep proposals. The choices:
 
 - **No retro of retros without a tracker.** That excludes the default setup, and `beads` too, unless it gets an
   adapter for creating and labelling issues that it doesn't have today.
@@ -100,8 +106,8 @@ dependency for no gain over files that `proposals.py` owns.
 The tracker is worse on trust. With the branch, the text that later runs read back comes from push-access users and
 `proposals.py`. With the tracker, it comes from the public. Raising D7's evidence would mean reading comments.
 Today's rules forbid that: "never print a comment", and listings print only ids. Every read would need new count-only
-filters, which no longer work once the routine needs the proposal's fields back. R3's likelihood rises from 2 to 3,
-which makes it High. R7 is already High, but the injected text would no longer need push access, so it has more
+filters, which no longer work once the routine needs the proposal's fields back. R3's likelihood rises from 2 to 3, giving 2 × 3, which
+stays Medium under `assessing-risk`'s impact-2 cap. R7 is already High, but the injected text would no longer need push access, so it has more
 ways in.
 
 Both stores are public in a public repository, so R1's exposure is the same. A tracker in another system (Jira,
@@ -114,7 +120,7 @@ checked per tracker.
 |---|---|---|
 | Code | one script: `fetch`, `add`, `decide`, `list`, `push`, an `INDEX.md` generator, A18's table, merge-and-retry. About the size of `changes.py` (448 lines) | per tracker (4 with an API, plus beads): create, set state, comment, list by label with paging, read state and the D7 fields. Each needs credentials, a JSON body and a full-page guard, as `hosts.md` writes them today. **Plus `proposals.py` for `none`** |
 | Config | none (A11) | label, project or team keys per tracker, so `configure` changes (High), plus a migration when the key changes |
-| Tests | unit tests on a temporary git repository, in the style of `test_retrospective_changes.py` (885 lines) | contract tests per command per tracker, in the style of `test_retrospective_pending_contract.py` (659 lines for two commands per tracker): roughly two to three times that size. None of it runs against a real tracker |
+| Tests | unit tests on a temporary git repository, in the style of `test_retrospective_changes.py` (885 lines) | contract tests per command per tracker, in the style of `test_retrospective_pending_contract.py`: about four tests per command per tracker, for five commands and four trackers (about 80 tests), against today's handful of tracker tests. None of it runs against a real tracker |
 | Schedules | work | need D16 reversed for tracker writes: a High agent-actions decision |
 
 As a rough estimate, the tracker store costs three to four times the code and tests of `proposals.py`, and it still
@@ -126,7 +132,7 @@ The split A19 already describes is the right one: the branch is the source of tr
 counts. When a person runs `decide <id> accepted`, the proposal is filed as a tracker issue and its id recorded. It
 uses one new `hosts.md` write command per tracker, run only by a person, which D16 allows.
 
-Two refinements, offered for the spec body, not as changes to the surface:
+Two refinements, since adopted into A18–A20 on the spec branch (92dd012):
 
 1. **Archiving runs only when a person asks.** A18 has the routine move an `accepted` proposal to `archived` "when
    its work item is closed". Finding that out means a tracker read, which a schedule may not run (D16). Either
@@ -145,9 +151,9 @@ Two refinements, offered for the spec body, not as changes to the surface:
 
 **What the tracker does better.** The tracker serialises writes on its server, so R10 (a lost `decide`) mostly goes
 away. The owner also gets notifications and a familiar interface. The branch's answer to R10 is A20's
-merge-and-retry and A13's test. Its answer to visibility is `INDEX.md`, plus the issue filed on acceptance. One check
-for the spec body: a ruleset that restricts branch creation on `origin` would refuse the first push of
-`retrospective-proposals`. The run should report that, not retry.
+merge-and-retry and A13's test. Its answer to visibility is `INDEX.md`, plus the issue filed on acceptance. One check,
+also adopted (92dd012): a ruleset that restricts branch creation on `origin` would refuse the first push of
+`retrospective-proposals`. The run reports that and doesn't retry.
 
 ## 6. Recommendation, and the risks that would change class
 
@@ -157,16 +163,16 @@ If the tracker were the store instead:
 
 | Risk | Under D6 | Tracker store | Why |
 |---|---|---|---|
-| R3 injected text steers a proposal | Medium (2×2) | **High** (3×2) | Anyone who can comment writes text later runs must read for D7 and state |
-| R9 a rejected proposal wrongly held back | Medium | **High** | D7's stored counts are in issue text others can edit |
-| R10 a `decide` lost to a concurrent write | High until A13's test | **Low to Medium** | The tracker serialises writes |
+| R3 injected text steers a proposal | Medium (2×2) | Medium (2×3, at the impact-2 cap) | Anyone who can comment writes text later runs must read for D7 and state |
+| R9 a rejected proposal wrongly held back | Medium (2×2) | Medium (2×3, at the impact-2 cap) | D7's stored counts are in issue text others can edit |
+| R10 a `decide` lost to a concurrent write | High until A13's test | High until a test proves the tracker adapter loses no write (the data-integrity floor); the tracker serialises writes, so the test is easier to pass | The tracker serialises writes |
 | R1 published from an unwatched schedule | High (accepted, D6) | High, and it needs D16 reversed | Every scheduled write is a tracker command |
 | R7 run text becomes a standing instruction | High | High, with more ways in | The text no longer needs push access |
 | New: tracker adapters and their configuration | none | **High** | `configure/**` is High, and the per-tracker workflow mapping is an external contract with no live test |
 | New: no store with `issue_tracker` `none` or unset | none | **High** for those repositories | They need the branch anyway, so there are two stores to keep in step |
 
-Under D6 nothing changes class. The two refinements remove a D16 conflict in A18's archive move that the spec body
-would otherwise have to resolve.
+Under D6 nothing changes class. R3 and R9 stay Medium either way, but the tracker raises their likelihood. The two
+refinements, now in A18–A20 (92dd012), removed a D16 conflict in A18's archive move.
 
 ## 7. Addendum: proposals as one record type in a git-backed graph-rag store
 
@@ -194,7 +200,8 @@ with 241 tests.
   nothing is written. An `op-<op_id>` marker makes a repeated request a no-op. Write checks run before anything is
   stored.
 - **Reads.** `by_kind`, `situational`, `topic_counts`, `history`, entity lookup by alias, and vector search.
-- **Adapters.** Cosmos, and an in-memory adapter that does exact cosine search in Python. There is no git adapter.
+- **Adapters.** Two recorded backends: Cosmos, and an in-memory adapter that does exact cosine search in Python. A
+  SQLite fact store (`adapters/sqlite.py`) has no change records. There is no git adapter.
 
 ### The record types a code knowledge store would hold
 
@@ -225,13 +232,16 @@ INDEX.md                     generated, for people
 ```
 
 - **Writes** are one commit per `write_change`, made in a temporary worktree, as A19 already plans.
-- **Reads** load the files into the existing `InMemoryFactBackend` and run its queries. So `by_kind`, `situational`,
+- **Reads** load the files into the existing `InMemoryFactBackend`, which graph-rag documents as for tests and evals,
+  and run its queries. So `by_kind`, `situational`,
   `history` and the entity lookups don't need writing again, and neither does exact vector search if vectors are ever
   stored.
 - **Concurrency is better than A20's design.** Under A20, a proposal's whole history lives in one file. Two clones
-  that each `decide` the same proposal edit the same file, and the merge has to reconcile them. With one file per
-  `seq`, both clones create `changes/<id>/3.json`. The push or merge then fails with an add/add conflict on that
-  path, which the adapter maps to `StaleWriteError`: fetch, re-read and decide again. R10's silent loss becomes a
+  that each `decide` the same proposal edit the same file, and the merge has to reconcile them. A20 says a merge
+  conflicts only in `INDEX.md`, but two `decide`s on the same proposal also conflict in `proposals/<id>.md`. With one
+  file per `seq`, both clones create `changes/<id>/3.json`. The second push is refused as a non-fast-forward. The
+  fetch and merge then hit an add/add conflict on that path when the two files differ (identical content merges
+  cleanly, which is harmless), and the adapter maps that to `StaleWriteError`: re-read and decide again. R10's silent loss becomes a
   conflict the person sees. Different proposals never touch the same files.
 - **Trust** is as D6 has it: only people with push access and the adapter write the branch, so §3's comparison with
   a tracker still holds.
@@ -266,7 +276,7 @@ How the risks would change under the git-backed graph-rag store:
 
 | Risk | Under D6 | Git-backed graph-rag |
 |---|---|---|
-| R10 a `decide` lost to a concurrent write | High until A13's test | **Medium**: a per-`seq` add/add conflict becomes `StaleWriteError` (the same holds if `proposals.py` adopts the layout) |
+| R10 a `decide` lost to a concurrent write | High until A13's test | High until A13's test, as under D6 (the data-integrity floor); a per-`seq` add/add conflict makes the race visible, and the test then closes it (the same holds if `proposals.py` adopts the layout) |
 | R1 published from an unwatched schedule | High (accepted) | the same, since the branch is still public in a public repository |
 | R3, R7 text from runs | Medium, High | the same, since the writers are the same |
 | New: a runtime dependency on graph-rag | none | **High** until graph-rag imports with no dependencies and is pinned to a release; then Medium |
