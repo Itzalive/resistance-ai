@@ -160,3 +160,17 @@ def test_closed_rule_is_stated_once() -> None:
         if rel in allowed:
             continue
         assert "Closed: MNC<n> @ <commit>" not in path.read_text(encoding="utf-8"), rel
+
+
+TEMPLATE = "skills/specifying-work-items/references/spec-template.md"
+
+
+def test_ac6_template_register_and_closed_rows() -> None:
+    s = flat(text(TEMPLATE))
+    assert "For High, and for any spec that counts a risk Closed by a control already in the code, this section holds the risk register as a table" in s
+    assert "at High, the `risk-assessor`'s from step 11; otherwise written inline" in s
+    assert "A risk counted Closed by a control already in the code gets a row here too, naming the test file, the entry point (D7's: the outermost function, command or endpoint that callers outside the change reach, even where the test enters below it), and the control's file and lines; a row with no entry point leaves its risk open" in s
+    header = flat(section(TEMPLATE, "## Header"))
+    assert "A Medium spec's status line starts `**Status:** `APPROVED - INDEPENDENT AUDIT`` once its gate passes, and a High spec's starts `**Status:** `[SPEC-APPROVED]``." in header
+    assert "Code review takes the first commit that adds that line as the spec's baseline" in header
+    assert "`Closed: MNC<n> @ <commit>`" in s

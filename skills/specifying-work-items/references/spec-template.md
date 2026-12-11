@@ -11,6 +11,7 @@ Contents: Header · 1. Main body · 2. Assumptions surface · 3. Risk · 4. Acce
 
 The spec's title, then the triage line from `resistance-engine:triaging-work` (class and lenses loaded) and its status.
 After an amendment, the status names it and its sign-off (SKILL.md, "Amending an approved spec").
+A Medium spec's status line starts `**Status:** `APPROVED - INDEPENDENT AUDIT`` once its gate passes, and a High spec's starts `**Status:** `[SPEC-APPROVED]``. Code review takes the first commit that adds that line as the spec's baseline for Closed risks (`resistance-engine:assessing-risk`, closed risks); a spec that was ever High uses the `[SPEC-APPROVED]` line.
 
 ## The sections
 
@@ -37,6 +38,10 @@ After an amendment, the status names it and its sign-off (SKILL.md, "Amending an
      **Greenfield Exception:** If the request is to build a net-new capability, you must
      explicitly design and propose the required defensive mechanism as part of the spec,
      rather than permanently blocking.
+
+     For High, and for any spec that counts a risk Closed by a control already in the code, this section holds the
+     risk register as a table (`resistance-engine:assessing-risk`'s fields, `R` ids): at High, the `risk-assessor`'s
+     from step 11; otherwise written inline.
 4. **Acceptance criteria in `Given / When / Then` form** — binary, reviewable,
    and limited to verifying rules and mechanics already stated in the main body.
 5. **`## Must not change`** — what the work item's code does today and must still do after the change: `MNC1`…`n`,
@@ -45,6 +50,8 @@ After an amendment, the status names it and its sign-off (SKILL.md, "Amending an
    change sits beside, the callers it shares a function with, the access rules it must keep. Each becomes a test that
    passes on today's code before anything changes (`writing-plans`), so a wrong description of today's code shows up
    before the change, not after it. Required for Medium and High; work with no existing code to keep writes "None".
+   A risk counted Closed by a control already in the code gets a row here too, naming the test file, the entry point (D7's: the outermost function, command or endpoint that callers outside the change reach, even where the test enters below it), and the control's
+   file and lines; a row with no entry point leaves its risk open. Its register row reads `Closed: MNC<n> @ <commit>` (`resistance-engine:assessing-risk`, closed risks).
 6. **Future work (Downstream Cost)** — an explicit list of anticipated follow-on tasks,
    bugs, or enhancements this architecture will inevitably generate, with rough
    priority and effort estimates.
