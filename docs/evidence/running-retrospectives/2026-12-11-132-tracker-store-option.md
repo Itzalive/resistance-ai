@@ -13,8 +13,12 @@ would need a store for `none` anyway. The hybrid A19 already describes (the bran
 accepted proposal is filed as a tracker issue by a person) is the right split. Two refinements follow in §5.
 
 §7 looks at a different store: `graph-rag` over a git-backed adapter, with proposals as one record type in a wider
-knowledge store for code. Its advice for now is that `proposals.py` uses that adapter's file layout, one file per
-change `seq`. That makes a later move to graph-rag, if D8 is revisited, need no migration.
+knowledge store for code. §8 replaces §7's recommendation with files first:
+- adopt graph-rag's four useful ideas directly in plain files;
+- give product concepts and decisions ids, with typed references in the prose and a linter (#150);
+- keep graph-rag only as an optional query engine for later (Itzalive/graph-rag#1).
+
+`proposals.py` still uses one file per change `seq`.
 
 ## Evidence used
 
@@ -244,7 +248,7 @@ INDEX.md                     generated, for people
 - **Vectors stay optional.** Retrieval for proposals, rules and decisions can start with `by_kind`, topics and the
   entity graph. Embeddings need a model provider and add cost on every write, so they are a later choice.
 
-### Recommendation for graph-rag
+### Recommendation for graph-rag (replaced by §8)
 
 - **For #132 as D8 stands:** build `proposals.py` with the git adapter's layout and field names, one file per change
   `seq` included. That costs nothing extra and fixes R10 better than one history file per proposal does. `decide`
@@ -263,3 +267,75 @@ How the risks would change under the git-backed graph-rag store:
 | R3, R7 text from runs | Medium, High | the same, since the writers are the same |
 | New: a runtime dependency on graph-rag | none | **High** until graph-rag imports with no dependencies and is pinned to a release; then Medium |
 | New: one store for several record types | none | **Medium**: a change to graph-rag's stored form affects every record type, so its contract tests become a gate for this plugin too |
+
+## 8. Files first: graph-rag's ideas without graph-rag
+
+§8 replaces §7's recommendation. It records the owner's discussion of 2026-12-11: whether graph-rag's code or only
+its ideas are worth having, and where the investment is best placed even if every graph-rag requirement were done.
+
+### What of graph-rag is useful here
+
+| Part of graph-rag 0.8.0 | Lines | Code reused | Idea reused | The files version |
+|---|---|---|---|---|
+| `facts.py`: typed records | 379 | no | yes | front matter: `id`, `kind`, `status`, `about` |
+| `record.py`: change records, `seq`, `StaleWriteError`, `op_id` | 248 | no | yes, for proposals | git commits carry the actor, reason and diff; one file per change `seq`, or the `seq` read checked before a write, catches races (R10); content-hash ids make retries safe |
+| `entities.py`: aliases, identifiers, merges | 135 | no | yes, the most useful | concept files with `aliases` and `merged_into`, and one resolver |
+| `in_memory_facts.py`: queries | 227 | no | no | a short walk over parsed files |
+| Cosmos, vectors, clock, validity, holders, situations, config, CLI | ~650 | no | no | — |
+
+### Relationships, and "everything about persona X"
+
+graph-rag's real advantage for relationships is identity: aliases and merges, so that repeats count distinct work
+items. The logs already hold `item_id`s such as `23-24`, `47-step10-B1` to `B1d`, and `116`, which was absorbed into
+`132`. Its advantage for retrieval is precision: following links instead of grepping.
+
+Following links finds what grep can't. A finding on a work item that implements a capability serving persona X never
+mentions X, but a walk over the links reaches it.
+
+0.8.0 has no typed links between records, no query by entity and no walk. The files design gets all three from
+declared references:
+- concept files with ids (`docs/concepts/<type>/<slug>.md`);
+- global ids for decisions and assumptions (`132/D6`);
+- repo-root links in the prose;
+- a linter that fails on dangling, mistyped or merged references and warns on bare aliases;
+- a generated backlink index and a breadth-first walk that prints the paths.
+
+This is #150.
+
+### Even if every graph-rag requirement were done
+
+Files still win, for three reasons:
+- **The truth stays reviewed markdown.** A graph-rag store would hold a second copy, or graph-rag would only index the
+  markdown. In the second case its write machinery goes unused, and what remains is a short walk.
+- **The parts that matter aren't in graph-rag.** The convention, the linter and the skills that write references
+  are needed in both designs.
+- **Its costs remain:** a dependency in a plugin that uses only the standard library, version coupling between two
+  repositories, and a library shaped by its other users.
+
+graph-rag earns its place only when one of these fires:
+
+| Need | Trigger |
+|---|---|
+| Semantic matching (D7's "same kind", A17's repeats) | the tokens a run reads to mine findings pass a set budget; log the count in the run record |
+| Several repositories feeding one store | a second repository sends proposals or field reports regularly |
+| Scale | about 10,000 or more records |
+
+Then its work belongs in a read-only adapter that indexes the markdown, plus the relationship reads and vectors, not
+in a JSON store. Itzalive/graph-rag#1 now says that.
+
+### Where the investment goes, in order
+
+1. **The convention and the linter** (#150), with the backlink index and the walk. These are the lasting assets.
+2. **The writing skills, one change each:** `specifying-epics` (persona and capability ids), the spec and plan
+   templates (concept references and global decision ids, covering #45), and `review-log.py` with the retro summary
+   block (references validated, `items` resolved through merges, which fixes A6's count).
+3. **`proposals.py`, with graph-rag's ideas:**
+   - one file per change `seq`;
+   - a `seq` check before each write;
+   - content-hash ids;
+   - the actor and reason on every move;
+   - references to ids on the default branch, checked by the linter.
+4. **graph-rag, only when a trigger fires.**
+
+D6–D8 stand: nothing here builds a general store. #150 is a convention and a linter over the documents that already
+exist.
