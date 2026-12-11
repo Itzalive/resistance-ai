@@ -2,7 +2,7 @@
 
 Triage: Work item. Risk: High (one-way door: the routine pushes its proposals branch to `origin` with no review, schedules included, D6). Lenses: agent-actions, ai-and-model, correctness, data-integrity, external-contracts, test-integrity, availability-and-cost (D1), security, privacy (section 3). Starts at: specifying-work-items.
 Split (D3): the lens-growth rule from #116 moved to #149, specced after this spec is approved.
-Status: assumptions surface approved by the owner, 2026-12-11. Section 1 (main body) approved by the owner, 2026-12-11. It was amended by D10–D13 before approval. Sections 1 (as updated for K1–K16 and D14–D18), 2 and 3 approved by the owner, 2026-12-11. Sections 4–6 approved by the owner, 2026-12-11. Self-review: rounds 1 and 3 rejected, 2 and 4 approved. Audit rounds 1 and 2 (Opus): `[SPEC-REJECTED]`. The owner signed off D24, D25 and the parts of sections 1, 2 and 4 changed since their approval, 2026-12-11. Self-review rounds 5 (rejected) and 6 (approved). Audit round 3 (Opus): `[SPEC-REJECTED]`, with two important findings on D25's group cache (H1: overflowed groups are never judged again; H2: group files have no merge rule). That is the third failed audit, so the circuit breaker hands the spec to the owner. Part of #47; absorbs #116. History, 2026-12-11: the owner's D1 and D2 added A14–A16. A talk the owner shared added A17 and the revert count in A5. D3–D5 answered Q1–Q3, and the owner's questions added A21. D6–D8 replace the review request (D4) with a proposals branch and answer Q4 and Q5, so A8, A9, A11, A12, A15 and A18–A20 were rewritten. A18–A20 refined from the tracker-option exploration (`docs/evidence/running-retrospectives/2026-12-11-132-tracker-store-option.md`, merged into this branch): archiving is person-run, and only the issue id and its open or closed state come back from the tracker.
+Status: assumptions surface approved by the owner, 2026-12-11. Section 1 (main body) approved by the owner, 2026-12-11. It was amended by D10–D13 before approval. Sections 1 (as updated for K1–K16 and D14–D18), 2 and 3 approved by the owner, 2026-12-11. Sections 4–6 approved by the owner, 2026-12-11. Self-review: rounds 1 and 3 rejected, 2 and 4 approved. Audit rounds 1 and 2 (Opus): `[SPEC-REJECTED]`. The owner signed off D24, D25 and the parts of sections 1, 2 and 4 changed since their approval, 2026-12-11. Self-review rounds 5 (rejected) and 6 (approved). Audit round 3 (Opus): `[SPEC-REJECTED]`, with two important findings on D25's group cache (H1: overflowed groups are never judged again; H2: group files have no merge rule). That is the third failed audit, so the circuit breaker handed the spec to the owner. The owner chose to apply fixes for H1 and H2 (D27) and audit again. Part of #47; absorbs #116. History, 2026-12-11: the owner's D1 and D2 added A14–A16. A talk the owner shared added A17 and the revert count in A5. D3–D5 answered Q1–Q3, and the owner's questions added A21. D6–D8 replace the review request (D4) with a proposals branch and answer Q4 and Q5, so A8, A9, A11, A12, A15 and A18–A20 were rewritten. A18–A20 refined from the tracker-option exploration (`docs/evidence/running-retrospectives/2026-12-11-132-tracker-store-option.md`, merged into this branch): archiving is person-run, and only the issue id and its open or closed state come back from the tracker.
 
 ## 1. Main body
 
@@ -115,10 +115,15 @@ D14 goes back to the owner; no step runs on a subagent that holds tools.
      is matched across windows too (K10). On the first run (no run record yet), it also takes the default branch's
      whole committed `.review_log.jsonl`, for lines that no noted change added (A17, K14). Each text is counted once
      by its id.
-   - **Only new texts are grouped** (D25). The branch keeps `groups/<group id>.json`, each holding a checked label and
-     the text ids assigned to it, never the texts. A text id already in a group isn't sent again. Each run sends only
-     new texts, together with the existing groups' ids and labels, so the grouper can add a text to an existing group or
-     start a new one.
+   - **Only new texts are grouped** (D25, D27). The branch keeps each group as a folder `groups/<group id>/`, never
+     the texts. It holds a `label` file, written once when the group is created, and one empty file per text id
+     assigned to it. A text id already assigned isn't sent again. Each run sends only new texts, together with the
+     existing groups' ids and labels, so the grouper can add a text to an existing group or start a new one. A text the
+     grouper leaves out of every group becomes a one-text group, so it isn't sent again.
+   - **Storage only adds files** (D27), so a merge of two clones' runs never conflicts in `groups/`. On every read, a
+     text id assigned to two groups belongs to the group with the lowest id. Two clones can create the same group (the
+     same lowest text id) with different labels. A label is a derived summary, like `INDEX.md`, so on that conflict
+     `proposals.py` keeps `origin`'s label. It is the only file outside `INDEX.md` that the script settles itself.
    - It gives each text an id: the first 12 hex digits of the SHA-256 of its log line, then `:` and the finding's
      index in that entry, or `:n<index>` for a friction note. Two identical log lines get one id and count once. It writes the texts,
      with their ids, to a file for step 6.
@@ -127,13 +132,17 @@ D14 goes back to the owner; no step runs on a subagent that holds tools.
    - It returns JSON only: each group's text ids and a label of at most 80 characters.
    - `window.py` validates the JSON: it drops unknown ids, and refuses non-JSON and labels with control characters.
    - A call that fails, refuses, or returns invalid or truncated JSON is retried once on `sonnet`. If that fails too,
-     the run stops and reports.
+     the run stops and reports, with nothing written.
 7. **Judge and draft** (D7, D14, K10, K13). The `retro-judge` agent (the session's model, no tools) gets the existing
-   proposals and, as data, the groups that changed this run (new texts or new items), each with its label, its item
-   and change ids and counts, and up to 5 sample texts. It also gets the blocks' candidates by lens, missed kind and
-   friction class. It returns JSON only. At most 100 groups go to one call, ordered by item count, then group id; with
-   more, it is called in batches, and any group beyond 500 in a run is listed in the report and left for the next run
-   (D25).
+   proposals and, as data, the groups to judge, each with its label, its item and change ids and counts, and up to 5
+   sample texts of at most 500 characters each. It also gets the blocks' candidates by lens, missed kind and friction
+   class. It returns JSON only.
+   - **The groups to judge** (D25, D27) are, in this order: groups marked unjudged by an earlier run, then groups that
+     **changed** this run, meaning they gained a text id. Within each, they are ordered by item count, then group id.
+   - At most 100 groups go to one call, and at most 500 per run. Each group left over gets an empty `unjudged` file in
+     its folder, is listed in the report, and comes first next run; judging a group removes the file.
+   - A judge call that fails, refuses, or returns invalid JSON is retried once. If that fails too, the run stops and
+     reports, with nothing written.
    - **Repeats:** which candidates are the same kind across two or more changes that share no item. A change with an empty `items` list counts as its own item, keyed
      by its change id. A repeat is a lens
      gap (#149 reads these), a missed-finding pattern, a friction class, a recurring finding (A17), or a decision that
@@ -179,7 +188,7 @@ D14 goes back to the owner; no step runs on a subagent that holds tools.
 
    It writes the accepted drafts, the reopened and updated proposals, the run record
    (`runs/<UTC time>-<hash>-retro-of-retros.md`, refusing an existing path), the new and updated
-   `groups/<group id>.json` files, and the regenerated `INDEX.md` as **one commit**. It then pushes, using `changes.py`'s `run` (120-second timeout) and the K8 target check. (`push` is also
+   `groups/` files, and the regenerated `INDEX.md` as **one commit**. It then pushes, using `changes.py`'s `run` (120-second timeout) and the K8 target check. (`push` is also
    its own command, for a person to push moves left local by a failed push.)
    - Before every push, and again after every merge, it checks whether a run record on `origin` covers any of its
      changes. If one does, it drops its own run commit: the local ref is restored to its value before `record`
@@ -212,7 +221,8 @@ D14 goes back to the owner; no step runs on a subagent that holds tools.
     `changes`, `owner`, `issue`, and a `history` list of `{date, from, to, by, reason, items_at}`. Dates are ISO 8601
     UTC;
   - `runs/<UTC time>-<hash>-retro-of-retros.md`, one per run, with `version: 1`;
-  - `groups/<group id>.json`, one per group: a checked label (at most 80 characters) and text ids only (D25);
+  - `groups/<group id>/`, one folder per group: a `label` file (a checked label of at most 80 characters, written
+    once), one empty file per assigned text id, and an `unjudged` marker while the group waits to be judged (D25, D27);
   - `INDEX.md`, generated.
 
   An id is `<YYYYMMDD>-<6 hex>`: the UTC date and a hash of the content. `proposals.py record` refuses a
@@ -248,7 +258,7 @@ D14 goes back to the owner; no step runs on a subagent that holds tools.
   - `owner`: a role or handle of at most 40 characters, made of `[A-Za-z0-9._-]`. Never an email address;
   - `issue`: the tracker's `hosts.md` pattern;
   - group id: `g-[0-9a-f]{8}`, assigned by `window.py` from the first 8 hex digits of the SHA-256 of the group's
-    first text id;
+    lowest text id, in byte order (D27);
   - text id: `[0-9a-f]{12}:n?[0-9]+`.
 - **Granted in `allowed-tools`:** everything the routine runs, and nothing else:
   - `window.py`;
@@ -281,7 +291,7 @@ Every such place and its rule:
 | The catch-up's per-change retrospectives (step 2) | Log entries, specs, commit messages | Read by `running-retrospectives` itself, a model that holds `changes.py`'s grants, including the notes push. This is #93's design. Kept, with #93's residual accepted inside this skill too (D23): the same `pending` normally runs on its own schedule, with the same exposure. |
 | Log entries: finding texts and friction notes (steps 5–7) | Free text | Read only by the two tool-less agents, as data (D14). K1's 8-word and token rules stop them reaching a written proposal's prose. |
 | The grouper's and judge's JSON (steps 6–8) | Labels, drafts, moves, cited ids | `window.py` checks the grouper's: unknown ids dropped; labels at most 80 characters, with no control characters. `proposals.py record` checks the judge's in code (step 8): K1's word and token checks on free-prose fields, K2, the 20 KB cap, the five rule fields, the field patterns, cited ids present in `window.py`'s JSON, matched ids present on the branch, and only the routine's own moves, with D7's thresholds recomputed. |
-| Group files on the branch (steps 5–7) | Labels and text ids, from the grouper or anyone with push access | `record` applies K1's 8-word and token rules to each label before writing it. On every read, the group id, the label (at most 80 characters, no control characters) and each text id must match their patterns; a bad file is skipped and reported. Labels reach only the two agents, never a proposal. |
+| Group files on the branch (steps 5–7) | Labels and text ids, from the grouper or anyone with push access | `record` applies K1's 8-word and token rules to each label before writing it. On every read, the group id, the label (at most 80 characters, no control characters) and each text id must match their patterns; a bad file is skipped and reported. Labels reach only the two agents, never a proposal. A merge only adds files (D27). |
 | Commit messages (step 4) | The message | Only an anchored `This reverts commit <40 or 64 hex>` is matched. |
 | Proposal and run files on the branch (steps 1, 3, 7, 8) | Every field, from anyone with push access (D15) | Parsed strictly, with `version` checked. Every field must match its pattern (the branch section's list), and changes `changes.py`'s full-hex check, on **every read**, before reaching a path, git or a tracker command. A bad file is skipped and reported. Bodies reach only the judge. |
 | Text that `proposals.py` writes (`record`, `decide`) | Reasons, drafts | Taken from files, never from a command line. |
@@ -397,7 +407,7 @@ Ordered by score; a risk closed only by a planned test stays at its class until 
 | R9 | A rejected proposal is wrongly held back or wrongly brought back. D7 names no date source, no time zone and no stored count at rejection | correctness | 2 × 3 | Medium | K13. Residual: a judge steered by injected text could cite extra real items of the same kind to cross D7's thresholds; `record` checks they exist, not that they match |
 | R3 | Injected `lens_gaps` text steers a proposal's wording or target | ai-and-model | 2 × 2 | Medium | A7, D14, the owner decides |
 | R6 | "The same kind" is stretched, or aliased ids (116 into 132, `#132` against `132`) inflate a repeat | correctness | 2 × 2 | Medium | A6; #150 |
-| R11 | Haiku splits or merges groups; its call fails, refuses or returns invalid JSON; or the first run's whole log (425 lines, 1,350 findings, about 300 KB today) overflows one call | ai-and-model, availability-and-cost | 2 × 2 | Medium | D12, K15, D25 |
+| R11 | Haiku splits or merges groups; its call fails, refuses or returns invalid JSON; or the first run's whole log (425 lines, 1,350 findings, about 300 KB today) overflows one call; the list of existing labels sent to the grouper grows with history (one label per group; noted, not capped) | ai-and-model, availability-and-cost | 2 × 2 | Medium | D12, K15, D25 |
 | R24 | A block that lists several items lets one change look like a two-item repeat | correctness | 2 × 2 | Medium | K10 |
 | R26 | State gaps: nothing triggers `deferred` → `proposed`; a person can't decide a `deferred` proposal; "the fix didn't hold" needs the tracker that A18 forbids; `archived` proposals are never matched; with no tracker, an `accepted` proposal never archives | correctness | 2 × 2 | Medium | K13 |
 | R27 | `proposals.py`'s network calls have no timeout or retry cap, and a failed `fetch` doesn't stop the run | availability-and-cost | 2 × 2 | Medium | K5 |
@@ -704,8 +714,9 @@ where the criterion says so. Skill-text criteria are contract tests. Behaviour c
   written. **Given** the same draft whose body copies `/home/x/notes.txt` from a finding, **then** it is refused (K1).
 - **AC48.** **Given** a run where 1,000 texts are already grouped and 30 are new, **when** step 6 runs, **then** only
   the 30 go to the grouper, with the existing groups' ids and labels. **Given** 600 changed groups, **when** step 7
-  runs, **then** the judge is called in batches of at most 100, groups 501–600 are listed in the report, and they are
-  judged by the next run (D25).
+  runs, **then** the judge is called in batches of at most 100, and groups 501–600 get an `unjudged` marker and are listed in
+  the report. **When** the next run has no new texts, **then** it judges groups 501–600 first and removes their
+  markers (D25, D27).
 - **AC49.** **Given** a D9 conflict in two proposal files, **when** a person runs `resolve` for one of them, **then**
   it aborts, writes nothing, and lists the other id. **When** they run it with a choice for both, **then** the merge
   commits with the chosen sides, each other move is in `history` as `superseded`, and it pushes (step 8).
@@ -715,6 +726,15 @@ where the criterion says so. Skill-text criteria are contract tests. Behaviour c
   `record` would write its group file, **then** the label is refused and the run reports it. **Given** a group file on
   the branch whose id, label or text ids break their patterns, **when** read, **then** it is skipped and reported (D25,
   trust rules).
+
+**Audit fixes, round 3**
+- **AC51.** **Given** two clones that each add a different new text to group `g-x`, and one clone that assigns a text
+  already in `g-x` to `g-y`, **when** their runs merge, **then** git reports no conflict in `groups/`, `g-x` holds both
+  new texts, and the doubly assigned text belongs to whichever of `g-x` and `g-y` has the lower id. **Given** two clones that create the same new group with different labels, **then** the merge keeps
+  `origin`'s label (D27).
+- **AC52.** **Given** a text the grouper put in no group, **when** the next run selects texts, **then** that text
+  isn't sent again: it is a one-text group. **Given** a judge call that fails twice, **then** the run stops with
+  nothing written. **Given** a sample text of 2,000 characters, **then** the judge gets its first 500 (step 7).
 
 **Evals**
 - **AC35.** **Given** a fixture with two items that share a lens gap, **when** the skill runs, **then** a mechanical
@@ -838,3 +858,4 @@ changed the spec:
 | D24 | A person resolves a D9 conflict with `resolve <id> --take local\|origin` (A26): the chosen side wins that file, and the other side's move is kept in `history` as `superseded` | Fetch and run `decide` again, or drop one's own move (D9's wording): no command did either, and the dropped move left no record | Default, Medium, A26 | — | D9's resolution sentence |
 | D25 | Grouping and judging are bounded. Groups are kept on the branch by text id (no texts), so each run sends only new texts to the grouper. The judge gets only groups that changed, at most 100 per call and 500 per run, ordered by item count then group id; the rest are reported and judged next run | Re-send all history every run: grows without limit (audit round 2, G2). Cap the judge's input with no cache: drops the oldest groups from ever being judged again | Default, High (uncapped paid call floor); waiting for the owner's sign-off | Over 500 changed groups: the rest wait for the next run | — |
 | D26 | The owner signs off D24 (`resolve`) and D25 (bounded grouping and judging) as written, and re-approves the parts of sections 1, 2 and 4 changed since their approval | — | Owner, 2026-12-11 | D24 and D25 become owner decisions | D24's and D25's "Decided by" (defaults) |
+| D27 | Group storage only adds files: each group is a folder with a `label` written once and one empty file per text id, so merges never conflict there. A text in two groups belongs to the lowest group id, and a group id comes from its lowest text id. Groups the judge couldn't reach carry an `unjudged` marker and go first next run. "Changed" means the group gained a text id this run | One JSON file per group: two clones rewriting it conflict or break (audit round 3, H2). Judge only changed groups: an overflowed group is never judged (H1) | Owner, 2026-12-11 (chose the proposed fixes after the circuit breaker) | — | D25's `groups/<group id>.json` layout |
