@@ -41,6 +41,9 @@ def check_value(name: str, spec: dict, value: object) -> list[str]:
             return [f"{name}: {problem}"]
         if kind == "enum" and value not in spec["values"]:
             return [f"{name}: {value!r} is not one of {', '.join(spec['values'])}"]
+    elif kind == "boolean":
+        if not isinstance(value, bool):
+            return [f"{name}: must be true or false, not {value!r}"]
     elif kind == "integer":
         if isinstance(value, bool) or not isinstance(value, int) or value < 0:
             return [f"{name}: must be a whole number, 0 or more, not {value!r}"]

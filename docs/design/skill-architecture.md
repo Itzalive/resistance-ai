@@ -157,7 +157,7 @@ Otherwise it is a reference file of the skill that uses it. Conditional parts of
 | `recording-runs` (new, from `skills/shared`) | Shared | No | The last step of every phase and of every skill run directly; any step that writes a review entry | — |
 | `debugging` (renamed from `systematic-debugging`) | Run directly | Yes | Person; triage sends bugs here first. The fix then goes through triage to `build`. | — |
 | `writing-skills` | Run directly | Yes | Person, or a session editing a skill | — |
-| `running-retrospectives` (#6) | Run directly, operations suite | Yes | `ship` (one item), a scheduled task (across items), or the person | `context: fork` when started from `ship` |
+| `running-retrospectives` (#6) | Run directly, operations suite | Yes | `pending` from a scheduled task or the person (finished changes, `ship`'s merges among them; only the person's `pending --comment` comments), or the person (one item, or across items) | `context: fork` whenever it runs |
 | `configure` | Run directly, repo setup | Yes | The person only: `disable-model-invocation: true`, so it costs nothing in the skill list and Claude never starts it on its own | `context: fork` is not used, because it asks the owner questions |
 
 **Dropped as skills**, each only if its eval case holds without it (Q4):
@@ -681,7 +681,7 @@ Two parts, so capture is cheap and immediate and analysis is thorough and occasi
 - It is written at the end because context is lost later. That is the value of capturing at every use.
 
 **2. Analysis: `running-retrospectives` (#6), run directly.**
-- `ship` starts it with `context: fork` for the item just finished. A scheduled task runs it across items. The owner can run it too.
+- `pending`, from a scheduled task or the owner, covers finished changes; the owner runs it for one item or across items. `ship` starts none (#93 D14).
 - It reads the run records and review log since its last marker, and classifies friction (environmental, logical, ambiguity, procedural). It also counts overturned risk calls by class, which is `assessing-risk`'s calibration rule.
 - It proposes overlay patches, issues or a field report, and never applies them. Plugin mode writes a cross-repo field report like the 2026-10-27 retrospective.
 
@@ -692,7 +692,7 @@ A full retrospective after every use isn't done. It would cost a review's worth 
 **As built (0.9.3).**
 - `escalations` is a plan field, with `tasks`, `tiers` and the rest: it records executor escalations. A class raised mid-run is a `re-triage` friction note with `from` and `to`, which is what the retrospective counts.
 - `reviews` holds the highest round per phase, so the CLI can refuse more than two rounds with no friction note without refusing a plan with several clean checkpoints.
-- `running-retrospectives` forks whenever it runs (frontmatter can't fork only for `ship`). It needs nothing from the owner, so running it directly loses nothing.
+- `running-retrospectives` forks whenever it runs. It needs nothing from the owner, so running it directly loses nothing. Since #93, `ship` starts no retrospective: `pending` finds each finished change, and comments only when the person passes `--comment`.
 - Not yet done: the scheduled task (#80), `configure`'s record (#81, a `RISK.md` High path), and where the logs live when a run uses a worktree (#82).
 
 ## 12. Wording rules for the rewrite
