@@ -174,3 +174,41 @@ def test_ac6_template_register_and_closed_rows() -> None:
     assert "A Medium spec's status line starts `**Status:** `APPROVED - INDEPENDENT AUDIT`` once its gate passes, and a High spec's starts `**Status:** `[SPEC-APPROVED]``." in header
     assert "Code review takes the first commit that adds that line as the spec's baseline" in header
     assert "`Closed: MNC<n> @ <commit>`" in s
+
+
+SPEC_RISK = "skills/specifying-work-items/references/spec-risk.md"
+
+
+def test_ac4_step_11_dispatch_order_and_model() -> None:
+    s = flat(step(SWI, 11))
+    marker = "dispatch the `resistance-engine:risk-assessor` agent"
+    assert marker in s
+    assert s.index("check-spec.py") < s.index(marker) < s.index("references/self-review.md") < s.index("references/audit.md")
+    around = s[s.index("For High, dispatch"): s.index("references/self-review.md")]
+    assert "`opus`" in around and "reviewer_models" in around and ".claude/resistance-engine.json" in around
+    assert "references/spec-risk.md" in around
+
+
+def test_ac4_spec_risk_reference() -> None:
+    s = flat(text(SPEC_RISK))
+    assert "Once `check-spec.py` passes and before the self-review fork, dispatch the `resistance-engine:risk-assessor` agent" in s
+    assert "Medium specs get no assessor at spec time" in s
+    assert "Put its register in `## Risk` as a table" in s
+    assert "list the Medium ones as *applied unless you object*" in s
+    assert "They go to the owner with the `[SPEC-APPROVED]` request, once the self-review and the audit have checked them." in s
+    assert "offer a preparatory test with that request" in s
+    assert "make the mutant yourself" in s
+    assert "If a Medium spec's class rises to High during review, run the assessor before the self-review runs again." in s
+
+
+def test_ac5b_amendment_reruns_the_assessor() -> None:
+    s = flat(text(SPEC_RISK))
+    assert "Before the amendment's self-review, run the assessor again, scoped like the amendment's audit: the amended sections and every section that cites a superseded decision id." in s
+    assert "A new High row goes to the owner with the amendment's sign-off request." in s
+    amend = flat(section(SWI, "## Amending an approved spec"))
+    assert "For High, run the `risk-assessor` on it before its self-review" in amend and "references/spec-risk.md" in amend
+
+
+def test_specifying_work_items_fits_compaction() -> None:
+    """P3: compaction keeps about the first 5,000 tokens (20,000 bytes) of a skill."""
+    assert len((REPO / SWI).read_bytes()) <= 20_000
