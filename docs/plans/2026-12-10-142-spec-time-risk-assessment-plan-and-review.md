@@ -6,6 +6,8 @@
 
 **Architecture:** No architecture model. Markdown skill text, pinned in `tests/scripts/test_spec_time_risk_contract.py` (plan 1). There is one new reference, `skills/writing-plans/references/spec-register.md`, linked from step 9. `writing-plans/SKILL.md` is 19,995 bytes, so one aside nothing pins is cut and one rule moves to `references/testing.md` (B5). Depends on plan 1 (`docs/plans/2026-12-10-142-spec-time-risk-assessment.md`): its `closed.md` and the agent's plan mode.
 
+**Alignment:** [APPROVED - READY FOR EXECUTION] (Opus auditor, round 2, 2026-12-11)
+
 **Tech Stack:** Markdown, pytest.
 
 **Spec:** `docs/specs/2026-12-10-142-spec-time-risk-assessment.md` — decisions applied: D4, D12, D15, D16 (the code reviewer compares the Closed rows with the spec's and plan's first approval; the plan's alignment marker) and D17 (each must-not-change row names its entry point), which the spec took in by amendment from this plan's N2 and N4. Must not change: MNC4, MNC5, MNC6 and MNC9, written in plan 1's Task 1, run in every task here.

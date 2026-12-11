@@ -6,6 +6,8 @@
 
 **Architecture:** No architecture model (`docs/architecture` doesn't exist). Markdown skill text, pinned by a new contract test file, `tests/scripts/test_spec_time_risk_contract.py`. New reference files: `skills/assessing-risk/closed.md` and `skills/specifying-work-items/references/spec-risk.md`. Each is linked from its SKILL.md with a load condition, one level deep. `specifying-work-items/SKILL.md` stays at or under 20,000 bytes (19,915, measured in the dry run): text that repeats the Overview and the gate paragraph is cut to make room (B3). Plan 2 (`docs/plans/2026-12-10-142-spec-time-risk-assessment-plan-and-review.md`) carries the plan stage (`writing-plans` step 9, the plan reviewer prompt) and code review (`{CLOSED_RISKS}` and the "Where this runs" Code review row), and depends on this plan. Both ship together.
 
+**Alignment:** [APPROVED - READY FOR EXECUTION] (Opus auditor, round 2, 2026-12-11)
+
 **Tech Stack:** Markdown, JSON (`configure/schema.json`), pytest.
 
 **Spec:** `docs/specs/2026-12-10-142-spec-time-risk-assessment.md` — decisions applied: D1, D2, D3, D6, D7, D8, D10–D17 (D4's step 9, D15's and D16's `{CLOSED_RISKS}` wiring and D16's `alignment.md` marker are plan 2's; D5 and D9 are process). Must not change: MNC1–MNC9, all written in Task 1.
