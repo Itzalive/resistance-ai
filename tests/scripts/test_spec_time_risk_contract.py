@@ -260,3 +260,21 @@ def test_ac7_agent_spec_and_plan_modes() -> None:
     assert "the change to the spec, the plan or a test that answers it" in s
     assert "Don't apply the spec or the plan, or run its tests, even in a copy: check its text against the code by reading." in s
     assert "tools: Read, Grep, Glob, Bash, Skill" in text(AGENT) and "model: inherit" in text(AGENT)
+
+
+TRIAGE = "skills/triaging-work/SKILL.md"
+DESIGN = "skills/design/SKILL.md"
+
+
+def test_ac10_triage_tables() -> None:
+    body = text(TRIAGE)
+    row = next(line for line in body.splitlines() if line.startswith("| Spec review |"))
+    high = row.rstrip(" |").split(" | ")[-1]
+    assert high.index("`risk-assessor` on Opus") < high.index("self-review") < high.index("`auditor` on Opus")
+    assert "| Spec: `risk-assessor` | not run | not run | `opus` |" in body
+    assert "the audit, risk-assessor (spec and plan) and alignment model for its class" in flat(body)
+
+
+def test_ac11_design_high_row() -> None:
+    row = next(line for line in text(DESIGN).splitlines() if line.strip().startswith("| High |"))
+    assert row.rstrip(" |").split(" | ")[-1] == "The `risk-assessor` on Opus, then self-review in a fork, then the `auditor` on Opus"
