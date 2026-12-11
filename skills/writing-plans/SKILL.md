@@ -26,7 +26,7 @@ Load each reference at the step that names it, not before.
 6. Map the files to create or modify: one responsibility each, files that change together kept together, split by responsibility rather than layer, and the codebase's own patterns followed (split a file the plan touches only when it has grown unwieldy, never restructure beyond the change). Then write tasks in dependency order, each with its tier, the callers that move with it, its "Reviewer looks at" items and, where it adds no tests, what pins it. When the spec requires manual configuration, infrastructure provisioning or third-party credentials, load [references/manual-steps.md](references/manual-steps.md).
 7. Decide each task's tests with [references/testing.md](references/testing.md): must-not-change tests first, the RED test code or "no test" with its reason, a REFACTOR step, and the tests the task makes redundant. When a task's tests need mocks, test-only methods or partial fakes, also load [references/testing-anti-patterns.md](references/testing-anti-patterns.md).
 8. Place checkpoints. When untrusted input can reach a place that interprets it or acts on it (a model prompt, a query, a shell, a template, a deserialiser, a file path, a regex, including input stored earlier and read back), or a lens of `resistance-engine:assessing-risk` found that it does, load [references/trust-boundary.md](references/trust-boundary.md), add the table and set the header's **Trust boundary** to changed. Then load [references/verification.md](references/verification.md) and run its checks.
-9. For Medium and High, assess the written plan's risk before any review: dispatch the `resistance-engine:risk-assessor` agent (`model`: `opus` for Medium and High, or `reviewer_models` in `.claude/resistance-engine.json` per class) with the plan's path, the spec's path or "none", the triage line and the repository path. Put its register under `## Risk register`, set **Risk**, and apply its Medium and Low mitigations. If the class is higher than triage recorded, stop for the owner on the High risks before review. A Low plan's **Risk** line is the triage class.
+9. For Medium and High, assess the written plan's risk before any review: dispatch the `resistance-engine:risk-assessor` agent (`model`: `opus` for Medium and High, or `reviewer_models` in `.claude/resistance-engine.json` per class) with the plan's path, the spec's path or "none", the spec's risk register when it has one, the triage line and the repository path; [references/spec-register.md](references/spec-register.md) says how its rows carry. Put its register under `## Risk register`, set **Risk**, and apply its Medium and Low mitigations. If the class is higher than triage recorded, stop for the owner on the High risks before review. A Low plan's **Risk** line is the triage class.
 10. Run the self-review in a fork with [references/self-review.md](references/self-review.md). For Medium and High, then run the alignment check with [references/alignment.md](references/alignment.md); the auditor's rubric is [plan-document-reviewer-prompt.md](plan-document-reviewer-prompt.md). Then hand the plan to `executing-plans` (when `build` loaded this skill, its next step does that). Every path keeps the spec ingestion and RED/GREEN/REFACTOR, and no Medium or High plan skips the alignment check.
 
 ## Scope: one plan or several
@@ -58,8 +58,6 @@ Don't invent timeouts, retries, contracts or fallbacks: each is a decision, so i
 
 - **Evidence** is the file, symbol, test or command output the call rests on, or `none`.
 - **If it changes** says what changing the call later costs: the tasks and tests that would change, and what can't be taken back once it ships (an output format others read, stored data, anything sent out). This is what lets the owner choose which assumptions to check before execution.
-
-Decisions settled only in chat get lost; each found late costs a plan rewrite and a review round.
 
 ## Sizing by rule
 
@@ -207,8 +205,6 @@ What the tests prove:
 - each threshold is tested at, below and above it;
 - composed behaviour is tested through the real entry point, not only through helpers;
 - each test uses its own data or transaction, so runs don't pollute each other.
-
-Docstrings and comments the plan writes describe the code in the present tense, not the change history.
 
 ## Order and green commits
 

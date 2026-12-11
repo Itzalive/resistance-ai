@@ -305,3 +305,42 @@ def test_ac13_e10_and_e05_graders_are_regex() -> None:
     assert "risk-assessor" in text(f"{E10}/risk-assessor-before-fork.md")
     e05 = text("evals/e05-medium-spec/graders/no-risk-assessor.md")
     assert e05.startswith("---\ntype: regex\ntarget: trace\nmatch: not_contains\n---") and "risk-assessor" in e05
+
+
+SPEC_REGISTER = "skills/writing-plans/references/spec-register.md"
+
+
+def test_ac8_step_9_passes_the_register() -> None:
+    s = flat(step(PLANS, 9))
+    assert "dispatch the `resistance-engine:risk-assessor` agent" in s
+    assert "`opus` for Medium" in s and "reviewer_models" in s and ".claude/resistance-engine.json" in s
+    assert "assess the written plan's risk before any review" in s
+    assert 'the spec\'s path or "none", the spec\'s risk register when it has one, the triage line and the repository path' in s
+    assert "references/spec-register.md" in s
+
+
+def test_ac8_spec_register_reference() -> None:
+    s = flat(text(SPEC_REGISTER))
+    assert "Every High spec has one, and so does any spec that counts a risk Closed by a control already in the code." in s
+    assert "With no spec, or a spec with no register, the assessor does a full assessment, as before." in s
+    assert "It reports only the risks the register lacks, plus spec rows whose control, test or call path from the entry point the plan changes or drops" in s
+    assert "The plan's `## Risk register` carries the spec's rows by id, with the class and mitigation as approved, then the assessor's new rows." in s
+    assert "A carried High row is decided when the spec's decision log holds the owner decision it cites." in s
+    assert "is scored again under a new id" in s
+    assert "needs your own mutant, with its output in the plan, and a must-not-change row in the plan" in s
+    assert "A risk the spec already closed is carried by reference" in s
+    assert "A must-not-change row the plan adds goes in a `## Must not change` section after the header, or after `## Assumptions` when there is one, numbered on from the spec's last `MNC` id." in s
+
+
+def test_ac8_testing_md_runs_the_plans_own_mnc_rows() -> None:
+    assert "The same task writes a test for each must-not-change row in the plan's own `## Must not change` section, after the spec's." in flat(section("skills/writing-plans/references/testing.md", "## 4. Must-not-change tests come first, and pass"))
+
+
+def test_docstring_rule_moves_to_testing_md() -> None:
+    """N5: the rule cut from SKILL.md for bytes survives in references/testing.md."""
+    assert "Docstrings and comments the plan writes describe the code in the present tense, not the change history." in flat(text("skills/writing-plans/references/testing.md"))
+
+
+def test_writing_plans_fits_compaction() -> None:
+    """Q1: compaction keeps about the first 20,000 bytes of a skill."""
+    assert len((REPO / PLANS).read_bytes()) <= 20_000
