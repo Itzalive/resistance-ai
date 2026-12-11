@@ -455,6 +455,11 @@ def test_the_routine_pushes_before_it_comments() -> None:
 def test_the_first_run_asks_the_owner_for_a_start_point() -> None:
     step2 = between(_routine(), "2. **Select.**", "3. **Retrospect")
     assert "ask the owner for a start point" in step2 and "never choose one yourself" in step2
+    # E17, E19: a caller passed `pending` without the start point the person gave, then ran the skill again with
+    # no arguments; the fork's stop now names the exact call that continues, and reads a start point in words.
+    assert "A start point the arguments give in words (`start from v1.2`) is `--since`" in step2
+    assert "end the report with the call that continues: `pending --since <rev>`" in step2
+    assert "never with no arguments, which runs `## Steps` instead" in step2
 
 
 def test_closed_requests_are_this_repositorys_unless_the_person_passes_forks() -> None:
