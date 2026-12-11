@@ -2,7 +2,7 @@
 
 Triage: Work item. Risk: High (one-way door: the routine opens a review request on the code host, schedules included, D4). Lenses: agent-actions, ai-and-model, correctness, external-contracts, test-integrity, availability-and-cost (D1). Starts at: specifying-work-items.
 Split (D3): the lens-growth rule from #116 moved to #149, specced after this spec is approved.
-Status: assumptions surface only. The owner answered Q1–Q3 on 2026-12-11 (D3–D5). Waiting on Q4 and the owner's approval of this section. No spec body yet (High gate, `specifying-work-items` step 9). Part of #47; absorbs #116. Revised 2026-12-11 for the owner's D1 (catch up first) and D2 (what it may propose): A14, A15 and A16 added, and A3, A9 and Q3 changed. Revised again the same day from a talk the owner shared: A17 added (with a first-run mining cap), A16 changed, and a revert count added to A5. Revised for D3–D5: part B moved to #149; A18–A20 and Q4 added.
+Status: assumptions surface only. The owner answered Q1–Q3 on 2026-12-11 (D3–D5). Waiting on Q4, Q5 and the owner's approval of this section. No spec body yet (High gate, `specifying-work-items` step 9). Part of #47; absorbs #116. Revised 2026-12-11 for the owner's D1 (catch up first) and D2 (what it may propose): A14, A15 and A16 added, and A3, A9 and Q3 changed. Revised again the same day from a talk the owner shared: A17 added (with a first-run mining cap), A16 changed, and a revert count added to A5. Revised for D3–D5: part B moved to #149; A18–A20 and Q4 added. Q5 (report or changes; field report or same-repository change) and A21 (missing decision records) added at the owner's questions.
 
 ## 2. Assumptions surface
 
@@ -17,7 +17,7 @@ review. The report's proposals may target the skills, the overlays, the reposito
 its agent instruction files (D2). It applies none of them. It opens a review request for the report itself (D4).
 #149 adds the rule that a shipped `assessing-risk` lens gains a question only from such a repeat.
 
-### Blocking question (High; the spec body waits for it)
+### Blocking questions (High; the spec body waits for these)
 
 **Q4. How does a rejected proposal stay rejected?** Since D4, every report becomes a review request that the owner
 reviews, comments on, merges or closes. You asked how a rejected proposal isn't raised again unless there is new,
@@ -38,6 +38,30 @@ stronger evidence. Something durable must record the outcome, and the next run m
     needed.
 - (b) Read the outcomes from the code host: review comments and closed requests. This needs each host's API, reads
   text anyone can write, and holds nothing in git when `code_host` is `none`.
+
+**Q5. A report, or a PR with the changes?** As written (A8, A15), the PR holds only a report, with each proposal as a
+diff the owner applies later in its own work item. Separately, "field report" means two things here. In the plugin,
+`docs/field-reports/` is feedback *about the plugin*, sent to resistance-engine from wherever it ran (step 5's skill
+feedback). Changes to the repository the routine runs in are a different channel: overlay patches and issues.
+- **(a) Recommended: the PR carries the changes it can safely carry, one commit per proposal, with the record beside it.**
+  - **Applied as commits:** text the owner can judge by reading it. That means agent instruction files (`CLAUDE.md`,
+    `AGENTS.md`, `.claude/rules/**`), overlays other than `RISK.md`, and the repository's documented conventions.
+    Rejecting one means dropping its commit and marking it `rejected` (Q4).
+  - **Drafted, not applied:** anything that needs its own gates. Skills need `writing-skills`' test-first and evals.
+    `RISK.md` High paths, `RISK.md` and `.claude/resistance-engine.json` need the High gates. A deterministic check
+    (A17) is code, so it needs `build` and code review. An architecture decision needs `defining-architecture`. Each is
+    drafted as an issue in the record; the owner files the ones marked `accepted`.
+  - **The record is not a field report.** It is `docs/retrospectives/<date>-across-changes.md`, holding the evidence,
+    the covered list (D5), the windows and each proposal's outcome (Q4).
+  - **Field reports stay the plugin-feedback channel.** In another repository, skill feedback is a field-report draft
+    in the record, with neutral labels (A9). The owner sends it to resistance-engine, because it leaves their
+    repository. In resistance-engine itself, skill feedback is a same-repository change, so it is an issue draft.
+- (b) Keep the report-only PR: one review surface with nothing applied, as the issue first said, at the cost of a
+  second step for every accepted proposal.
+
+Q5 is High because under (a) an automated PR (D4) writes into agent instruction files. Text from a run could become a
+standing instruction if a commit is merged without being read (R7). A16, one commit per proposal and the owner's
+review are the controls.
 
 Q4 is High because it decides which evidence a later run hides from the owner. A wrong match suppresses a real
 repeat with no error, and the outcome format becomes a stored shape that later runs read.
@@ -67,10 +91,11 @@ Part A, the routine:
 | A18 | **Opening the review request (D4).** The routine commits the report on a new branch `retrospective-across/<date>` from the up-to-date default branch and pushes it. Where `code_host` is set, it opens the review request through a new command in `references/hosts.md` (`github`, `gitlab`, `azure-devops`), with the body passed as a file and never on a command line. With `code_host` `none` it pushes the branch and the report says no request was opened. With no `origin`, the branch stays local and the report says so | UNVERIFIED (design) | Medium | `references/hosts.md` lists requests and posts comments for those three hosts today; #93's file-only body rule | revert |
 | A19 | The plugin's PR gate hook warns when the request opens, because no code review is logged for the branch. The report holds no code, so the routine expects the warning and the request body says why no code review ran | VERIFIED (the hook's behaviour) | Low | `recording-runs/scripts/pr-gate-check.py` warns, never blocks, when no `CODE_REVIEW` follows the branch's last commit | revert |
 | A20 | **One open report at a time.** Before it writes anything, the routine checks `origin` for a `retrospective-across/*` branch that isn't merged into the default branch. If it finds one, it stops and names it, so a schedule doesn't pile up requests covering the same changes. The catch-up (A14) still runs first. This uses git alone, so it holds for every `code_host` | UNVERIFIED (design) | Medium | D5: changes stay uncovered until a report merges, so a second report would cover them again | delete the stale branch, or revert the check |
+| A21 | **Missing decision records (ADRs).** The routine looks for decisions that outlived their work item and were never recorded, as one more candidate kind. (1) **Mechanical, where the repository has a LikeC4 model** (a `.c4` file other than `c4.c4` in its model folder): run `defining-architecture/scripts/architecture-delta.mjs check`, which only reads, at the window's end. Each code dependency the model doesn't allow becomes a proposal to run `defining-architecture`. (2) **Judged, in any repository:** a decision-log row from a spec merged in the window that a later item cites or decides again, or the same decision argued in review findings of two or more items, with no record in the model's `decisions/` or the repository's design document. It is proposed as a decision to record, never applied (Q5). This repository has no model (`docs/architecture` is absent), so here it targets `docs/design/skill-architecture.md` | UNVERIFIED (design) | Medium | `architecture-delta.mjs` (reads files only; compares the model with code dependencies); `ls docs/architecture` → absent; specs' `## Decision log` (`specifying-work-items` template); the talk: "decisions outlive a pull request" | revert; drop either half |
 | A13 | Test first: script unit tests (covered set, window counts, `all` dropped, block check), contract tests for the repeat rule (two items, not two runs) and the review-request rules of D4 and A20, and Q4's held-back rule, and one eval case: two items that share a lens gap, with a mechanical grader that the report proposes the question and names both items | UNVERIFIED | Low | Issue, "Test first"; `evals/README.md` | revert |
 
-**Applied unless you object:** A3–A10 and A14–A20 are Medium defaults. They stand as written unless you object when you
-answer Q4.
+**Applied unless you object:** A3–A10 and A14–A21 are Medium defaults. They stand as written unless you object when you
+answer Q4 and Q5. Q5's answer will reword A8, A9 and A15.
 
 **Noted from the same talk, not in scope** (future work in the spec body):
 - **Shadow mode.** A proposed deterministic check runs beside the model's judgement for a while before it is promoted to a gate.
