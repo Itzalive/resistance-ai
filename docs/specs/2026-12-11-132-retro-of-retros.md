@@ -789,15 +789,15 @@ pins it, the test is named. The rest are written first, as `writing-plans` requi
 |---|---|---|
 | #149: a shipped lens gains a question only from a repeat this layer finds (split by D3) | High | small |
 | #150: typed cross-references and identity across renamed or absorbed items (116 into 132), so repeats count true items (R6) | Medium | large |
-| A21's mechanical half: run `architecture-delta.mjs check` once the routine can build its `--deps` file and likec4 is installed (grounding C10) | Medium | medium |
-| Retire or narrow `running-retrospectives`' no-argument across-items scope and its log marker, now that this skill exists (A4) | Medium | small |
-| Gather `skill-feedback` proposals sent to resistance-engine from other repositories, so repeats across repositories can be matched | Medium | medium |
-| Shadow mode: a proposed deterministic check runs beside the model's judgement before it becomes a gate (the talk, A17) | Low | medium |
-| Count unfiled decisions: accepted risks and follow-ups recorded in reviews but never filed, against `AGENTS.md`'s "fix or file" | Low | medium |
-| Spec drift: a merged change that no longer matches its spec's rules | Low | large |
-| A per-host helper that sets the recommended ruleset for the proposals branch (D15) | Low | medium |
-| Code-host trend counts (time to merge, review threads), which need each host's API | Low | medium |
-| An optional graph engine over the files, if the walk in #150 proves too slow (the store-options note, §8) | Low | large |
+| #151: A21's mechanical half: run `architecture-delta.mjs check` once the routine can build its `--deps` file and likec4 is installed (grounding C10) | Medium | medium |
+| (comment on #121) Retire or narrow `running-retrospectives`' no-argument across-items scope and its log marker, now that this skill exists (A4) | Medium | small |
+| #152: Gather `skill-feedback` proposals sent to resistance-engine from other repositories, so repeats across repositories can be matched | Medium | medium |
+| #153: Shadow mode: a proposed deterministic check runs beside the model's judgement before it becomes a gate (the talk, A17) | Low | medium |
+| #154: Count unfiled decisions: accepted risks and follow-ups recorded in reviews but never filed, against `AGENTS.md`'s "fix or file" | Low | medium |
+| #155: Spec drift: a merged change that no longer matches its spec's rules | Low | large |
+| #156: A per-host helper that sets the recommended ruleset for the proposals branch (D15) | Low | medium |
+| #157: Code-host trend counts (time to merge, review threads), which need each host's API | Low | medium |
+| (comment on #150) An optional graph engine over the files, if the walk in #150 proves too slow (the store-options note, §8) | Low | large |
 
 ## Grounding report (Explore subagent, 2026-12-11)
 
