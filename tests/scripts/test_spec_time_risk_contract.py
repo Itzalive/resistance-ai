@@ -379,3 +379,53 @@ def test_ac11_where_this_runs_code_review_row() -> None:
     table = section(RISK, "## Where this runs")
     review = next(line for line in table.splitlines() if line.startswith("| Code review"))
     assert "Closed risks carried from the spec and plan" in review and "reopen check" in review
+
+
+# --- C2 checkpoint: survivors (#142 plan 1 C2) -------------------------------------
+
+def test_c2_gate_exception_sits_in_the_gate_paragraph() -> None:
+    """AC2/D11: the exception is stated as part of "No implementation before the gate"."""
+    body = text(SWI)
+    gate = body[body.index("**No implementation before the gate.**"): body.index("\n## Writing the work item body")]
+    assert "The one exception is a test-only preparatory change the owner accepts" in flat(gate)
+
+
+def test_c2_spec_risk_dispatch_inputs_and_register() -> None:
+    """Spec §1 point 2, AC4, AC6, D14: model, inputs, register form, what is applied and what goes to the owner."""
+    s = flat(text(SPEC_RISK))
+    assert "Loaded at step 11 for a High spec, and when a High spec is amended." in s
+    assert "dispatch the `resistance-engine:risk-assessor` agent (`model`: `opus`, or `reviewer_models.high` in `.claude/resistance-engine.json`) with the spec's path, the triage line and the repository path." in s
+    assert "Put its register in `## Risk` as a table (`resistance-engine:assessing-risk`'s fields, `R` ids)." in s
+    assert "Apply its Low and Medium mitigations to the spec, and list the Medium ones as *applied unless you object*." in s
+    assert "Write its High risks into the spec as open questions." in s
+    assert "Where a control already in the code with no test answers one, offer a preparatory test with that request" in s
+    assert "make the mutant yourself, as `assessing-risk` says: the assessor is read-only and only checks that the evidence is there." in s
+    assert "The self-review and the audit then read `## Risk` with the register in it." in s
+
+
+def test_c2_spec_risk_amendment_rows_update_and_are_audited() -> None:
+    """AC5b: the amendment's new or changed rows update ## Risk and its audit checks them."""
+    s = flat(section(SPEC_RISK, "## When a High spec is amended"))
+    assert "Its new or changed rows update `## Risk`, and the amendment's audit checks them." in s
+
+
+def test_c2_where_this_runs_row_is_high_only_and_after_the_spec() -> None:
+    """AC11: the Specifying row names the assessor for a High spec, once the spec is written."""
+    table = section(RISK, "## Where this runs")
+    row = next(line for line in table.splitlines() if line.startswith("| Specifying |"))
+    assert "for a High spec, also the `resistance-engine:risk-assessor` agent once the spec is written" in row
+    assert "Medium" not in row
+
+
+def test_c2_agent_inputs_closed_rule_and_read_only() -> None:
+    """AC7, MNC6, MNC7, D8: inputs (triage line, "none"), the closed-risks read, open by default,
+    the read-only rule covering the spec, and the return items the gates read."""
+    s = flat(text(AGENT))
+    assert "The dispatching skill gives you the recorded triage line, the repository path, and one of:" in s
+    assert "a plan's path, its spec's path or \"none\"," in s
+    assert "Before you accept a risk as Closed by a control already in the code, read its closed-risks file." in s
+    assert "the spec's evidence holds the mutant's command and failing output; otherwise it is open." in s
+    assert "Always load test-integrity if it edits a test, and agent-actions if it runs a command that writes outside the working tree." in s
+    assert "You are read-only. Use Bash only for commands that read (`grep`, `ls`, `cat`, `git log`/`diff`/`show`, the repo's `RISK.md` path check). Don't change the spec, the plan or any code, and don't run anything that writes." in s
+    assert "`Risk: <class> (<risk ids>). Lenses: <names>.`, and whether that is higher than the recorded triage." in s
+    assert "3. For each High risk, what the owner has to decide." in s
