@@ -344,3 +344,9 @@ def test_docstring_rule_moves_to_testing_md() -> None:
 def test_writing_plans_fits_compaction() -> None:
     """Q1: compaction keeps about the first 20,000 bytes of a skill."""
     assert len((REPO / PLANS).read_bytes()) <= 20_000
+
+
+def test_ac9_reviewer_accepts_carried_rows() -> None:
+    s = flat(text(PROMPT))
+    assert "Reject if it is missing, or if a High risk in it has no owner decision recorded." in s
+    assert "Spec rows carried by id count as recorded only when the spec's decision log holds the owner decision each carried High row cites; reject one that cites none, and a new High row with no decision of its own." in s
