@@ -60,3 +60,32 @@ the Skill tool asked for permission, so this run can't show whether those grant 
 and Skill calls need no permission in an interactive or scheduled session either, the grants in section 1 are no
 control, and "grants nothing else" holds only for Bash. The plan's first task checks this in a session with the
 default permission mode; under option (a) the Agent grant goes away.
+
+## Probe: an agent allowed only one command that loads the texts (owner's question)
+
+**`tools: Bash(python3 <abs path>/scripts/show.py)` doesn't restrict Bash.** The agent got all of Bash, with
+`${CLAUDE_PLUGIN_ROOT}` or an absolute path alike.
+- With the session allowing `Agent` and `Bash`, it ran the script, `cat` on another file (`secret-4242`), and a
+  chained `script; cat other`.
+- With only `Agent` allowed, the script itself needed approval and was refused, while `cat other.txt` ran without
+  approval and returned the secret: read-only commands need none.
+
+**One MCP tool does work.** A plugin `.mcp.json` starts a small stdio server (standard-library Python, about 20
+lines) whose only tool, `get_texts`, returns the staged texts. The agent's frontmatter says
+`tools: mcp__plugin_probe_texts__get_texts`.
+- With the session allowing `Agent` only, the agent called that tool and nothing else, the tool asked for permission,
+  and the secret never appeared in the trace.
+- With the session allowing `Agent`, the MCP tool, `Bash` and `Read`, the agent called only the MCP tool, got
+  `canary-7731 from mcp`, made no other tool call, and the secret never appeared.
+
+So the owner's idea holds in this form: **option (d)**. The agents stay plugin agents dispatched with the Agent tool,
+and each one's only tool is a plugin MCP tool that returns the texts `window.py` staged. The main session never needs
+to read them. What it costs, still to settle in the amendment:
+- The plugin ships an MCP server that starts in every session where the plugin is enabled, not only during this
+  routine, and its tool sits in every session's tool list (deferred).
+- The main session holds the same tool. It never needs to call it, and the skill's `allowed-tools` would grant it to
+  nobody but the agents' dispatch, but in a permissive mode it could call it.
+- The tool needs a permission grant. Under `-p` it asked; whether a skill's `allowed-tools` grant reaches a
+  subagent's MCP call is still to check.
+- The tool returns a staged file. Where that file lives (a fixed path under the git common directory, written by
+  `window.py`), and that the tool takes no argument that could name another path, are part of the design.
