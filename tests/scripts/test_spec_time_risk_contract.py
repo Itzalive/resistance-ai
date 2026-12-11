@@ -142,6 +142,7 @@ def test_ac2_d18_preparatory_test_precedes_approval() -> None:
     assert "Commit it on the work item's branch; it need not be the branch's first commit." in s
     assert "The commit that records the spec's `[SPEC-APPROVED]` status line comes only after the test's commit and its passed code review, with the mutant recorded, even when the owner approves in the same reply" in s
     assert "If the review fails or the mutant survives, the risk stays open, the spec stays High, and the owner is asked for approval again." in s
+    assert "and the spec's `Closed: MNC<n> @ <commit>` row is in that commit, so the spec's baseline holds it." in s
 
 
 def test_ac2_d19_moved_down_spec_keeps_owner_approval() -> None:
@@ -201,7 +202,7 @@ def test_ac6_template_register_and_closed_rows() -> None:
     assert "A Medium spec's status line starts `**Status:** `APPROVED - INDEPENDENT AUDIT`` once its gate passes, and a High spec's starts `**Status:** `[SPEC-APPROVED]``." in header
     assert "Code review takes the first commit that adds that line as the spec's baseline" in header
     assert "a spec that was ever High uses the `[SPEC-APPROVED]` line" in header
-    assert "A spec that was ever High and is moved to Medium still ends with the owner's `[SPEC-APPROVED]` after its audit." in header
+    assert "A spec that was ever High and is moved to Medium still ends with the owner's `[SPEC-APPROVED]` after its audit, and its status line starts `**Status:** `[SPEC-APPROVED]``, not the Medium marker." in header
     assert "`Closed: MNC<n> @ <commit>`" in s
 
 
