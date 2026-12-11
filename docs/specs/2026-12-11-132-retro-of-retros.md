@@ -2,7 +2,7 @@
 
 Triage: Work item. Risk: High (one-way door: the routine pushes its proposals branch to `origin` with no review, schedules included, D6). Lenses: agent-actions, ai-and-model, correctness, data-integrity, external-contracts, test-integrity, availability-and-cost (D1). Starts at: specifying-work-items.
 Split (D3): the lens-growth rule from #116 moved to #149, specced after this spec is approved.
-Status: assumptions surface approved by the owner, 2026-12-11. Section 1 (main body) approved by the owner, 2026-12-11 (amended by D10–D13 before approval). Section 3 (risk) presented; the owner answered Q7–Q11 (D14–D18). Sections 1 and 2 were updated to match K1–K16 and D14–D18, and the changed parts wait for the owner's approval with section 3. Sections 4–6 follow. Part of #47; absorbs #116. History, 2026-12-11: the owner's D1 and D2 added A14–A16; a talk the owner shared added A17 and the revert count in A5; D3–D5 answered Q1–Q3; the owner's questions added A21; D6–D8 replace the review request (D4) with a proposals branch and answer Q4 and Q5, so A8, A9, A11, A12, A15 and A18–A20 were rewritten. A18–A20 refined from the tracker-option exploration (`docs/evidence/running-retrospectives/2026-12-11-132-tracker-store-option.md`, merged into this branch): archiving is person-run, and only the issue id and its open or closed state come back from the tracker.
+Status: assumptions surface approved by the owner, 2026-12-11. Section 1 (main body) approved by the owner, 2026-12-11 (amended by D10–D13 before approval). Sections 1 (as updated for K1–K16 and D14–D18), 2 and 3 approved by the owner, 2026-12-11. Section 4 (acceptance criteria) presented, waiting for approval. Sections 5 and 6 follow. Part of #47; absorbs #116. History, 2026-12-11: the owner's D1 and D2 added A14–A16; a talk the owner shared added A17 and the revert count in A5; D3–D5 answered Q1–Q3; the owner's questions added A21; D6–D8 replace the review request (D4) with a proposals branch and answer Q4 and Q5, so A8, A9, A11, A12, A15 and A18–A20 were rewritten. A18–A20 refined from the tracker-option exploration (`docs/evidence/running-retrospectives/2026-12-11-132-tracker-store-option.md`, merged into this branch): archiving is person-run, and only the issue id and its open or closed state come back from the tracker.
 
 ## 1. Main body
 
@@ -440,6 +440,118 @@ still approve its own prompt.
   calls these commands; that is a contract test on the skill text.
 - Alternative: these commands demand a value typed by a person, such as a hash printed by `decide --draft`. A model
   can copy a printed value, so this adds friction without enforcing anything.
+
+## 4. Acceptance criteria
+
+Each criterion verifies a rule stated in section 1. Script criteria are unit tests on real git repositories, two clones
+where the criterion says so. Skill-text criteria are contract tests. Behaviour criteria are eval cases.
+
+**The skill and its place**
+- **AC1.** **Given** the plugin, **when** `tests/test_skill_map.py` runs, **then** `running-retro-of-retros` is
+  user-only (`disable-model-invocation: true`) and listed in `USER_ONLY`. Its description is at most 200 characters,
+  and the description budget check still passes with the two new agents counted (D11, D14).
+- **AC2.** **Given** `running-retrospectives/SKILL.md`, **when** it is read, **then** one line after its Scope
+  paragraph tells the person to run `/resistance-engine:running-retro-of-retros` for repeats, trends or process
+  proposals across finished changes. Every existing contract test still passes unchanged (D13).
+- **AC3.** **Given** the new skill's `allowed-tools`, **when** it is read, **then** it grants `window.py` and
+  `proposals.py` `fetch`, `record`, `list` and `push` only. It grants no `decide`, `file`, `sync`, `git push` or host
+  CLI. The skill text says the routine never calls `decide`, `file` or `sync`, and states the autonomous-mode residual
+  (K6, D18).
+- **AC4.** **Given** `agents/retro-grouper.md` and `agents/retro-judge.md`, **when** they are read, **then** each
+  grants no tools. `retro-grouper` names `haiku`. Both say they return JSON only. The skill dispatches them, and never
+  a general-purpose subagent, for steps 6 and 7 (D14).
+
+**Catch-up and selection**
+- **AC5.** **Given** 12 finished changes without a retrospective, **when** the routine runs, **then** it runs at most
+  10 per-change retrospectives, writes no proposal or run record, and reports that 2 remain (D17).
+- **AC6.** **Given** `pending` exits 2 for a first run, **or** a notes push fails, **when** the routine runs, **then**
+  it stops before step 3. In the first case it asks for `--since` (D1).
+- **AC7.** **Given** a proposals branch whose run records cover changes c1 and c2, an unpushed local run record
+  covering c3, and noted changes c1–c5, **when** `window.py select` runs, **then** this window is c4 and c5, and the
+  previous window is the newest run record's set by UTC time (D5, K3).
+- **AC8.** **Given** a note whose block fails `summary.py`, **when** two runs follow, **then** the change is not
+  covered after either run, and both runs report it (K3).
+- **AC9.** **Given** a covered change whose note blob later changes, **when** the routine runs, **then** it reports
+  the change and doesn't count it again (K3).
+- **AC10.** **Given** a closed request noted as `<base>...<head>` and later the squash commit of the same head, **when**
+  selected, **then** it is covered once (K3).
+
+**Counting and judgements**
+- **AC11.** **Given** a previous window of 2 changes with 2 rejections and a current window of 8 changes with 4,
+  **when** `window.py` counts, **then** it reports rejection rates of 1.0 and 0.5 (K11).
+- **AC12.** **Given** a merge-commit history where a revert sits on the second-parent side, and a 64-hex revert id,
+  **when** reverts are counted, **then** both are found and counted against the reverting change. A message that
+  carries the phrase without an anchored hex id is not counted (K11).
+- **AC13.** **Given** a change whose added log lines include the across-items marker, **when** `gather.py --change`
+  runs, **then** `items` holds no `all`. `summary.py` still accepts a block whose `items` holds `all` (K9).
+- **AC14.** **Given** one gap kind in changes c1 (`items: [A, B]`) and c2 (`items: [B]`), **when** repeats are
+  judged, **then** no repeat is found, because the changes share item B. **Given** the kind in c1 (`[A]`) in an
+  earlier window and c3 (`[C]`) in this one, **then** a repeat naming both changes is found (K10).
+
+**Grouping and judging**
+- **AC15.** **Given** grouper output that holds an unknown id, a label over 80 characters, or non-JSON, **when**
+  `window.py` checks it, **then** the unknown id is dropped, and the label or the output is refused (K15).
+- **AC16.** **Given** 450 texts, **when** step 6 runs, **then** the grouper is called three times with at most 200
+  texts each. **Given** a call that fails twice (once on Haiku, once on `sonnet`), **then** the run stops and reports
+  with nothing written (K15).
+- **AC17.** **Given** a rejected proposal with `items_at: 2` and a candidate of its kind with 2 items in total, or 3
+  items none of which finished after the rejection, **when** judged, **then** it is listed under **Held back**. **Given**
+  3 items, one finished after the rejection, **then** it is moved back to `proposed`, with a `history` entry (D7, K13).
+- **AC18.** **Given** an `archived` proposal whose kind recurs, **when** judged, **then** the run reports "the fix
+  didn't hold" and drafts a new proposal linking the archived id. **Given** a `deferred` proposal, **when** any run
+  completes, **then** it is `proposed` again (K13).
+- **AC19.** **Given** no earlier run record and 30 rule candidates with ties, **when** the run drafts, **then**
+  exactly 20 are drafted, ranked by items, then changes, then group id, and the other 10 are listed with counts (K14).
+
+**Writing and pushing**
+- **AC20.** **Given** a log line holding a seeded secret and a path, **when** a run completes, **then** neither
+  appears in any proposal, run record, `INDEX.md` or issue draft. **Given** a draft sharing 8 or more consecutive
+  words with any text given to the agents, **then** `proposals.py record` refuses it (K1).
+- **AC21.** **Given** a `skill-feedback` draft holding a field outside the allowlist, or a lens question, **when**
+  `record` runs, **then** it is refused (K2).
+- **AC22.** **Given** a run that writes three proposals and its run record, **when** `record` completes, **then**
+  they are one commit. **Given** two runs on the same day, **then** their run files have different names, and writing
+  an existing path is refused (K3, K5).
+- **AC23.** **Given** two clones where clone B's run record covers a change that clone A's run also covered, **when**
+  A's push is rejected and A merges, **then** A refuses to push its run commit and reports the overlap (K5).
+- **AC24.** **Given** a local branch with an unpushed `decide`, **when** `proposals.py fetch` runs, **then** the move
+  is still there. **Given** two clones that move one proposal, **when** the second pushes, **then** the merge aborts,
+  its move stays unpushed, both moves are reported, and nothing is forced (D9, K5).
+- **AC25.** **Given** an existing `retrospective-proposals` branch without the marker file, **or** a fetch that fails
+  rather than finding no branch, **when** the routine runs, **then** it refuses and creates nothing. **Given** no
+  branch on `origin`, **then** it creates one orphan root holding `.retrospective-proposals` (K4).
+- **AC26.** **Given** `origin` with a `pushurl` naming another repository, **when** any push would run, **then**
+  `proposals.py` refuses and prints both URLs (K8).
+- **AC27.** **Given** a remote that doesn't answer, **when** fetch or push runs, **then** it stops within the
+  120-second timeout. **Given** a killed run, **then** the next run's start leaves no leftover worktree registered
+  (K5).
+- **AC28.** **Given** a proposal file with `version: 2`, **then** every write stops with an upgrade message. **Given**
+  a malformed file, or one over 20 KB, **then** it is skipped and reported, and is still on the branch unchanged after
+  the run (K12).
+- **AC29.** **Given** a proposal file whose `id` is `../x`, or whose `issue` breaks the tracker's pattern, **when** it
+  is read, **then** the value reaches no path, git command or tracker command, and the file is reported (trust rules).
+- **AC30.** **Given** a commit that rewrites, rather than appends to, a proposal's `history`, **when** the branch is
+  read, **then** the rewrite is reported (D15).
+
+**Person-run commands**
+- **AC31.** **Given** each state, **when** `decide` is run for every pair of states, **then** exactly the moves in
+  section 1's table are allowed. Every move except to `accepted` requires a reason file. `accepted` files nothing
+  (K6, K13).
+- **AC32.** **Given** an `accepted` proposal, **when** `file` runs twice, **then** the first files one issue with only
+  the id, the target, the counts and a link, and the second is refused. **Given** `issue_tracker` unset, **then**
+  `file` refuses (K6, K7).
+- **AC33.** **Given** `references/issues.md`, **when** its contract test runs, **then** each tracker entry checks the
+  repository from `origin`, reads credentials from the environment only, passes the body as a file, and states no
+  grants (K7).
+- **AC34.** **Given** an accepted proposal whose issue is closed, **when** `sync` runs, **then** the proposal is
+  `archived`, and only the issue's state and id were read (A18).
+
+**Evals**
+- **AC35.** **Given** a fixture with two items that share a lens gap, **when** the skill runs, **then** a mechanical
+  grader finds one `proposed` proposal naming both items (A13).
+- **AC36.** **Given** a fixture of finding texts, **when** `retro-grouper` on Haiku and the judge's own grouping run
+  three times each, **then** Haiku passes if no more than one of the fixture's known groups is split or merged, in at
+  least two of three runs. If it fails, D12's alias becomes `sonnet` (A22, K16).
 
 ## Grounding report (Explore subagent, 2026-12-11)
 
