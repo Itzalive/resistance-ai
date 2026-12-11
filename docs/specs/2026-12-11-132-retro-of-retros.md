@@ -1,8 +1,8 @@
-# Retro of retros: repeats and trends across finished changes; lens questions grow only from repeats (#132)
+# Retro of retros: repeats and trends across finished changes (#132)
 
-Triage (part A, the routine): Work item. Risk: High (one-way door: the routine publishes a review request on the code host, Q2). Lenses: agent-actions, ai-and-model, correctness, external-contracts, test-integrity, availability-and-cost (D1). Starts at: specifying-work-items.
-Triage (part B, the lens rule, from #116): Work item. Risk: High (`RISK.md`: `skills/assessing-risk/**`). Lenses: test-integrity, correctness, privacy. Starts at: specifying-work-items.
-Status: assumptions surface only, waiting for the owner's answers to Q1–Q3 and approval of this section. No spec body yet (High gate, `specifying-work-items` step 9). Part of #47; absorbs #116. Revised 2026-12-11 for the owner's D1 (catch up first) and D2 (what it may propose): A14, A15 and A16 added, and A3, A9 and Q3 changed. Revised again the same day from a talk the owner shared: A17 added (with a first-run mining cap), A16 changed, and a revert count added to A5.
+Triage: Work item. Risk: High (one-way door: the routine opens a review request on the code host, schedules included, D4). Lenses: agent-actions, ai-and-model, correctness, external-contracts, test-integrity, availability-and-cost (D1). Starts at: specifying-work-items.
+Split (D3): the lens-growth rule from #116 moved to #149, specced after this spec is approved.
+Status: assumptions surface only. The owner answered Q1–Q3 on 2026-12-11 (D3–D5). Waiting on Q4 and the owner's approval of this section. No spec body yet (High gate, `specifying-work-items` step 9). Part of #47; absorbs #116. Revised 2026-12-11 for the owner's D1 (catch up first) and D2 (what it may propose): A14, A15 and A16 added, and A3, A9 and Q3 changed. Revised again the same day from a talk the owner shared: A17 added (with a first-run mining cap), A16 changed, and a revert count added to A5. Revised for D3–D5: part B moved to #149; A18–A20 and Q4 added.
 
 ## 2. Assumptions surface
 
@@ -14,44 +14,33 @@ as git notes under `refs/notes/retrospectives`, and the logs those changes commi
 same kind of gap or friction in two or more work items, never two runs of one item) and **trends** (the same counts in
 this window and the previous one). It writes one field report under `docs/field-reports/` on a branch for the owner to
 review. The report's proposals may target the skills, the overlays, the repository's own rules and invariants, and
-its agent instruction files (D2). It applies none of them. Part B adds the rule that a shipped `assessing-risk` lens
-gains a question only from such a repeat.
+its agent instruction files (D2). It applies none of them. It opens a review request for the report itself (D4).
+#149 adds the rule that a shipped `assessing-risk` lens gains a question only from such a repeat.
 
-### Blocking questions (High; the spec body waits for these)
+### Blocking question (High; the spec body waits for it)
 
-**Q1. Split into two work items?** The request touches two independent subsystems: `running-retrospectives` (part A)
-and `assessing-risk` (part B, a `RISK.md` High path). Each can be reviewed, tested and reverted alone, which is
-`specifying-work-items`' sharding trigger.
-- **Recommended:** split. #132 keeps part A. A new child issue takes part B, linked to #132 and #47, and specced after
-  part A's spec is approved, since its rule cites A's repeat finding. B is small: a rule in one section, a contract
-  test, an evidence file.
-- Alternative: one spec and one PR for both, with B's section under the High gates either way.
+**Q4. How does a rejected proposal stay rejected?** Since D4, every report becomes a review request that the owner
+reviews, comments on, merges or closes. You asked how a rejected proposal isn't raised again unless there is new,
+stronger evidence. Something durable must record the outcome, and the next run must read it.
+- **(a) Recommended: the outcome lives in the merged report.** Each proposal has an id (`P1`, …) and an entry in the
+  report's summary block: its target file, its kind and the work items behind it, with `outcome` `proposed`.
+  - At review, the owner sets each outcome, in the review request or by asking an agent to: `accepted`, `rejected`
+    with a one-line reason, or `deferred`.
+  - The report is merged even when every proposal is rejected, because the merged report is the record.
+  - A request closed without merging records nothing, so its changes and proposals come back next run (D5).
+  - The next run reads every merged report's outcomes. A rejected proposal comes back only when its kind has reached
+    at least one work item that finished after the rejection, and more items in total than when it was rejected.
+    Otherwise the report lists it in one line under **Held back**, with the earlier id and the new count.
+  - Whether a new candidate matches an earlier proposal is the model's call, as "the same kind" is. The report names
+    the id it matched, so the owner can see it.
+  - An `accepted` proposal is not raised again. If its kind keeps recurring after the change it led to merges, the
+    report says the fix didn't hold. A `deferred` or still-`proposed` one comes back next run with no new evidence
+    needed.
+- (b) Read the outcomes from the code host: review comments and closed requests. This needs each host's API, reads
+  text anyone can write, and holds nothing in git when `code_host` is `none`.
 
-**Q2. Who pushes the branch and opens the review request?** The issue asks for "a branch with a PR". A review request
-opened on the code host is published, notifies people and can't be unpublished; #93 classed its comments the same way
-(one-way door, High).
-- **(a) Recommended:** the routine commits the report on a new branch and pushes the branch where `origin` exists. It
-  opens the review request only when a person passes `--pr`, through the `code_host` adapter in
-  `running-retrospectives/references/hosts.md`. A schedule's prompt must not pass `--pr`, as #93 D16 rules for
-  `--comment`. Without `--pr`, the report ends with the command that opens it. Part A stays High.
-- (b) The routine always opens the review request where `code_host` is set, schedules included. Part A stays High.
-- (c) The routine commits the report on a local branch and stops; the person pushes and opens the request. Part A would
-  drop to Medium, which needs your agreement. A scheduled run in a fresh container would lose the branch.
-
-**Q3. What starts the next run?** The issue says the merged field report lists the changes it covered, and "the next
-run starts after those". A note can be added to an older change after a report merges: `pending` starts from the
-oldest noted commit (#93 D6), and a closed review request's head is not on the first-parent line at all. "After the
-last covered change" would skip those changes for good.
-- **Recommended:** the next run covers every noted change that no field report on the default branch lists as
-  covered (a set difference, not a start point). A report that closes without merging covers nothing, so its changes
-  come back in the next run.
-- Alternative: a start point after the newest covered change, as the issue words it, accepting that a late note is
-  never counted.
-
-Q3 is High because the wrong choice loses retrospective data for good with no error (a data-integrity floor: a write
-path that fails to record what it should). It also sets what part A's script computes. D1 makes the gap rarer:
-after the catch-up, every merged change from `pending`'s start point has a note. It doesn't close the gap. Another
-clone's notes arrive with the fetch, and a closed request is noted only by a person's `pending --comment`.
+Q4 is High because it decides which evidence a later run hides from the owner. A wrong match suppresses a real
+repeat with no error, and the outcome format becomes a stored shape that later runs read.
 
 ### Assumptions
 
@@ -61,7 +50,7 @@ Part A, the routine:
 |---|---|---|---|---|---|
 | A1 | The per-change reports are read as git notes under `refs/notes/retrospectives`, after `changes.py fetch`, each through `changes.py show <change>`, which checks the report with `summary.py` | VERIFIED | Low | `skills/running-retrospectives/scripts/changes.py` docstring and `show` (`:181`); #93 spec, "The record" | revert |
 | A2 | `origin` holds no retrospective notes yet, so the first run may find none: with no noted change, the routine says so in one line and writes no report | VERIFIED | Low | `git fetch origin refs/notes/retrospectives` → `couldn't find remote ref` (2026-12-11) | revert |
-| A3 | The mechanical part runs after the catch-up (A14). It is a new script in `running-retrospectives/scripts/` (name decided in the body). It lists the noted changes on the default branch's first-parent line and the `--extra` heads, leaves out those already covered (Q3), checks each block with `summary.py`, sums the blocks, runs `gather.py --change` on each change for the log counts, and prints JSON. The model judges only "the same kind" | UNVERIFIED (design) | Medium | `gather.py` and `changes.py` already expose `change_range`, `changed_lines`, `note_blobs` and `first_parent_line` | revert |
+| A3 | The mechanical part runs after the catch-up (A14). It is a new script in `running-retrospectives/scripts/` (name decided in the body). It lists the noted changes on the default branch's first-parent line and the `--extra` heads, leaves out those already covered (D5), checks each block with `summary.py`, sums the blocks, runs `gather.py --change` on each change for the log counts, and prints JSON. The model judges only "the same kind" | UNVERIFIED (design) | Medium | `gather.py` and `changes.py` already expose `change_range`, `changed_lines`, `note_blobs` and `first_parent_line` | revert |
 | A4 | The skill's new scope is an argument such as `across` (named in the body). `## Steps` and the no-argument retrospective across items, with its marker in the logs, stay as they are | UNVERIFIED (design) | Medium | `running-retrospectives/SKILL.md` scope line and step 7 | revert; or retire the no-argument scope later (future work) |
 | A5 | Trend counts come from the logs, which can't be edited after they merge, never from the blocks: friction per run by kind, rejections per phase, findings caught by a later layer, review rounds per item. One count comes from git, not the logs: reverts per change, meaning commits on the default branch's first-parent line in the window that revert an earlier change (a later sign of quality that no review entry records). The current window is the changes this run covers; the previous window is the changes the newest merged field report covered, recounted from the logs the same way. With no earlier report there is no trend, only counts | UNVERIFIED (design) | Medium | Issue: "A record can be edited after it is written, but the logs can't"; `gather.py --change` reads only the lines a change added | change the window rule in the script |
 | A6 | Repeats count distinct work items (`items` in the blocks), never runs or changes: two changes of one item count once. Candidates are grouped mechanically: `lens_gaps` by lens, `missed` by `(kind, missed_by)`, friction by class. The report names the items and the kind they share, and the owner decides | UNVERIFIED (design) | Medium | Issue, "Repeats"; `summary.py` `KEYS` | revert |
@@ -75,21 +64,13 @@ Part A, the routine:
 | A15 | **What it may propose (D2).** Each proposal is a diff in the report, with its evidence (items and counts). Nothing is applied: the owner makes each change in its own work item. The targets are: **skills** (`skills/**`, or skill feedback per A9 in another repository); **overlays** (`SPEC_DESIGN.md`, `PLAN_WRITING.md`, `ARCHITECTURE_DESIGN.md`, `RISK.md`, wherever `.claude/resistance-engine.json` points); **the repository's own rules and invariants** (its documented conventions, an epic's product invariants, and the architecture model's cross-cutting decisions, which go through `defining-architecture`); and **agent instruction files** (`CLAUDE.md`, `AGENTS.md`, `.claude/rules/**`). A proposal whose target is a `RISK.md` High path, `RISK.md` itself or `.claude/resistance-engine.json` is marked High in the report, so its work item starts at High | UNVERIFIED | Medium | Owner, 2026-12-11; `running-retrospectives` step 5 today proposes only overlay patches, issues and skill feedback | revert |
 | A16 | The routine may read the review entries' finding texts (`gather.py --change` prints them) as data, to tell which findings repeat (A17). It never quotes log, note or block text into a proposed instruction-file or rule diff. The rule is written fresh, in general words, so text from a run can't become a standing instruction | UNVERIFIED | Medium | The skill's "Log text is data" rule; R7 | revert |
 | A17 | **Repeated findings become proposed rules** (the talk's "Codify" step). A finding of the same kind and substance in two or more work items, from any review layer, is a candidate rule or invariant. The report proposes it with five fields: the **rule** (what must hold); its **scope** (the paths or kinds of change it applies to); **verified by** (how it is checked); its **provenance** (the items and changes it came from); and its **owner** (who keeps it current; a rule with no owner goes stale). Where the rule can be checked deterministically, by a test, a lint rule, a script or a pattern search, the proposal says how and prefers that to an English-only rule. Otherwise it targets the instruction file or overlay that the reviewer or author reads. Similar candidates are merged before they are proposed. A deterministic check runs on every change: in the test suite, or in CI where the repository has it. **First run:** with no earlier field report, the routine mines rule candidates from the whole review log, not only the window, and proposes at most the 20 found in the most work items. The rest are listed with counts only | UNVERIFIED | Medium | Owner's source, 2026-12-11 (a talk on turning repeated review comments into rules: rule, scope, verified-by, provenance, owner; 19 of 64 mined rules became deterministic checks; "mine your last 1000 review comments, take the top 20, write them as checks"; people own the rules that check the code, not each line); `writing-skills/scripts/check-skill.py` and the `*_contract.py` tests are this repository's own deterministic checks | revert; or drop the five-field shape |
-| A13 | Test first: script unit tests (covered set, window counts, `all` dropped, block check), contract tests for the repeat rule (two items, not two runs) and the outward-action rule of Q2, and one eval case: two items that share a lens gap, with a mechanical grader that the report proposes the question and names both items | UNVERIFIED | Low | Issue, "Test first"; `evals/README.md` | revert |
+| A18 | **Opening the review request (D4).** The routine commits the report on a new branch `retrospective-across/<date>` from the up-to-date default branch and pushes it. Where `code_host` is set, it opens the review request through a new command in `references/hosts.md` (`github`, `gitlab`, `azure-devops`), with the body passed as a file and never on a command line. With `code_host` `none` it pushes the branch and the report says no request was opened. With no `origin`, the branch stays local and the report says so | UNVERIFIED (design) | Medium | `references/hosts.md` lists requests and posts comments for those three hosts today; #93's file-only body rule | revert |
+| A19 | The plugin's PR gate hook warns when the request opens, because no code review is logged for the branch. The report holds no code, so the routine expects the warning and the request body says why no code review ran | VERIFIED (the hook's behaviour) | Low | `recording-runs/scripts/pr-gate-check.py` warns, never blocks, when no `CODE_REVIEW` follows the branch's last commit | revert |
+| A20 | **One open report at a time.** Before it writes anything, the routine checks `origin` for a `retrospective-across/*` branch that isn't merged into the default branch. If it finds one, it stops and names it, so a schedule doesn't pile up requests covering the same changes. The catch-up (A14) still runs first. This uses git alone, so it holds for every `code_host` | UNVERIFIED (design) | Medium | D5: changes stay uncovered until a report merges, so a second report would cover them again | delete the stale branch, or revert the check |
+| A13 | Test first: script unit tests (covered set, window counts, `all` dropped, block check), contract tests for the repeat rule (two items, not two runs) and the review-request rules of D4 and A20, and Q4's held-back rule, and one eval case: two items that share a lens gap, with a mechanical grader that the report proposes the question and names both items | UNVERIFIED | Low | Issue, "Test first"; `evals/README.md` | revert |
 
-Part B, the lens rule (carried from #116's approved decisions D1–D3 and D11, cut down as the issue says):
-
-| id | Assumption | Status | Class | Evidence | Undo |
-|---|---|---|---|---|---|
-| B1 | A per-change report already records each lens gap as `{lens, question}` in `lens_gaps`, so lens gaps need no new writer: #116's `gaps.md`, `gaps.py`, `ship` step 5 commits and `rejection` notes naming the gap kind are not built | VERIFIED | Low | `summary.py` `KEYS`; issue, "Considered and not taken" | revert |
-| B2 | `assessing-risk`'s Lenses section states the rule: a shipped lens gains a question only when the retro of retros finds the same kind of lens gap in two or more work items (#116 D1: runs of one item count once; synthetic checks and evals don't count); the impact-3 exception after one item with the owner's decision, the item and its score recorded in the change that adds the question (D3); questions stay general; a repository's own `RISK.md` lenses are outside the rule; and the definition of a lens gap from the issue | UNVERIFIED (text) | Medium | Issue, "Lens questions grow only from repeats"; #116 spec D1, D3 (on `main`) | revert |
-| B3 | Only the retro of retros proposes a lens question. A per-change retrospective records the gap in `lens_gaps` and proposes none. The impact-3 exception comes from the owner reading a single-item gap the report lists, so the block gains no impact field and its format stays version 1 | UNVERIFIED | Medium | `summary.py` `version` 1; #80's block | add an impact field in a version 2 later |
-| B4 | A contract test in `tests/scripts/test_assessing_risk_contract.py` pins each shipped lens's question names (the bold lead-ins under `## Questions`, 4–9 per file). Its failure message asks for the two-item evidence or the impact-3 decision in the change | UNVERIFIED | Medium | `skills/assessing-risk/lenses/*.md`, 11 files | revert |
-| B5 | The lens-check evidence file `docs/evidence/assessing-risk/2026-12-07-lens-check.md` is written from the Evidence section of #116's spec, with its caveats. The agent's raw report was never committed: no commit on any branch touches `docs/evidence/assessing-risk/` | VERIFIED (absence) | Medium | `git log --all -- 'docs/evidence/assessing-risk/*'` is empty; `docs/specs/2026-12-07-116-lenses-grow-from-repeats.md`, "Evidence" | revert |
-| B6 | No lens question changes in this item (#116 D2): the check found today's lenses raise all four of the field comparison's gaps. Nothing from the comparison's real item is added | VERIFIED | Low | #116 spec, D2 and Evidence | — |
-
-**Applied unless you object:** A3–A10, A14–A17 and B2–B5 are Medium defaults. They stand as written unless you object when you
-answer Q1–Q3.
+**Applied unless you object:** A3–A10 and A14–A20 are Medium defaults. They stand as written unless you object when you
+answer Q4.
 
 **Noted from the same talk, not in scope** (future work in the spec body):
 - **Shadow mode.** A proposed deterministic check runs beside the model's judgement for a while before it is promoted to a gate.
@@ -100,13 +81,13 @@ answer Q1–Q3.
 
 | id | Risk | Lens | Score | Class |
 |---|---|---|---|---|
-| R1 | A review request with model-written text is published on the code host, from a schedule no person watches | external-contracts, agent-actions | 3 × 2 | High (one-way door; Q2) |
-| R2 | A late note or a closed review request is never counted, with no error | correctness, data-integrity | 3 × 2 | High (floor: a record not made; Q3) |
+| R1 | A review request with model-written text is published on the code host, from a schedule no person watches | external-contracts, agent-actions | 3 × 2 | High (one-way door, accepted by the owner in D4; the controls are A7, A16, A18's file-only body and A20) |
+| R2 | A late note or a closed review request is never counted, with no error | correctness, data-integrity | 3 × 2 | Closed by D5 once A13's covered-set test exists; until then High |
 | R3 | Injected text in a block's `lens_gaps` steers the report's proposals or the review request's text | ai-and-model | 2 × 2 | Medium (A7; the owner decides every proposal) |
-| R4 | A lens question added later without the two-item evidence | test-integrity | 2 × 2 | Medium (B4's pin) |
 | R5 | Skill feedback from another repository names a private item | privacy | 3 × 1 | High (A9's neutral labels, #116 D11; checked in code review) |
 | R6 | "The same kind" is stretched to make a repeat, or a real one is missed | correctness | 2 × 2 | Medium (A6: the report names the items; the owner decides) |
 | R7 | Text from a run (an injected log line or block question) becomes a standing instruction through a proposed `CLAUDE.md`, `AGENTS.md` or rule diff the owner merges | ai-and-model | 3 × 1 | High (D2 widens the targets; A16 and the owner's review of each diff are the controls. The threat model in the body must cover it) |
+| R9 | A rejected proposal is wrongly matched and held back, so a real repeat never reaches the owner; or it is wrongly not matched, and the owner sees it again with no new evidence | correctness | 2 × 2 | High until Q4 is answered (it hides evidence with no error) |
 | R8 | The catch-up runs one model retrospective per uncaught change, with no cap: a large backlog costs many runs | availability-and-cost | 2 × 2 | Medium (A14: the report counts them; `pending`'s first-run start point is the owner's) |
 
 ## Decision log
@@ -115,3 +96,6 @@ answer Q1–Q3.
 |---|---|---|---|---|---|
 | D1 | The retro of retros first brings the per-change retrospectives up to date (#93's `pending`, until none remain) | Read only the notes already recorded: trends and repeats would miss changes nobody ran `pending` on | Owner, 2026-12-11 | `pending` exits 2 with no recorded retrospective: stop and ask for `--since`. A push fails: no field report | — |
 | D2 | Proposals may target the skills, the overlays, the repository's own rules and invariants, and its agent instruction files (`CLAUDE.md` and the like) | Only overlay patches, issues and skill feedback (today's step 5) | Owner, 2026-12-11 | A target on a High path is marked High in the report (A15) | — |
+| D3 | Split: #132 keeps the routine, and the lens-growth rule moves to #149, specced after this spec is approved | One spec and one PR for both | Owner, 2026-12-11 (Q1) | — | — |
+| D4 | The routine opens the review request itself wherever `code_host` is set, schedules included. Review, comments and rejection happen on it, and it is the record | Only when a person passes `--pr`; or commit locally and leave the push and request to a person | Owner, 2026-12-11 (Q2) | Part A stays High (one-way door). A20 limits it to one open report | — |
+| D5 | The next run covers every noted change that no merged field report lists as covered: a set difference, not a start point | Start after the newest covered change: a late note or a closed request is never counted | Owner, 2026-12-11 (Q3) | A report closed without merging covers nothing | — |
