@@ -178,8 +178,8 @@ D14 goes back to the owner; no step runs on a subagent that holds tools.
    using `risk-paths.py`'s matching (A15).
 
    It writes the accepted drafts, the reopened and updated proposals, the run record
-   (`runs/<UTC time>-<hash>-retro-of-retros.md`, refusing an existing path) and the regenerated `INDEX.md` as **one
-   commit**. It then pushes, using `changes.py`'s `run` (120-second timeout) and the K8 target check. (`push` is also
+   (`runs/<UTC time>-<hash>-retro-of-retros.md`, refusing an existing path), the new and updated
+   `groups/<group id>.json` files, and the regenerated `INDEX.md` as **one commit**. It then pushes, using `changes.py`'s `run` (120-second timeout) and the K8 target check. (`push` is also
    its own command, for a person to push moves left local by a failed push.)
    - Before every push, and again after every merge, it checks whether a run record on `origin` covers any of its
      changes. If one does, it drops its own run commit: the local ref is restored to its value before `record`
