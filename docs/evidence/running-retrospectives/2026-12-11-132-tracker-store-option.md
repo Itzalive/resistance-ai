@@ -170,6 +170,10 @@ would otherwise have to resolve.
 
 ## 7. Addendum: proposals as one record type in a git-backed graph-rag store
 
+> **Replaced by §8.** The JSON-layout git adapter described below is not the direction taken: §8 adopts graph-rag's
+> ideas in plain files, and Itzalive/graph-rag#1's R1 is now a read-only markdown index, not a JSON git store. The
+> rest of §7 is kept as the record of the option.
+
 The owner asked whether `graph-rag` could be the store instead, wrapped differently, with proposals as one record type
 in a wider knowledge store for code. The owner confirmed on 2026-12-11 that storing a code knowledge store in git is
 acceptable. This section takes that as given. Adopting the store at all means revisiting D8, which is the owner's call;
@@ -179,7 +183,7 @@ this section only says what it would take and how to get there without a migrati
 
 `graph-rag` is the owner's public memory library (`Itzalive/graph-rag`). This section reads version 0.8.0, commit
 `0040747`, which is the tip of a feature branch: `main` is still at 0.3.0. The library is about 1,850 lines of Python
-with 231 tests.
+with 241 tests.
 
 - **Records.** `FactRecord` has an id, a body, a `kind`, `topics`, `about` and `mentions` (entity ids), `seq`,
   validity dates, `holder`, `situation` and `extras`.
@@ -281,7 +285,7 @@ its ideas are worth having, and where the investment is best placed even if ever
 | `record.py`: change records, `seq`, `StaleWriteError`, `op_id` | 248 | no | yes, for proposals | git commits carry the actor, reason and diff; one file per change `seq`, or the `seq` read checked before a write, catches races (R10); content-hash ids make retries safe |
 | `entities.py`: aliases, identifiers, merges | 135 | no | yes, the most useful | concept files with `aliases` and `merged_into`, and one resolver |
 | `in_memory_facts.py`: queries | 227 | no | no | a short walk over parsed files |
-| Cosmos, vectors, clock, validity, holders, situations, config, CLI | ~650 | no | no | — |
+| `cosmos.py`, `sqlite.py`, `in_memory.py`, `contracts.py`, clock, events, config, CLI; and vectors, validity, holders and situations inside the modules above | ~850 | no | no | — |
 
 ### Relationships, and "everything about persona X"
 
