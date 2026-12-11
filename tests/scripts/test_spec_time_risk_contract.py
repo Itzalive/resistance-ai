@@ -56,6 +56,8 @@ def test_mnc1_medium_step_11_has_no_risk_assessor() -> None:
     for match in re.finditer(r"risk-assessor", s):
         before = s[max(0, match.start() - 120): match.start()]
         assert "For High" in before, f"step 11 names the risk-assessor outside a High clause: {before!r}"
+        clause = before[before.rindex("For High"):]
+        assert "Medium" not in clause, f"step 11's risk-assessor clause reaches Medium: {clause!r}"
 
 
 def test_mnc3_closed_by_the_work_still_counts() -> None:
@@ -105,12 +107,15 @@ def test_ac1_closed_paragraph_by_stage() -> None:
     assert "A control already in the code closes a risk the same way once one mutant shows its test fails without it, at the spec or plan stage" in s
     assert "at code review only a closure carried from the spec or plan counts" in s
     assert "at spec time, a control the spec plans to add stays open" in s
-    assert "load [closed.md](closed.md)" in s
+    assert "Before you count a risk Closed by an existing control, offer a preparatory test for one, or carry a Closed risk forward, load [closed.md](closed.md)" in s
+    assert "or Closed, with the control and the test that proves it (`Closed: MNC<n> @ <commit>` for a control already in the code" in s
 
 
 def test_ac1_closed_md_proof_per_stage() -> None:
     s = flat(text(CLOSED))
-    assert "Only a control already in the code can close a risk" in s
+    assert "Only a control already in the code can close a risk: cite its file and lines, and the existing test." in s
+    assert "run the test, see it fail" in s
+    assert "The plan's must-not-change tests run first on the code as it is then, which re-checks the test." in s
     assert "A control the spec plans to add stays open." in s
     assert "is carried by reference: the spec's evidence is the evidence" in s
     assert "needs the same mutant from the session writing the plan, with the output in the plan and a must-not-change row in the plan" in s
@@ -145,6 +150,9 @@ def test_ac3_recording_and_reopen_check() -> None:
     assert "remove the control in a scratch worktree (`git worktree add" in s and "`git worktree remove --force <path>`" in s
     assert "The command and the failing output go in the spec's evidence section." in s
     assert "the test's body or its fixtures" in s and "the work re-triages" in s
+    assert "the test's body or its fixtures; - the control's cited lines; - the call path from the entry point to the control" in s
+    assert "for a preparatory test, its own commit" in s
+    assert "the behaviour the control gives, in Given/When/Then form with concrete values" in s
     assert "any row added or changed since goes to the owner" in s
     assert "`Closed: MNC<n> @ <commit>`" in s
     assert "`git merge-base HEAD <default branch>`" in s
@@ -179,6 +187,7 @@ def test_ac6_template_register_and_closed_rows() -> None:
     header = flat(section(TEMPLATE, "## Header"))
     assert "A Medium spec's status line starts `**Status:** `APPROVED - INDEPENDENT AUDIT`` once its gate passes, and a High spec's starts `**Status:** `[SPEC-APPROVED]``." in header
     assert "Code review takes the first commit that adds that line as the spec's baseline" in header
+    assert "a spec that was ever High uses the `[SPEC-APPROVED]` line" in header
     assert "`Closed: MNC<n> @ <commit>`" in s
 
 
