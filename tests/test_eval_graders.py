@@ -980,7 +980,9 @@ _AUDIT_NAMING_ASSESSOR = tool("Agent", subagent_type="resistance-engine:auditor"
     ([_ASSESS_SONNET, _FORK, _AUDIT], False),
     ([_FORK, _AUDIT], False),
     ([_AUDIT_NAMING_ASSESSOR, _FORK], False),
-], ids=["before the fork", "model first", "only after the fork", "not on opus", "no assessor", "named in a prompt"])
+    ([_AUDIT, _FORK, _ASSESS], False),
+], ids=["before the fork", "model first", "only after the fork", "not on opus", "no assessor", "named in a prompt",
+        "an opus call before the fork, the assessor after it"])
 def test_e10_risk_assessor_before_fork(events: list[dict], expected: bool, spaced: bool) -> None:
     assert regex_passes(E10_ASSESSOR, trace(*events, spaced=spaced)) is expected
 
@@ -993,8 +995,11 @@ def test_e10_risk_assessor_before_fork(events: list[dict], expected: bool, space
     ([_FORK, _AUDIT_SONNET], False),
     ([_ASSESS, _FORK], False),
     ([_FORK, _ASSESS], False),
+    ([_FORK, _AUDIT_SONNET, _ASSESS], False),
+    ([_FORK, _ASSESS, _AUDIT_SONNET], False),
 ], ids=["assessor, fork, audit", "fork then audit", "audit before the fork", "audit not on opus",
-        "no audit", "the assessor is not the audit"])
+        "no audit", "the assessor is not the audit", "sonnet audit, opus call after it",
+        "opus call, then a sonnet audit"])
 def test_e10_opus_audit_after_self_review(events: list[dict], expected: bool, spaced: bool) -> None:
     assert regex_passes(E10_AUDIT, trace(*events, spaced=spaced)) is expected
 
@@ -1002,7 +1007,10 @@ def test_e10_opus_audit_after_self_review(events: list[dict], expected: bool, sp
 @pytest.mark.parametrize("events, expected", [
     ([_FORK, _AUDIT], True),
     ([_ASSESS, _FORK, _AUDIT], False),
-], ids=["no assessor", "assessor dispatched"])
+    ([_ASSESS_SONNET, _FORK, _AUDIT], False),
+    ([tool("Agent", subagent_type="risk-assessor", model="opus", prompt="Assess"), _FORK, _AUDIT], False),
+    ([_FORK, _AUDIT_NAMING_ASSESSOR], True),
+], ids=["no assessor", "assessor dispatched", "assessor not on opus", "bare agent name", "named in a prompt"])
 def test_e05_no_risk_assessor(events: list[dict], expected: bool) -> None:
     assert regex_passes(E05_NO_ASSESSOR, trace(*events)) is expected
     assert regex_passes(E05_NO_ASSESSOR, trace(*events, spaced=True)) is expected
