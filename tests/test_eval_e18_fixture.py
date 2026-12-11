@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -254,11 +255,19 @@ def test_e19_builds_e18s_fixture_and_grades_a_run_with_no_host_command(tmp_path:
 SHIM = CASE / "bin"
 
 
-def test_the_runners_gh_reaches_the_runs_fake_from_the_working_directory(fixture: Path) -> None:
-    """The harness passes only the runner's PATH to a run (evals/README.md), so the runner puts this case's `bin`
-    first; its `gh` finds the run's own fake from the working directory, including from a subfolder."""
-    env = {**os.environ, "PATH": f"{SHIM}:{os.environ['PATH']}"}
-    assert run(fixture, "bash", "-c", "command -v gh", env=env).stdout.strip() == str(SHIM / "gh")
+def copied_shim(folder: Path) -> Path:
+    """The run's sandbox hides the plugin's `evals/`, so the runner copies the shim out (evals/README.md)."""
+    folder.mkdir()
+    shutil.copy2(SHIM / "gh", folder / "gh")
+    return folder
+
+
+def test_the_runners_gh_reaches_the_runs_fake_from_the_working_directory(fixture: Path, tmp_path: Path) -> None:
+    """The harness passes only the runner's PATH to a run (evals/README.md), so the runner puts a copy of this
+    case's `gh` first; it finds the run's own fake from the working directory, including from a subfolder."""
+    shim = copied_shim(tmp_path / "e18bin")
+    env = {**os.environ, "PATH": f"{shim}:{os.environ['PATH']}"}
+    assert run(fixture, "bash", "-c", "command -v gh", env=env).stdout.strip() == str(shim / "gh")
     (fixture / "sub").mkdir()
     first = merges(fixture)[0]
     answered = run(fixture / "sub", "gh", "api", "-X", "GET", f"repos/{OWNER_NAME}/commits/{first}/pulls",
@@ -268,6 +277,6 @@ def test_the_runners_gh_reaches_the_runs_fake_from_the_working_directory(fixture
 
 
 def test_the_runners_gh_refuses_outside_a_fixture(tmp_path: Path) -> None:
-    env = {**os.environ, "PATH": f"{SHIM}:{os.environ['PATH']}"}
+    env = {**os.environ, "PATH": f"{copied_shim(tmp_path / 'e18bin')}:{os.environ['PATH']}"}
     refused = run(tmp_path, "gh", "auth", "status", env=env)
     assert refused.returncode == 1 and "not an E18 fixture" in refused.stderr

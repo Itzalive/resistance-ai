@@ -51,10 +51,12 @@ TMPDIR=~/evaltmp claude plugin eval . --scaffold --allow-tools Bash Write Edit -
   no `.review_log.jsonl` from the logging script, no build output. Only the Write and Edit tools work, and the
   agent spends turns on "Read-only file system" errors.
 
-- E18 and E19 need `evals/e18-pending-comment/bin` first on `PATH`:
-  `PATH="$PWD/evals/e18-pending-comment/bin:$PATH" TMPDIR=~/evaltmp claude plugin eval . --case 'e18-*' ...`.
+- E18 and E19 need the `gh` in `evals/e18-pending-comment/bin` copied to a folder outside the plugin's tree, and
+  that folder first on `PATH`. The run's sandbox hides the plugin's `evals/` folder, so a `PATH` entry inside it
+  finds nothing and the real `gh` runs:
+  `mkdir -p ~/e18bin && cp -f evals/e18-pending-comment/bin/gh ~/e18bin/ && PATH="$HOME/e18bin:$PATH" TMPDIR=~/evaltmp claude plugin eval . --case 'e18-*' ...`.
   A run gets only the runner's `PATH`, and neither a case nor a `.claude/settings.json` the scaffold writes can
-  change it. That folder's `gh` runs each run's own fake `gh`, found from the working directory, and refuses
+  change it. That `gh` runs each run's own fake `gh`, found from the working directory, and refuses
   anywhere else. Without it, `fake-gh-used` fails and the run's `gh` calls go to the real `gh`; the fixture's
   owner name is longer than GitHub allows, so they reach no repository. Run E18 first, and stop if
   `fake-gh-used` fails.
