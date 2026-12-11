@@ -215,6 +215,16 @@ def test_ac5b_amendment_reruns_the_assessor() -> None:
     assert "For High, run the `risk-assessor` on it before its self-review" in amend and "references/spec-risk.md" in amend
 
 
+def test_ac5_rise_to_high_runs_the_assessor() -> None:
+    s = flat(section(AUDIT, "## When the class rises to High"))
+    assert "3. Dispatch the `risk-assessor` on the spec as SKILL.md step 11 says, then run the self-review again, then a new audit on `opus`" in s
+
+
+def test_ac5b_amendment_audit_checks_the_new_rows() -> None:
+    s = flat(section(AUDIT, "## Auditing an amendment"))
+    assert "for a High spec, the `risk-assessor`'s new or changed rows in `## Risk`" in s
+
+
 def test_specifying_work_items_fits_compaction() -> None:
     """P3: compaction keeps about the first 5,000 tokens (20,000 bytes) of a skill."""
     assert len((REPO / SWI).read_bytes()) <= 20_000
