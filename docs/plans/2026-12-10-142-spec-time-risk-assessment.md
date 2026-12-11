@@ -18,7 +18,7 @@
 
 **Trust boundary:** unchanged. Agent text reads only the repository. No untrusted input reaches an interpreter.
 
-**Risk:** High (spec R1–R4, R10, R11; `RISK.md` "Risk gates": Tasks 2, 7, 9 and 10 edit `skills/assessing-risk/**`, `skills/triaging-work/**` and `skills/configure/**`) — lenses: test-integrity, correctness.
+**Risk:** High (spec R1–R4, R10–R12; `RISK.md` "Risk gates": Tasks 2, 7, 9 and 10 edit `skills/assessing-risk/**`, `skills/triaging-work/**` and `skills/configure/**`) — lenses: test-integrity, correctness.
 
 **Existing tests:** if an existing test fails at any step, stop and report a plan hole (`executing-plans`). Never edit an existing test to make it pass, and never add to `TRACE_JUDGES_TO_CONVERT` or any other allow-list. The only edits to existing test files are the ones a task writes out: Task 9's `SCANNED` prefix and assert, and Task 12's new grader tests and its removal of the one grader it converts from `TRACE_JUDGES_TO_CONVERT`.
 
@@ -77,7 +77,7 @@ Not required: no untrusted input reaches an interpreter.
 
 ## Risk register
 
-Risk: High (P1; spec R1–R4, R10, R11). Lenses: test-integrity, correctness. The spec's register (R1–R11) applies as approved; the rows below are what this plan adds.
+Risk: High (P1; spec R1–R4, R10–R12). Lenses: test-integrity, correctness. The spec's register (R1–R12) applies as approved; the rows below are what this plan adds.
 
 | id | Risk | Lens | Impact × likelihood | Class | Mitigation |
 |---|---|---|---|---|---|
@@ -595,7 +595,7 @@ Before the amendment's self-review, run the assessor again, scoped like the amen
 - [ ] **Step 4: run GREEN and the callers' tests.**
 
 Run: `uv run pytest -q tests/scripts/test_spec_time_risk_contract.py tests/test_review_contexts.py tests/scripts/test_specifying_work_items_response_contract.py tests/scripts/test_reviewer_models_contract.py && python3 skills/writing-skills/scripts/check-skill.py skills/specifying-work-items && wc -c skills/specifying-work-items/SKILL.md`
-Expected: all pass; `ok` with no size warning; at most 20,000 bytes (19,915 once Task 6 lands, in the dry run).
+Expected: all pass; `ok` with no size warning; at most 20,000 bytes (19,915 once Task 5 lands, in the dry run).
 
 - [ ] **Step 5: REFACTOR.** If over 20,000 bytes, stop: the dry run measured 19,915, so a difference means the edits differ from the plan. Never shorten a pinned phrase. Read the edited step 11 once as a reader would, top to bottom.
 
