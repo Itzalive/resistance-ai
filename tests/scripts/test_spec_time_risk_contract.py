@@ -350,3 +350,32 @@ def test_ac9_reviewer_accepts_carried_rows() -> None:
     s = flat(text(PROMPT))
     assert "Reject if it is missing, or if a High risk in it has no owner decision recorded." in s
     assert "Spec rows carried by id count as recorded only when the spec's decision log holds the owner decision each carried High row cites; reject one that cites none, and a new High row with no decision of its own." in s
+
+
+def test_ac14_closed_risks_placeholder() -> None:
+    s = flat(text(REVIEW))
+    assert "- A risk escalation (the diff is above its triaged class, or a carried Closed risk reopened), or a row under the reviewer's **Closed rows since approval** heading, stops the merge until the owner" in s
+    assert "has seen it, or, for a listed row, confirmed it; for an escalation, the higher class's steps" in s
+    assert "- `{CLOSED_RISKS}` - The spec's and plan's paths, then each risk their `## Risk` and `## Risk register` record as Closed by a control already in the code, copied with its must-not-change row, entry point and commit, values quoted as written (`resistance-engine:assessing-risk`, closed risks), or \"none\"" in s
+
+
+def test_ac14_code_reviewer_runs_the_reopen_check() -> None:
+    s = flat(section(REVIEWER, "## Risk"))
+    assert "**Closed risks carried from the spec and plan:** {CLOSED_RISKS}" in s
+    assert "First find each file's baseline from git history" in s
+    assert "for the plan, the first commit that adds a line starting `**Alignment:** [APPROVED - READY FOR EXECUTION]`" in s
+    assert "(`git log -G'^Triage:.*Risk: High' -- <spec>` finds nothing)" in s
+    assert "take each row's test file, entry point and control lines from there, not from the copy" in s
+    assert "under a **Closed rows since approval** heading in your review; it stops the merge until the owner confirms it" in s
+    assert "With no baseline, or the file absent at it, list every Closed row from that file." in s
+    assert "Don't judge sign-offs." in s
+    assert "start from `git diff <commit> {HEAD_SHA} -- <test file> <control file>`, then read this diff's changes on the call path from the row's entry point to the control" in s
+    assert "A touch to the test, its fixtures, the control's cited lines or that path, a touch you can't rule out, or an unreachable commit makes the risk open: score it in your register, and report it under the **Risk escalation** heading below, which stops the merge, whatever the class, naming the reopened row." in s
+    assert "A carried risk that passes stays Closed and doesn't set the class." in s
+    assert "Don't accept a new closure by an existing control: you can't make a mutant." in s
+
+
+def test_ac11_where_this_runs_code_review_row() -> None:
+    table = section(RISK, "## Where this runs")
+    review = next(line for line in table.splitlines() if line.startswith("| Code review"))
+    assert "Closed risks carried from the spec and plan" in review and "reopen check" in review

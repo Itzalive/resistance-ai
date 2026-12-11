@@ -41,12 +41,16 @@ A stale gap entry is not an issue.
 
 **Triaged class:** {TRIAGED_RISK}
 
+**Closed risks carried from the spec and plan:** {CLOSED_RISKS}
+
 Load `resistance-engine:assessing-risk` and assess this diff yourself, from the code, not the
 label it came with. This runs on every change, with or without a plan. Match every changed path
 against the repo's `RISK.md` if it has one, look for one-way doors (stored shapes and migrations,
 deletion, external contracts, anything sent out of the system), and go through its "Commonly
 missed by AI" list. Load the lenses the diff calls for; load test integrity whenever a test file,
 fixture or test configuration changed. Write the risk register, scored, in your review.
+
+First find each file's baseline from git history: for the spec, the first commit that adds a status line starting `**Status:** `[SPEC-APPROVED]`` (`git log --reverse --format=%H -G'^\*\*Status:\*\* .\[SPEC-APPROVED\]' -- <spec>`, first result, where `.` stands for the backtick), or, for a spec never triaged High (`git log -G'^Triage:.*Risk: High' -- <spec>` finds nothing), one starting `**Status:** `APPROVED - INDEPENDENT AUDIT`` (`-G'^\*\*Status:\*\* .APPROVED - INDEPENDENT AUDIT'`); for the plan, the first commit that adds a line starting `**Alignment:** [APPROVED - READY FOR EXECUTION]` (`-G'^\*\*Alignment:\*\* \[APPROVED - READY FOR EXECUTION\]'`). Compare the Closed rows, and the must-not-change rows behind them, with the file at its baseline (`git show <baseline>:<path>`), and take each row's test file, entry point and control lines from there, not from the copy. List every Closed row or must-not-change row added or changed since the baseline under a **Closed rows since approval** heading in your review; it stops the merge until the owner confirms it. A baseline row missing from the copy is carried too. With no baseline, or the file absent at it, list every Closed row from that file. Don't judge sign-offs. For each carried Closed risk, run the reopen check in `assessing-risk`'s closed-risks file: start from `git diff <commit> {HEAD_SHA} -- <test file> <control file>`, then read this diff's changes on the call path from the row's entry point to the control. A touch to the test, its fixtures, the control's cited lines or that path, a touch you can't rule out, or an unreachable commit makes the risk open: score it in your register, and report it under the **Risk escalation** heading below, which stops the merge, whatever the class, naming the reopened row. A carried risk that passes stays Closed and doesn't set the class. Don't accept a new closure by an existing control: you can't make a mutant.
 
 If your class is higher than the triaged class, report it as a Critical issue headed
 **Risk escalation: triaged <class>, diff is <class>**, naming the paths and the reason. A

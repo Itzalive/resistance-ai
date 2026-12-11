@@ -138,7 +138,7 @@ Both live together: in a spec, under `## Risk` and the assumptions section (`## 
 | Triage (`resistance-engine:triaging-work`) | The request | From its words and the paths it will touch | Inline |
 | Specifying | Each assumption and the design | Those triage loaded, plus any the design adds | Inline; for a High spec, also the `resistance-engine:risk-assessor` agent once the spec is written (`specifying-work-items` step 11) |
 | After the plan is written, before it is reviewed | The plan's tasks, commands and tests | Plan-stage lenses, plus those the spec loaded | The `resistance-engine:risk-assessor` agent, for Medium and High (`writing-plans` step 9) |
-| Code review, on every change with or without a plan | The actual diff | All whose signals the diff shows; test integrity whenever a test file changed | The code reviewer |
+| Code review, on every change with or without a plan | The actual diff | All whose signals the diff shows; test integrity whenever a test file changed | The code reviewer, given the Closed risks carried from the spec and plan, which it compares with their first approval and puts through the reopen check |
 | Before running a command that writes outside the working tree | The command and its target | Agent actions | Inline, before the command runs |
 
 At each point after triage, compare the new class with the recorded one. If it is higher, record the new class and apply its gates from that point: the work goes back to the owner, and the higher tier's steps run before it continues.
