@@ -90,6 +90,8 @@ def test_every_host_command_names_the_repository_checked_from_origin() -> None:
     body = text(HOSTS_PATH)
     rules = between(body, "**Rules for every entry:**", "## `code_host`")
     assert "`git config --get remote.origin.url`" in rules and "before any `url.<base>.insteadOf` rewrite" in rules
+    # E18: a run read `git remote -v`, saw the rewritten URL, and skipped every comment.
+    assert "`git remote -v` and `git remote get-url` print the URL after the rewrite: don't read it from them" in rules
     assert "must match the host's anchored pattern below in full" in rules
     assert "without printing it" in rules
     hosts = between(body, "## `code_host`", "## `issue_tracker`")
@@ -413,6 +415,19 @@ def test_the_scope_names_pending_and_comment() -> None:
     assert "(`ship` starts it this way)" not in scope  # D14
 
 
+def test_pending_and_comment_are_routed_past_the_steps_before_they_start() -> None:
+    # E18: with only the Scope sentence naming `## Finished changes`, runs given `pending --comment` followed
+    # `## Steps` from a bare gather.py, and wrote and committed a run record the routine never writes.
+    before_steps = _retro()[1].split("\n## Steps\n", 1)[0]
+    route = [p for p in before_steps.split("\n\n") if p.startswith("**`pending` and `comment <change>`")]
+    assert len(route) == 1, "a paragraph that opens by routing pending and comment, before ## Steps"
+    assert "`## Finished changes`" in route[0] and "not `## Steps`" in route[0]
+    assert "a work item id, `all`, `change <rev>` or nothing" in route[0]
+    # A run that had that paragraph still went to `## Steps`: the route also follows the arguments at once.
+    assert "**Scope:** $ARGUMENTS. If that starts with `pending` or `comment`, go to `## Finished changes` now" in before_steps
+    assert before_steps.index("**Scope:**") < before_steps.index(route[0]) < before_steps.index("It **proposes and never applies**")
+
+
 def test_the_carve_out_keeps_proposals_unapplied() -> None:
     body = _retro()[1]
     applies = body.split("It **proposes and never applies**", 1)[1].split("\n\n", 1)[0]
@@ -447,6 +462,9 @@ def test_closed_requests_are_this_repositorys_unless_the_person_passes_forks() -
     assert "Only with `--comment`, and where `code_host` is set" in step2
     assert "keeping only those from this repository unless the person also passed `--forks`" in step2
     assert step2.index("changes.py pending [--since <rev>]") < step2.index("--extra <base>...<head>")
+    # E18: a run left the listing out of a paragraph that held it mid-way; it is a bullet of its own.
+    listing = [line for line in step2.splitlines() if line.startswith("   - **Only with `--comment`, and where `code_host` is set")]
+    assert len(listing) == 1 and "never skip it" in listing[0]
 
 
 def test_pending_alone_runs_no_host_command() -> None:
