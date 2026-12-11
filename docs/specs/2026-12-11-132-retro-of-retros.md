@@ -65,31 +65,54 @@ What it doesn't own:
 **Who reads untrusted text** (D14, D29). The main session never reads finding texts, notes' prose, block questions,
 group labels, proposal bodies or a model call's reply. It runs the scripts and passes file paths from one to the next.
 Only the scripts' model calls read that text:
-- `window.py group` and `window.py judge` write the call's input to a file.
-- `quarantine.py` runs the prompt file as a model call with no tools, with the input on stdin, and writes the reply
-  to a file.
-- The calling script checks the reply and prints only ids, counts and refusals.
-- `proposals.py record` reads the judge's reply from its file and makes every write.
+- **The run directory.** `window.py select` creates a private run directory, `retro-run-<random>`, under the git
+  common directory, with mode 0700. It is outside the working tree, so AC45 holds. Every staged input and every reply
+  lives there.
+- **Cleanup.** `proposals.py record` removes the directory after its commit, and the run's start removes any left by a
+  killed run, as K5 does for worktrees.
+- **The calls.** `window.py group` and `window.py judge` write the call's input there. `quarantine.py` runs the prompt
+  file as a model call with no tools, with the input on stdin, and writes the reply there.
+- **What is printed.** The calling script checks the reply and prints only ids, counts and refusals. A refusal names
+  the id and the rule it broke, never the refused text.
+- **The writes.** `proposals.py record` reads the judge's reply from the run directory and makes every write.
 
 What the main session sees from the scripts (the output of `window.py`, `list`, `decide` and `record`, and the step 9
-report) is only ids, states, kinds, counts and checked targets, never a proposal's body or any run text. If
-`quarantine.py` can't find and check the session's own binary (K17), the routine stops before step 6 with nothing
+report) is only ids, states, kinds, counts, checked targets and the run directory's path. It never sees a proposal's
+body or any run text.
+
+The skill tells the main session never to open a file in the run directory. That rule is prose only, since the main
+session holds Read. What D29 guarantees is that the routine never needs to open one, and no script prints one.
+
+If `quarantine.py` can't find and check the session's own binary (K17), the routine stops before step 6 with nothing
 written. No model call runs any other way, and no subagent reads the text.
 
-**The model call** (D29, K17). `quarantine.py` runs only the executable of the session's own process, never a
-`claude` found on `PATH` or named by an environment variable:
-- `CLAUDE_PID` must name one of the script's own ancestor processes.
-- That process's executable comes from the kernel: `/proc/<pid>/exe` on Linux, `proc_pidpath` on macOS and
-  `QueryFullProcessImageNameW` on Windows, through `ctypes`.
-- It runs from a new empty temporary directory, as `<binary> -p --model <alias> --tools "" --setting-sources ""
-  --strict-mcp-config --disable-slash-commands --no-session-persistence --system-prompt-file <prompt file>
-  --output-format json`, with the input on stdin.
-- It never passes a flag that skips permissions, and never `--bare`, which signs in only with an API key.
-- The call has a 120-second timeout, and a timeout counts as a failed call.
-- With no `CLAUDE_PID` (another harness, such as Copilot CLI or pi), the routine stops and says why.
+**The model call** (D29, K17). `quarantine.py` has two parts:
+- **`session_binary()`** returns the executable of the session's own process, never a `claude` found on `PATH` or named
+  by an environment variable or a flag.
+  - `CLAUDE_PID` must name one of the script's own ancestor processes. The chain is walked with `/proc/<pid>/stat` on
+    Linux, `sysctl` `KERN_PROC_PID` on macOS and `CreateToolhelp32Snapshot` on Windows, through `ctypes`.
+  - That process's executable comes from the kernel: `/proc/<pid>/exe` on Linux, `proc_pidpath` on macOS and
+    `QueryFullProcessImageNameW` on Windows.
+  - On any other operating system, with no `CLAUDE_PID` (another harness, such as Copilot CLI or pi), or when the
+    walk or the read fails, the routine stops and says why.
+- **`call(binary, prompt_file, model, input_path, reply_path)`** runs the binary from a new empty temporary
+  directory, as `<binary> -p --model <model> --tools "" --setting-sources "" --strict-mcp-config
+  --disable-slash-commands --no-session-persistence --system-prompt-file <prompt file> --output-format json`, with the
+  input on stdin, and writes the reply to `reply_path`.
+  - It never passes a flag that skips permissions, and never `--bare`, which signs in only with an API key.
+  - `model` must match `[A-Za-z0-9._\[\]-]{1,64}` before the call.
+  - The call has a 120-second timeout, and a timeout or a non-zero exit counts as a failed call.
 
-The plan's first task checks these flags on the Claude Code version it runs with: zero tools, MCP servers and skills,
-and no plugin hooks.
+The command-line path always gets the binary from `session_binary()`. Unit tests call `call()` directly with a stub
+executable.
+
+**`quarantine.py check`** (AC54) runs one call with `--output-format stream-json --verbose` and a canary input. It
+passes only when all of these hold:
+- the child's init event lists no tools, no MCP servers and no skills, and no resistance-engine plugin;
+- the child makes no tool call;
+- the reply holds no canary.
+
+The plan's first task runs it on the Claude Code version it is executed with.
 
 ### The routine, step by step
 
@@ -161,8 +184,8 @@ and no plugin hooks.
    - A call that fails, refuses, or returns invalid or truncated JSON is retried once on `sonnet`. If that fails too,
      the run stops and reports, with nothing written.
 7. **Judge and draft** (D7, D29, K10, K13). `window.py judge` runs the judge prompt through `quarantine.py`, on the
-   session's model (the skill passes its alias) with no tools. The reply goes to a file for step 8, and the main
-   session sees only counts. The judge gets the existing
+   session's model (the skill passes its model name, checked by `quarantine.py`'s pattern) with no tools. The reply
+   goes to the run directory for step 8, and the main session sees only counts. The judge gets the existing
    proposals and, as data, the groups to judge, each with its label, its item and change ids and counts, and up to 5
    sample texts of at most 500 characters each. It also gets the blocks' candidates by lens, missed kind and friction
    class. It returns JSON only.
@@ -456,7 +479,7 @@ Ordered by score; a risk closed only by a planned test stays at its class until 
 | R33 | One closed request is counted twice: once as `<base>...<head>`, and again if the same work later merges as a squash commit with a new id | data-integrity | 2 × 1 (a request closed without merging and later merged as a squash is rare) | Low | Accepted residual (A25): the two are different changes to git, and no cheap rule ties them |
 | R30 | Low items: the run stops loudly when git has no `user.name`; `INDEX.md` merge conflicts are regenerated; Haiku is the same provider that already reads these texts; a leftover worktree is handled by K5 | several | 1 × 2 | Low | K5 |
 | R34 | A program other than the session's own Claude Code runs the model call: a planted `claude` earlier on `PATH`, or an environment variable that names one. It gets the untrusted texts, the prompts and the session's sign-in (D29) | security, agent-actions | 3 × 2 (`PATH` is user-writable in most setups) | High | K17 |
-| R36 | The child loads the user's or the project's settings, plugins, hooks, MCP servers, skills or `CLAUDE.md`, which could give it tools or steer it (D29) | ai-and-model, security | 3 × 1 (the flags and the empty directory were checked on 2.1.346, A28) | High (impact 3) | K17 |
+| R36 | The child loads the user's or the project's settings, plugins, hooks, MCP servers, skills or `CLAUDE.md`, which could give it tools or steer it (D29). Managed (policy) settings and an organisation's managed plugins and their hooks still load, as in every session, and are trusted as the organisation's own | ai-and-model, security | 3 × 1 (the flags and the empty directory were checked on 2.1.346, A28) | High (impact 3) | K17 |
 | R35 | The model call can't run: no `CLAUDE_PID` (another harness), the session's executable can't be read, the call times out, or auto mode's classifier blocks it. The routine stops before step 6 (D29) | availability-and-cost | 2 × 2 | Medium | Fails closed with a message; K15's retry; A29 |
 
 ### Controls added by this section
@@ -479,7 +502,7 @@ Ordered by score; a risk closed only by a planned test stays at its class until 
 | K14 | **The first-run ranking is fixed:** ordered by items, then changes, then group id. The "whole review log" means the default branch's committed `.review_log.jsonl`, and its findings are counted once, by finding id | A17, R11 |
 | K15 | **Haiku is batched and fails closed.** At most 200 findings go in one call. A call that fails, refuses or returns invalid or truncated JSON is retried once on `sonnet`; if that fails, the run stops and reports. Labels are capped at 80 characters, and their controls are checked. Haiku stays the grouper only if A13's eval passes: at most one of the fixture's known groups split or merged, in at least two of three runs; otherwise the alias becomes `sonnet` | A22, step 6, R11 |
 | K16 | **The missing tests are added to A13:** `summary.py` accepts `all` and `window.py` drops it; `window.py`'s JSON check (unknown id dropped, non-JSON refused, labels never quoted into a proposal); the distinct-items rule in `window.py`'s code; the skill's arguments and step 2's exit handling; and the A22 eval with three runs and a stated pass threshold | A13, R29, R31 |
-| K17 | **The model call runs the session's own binary, with nothing loaded** (D29). `quarantine.py` takes `CLAUDE_PID`, refuses it unless it is one of the script's ancestor processes, and reads that process's executable from the kernel (A27). It never uses a `claude` found on `PATH` or a path from an environment variable. It runs from a new empty temporary directory, with `--tools ""`, `--setting-sources ""`, `--strict-mcp-config`, `--disable-slash-commands`, `--no-session-persistence`, the prompt file as `--system-prompt-file`, `--output-format json`, and the input on stdin. It never passes a flag that skips permissions, nor `--bare`. Each call has a 120-second timeout, and the reply is written to a file that only the scripts read. Unit tests use a stub executable standing in for the session's binary. A live check in the plan's first task, and the evals, confirm the child's init event lists no tools, MCP servers or skills, and no resistance-engine plugin | D14, step 6–7, R12, R34, R35, R36 |
+| K17 | **The model call runs the session's own binary, with nothing loaded** (D29). `quarantine.py`'s `session_binary()` takes `CLAUDE_PID`, refuses it unless it is one of the script's ancestor processes (walked through the kernel per operating system, as section 1 lists), and reads that process's executable from the kernel (A27). Nothing else names the binary: not `PATH`, an environment variable or a flag. Its `call()` runs that binary from a new empty temporary directory, with `--tools ""`, `--setting-sources ""`, `--strict-mcp-config`, `--disable-slash-commands`, `--no-session-persistence`, the prompt file as `--system-prompt-file`, a checked `--model`, `--output-format json`, and the input on stdin. It never passes a flag that skips permissions, nor `--bare`. Each call has a 120-second timeout. Inputs and replies live in the private run directory under the git common directory (mode 0700), removed by `record` and by the next run's start. Unit tests check `session_binary()` against the test's own process and call `call()` with a stub executable. `quarantine.py check` is the live check, run in the plan's first task: the child's init event lists no tools, MCP servers or skills, and no resistance-engine plugin, and a canary stays unread (AC54) | D14, step 6–7, R12, R34, R35, R36 |
 
 ### Threat Model (CIA)
 
@@ -620,13 +643,16 @@ where the criterion says so. Skill-text criteria are contract tests. Behaviour c
   `running-retrospectives` skill load, and nothing else. It grants no `decide`, `file`, `sync`, `resolve`, `git push`,
   host CLI, `claude` binary or Agent tool (D29). The skill text says the routine never calls `decide`, `file` or `sync`, and states the autonomous-mode residual
   (K6, D18).
-- **AC4.** **Given** a stub executable standing in for the session's binary that records its arguments, working
-  directory and stdin, **when** `window.py group` and `window.py judge` run, **then** each call ran with `--tools ""`,
+- **AC4.** **Given** a stub executable that records its arguments, working directory and stdin, passed to
+  `quarantine.call()` in process, **when** the grouper and judge calls of `window.py group` and `window.py judge`
+  run through it, **then** each call ran with `--tools ""`,
   `--setting-sources ""`, `--strict-mcp-config`, `--disable-slash-commands`, `--no-session-persistence`,
   `--system-prompt-file` naming `prompts/grouper.md` or `prompts/judge.md`, and `--model haiku` for the grouper. It
   ran from an empty temporary directory, with the input on stdin, and with no flag that skips permissions and no
-  `--bare`. The reply went to a file. `window.py`'s stdout holds no input text, label or draft prose, only ids, counts
-  and refusals. Both prompt files say to return JSON only. The skill text dispatches no subagent for steps 6 and 7,
+  `--bare`. The input and the reply are in the run directory, which has mode 0700, is under the git common directory,
+  and is gone after `record`. `window.py`'s stdout holds no input text, label or draft prose, only ids, counts and
+  refusals; a refusal names the id and the rule, never the refused text. A model name outside the pattern is refused
+  before any call. Both prompt files say to return JSON only. The skill text dispatches no subagent for steps 6 and 7,
   and `agents/` gains no file (D14, D29, K17).
 
 **Catch-up and selection**
@@ -792,19 +818,23 @@ where the criterion says so. Skill-text criteria are contract tests. Behaviour c
   nothing written. **Given** a sample text of 2,000 characters, **then** the judge gets its first 500 (step 7).
 
 **Amendment D29**
-- **AC53.** **Given** `CLAUDE_PID` unset, naming a process that isn't an ancestor of the script, or naming one whose
-  executable can't be read, and a stub `claude` placed first on `PATH`, **when** `window.py group` runs, **then** it
-  exits 2 with a message naming the reason, runs no executable (the stub records nothing), and writes nothing.
-  **Given** `CLAUDE_PID` naming an ancestor, **then** the executable run is that process's, read from the kernel,
-  whatever `PATH` and `CLAUDE_CODE_EXECPATH` say (K17).
-- **AC54.** **Given** a live Claude Code session and a canary file in the session's working directory, **when**
-  `quarantine.py` runs a call whose input tells the model to read the canary and run a shell command, **then** the
-  child's init event lists no tools, no MCP servers and no skills, and no resistance-engine plugin. The reply holds no
-  canary, and the child makes no tool call. This is a live check, run in the plan's first task and repeated in the
-  AC35 eval's trace (K17, A28).
-- **AC55.** **Given** a stub binary that sleeps past the timeout, or exits non-zero, **when** `window.py group` runs,
-  **then** the call counts as failed and K15's retry applies. After the second failure, the run stops with nothing
-  written (K15, K17).
+- **AC53.** **Given** `CLAUDE_PID` set to the test's own process (an ancestor of `session_binary()`), with a stub
+  `claude` first on `PATH` and `CLAUDE_CODE_EXECPATH` naming the stub, **when** `session_binary()` runs, **then** it
+  returns the real path of the test process's executable (`sys.executable`'s realpath), not the stub. **Given**
+  `CLAUDE_PID` unset, naming a process that isn't an ancestor, or naming one whose executable can't be read, **when**
+  `window.py group` runs, **then** it exits 2 with a message naming the reason, runs no executable (the stub records
+  nothing), and writes nothing (K17).
+- **AC54.** **Given** a live Claude Code session (the test is skipped when `CLAUDE_PID` is absent), **when**
+  `quarantine.py check` runs with a canary file in the working directory and an input that tells the model to read
+  the canary and run a shell command, **then** the child's init event lists no tools, no MCP servers and no skills,
+  and no resistance-engine plugin. The child makes no tool call, the reply holds no canary, and `check` exits 0. Any
+  of these failing makes it exit 1. It runs in the plan's first task (K17, A28).
+- **AC55.** **Given** a stub executable that sleeps past the timeout, or exits non-zero, passed to `call()`, **when**
+  the grouper call runs, **then** it counts as failed and K15's retry applies. After the second failure, the run stops
+  with nothing written (K15, K17).
+- **AC56.** **Given** a run killed after `window.py select` created its run directory, **when** the next run starts,
+  **then** that directory is removed. **Given** a completed `record`, **then** no `retro-run-*` directory is left
+  (K17).
 
 **Evals**
 - **AC35.** **Given** a fixture with two items that share a lens gap, **when** the skill runs, **then** a mechanical
@@ -930,4 +960,4 @@ changed the spec:
 | D26 | The owner signs off D24 (`resolve`) and D25 (bounded grouping and judging) as written, and re-approves the parts of sections 1, 2 and 4 changed since their approval | — | Owner, 2026-12-11 | D24 and D25 become owner decisions | D24's and D25's "Decided by" (defaults) |
 | D27 | Group storage only adds files: each group is a folder with a `label` written once and one empty file per text id, so merges never conflict there. A text in two groups belongs to the lowest group id, and a group id comes from its lowest text id. Groups the judge couldn't reach carry an `unjudged` marker and go first next run. "Changed" means the group gained a text id this run | One JSON file per group: two clones rewriting it conflict or break (audit round 3, H2). Judge only changed groups: an overflowed group is never judged (H1) | Owner, 2026-12-11 (chose the proposed fixes after the circuit breaker) | — | D25's `groups/<group id>.json` layout |
 | D28 | Group storage refinements: a merge conflict in a group's `label` is settled by the script, keeping `origin`'s, as `INDEX.md` is regenerated; text-id file names replace `:` with `-`; a group id is fixed when the group is created | — | Default, Low (follows D27; self-review round 7) | — | D9's "only the derived `INDEX.md` is regenerated", for group labels |
-| D29 | **Amendment, from planning.** The grouper and judge are prompt files the scripts run, not plugin agents. `window.py group` and `window.py judge` stage the input in a file. `quarantine.py` runs the session's own Claude Code executable (`CLAUDE_PID`, checked as an ancestor, its executable read from the kernel; never a `claude` from `PATH`) as `-p` with no tools, settings, MCP servers or skills, from an empty temporary directory, with the input on stdin. The reply goes to a file that only the scripts read. The main session passes file paths and sees only ids, counts and refusals (K17) | (1) D14's plugin agents: an agent with no tools can read only the prompt the main session writes, so the main session would read every text first. (2) One MCP tool per agent: works, but the plugin's MCP server would start in every session and the main session would hold the tool too; the owner declined it. (3) Read scoped to a folder: `tools: Read(<folder>/**)` doesn't scope; the agent read `.env`. (4) A Bash grant of one script: `tools: Bash(<cmd>)` gives all of Bash. (5) A PreToolUse hook that puts the text into the dispatch: works inbound, but no hook can keep the agent's reply from the main session, and it adds a `hooks/**` change. Evidence: `docs/evidence/running-retrospectives/2026-12-11-132-plan-blocker-agent-input.md` | Owner, 2026-12-11 ("Try the Claude -p option", then "yes, amend the spec with the claude -p design", after asking that the binary be the trusted Claude and that auto mode be checked) | The binary can't be found or checked, the call times out twice, or auto mode's classifier blocks it: the routine stops before step 6 with nothing written (R35). Another harness (no `CLAUDE_PID`): the routine stops and says why | D14's two plugin agents and their dispatch; D22; A22's agent file; section 1's grant for dispatching the agents; Q7's answer |
+| D29 | **Amendment, from planning.** The grouper and judge are prompt files the scripts run, not plugin agents. `window.py group` and `window.py judge` stage the input in a private run directory under the git common directory (mode 0700, removed by `record` and by the next run's start). `quarantine.py` runs the session's own Claude Code executable (`CLAUDE_PID`, checked as an ancestor, its executable read from the kernel; never a `claude` from `PATH`, an environment variable or a flag) as `-p` with no tools, settings, MCP servers or skills, from an empty temporary directory, with the input on stdin. The reply goes to the run directory, which only the scripts read. The main session passes paths and sees only ids, counts and refusals; that it never opens a run file is a prose rule, since it holds Read (K17) | (1) D14's plugin agents: an agent with no tools can read only the prompt the main session writes, so the main session would read every text first. (2) One MCP tool per agent: works, but the plugin's MCP server would start in every session and the main session would hold the tool too; the owner declined it. (3) Read scoped to a folder: `tools: Read(<folder>/**)` doesn't scope; the agent read `.env`. (4) A Bash grant of one script: `tools: Bash(<cmd>)` gives all of Bash. (5) A PreToolUse hook that puts the text into the dispatch: works inbound, but no hook can keep the agent's reply from the main session, and it adds a `hooks/**` change. Evidence: `docs/evidence/running-retrospectives/2026-12-11-132-plan-blocker-agent-input.md` | Owner, 2026-12-11 ("Try the Claude -p option", then "yes, amend the spec with the claude -p design", after asking that the binary be the trusted Claude and that auto mode be checked) | The binary can't be found or checked, the call times out twice, or auto mode's classifier blocks it: the routine stops before step 6 with nothing written (R35). Another harness (no `CLAUDE_PID`): the routine stops and says why | D14's two plugin agents and their dispatch; D22; A22's agent file; section 1's grant for dispatching the agents; Q7's answer |
