@@ -67,7 +67,7 @@ approve this section.
 | R6 | "The same kind" is stretched to make a repeat, or a real one is missed | correctness | 2 × 2 | Medium (A6: the proposal names the items; the owner decides) |
 | R7 | Text from a run (an injected log line or block question) becomes a standing instruction through a `CLAUDE.md`, `AGENTS.md` or rule proposal the owner accepts and builds | ai-and-model | 3 × 1 | High (D2 widens the targets; A16 and the owner's review of each diff are the controls. The threat model in the body must cover it) |
 | R9 | A rejected proposal is wrongly matched and held back, so a real repeat never reaches the owner; or it is not matched, and the owner sees it again with no new evidence | correctness | 2 × 2 | Medium (D7: the run names the id it matched, and **Held back** lists it with the new count) |
-| R8 | The catch-up runs one model retrospective per uncaught change, with no cap: a large backlog costs many runs | availability-and-cost | 2 × 2 | Medium (A14: the report counts them; `pending`'s first-run start point is the owner's) |
+| R8 | The catch-up runs one model retrospective per uncaught change, with no cap: a large backlog costs many runs | availability-and-cost | 2 × 2 | Medium (A14: the run record counts them; `pending`'s first-run start point is the owner's) |
 | R10 | A person's `decide` is lost when two clones write the branch at once, so a rejected proposal comes back as if never decided | data-integrity | 3 × 2 | High until A13's merge-after-rejected-push test exists (floor: a record not made). Control: A20's merge-and-retry, never a force |
 
 ## Decision log
