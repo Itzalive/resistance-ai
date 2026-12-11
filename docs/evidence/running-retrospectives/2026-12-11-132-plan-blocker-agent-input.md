@@ -103,3 +103,23 @@ session allowed `Agent` only.
 
 A deny rule (`permissions.deny`) is per session, not per agent, and deny wins over allow, so "deny all reads but this
 folder" can't be written for one agent either. So Read can't be scoped to one folder for a plugin agent here.
+
+## Prime and load: a generic hand-off (owner's question)
+
+This is a known pattern: the dual-LLM pattern with symbolic variables (Willison, 2023; "Design Patterns for Securing
+LLM Agents against Prompt Injections", 2025; CaMeL, 2025). The model that holds tools handles only references, and
+plain code puts in the content for the quarantined model. Here:
+- **Prime:** a script (`window.py`) writes the texts to a hand-off folder under the git common directory, named by a
+  random 128-bit handle, and prints only the handle.
+- **Load:** a generic plugin MCP tool, `load(handle)`, returns that file once and deletes it. It accepts only a
+  32-hex handle and reads only that folder.
+- **The agent:** its only tool is `load`. It is dispatched with the handle in its prompt.
+
+The main session sees handles, ids and counts only. Any skill could reuse it, including the catch-up (D23).
+
+**Probe: an MCP server only the agent holds.** A plugin agent with an inline `mcpServers:` block and
+`tools: mcp__texts__get_texts` was refused at dispatch ("would be spawned with zero tools … unrecognized
+[mcp__texts__get_texts]"), and the main session had no `mcp__` tools. Plugin agents ignore `mcpServers`, so the
+`load` server has to be a plugin-level `.mcp.json` server. It starts in every session where the plugin is enabled,
+and the main session holds `load` too. The main session never needs to call it, and a single-use handle that the
+agent consumes limits what an accidental call could show.
