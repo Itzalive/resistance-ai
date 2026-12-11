@@ -491,6 +491,8 @@ def test_pending_alone_runs_no_host_command() -> None:
     # E19: a fork wrote "`comment <change>` for each", and a caller cut the ids to seven characters.
     assert "one line per change, as `comment <change>` with the change's full commit id, never a placeholder" in step7
     assert "whoever passes the report on keeps those lines whole" in step7
+    # A caller sees only the report: it ends with the lines under a heading that says to pass them on as they are.
+    assert "End the report with them under `Waiting for a comment (pass these lines on as they are):`" in step7
     assert "Otherwise list none" in step7
     assert "`git notes --ref retrospectives list`" in step7 and "No later run lists these again" in step7
 
