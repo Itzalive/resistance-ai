@@ -12,6 +12,8 @@
 
 **Open decisions:** none — assumptions: B1–B5 in `## Assumptions`.
 
+**AC12** (the test diff as a whole) is met across the tasks rather than by one: the contract file `tests/scripts/test_spec_time_risk_contract.py`, P1's add-only test diff checked at C3, and Task 9's `SCANNED` row.
+
 **Size:** 12 tasks, 2 entry paths (the spec stage, through `specifying-work-items`; the agent dispatch, through `agents/risk-assessor.md`), about 650 lines including test code (reported, not a target).
 
 **Trust boundary:** unchanged. Agent text reads only the repository. No untrusted input reaches an interpreter.
@@ -33,6 +35,7 @@
 **Main failure modes:** register P1 (a pinned assertion loosened), P2 (the Closed rule restated in two places and drifting), P3 (`specifying-work-items` over the compaction budget), P5 (an existing pinned test broken).
 
 **Unknown variables:**
+- How a real code review applies D16's baseline comparison and the reopen check: plan 2's unknowns; this branch's own plan-end review is the first.
 - How E10, E13, E05 and R5 behave on the new text. They are run at the owner's request before merge (AC13); a result changes skill text through the writing-skills cycle, not this plan's tests.
 
 ---

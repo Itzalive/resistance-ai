@@ -131,7 +131,7 @@ def test_ac8_spec_register_reference() -> None:
     assert "is scored again under a new id" in s
     assert "needs your own mutant, with its output in the plan, and a must-not-change row in the plan" in s
     assert "A risk the spec already closed is carried by reference" in s
-    assert "A must-not-change row the plan adds goes in a `## Must not change` section after `## Assumptions`, numbered on from the spec's last `MNC` id." in s
+    assert "A must-not-change row the plan adds goes in a `## Must not change` section after the header, or after `## Assumptions` when there is one, numbered on from the spec's last `MNC` id." in s
 
 
 def test_ac8_testing_md_runs_the_plans_own_mnc_rows() -> None:
@@ -172,7 +172,7 @@ Loaded at step 9 when the spec has a risk register: `## Risk`'s table, with `R` 
 - Give the assessor the spec's register with the plan. It reports only the risks the register lacks, plus spec rows whose control, test or call path from the entry point the plan changes or drops (`resistance-engine:assessing-risk`, closed risks).
 - The plan's `## Risk register` carries the spec's rows by id, with the class and mitigation as approved, then the assessor's new rows. A carried High row is decided when the spec's decision log holds the owner decision it cites. A new High row stops for the owner (step 9), and needs a recorded owner decision before the alignment check passes.
 - A spec row the assessor reports as changed or dropped is scored again under a new id, so it isn't read as carried. A Closed row it reopens re-triages the work.
-- A risk the plan newly counts Closed by a control already in the code needs your own mutant, with its output in the plan, and a must-not-change row in the plan (`resistance-engine:assessing-risk`, closed risks). A must-not-change row the plan adds goes in a `## Must not change` section after `## Assumptions`, numbered on from the spec's last `MNC` id. A risk the spec already closed is carried by reference: its must-not-change test runs first, like every other.
+- A risk the plan newly counts Closed by a control already in the code needs your own mutant, with its output in the plan, and a must-not-change row in the plan (`resistance-engine:assessing-risk`, closed risks). A must-not-change row the plan adds goes in a `## Must not change` section after the header, or after `## Assumptions` when there is one, numbered on from the spec's last `MNC` id. A risk the spec already closed is carried by reference: its must-not-change test runs first, like every other.
 ```
 
 - [ ] **Step 4: run GREEN and the callers' tests.** Run: `uv run pytest -q tests/scripts/test_spec_time_risk_contract.py tests/scripts/test_reviewer_models_contract.py tests/scripts/test_assessing_risk_contract.py tests/scripts/test_writing_plans_contract.py && python3 skills/writing-skills/scripts/check-skill.py skills/writing-plans && wc -c skills/writing-plans/SKILL.md`. Expected: pass; `ok` with no size warning; 19,917 bytes.
@@ -245,7 +245,7 @@ git commit -m "feat(#142): plan reviewer accepts spec rows carried by id (#142 p
 - Modify: `skills/reviewing-code/SKILL.md:79` (a `{CLOSED_RISKS}` placeholder after `{TRIAGED_RISK}`) and `:87` (step 4's escalation), `skills/reviewing-code/code-reviewer.md:40-53` (the Risk section), `skills/assessing-risk/SKILL.md:141` ("Where this runs", the Code review row)
 - Test: `tests/scripts/test_spec_time_risk_contract.py`
 
-**Callers that move with this task:** none outside `reviewing-code` (the sweep).
+**Callers that move with this task:** none outside `reviewing-code` (the sweep). The plan's `**Alignment:**` marker the reviewer looks for is added by Task 4; until then the reviewer finds no plan baseline and lists every plan Closed row, which is the safe direction. The **Closed rows since approval** heading lives in the Risk section's instruction; the Output Format section isn't changed, as the **Risk escalation** heading isn't listed there either.
 
 **Reviewer looks at:**
 1. A route-around reopens the risk — mutation: delete "or that path" from the code-reviewer paragraph — killed by: `test_ac14_code_reviewer_runs_the_reopen_check`.
@@ -265,6 +265,7 @@ git commit -m "feat(#142): plan reviewer accepts spec rows carried by id (#142 p
 def test_ac14_closed_risks_placeholder() -> None:
     s = flat(text(REVIEW))
     assert "- A risk escalation (the diff is above its triaged class, or a carried Closed risk reopened), or a row under the reviewer's **Closed rows since approval** heading, stops the merge until the owner" in s
+    assert "has seen it, or, for a listed row, confirmed it; for an escalation, the higher class's steps" in s
     assert "- `{CLOSED_RISKS}` - The spec's and plan's paths, then each risk their `## Risk` and `## Risk register` record as Closed by a control already in the code, copied with its must-not-change row, entry point and commit, values quoted as written (`resistance-engine:assessing-risk`, closed risks), or \"none\"" in s
 
 
@@ -277,6 +278,7 @@ def test_ac14_code_reviewer_runs_the_reopen_check() -> None:
     assert "take each row's test file, entry point and control lines from there, not from the copy" in s
     assert "under a **Closed rows since approval** heading in your review; it stops the merge until the owner confirms it" in s
     assert "With no baseline, or the file absent at it, list every Closed row from that file." in s
+    assert "Don't judge sign-offs." in s
     assert "start from `git diff <commit> {HEAD_SHA} -- <test file> <control file>`, then read this diff's changes on the call path from the row's entry point to the control" in s
     assert "A touch to the test, its fixtures, the control's cited lines or that path, a touch you can't rule out, or an unreachable commit makes the risk open: score it in your register, and report it under the **Risk escalation** heading below, which stops the merge, whatever the class, naming the reopened row." in s
     assert "A carried risk that passes stays Closed and doesn't set the class." in s
@@ -309,10 +311,11 @@ After the paragraph that ends "Write the risk register, scored, in your review."
 First find each file's baseline from git history: for the spec, the first commit that adds a status line starting `**Status:** `[SPEC-APPROVED]`` (`git log --reverse --format=%H -G'^\*\*Status:\*\* .\[SPEC-APPROVED\]' -- <spec>`, first result, where `.` stands for the backtick), or, for a spec never triaged High (`git log -G'^Triage:.*Risk: High' -- <spec>` finds nothing), one starting `**Status:** `APPROVED - INDEPENDENT AUDIT``; for the plan, the first commit that adds a line starting `**Alignment:** [APPROVED - READY FOR EXECUTION]` (`-G'^\*\*Alignment:\*\* \[APPROVED - READY FOR EXECUTION\]'`). Compare the Closed rows, and the must-not-change rows behind them, with the file at its baseline (`git show <baseline>:<path>`), and take each row's test file, entry point and control lines from there, not from the copy. List every Closed row or must-not-change row added or changed since the baseline under a **Closed rows since approval** heading in your review; it stops the merge until the owner confirms it. A baseline row missing from the copy is carried too. With no baseline, or the file absent at it, list every Closed row from that file. Don't judge sign-offs. For each carried Closed risk, run the reopen check in `assessing-risk`'s closed-risks file: start from `git diff <commit> {HEAD_SHA} -- <test file> <control file>`, then read this diff's changes on the call path from the row's entry point to the control. A touch to the test, its fixtures, the control's cited lines or that path, a touch you can't rule out, or an unreachable commit makes the risk open: score it in your register, and report it under the **Risk escalation** heading below, which stops the merge, whatever the class, naming the reopened row. A carried risk that passes stays Closed and doesn't set the class. Don't accept a new closure by an existing control: you can't make a mutant.
 ```
 
-In `skills/reviewing-code/SKILL.md` step 4, replace "- A risk escalation (the diff is above its triaged class) stops the merge until the owner" with the line below; the rest of the bullet ("has seen it; …") stays:
+In `skills/reviewing-code/SKILL.md` step 4, replace the whole first bullet (its two lines, "- A risk escalation (the diff is above its triaged class) stops the merge until the owner" and "has seen it; the higher class's steps (spec, threat model, survivability) run first") with:
 
 ```markdown
 - A risk escalation (the diff is above its triaged class, or a carried Closed risk reopened), or a row under the reviewer's **Closed rows since approval** heading, stops the merge until the owner
+  has seen it, or, for a listed row, confirmed it; for an escalation, the higher class's steps (spec, threat model, survivability) run first
 ```
 
 In `skills/assessing-risk/SKILL.md`, "Where this runs", replace the Code review row with:
