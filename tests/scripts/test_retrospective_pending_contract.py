@@ -400,6 +400,8 @@ def test_the_frontmatter_takes_pending_and_comment_and_grants_changes_py() -> No
     front, _ = _retro()
     hint = re.search(r"^argument-hint: (.*)$", front, re.M).group(1)
     assert "pending [--since <rev>] [--comment] [--forks]" in hint and "comment <change>" in hint
+    # E19: callers see only this hint, and passed `pending` without the start point the person gave.
+    assert "pass the start point the person gave as --since" in hint
     for python in ("python", "python3"):
         assert f'Bash({python} "${{CLAUDE_SKILL_DIR}}/scripts/changes.py" *)' in front
     for cli in ("gh", "glab", "az", "curl"):

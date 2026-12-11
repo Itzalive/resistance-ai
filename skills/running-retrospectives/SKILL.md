@@ -3,7 +3,7 @@ name: running-retrospectives
 description: Proposes process fixes from run records and the review log. Run by the owner, or by a schedule with `pending`.
 context: fork
 background: false
-argument-hint: "[work item id; change <rev> or change <base>...<head>; pending [--since <rev>] [--comment] [--forks]; comment <change>; or nothing for every item since the last retrospective]"
+argument-hint: "[work item id; change <rev> or change <base>...<head>; pending [--since <rev>] [--comment] [--forks] (pass the start point the person gave as --since); comment <change>; or nothing for every item since the last retrospective]"
 allowed-tools:
   - Bash(python "${CLAUDE_SKILL_DIR}/scripts/gather.py" *)
   - Bash(python3 "${CLAUDE_SKILL_DIR}/scripts/gather.py" *)
