@@ -132,6 +132,12 @@ def test_ac2_preparatory_test_rules() -> None:
     assert "It is the first commit on the work item's branch" in s
 
 
+def test_ac2_gate_exception_and_first_gate_offer() -> None:
+    s = flat(text(SWI))
+    assert "The one exception is a test-only preparatory change the owner accepts (`resistance-engine:assessing-risk`, closed risks)." in s
+    assert "Where an existing control with no test answers one, offer a preparatory test with them" in flat(step(SWI, 4))
+
+
 def test_ac3_recording_and_reopen_check() -> None:
     s = flat(text(CLOSED))
     assert "With no mutant, or a mutant the test survives, the risk stays open." in s

@@ -50,7 +50,7 @@ this file, the overlay wins.
     Do not treat experiment reports, round logs, or investigation writeups as first-pass grounding unless the user explicitly asks for that history or a benchmark claim cannot be verified from live source.
     If implementation already exists before design, stop. Do not retrofit a minimal spec around the current solution.
     If the work item names a feature, or the repository has an architecture model (its model folder, `docs/architecture` unless the overlay `ARCHITECTURE_DESIGN.md` names another, holds a `.c4` file other than `c4.c4`), load [`references/shards.md`](references/shards.md) now: a feature with no approved design that lists this item stops the spec and goes to `specifying-features`.
-4. Surface High-risk ambiguities as blocking questions before drafting the spec body.
+4. Surface High-risk ambiguities as blocking questions before drafting the spec body. Where an existing control with no test answers one, offer a preparatory test with them (`resistance-engine:assessing-risk`, closed risks).
 5. Interrogate assumptions before clarifying questions.
 6. Ask targeted clarifying questions about business logic only after risks are cleared, so the answers aren't spent on a design the risks would change.
 7. Surface every assumption as VERIFIED (with repository evidence) or UNVERIFIED, and give each an assumption-log entry from `resistance-engine:assessing-risk` (id, class, evidence, undo). Only High UNVERIFIED assumptions block; Low and Medium ones carry a default, and Medium ones are listed for the owner as *applied unless you object*.
@@ -103,6 +103,7 @@ assume hidden privacy, auth, or dependency risk.
 
 **No implementation before the gate.** Don't invoke any implementation skill, write any code, scaffold any project, or take any implementation action until you have presented a design and its risk class's gate has passed. This applies to every project, however simple it looks: simple-looking requests are where hidden auth, privacy and dependency assumptions get through.
 In this skill, that design is the reviewed spec. For High, `writing-plans` requires `APPROVED - INDEPENDENT AUDIT` and the user's `[SPEC-APPROVED]`. For Medium, it requires a passed self-review, `APPROVED - INDEPENDENT AUDIT` and the presented *applied unless you object* list.
+The one exception is a test-only preparatory change the owner accepts (`resistance-engine:assessing-risk`, closed risks).
 
 ## Writing the work item body
 
