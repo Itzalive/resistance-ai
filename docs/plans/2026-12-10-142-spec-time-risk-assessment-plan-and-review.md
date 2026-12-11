@@ -389,7 +389,7 @@ git commit -m "feat(#142): an approved plan carries its alignment marker (#142 p
 
 ## Dry run
 
-Before review, the plan writer applied plan 1 and then this plan to a scratch worktree, by script, from the plans' own blocks, and deleted both afterwards; nothing from it is kept. On today's code the new tests all failed, and the must-not-change tests and `test_writing_plans_fits_compaction` passed. After both plans, with likec4 installed, the full `uv run pytest -q` passed (2,937 passed, 2 skipped). `writing-plans/SKILL.md` measured 19,917 bytes and `reviewing-code/SKILL.md` 5,256; `check-skill.py --strict` was `ok` for `writing-plans`, `reviewing-code` and `assessing-risk`. Re-run on 2026-12-11 after the D16/D17 revision; each mutant in Task 1 item 4, Task 3 items 4 and 6 and Task 4 item 1 was killed.
+Before review, the plan writer applied plan 1 and then this plan to a scratch worktree, by script, from the plans' own blocks, and deleted both afterwards; nothing from it is kept. On today's code the new tests all failed, and the must-not-change tests and `test_writing_plans_fits_compaction` passed. After both plans, with likec4 installed, the full `uv run pytest -q` passed (2,376 passed, 2 skipped: 2,146 in the first run, plus the 230 likec4 tests that passed on a re-run with likec4 copied in). `writing-plans/SKILL.md` measured 19,917 bytes and `reviewing-code/SKILL.md` 5,256; `check-skill.py --strict` was `ok` for `writing-plans`, `reviewing-code` and `assessing-risk`. Re-run on 2026-12-11 after the D16/D17 revision; each mutant in Task 1 item 4, Task 3 items 4 and 6 and Task 4 item 1 was killed.
 
 ## Plan end
 

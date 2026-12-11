@@ -105,7 +105,7 @@ def test_ac1_closed_paragraph_by_stage() -> None:
     s = flat(text(RISK))
     assert "is recorded as **Closed** with that test, and doesn't set the class" in s
     assert "A control already in the code closes a risk the same way once one mutant shows its test fails without it, at the spec or plan stage" in s
-    assert "at code review only a closure carried from the spec or plan counts" in s
+    assert "at code review, only a closure by an existing control carried from the spec or plan counts" in s
     assert "at spec time, a control the spec plans to add stays open" in s
     assert "Before you count a risk Closed by an existing control, offer a preparatory test for one, or carry a Closed risk forward, load [closed.md](closed.md)" in s
     assert "or Closed, with the control and the test that proves it (`Closed: MNC<n> @ <commit>` for a control already in the code" in s
@@ -356,14 +356,14 @@ def test_ac14_closed_risks_placeholder() -> None:
     s = flat(text(REVIEW))
     assert "- A risk escalation (the diff is above its triaged class, or a carried Closed risk reopened), or a row under the reviewer's **Closed rows since approval** heading, stops the merge until the owner" in s
     assert "has seen it, or, for a listed row, confirmed it; for an escalation, the higher class's steps" in s
-    assert "- `{CLOSED_RISKS}` - The spec's and plan's paths, then each risk their `## Risk` and `## Risk register` record as Closed by a control already in the code, copied with its must-not-change row, entry point and commit, values quoted as written (`resistance-engine:assessing-risk`, closed risks), or \"none\"" in s
+    assert "- `{CLOSED_RISKS}` - The spec's and each plan's paths, then each risk their `## Risk` and `## Risk register` record as Closed by a control already in the code, copied with its must-not-change row, entry point and commit, values quoted as written (`resistance-engine:assessing-risk`, closed risks), or \"none\"" in s
 
 
 def test_ac14_code_reviewer_runs_the_reopen_check() -> None:
     s = flat(section(REVIEWER, "## Risk"))
     assert "**Closed risks carried from the spec and plan:** {CLOSED_RISKS}" in s
     assert "First find each file's baseline from git history" in s
-    assert "for the plan, the first commit that adds a line starting `**Alignment:** [APPROVED - READY FOR EXECUTION]`" in s
+    assert "for each plan, the first commit that adds a line starting `**Alignment:** [APPROVED - READY FOR EXECUTION]`" in s
     assert "(`git log -G'^Triage:.*Risk: High' -- <spec>` finds nothing)" in s
     assert "take each row's test file, entry point and control lines from there, not from the copy" in s
     assert "under a **Closed rows since approval** heading in your review; it stops the merge until the owner confirms it" in s
@@ -452,7 +452,7 @@ def test_c1p2_baseline_lookup_is_anchored_and_escaped() -> None:
     assert "(`-G'^\\*\\*Alignment:\\*\\* \\[APPROVED - READY FOR EXECUTION\\]'`)" in s
     assert "Compare the Closed rows, and the must-not-change rows behind them, with the file at its baseline (`git show <baseline>:<path>`)" in s
     assert "List every Closed row or must-not-change row added or changed since the baseline" in s
-    assert "A baseline row missing from the copy is carried too." in s
+    assert "A baseline row missing from the copy is carried too: put it through the reopen check." in s
     assert "Run those two patterns with the spec command's flags (`git log --reverse --format=%H -G'…' -- <path>`, first result)." in s
     assert "For each carried Closed risk, run the reopen check in `assessing-risk`'s closed-risks file" in s
 
