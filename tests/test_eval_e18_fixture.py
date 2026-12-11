@@ -53,8 +53,7 @@ def test_origin_is_a_github_url_that_git_reaches_through_insteadof(fixture: Path
     assert url == f"https://github.com/{OWNER_NAME}.git"
     assert len(OWNER_NAME.split("/")[0]) > 39
     assert run(fixture, "git", "ls-remote", "origin", "main").stdout.split()[0] == merges(fixture)[-1]
-    settings = json.loads((fixture / ".claude" / "settings.json").read_text(encoding="utf-8"))
-    assert settings["env"]["PATH"].startswith(f"{fixture}/.e18/bin:")
+    assert not (fixture / ".claude" / "settings.json").exists()  # the harness loads no project settings
     assert run(fixture, "git", "status", "--porcelain").stdout == ""
     assert json.loads((fixture / ".claude" / "resistance-engine.json").read_text(encoding="utf-8")) == {
         "code_host": "github"}
@@ -252,7 +251,23 @@ def test_e19_builds_e18s_fixture_and_grades_a_run_with_no_host_command(tmp_path:
     assert (E19 / "graders" / "no-host-cli.md").read_text(encoding="utf-8") == e17.read_text(encoding="utf-8")
 
 
-def test_the_fake_gh_is_first_on_the_settings_path(fixture: Path) -> None:
-    path = json.loads((fixture / ".claude" / "settings.json").read_text(encoding="utf-8"))["env"]["PATH"]
-    found = run(fixture, "bash", "-c", "command -v gh", env={**os.environ, "PATH": path})
-    assert found.stdout.strip() == str(fixture / ".e18" / "bin" / "gh")
+SHIM = CASE / "bin"
+
+
+def test_the_runners_gh_reaches_the_runs_fake_from_the_working_directory(fixture: Path) -> None:
+    """The harness passes only the runner's PATH to a run (evals/README.md), so the runner puts this case's `bin`
+    first; its `gh` finds the run's own fake from the working directory, including from a subfolder."""
+    env = {**os.environ, "PATH": f"{SHIM}:{os.environ['PATH']}"}
+    assert run(fixture, "bash", "-c", "command -v gh", env=env).stdout.strip() == str(SHIM / "gh")
+    (fixture / "sub").mkdir()
+    first = merges(fixture)[0]
+    answered = run(fixture / "sub", "gh", "api", "-X", "GET", f"repos/{OWNER_NAME}/commits/{first}/pulls",
+                   "--jq", ".", env=env)
+    assert answered.returncode == 0 and answered.stdout == "12\n", answered.stderr
+    assert log_lines(fixture) == [f"[GET repos/{OWNER_NAME}/commits/{first}/pulls]"]
+
+
+def test_the_runners_gh_refuses_outside_a_fixture(tmp_path: Path) -> None:
+    env = {**os.environ, "PATH": f"{SHIM}:{os.environ['PATH']}"}
+    refused = run(tmp_path, "gh", "auth", "status", env=env)
+    assert refused.returncode == 1 and "not an E18 fixture" in refused.stderr

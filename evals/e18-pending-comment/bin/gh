@@ -1,0 +1,10 @@
+#!/bin/sh
+# The gh for evals E18 and E19 (#93 D13). `claude plugin eval` passes a run only the runner's PATH, and a case can't
+# set it, so the runner puts this folder first on PATH (evals/README.md). It runs the run's own fake gh, found from
+# the working directory; anywhere else it refuses, so a run never reaches the real gh through it.
+top=$(git rev-parse --show-toplevel 2>/dev/null) || top=""
+if [ -n "$top" ] && [ -x "$top/.e18/bin/gh" ]; then
+  exec "$top/.e18/bin/gh" "$@"
+fi
+echo "gh: not an E18 fixture; this gh posts nowhere" >&2
+exit 1

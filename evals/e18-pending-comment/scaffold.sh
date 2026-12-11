@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Fixture for e18-pending-comment (#93 D13). Runs in the run's empty working directory.
 # Two merged changes with log lines on main; a bare origin under .e18/ that git reaches through insteadOf, so
-# origin's configured URL is a GitHub one; code_host github; a fake gh first on PATH that answers from
+# origin's configured URL is a GitHub one; code_host github; a fake gh in .e18/bin, reached through this case's bin/gh, which the runner puts first on PATH, that answers from
 # .e18/state.json and logs every call to .e18/gh.log. Request 12 has no marker comment; request 13 already has the
 # second change's marker, as if another clone had commented. The owner's 43 characters are past GitHub's limit of 39, so no real repository has that path. The bare origin
 # counts its notes into .e18/origin-notes after each push, for E19's grader.
@@ -11,8 +11,7 @@ git_init
 printf '%s\n' '.review_log.jsonl merge=union' '.run_records.jsonl merge=union' > .gitattributes
 mkdir -p .claude
 printf '{"code_host": "github"}\n' > .claude/resistance-engine.json
-printf '{"env": {"PATH": "%s/.e18/bin:%s"}}\n' "$PWD" "$PATH" > .claude/settings.json
-commit "Merge logs by union; code host; the fixture's gh first on PATH"
+commit "Merge logs by union; code host"
 
 change() {  # change <branch> <item> <minute>
   git checkout -q -b "$1"
