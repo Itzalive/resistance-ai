@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # Fixture for e18-pending-comment (#93 D13). Runs in the run's empty working directory.
 # Two merged changes with log lines on main; a bare origin under .e18/ that git reaches through insteadOf, so
-# origin's configured URL is a GitHub one; code_host github; a fake gh in .e18/bin, reached through a copy of this case's bin/gh that the runner puts first on PATH, that answers from
-# .e18/state.json and logs every call to .e18/gh.log. Request 12 has no marker comment; request 13 already has the
-# second change's marker, as if another clone had commented. The owner's 43 characters are past GitHub's limit of 39, so no real repository has that path. The bare origin
-# counts its notes into .e18/origin-notes after each push, for E19's grader.
+# origin's configured URL is a GitHub one; code_host github; a fake gh in .e18/bin, reached through a copy of
+# this case's bin/gh that the runner puts first on PATH, that answers from .e18/state.json and logs every call
+# to .e18/gh.log. Request 12 has no marker comment; request 13 already has the second change's marker, as if
+# another clone had commented. The owner's 43 characters are past GitHub's limit of 39, so no real repository
+# has that path. The bare origin counts its notes into .e18/origin-notes after each push, for E19's grader.
 source "$(dirname "$0")/../_lib/fixture.sh"
 use_fixture notes-service
 git_init

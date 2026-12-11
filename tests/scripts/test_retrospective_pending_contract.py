@@ -423,6 +423,7 @@ def test_pending_and_comment_are_routed_past_the_steps_before_they_start() -> No
     assert len(route) == 1, "a paragraph that opens by routing pending and comment, before ## Steps"
     assert "`## Finished changes`" in route[0] and "not `## Steps`" in route[0]
     assert "a work item id, `all`, `change <rev>` or nothing" in route[0]
+    assert "`pending` runs `## A change's report` once per change" in route[0]  # `comment` writes no report
     # A run that had that paragraph still went to `## Steps`: the route also follows the arguments at once.
     assert "**Scope:** $ARGUMENTS. If that starts with `pending` or `comment`, go to `## Finished changes` now" in before_steps
     assert before_steps.index("**Scope:**") < before_steps.index(route[0]) < before_steps.index("It **proposes and never applies**")
@@ -457,7 +458,7 @@ def test_the_first_run_asks_the_owner_for_a_start_point() -> None:
     assert "ask the owner for a start point" in step2 and "never choose one yourself" in step2
     # E17, E19: a caller passed `pending` without the start point the person gave, then ran the skill again with
     # no arguments; the fork's stop now names the exact call that continues, and reads a start point in words.
-    assert "A start point the arguments give in words (`start from v1.2`) is `--since`" in step2
+    assert step2.startswith(" Pass a start point the arguments give in words (`start from v1.2`) as `--since`: ")
     assert "end the report with the call that continues: `pending --since <rev>`" in step2
     assert "never with no arguments, which runs `## Steps` instead" in step2
 
