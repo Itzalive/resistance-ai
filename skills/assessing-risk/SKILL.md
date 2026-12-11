@@ -36,7 +36,7 @@ Likelihood is the chance the harm happens, not the chance the change ships: an i
 
 When you are unsure between two impacts or two likelihoods, use the higher one.
 
-Score each risk as the work leaves it. A risk the work itself closes, with a control you can point to in the code and a test that fails without it, is recorded as **Closed** with that test, and doesn't set the class. A risk closed only by a later task, a plan step or a promise is still open.
+Score each risk as the work leaves it. A risk the work itself closes, with a control you can point to in the code and a test that fails without it, is recorded as **Closed** with that test, and doesn't set the class. A control already in the code closes a risk the same way once one mutant shows its test fails without it, at the spec or plan stage; at code review only a closure carried from the spec or plan counts. A risk closed only by a later task, a plan step or a promise is still open: at spec time, a control the spec plans to add stays open. Before you count a risk Closed by an existing control, offer a preparatory test for one, or carry a Closed risk forward, load [closed.md](closed.md).
 
 **Floors.** These are High whatever the score, because a revert doesn't undo them or the repo has said so:
 - the change touches an area the repo's `RISK.md` names, or changes `RISK.md` itself or `.claude/resistance-engine.json` (which can move it), since that sets which work is High;
@@ -110,7 +110,7 @@ Write every risk you find, whatever its score, so the owner sees what was consid
 | Risk | What could go wrong, in one line, with where: "Task 4 changes the cross-user delete test from 404 to 403 (`tests/test_api.py:22`)" |
 | Lens | The lens or core question that found it |
 | Impact × likelihood | `3 × 3 = 9`, with the evidence for the likelihood |
-| Class | Low, Medium or High, and the floor if one applied; or Closed, with the control and the test that proves it |
+| Class | Low, Medium or High, and the floor if one applied; or Closed, with the control and the test that proves it (`Closed: MNC<n> @ <commit>` for a control already in the code, as [closed.md](closed.md) says) |
 | Mitigation | The control, the default or the test that answers it, or "owner decides" for High |
 
 Order the register by score, highest first. The class of the whole change goes above it with the lenses loaded: `Risk: High (R1, R3). Lenses: security, test-integrity.`

@@ -92,3 +92,71 @@ def test_mnc9_code_review_escalation_stops_the_merge() -> None:
     """MNC9: a diff above its triaged class is a Critical escalation that stops the merge."""
     assert "**Risk escalation: triaged <class>, diff is <class>**" in text(REVIEWER)
     assert "stops the merge until the owner" in flat(text(REVIEW))
+
+
+CLOSED = "skills/assessing-risk/closed.md"
+
+
+# --- AC1–AC3: the Closed-risk rules (assessing-risk) -------------------------------
+
+def test_ac1_closed_paragraph_by_stage() -> None:
+    s = flat(text(RISK))
+    assert "is recorded as **Closed** with that test, and doesn't set the class" in s
+    assert "A control already in the code closes a risk the same way once one mutant shows its test fails without it, at the spec or plan stage" in s
+    assert "at code review only a closure carried from the spec or plan counts" in s
+    assert "at spec time, a control the spec plans to add stays open" in s
+    assert "load [closed.md](closed.md)" in s
+
+
+def test_ac1_closed_md_proof_per_stage() -> None:
+    s = flat(text(CLOSED))
+    assert "Only a control already in the code can close a risk" in s
+    assert "A control the spec plans to add stays open." in s
+    assert "is carried by reference: the spec's evidence is the evidence" in s
+    assert "needs the same mutant from the session writing the plan, with the output in the plan and a must-not-change row in the plan" in s
+    assert "No new closure by an existing control: a read-only reviewer can't make a mutant." in s
+
+
+def test_ac2_preparatory_test_rules() -> None:
+    s = flat(text(CLOSED))
+    assert "one test per control, adding no behaviour" in s
+    assert "the outermost function, command or endpoint that callers outside the change reach, from which the code the work will change is reached through calls. With several, one test per entry point." in s
+    assert "A risk in a path the work adds doesn't qualify" in s
+    assert "It never lowers a class set by a floor or a `RISK.md` path." in s
+    assert "Offer it with the High questions at the first gate, or, for a High risk the spec's `risk-assessor` raises later, with the `[SPEC-APPROVED]` request." in s
+    assert "Commit it only after the owner accepts: it is the one exception to \"No implementation before the gate\"" in s
+    assert "as Low, unless a floor or `RISK.md` path sets it higher" in s
+    assert "Each test is shown by one mutant to fail without its control, recorded in its code review, which passes before the spec's class is settled." in s
+    assert "The owner may agree to move the spec to Medium" in s
+    assert "When a spec's only open High risks are each answered by a control already in the code that has no test" in s
+    assert "It is the first commit on the work item's branch" in s
+
+
+def test_ac3_recording_and_reopen_check() -> None:
+    s = flat(text(CLOSED))
+    assert "With no mutant, or a mutant the test survives, the risk stays open." in s
+    assert "the test file, the entry point (D7's: the outermost function, command or endpoint that callers outside the change reach, even where the test enters below it), and the control's file and lines. A row with no entry point leaves its risk open." in s
+    assert "remove the control in a scratch worktree (`git worktree add" in s and "`git worktree remove --force <path>`" in s
+    assert "The command and the failing output go in the spec's evidence section." in s
+    assert "the test's body or its fixtures" in s and "the work re-triages" in s
+    assert "any row added or changed since goes to the owner" in s
+    assert "`Closed: MNC<n> @ <commit>`" in s
+    assert "`git merge-base HEAD <default branch>`" in s
+    assert "after a rebase, re-record the row with the new commit" in s
+    assert "A spec with such a row has a register" in s and "whatever its class" in s
+    assert "the call path from the entry point to the control" in s
+    assert "This is a judgment, not a fixed set of files or lines." in s
+    assert "`git diff <commit> HEAD -- <test file> <control file>`" in s
+    assert "A touch you can't rule out, or an unreachable `<commit>`, reopens the risk." in s
+    assert "someone else's edit can reopen a risk" in s
+    assert "at code review that is a risk escalation" in s
+
+
+def test_closed_rule_is_stated_once() -> None:
+    """P2: the recording format lives in closed.md; other files point to it."""
+    allowed = {CLOSED, RISK, "skills/specifying-work-items/references/spec-template.md"}
+    for path in sorted((REPO / "skills").rglob("*.md")):
+        rel = path.relative_to(REPO).as_posix()
+        if rel in allowed:
+            continue
+        assert "Closed: MNC<n> @ <commit>" not in path.read_text(encoding="utf-8"), rel
