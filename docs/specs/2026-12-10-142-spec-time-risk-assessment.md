@@ -2,7 +2,7 @@
 
 Triage: Work item. Risk: High. Lenses: test-integrity, correctness. Starts at: specifying-work-items.
 
-**Status:** `[SPEC-APPROVED]` by the owner on 2026-12-10, after the Opus audit (`APPROVED - INDEPENDENT AUDIT`, round 3) (approved text: 0351362, for reference; code review finds its baseline from history, D16). Decisions D1–D15. Amended: D16, D17 (raised while planning; D16 revised to option b by the owner on 2026-12-11), waiting for sign-off.
+**Status:** `[SPEC-APPROVED]` by the owner on 2026-12-10, after the Opus audit (`APPROVED - INDEPENDENT AUDIT`, round 3) (approved text: 0351362, for reference; code review finds its baseline from history, D16). Decisions D1–D15. Amended: D16, D17 (raised while planning; D16 revised to option b by the owner on 2026-12-11), signed off by the owner, 2026-12-11 (`[SPEC-APPROVED]` given ahead of the amendment's audit round 3, which approved with no change to what D16 or D17 decide).
 
 ## 1. Main body
 
