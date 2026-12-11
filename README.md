@@ -9,7 +9,7 @@ independently.
 - `skills/` - skill directories with their support files
 - `agents/` - the plugin's read-only reviewer agents: `auditor` (independent audit of a
   spec, epic, architecture run, feature map, feature or plan), `risk-assessor` (the risk
-  register after a plan) and `code-reviewer` (final code review, on Opus). The calling skill
+  register for a High spec and after a plan) and `code-reviewer` (final code review, on Opus). The calling skill
   sets the audit model from the triaged class: Opus for High and for the Medium work-item
   spec audit and plan review, Sonnet for Low and Medium epic, architecture and feature audits
   (`skills/triaging-work/SKILL.md`, "Reviewer models").

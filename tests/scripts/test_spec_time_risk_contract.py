@@ -278,3 +278,10 @@ def test_ac10_triage_tables() -> None:
 def test_ac11_design_high_row() -> None:
     row = next(line for line in text(DESIGN).splitlines() if line.strip().startswith("| High |"))
     assert row.rstrip(" |").split(" | ")[-1] == "The `risk-assessor` on Opus, then self-review in a fork, then the `auditor` on Opus"
+
+
+def test_ac11_schema_and_readme() -> None:
+    schema = json.loads(text("skills/configure/schema.json"))
+    blob = json.dumps(schema)
+    assert "that class's audits, spec and plan risk-assessor and alignment check" in blob
+    assert "`risk-assessor` (the risk register for a High spec and after a plan)" in flat(text("README.md"))

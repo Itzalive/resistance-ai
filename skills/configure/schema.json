@@ -36,7 +36,7 @@
         "medium": {"type": "string", "default": null, "description": "Model for reviewers of Medium work: the spec audit and plan review (default `opus`) and the epic, architecture and feature audits (default `sonnet`)."},
         "high": {"type": "string", "default": null, "description": "Model for reviewers of High work."}
       },
-      "description": "Defaults (triaging-work): `opus` for High and for the Medium work-item spec audit and plan review; `sonnet` for Low and Medium epic, architecture and feature audits. Reviewer model by risk class, such as `opus`. Replaces the model triaging-work names for that class's audits, plan risk-assessor and alignment check (the review workflows and writing-plans read it); code review stays on Opus. Prefer aliases to model ids. configure may raise a model; lowering one is the owner's own edit."
+      "description": "Defaults (triaging-work): `opus` for High and for the Medium work-item spec audit and plan review; `sonnet` for Low and Medium epic, architecture and feature audits. Reviewer model by risk class, such as `opus`. Replaces the model triaging-work names for that class's audits, spec and plan risk-assessor and alignment check (the review workflows and writing-plans read it); code review stays on Opus. Prefer aliases to model ids. configure may raise a model; lowering one is the owner's own edit."
     },
     "inline_max_tasks": {
       "type": "integer",
