@@ -488,6 +488,9 @@ def test_pending_alone_runs_no_host_command() -> None:
     assert "Without `--comment`, skip this step" in step6
     step7 = between(routine, "7. **Report**", "For `comment <change>`")
     assert "In a run without `--comment`, list each change that waits for a comment" in step7
+    # E19: a fork wrote "`comment <change>` for each", and a caller cut the ids to seven characters.
+    assert "one line per change, as `comment <change>` with the change's full commit id, never a placeholder" in step7
+    assert "whoever passes the report on keeps those lines whole" in step7
     assert "Otherwise list none" in step7
     assert "`git notes --ref retrospectives list`" in step7 and "No later run lists these again" in step7
 
