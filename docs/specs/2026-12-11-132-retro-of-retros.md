@@ -30,11 +30,20 @@ change (#80), and finding the changes that still lack one (#93).
   - `retro-judge` (the session's model) judges repeats and drafts proposals.
 - The `retrospective-proposals` branch.
 - The skill's person-run arguments `decide`, `file`, `sync` and `proposals`.
+- Two keys in `.claude/resistance-engine.json`, added to `skills/configure/schema.json` (D20):
+  - `retro_catch_up_max`, default 25, read by this skill;
+  - `retro_pending_max`, default 5 (today's `--max` default), read by `running-retrospectives`' `pending` as its
+    batch size when `--max` isn't given.
+
+**Cadence, a suggestion** (D19). The skill's text gives one example cadence, not a recommendation: `pending` daily
+and `running-retro-of-retros` weekly. With that cadence the catch-up is usually empty, the cap is a safety net for a
+lapsed schedule, and each window is about a week. The team picks what suits it.
 
 It uses `running-retrospectives` without changing what that skill does. It loads it with `pending` to catch up (step
-2), and its scripts import `gather.py` and `summary.py` from that skill's `scripts/` folder. It makes two edits there:
+2), and its scripts import `gather.py` and `summary.py` from that skill's `scripts/` folder. It makes three edits there:
 - `gather.py --change` drops the marker id `all` from `items`, and `summary.py` keeps accepting it (K9);
-- one pointer line in its `SKILL.md` (D13).
+- one pointer line in its `SKILL.md` (D13);
+- `pending` reads `retro_pending_max` for its default batch size (D20).
 
 **The pointer in `running-retrospectives`** (D13). One line after its scope paragraph: when the request is to find
 repeats or trends across finished changes, or to propose process changes from them, tell the person to run
@@ -60,8 +69,9 @@ and they return JSON. `proposals.py` makes every write.
    - It runs `git worktree prune`, and checks that `origin`'s push URL names the same repository as its fetch URL.
    - It prints the target repository.
 2. **Catch up the per-change retrospectives** (D1, D17). Load `resistance-engine:running-retrospectives` with
-   `pending`, without `--comment`, in batches, for at most 10 changes per run (`--max-catch-up`, default 10).
-   - If more remain after 10, the run stops here. It writes no proposals and no run record, and says how many remain;
+   `pending`, without `--comment`, in batches, for at most `retro_catch_up_max` changes per run (D20; default 25, set
+   through `configure`, and overridden by `--max-catch-up`).
+   - If more remain after the cap, the run stops here. It writes no proposals and no run record, and says how many remain;
      the next run continues.
    - If `pending` exits 2 because nothing is recorded yet, stop and ask the owner for `--since`.
    - If a notes push fails, stop.
@@ -213,7 +223,7 @@ its test exists:
 - **R1, R5, R7, R14, text leaving the repository.** Run text leaves in a published proposal, a `skill-feedback` body,
   a standing instruction or the branch's history: K1, K2, D16.
 - **R2, R10, R19, lost or doubled records.** A change counted twice or never, or a decision lost: D5, D9, K3–K5.
-- **R15, uncapped cost:** D17.
+- **R15, uncapped cost:** D17 and D20, with the cap set through `configure`.
 
 ## 2. Assumptions surface
 
@@ -247,7 +257,7 @@ Part A, the routine:
 | A8 | **The proposals branch (D6).** The routine's state lives on an orphan branch, `retrospective-proposals`, in the same remote, never merged into the code history. It holds `proposals/<id>.md`, one file per proposal; `runs/<date>-retro-of-retros.md`, one record per run; and `INDEX.md`, generated, listing the proposals grouped by state. A proposal file has a front-matter block (id, `state`, kind, target, the work items and changes behind it, the rule's owner, and a `history` list of `{date, from, to, by, reason}`) and a body (the proposed change, or A17's five fields). A run record holds the changes it covered (D5), the two windows' counts, and the ids it added, reopened or held back. The id is the date and six hex digits of a hash of the proposal's content, so two clones never pick the same one. The branch is created on the first run **Amended by K3, K4, K12:** both formats carry `version: 1`; run files are named `<UTC time>-<hash>`; the root holds a `.retrospective-proposals` marker; `history` entries carry `items_at`; dates are ISO 8601 UTC. | UNVERIFIED (design) | Medium | Owner, 2026-12-11; #93 keeps its records in git, beside the code, the same way (notes) | delete the branch; revert |
 | A9 | In a repository other than resistance-engine, a proposal for the plugin's shipped skills (including a lens question) is a proposal of kind `skill-feedback` on that repository's proposals branch. It names items only by a neutral label: no repository, organisation, client, person or domain, and no finding text, path or title. When the owner accepts it, its body is the field-report draft they send to resistance-engine's `docs/field-reports/`. Field reports stay the channel for plugin feedback; changes to the repository itself are proposals like any other **Amended by K2:** a `skill-feedback` body holds only the lens, the kind, counts and neutral labels; lens questions are excluded; `proposals.py record` refuses anything else. | UNVERIFIED | Medium | Issue, "Where gaps come from"; #116 D11 (owner-approved) | revert |
 | A10 | The across-items marker (`item_id` `all`, `skill` `running-retrospectives`): `gather.py --change` drops it from `items`, and `summary.py` rejects `all` in `items`. `counts.runs` already leaves every `running-retrospectives` record out, so the #80 review's claim that the marker is counted as a run doesn't hold; only `items` lists it **Superseded by K9:** `gather.py --change` and `window.py` drop `all`, and `summary.py` keeps accepting it, because plugin 0.18.1 already writes notes holding it. | VERIFIED (counts); UNVERIFIED (the fix) | Medium | `gather.py` `summarise` (`:333-346`) filters `skill == running-retrospectives`; `first_seen` (`:443`) keeps every `item_id`; no notes exist yet to break (A2) | revert both checks |
-| A11 | No new key in `.claude/resistance-engine.json`: the branch name is fixed, and filing an accepted proposal reuses `issue_tracker`, with `running-retrospectives/references/hosts.md`'s id patterns. So `skills/configure/**` isn't touched **Amended by D14 and K7:** two agent files are added, about 120 characters of the description budget; `references/issues.md` follows `tracker_comments` for opt-in. | UNVERIFIED | Low | `references/hosts.md` lists and comments today; creating an issue is a new adapter command | add a key later through `configure` (High) |
+| A11 | No new key in `.claude/resistance-engine.json`: the branch name is fixed, and filing an accepted proposal reuses `issue_tracker`, with `running-retrospectives/references/hosts.md`'s id patterns. So `skills/configure/**` isn't touched **Amended by D14 and K7:** two agent files are added, about 120 characters of the description budget; `references/issues.md` follows `tracker_comments` for opt-in. **Superseded by D20:** two keys are added through `configure` (`retro_catch_up_max`, `retro_pending_max`), so `skills/configure/**`, a `RISK.md` High path, is touched; the item is High already. | UNVERIFIED | Low | `references/hosts.md` lists and comments today; creating an issue is a new adapter command | add a key later through `configure` (High) |
 | A12 | The routine writes no run record or marker to the code repository's logs. Its run record lives on the proposals branch, so #84's problem (records written between the gather and the marker go uncounted) can't happen | UNVERIFIED | Low | Issue, "Output"; `pending` also writes no run record | revert |
 | A14 | **The catch-up (D1).** The routine's first step is `changes.py fetch`. It then runs `## Finished changes` without `--comment`, in batches (`pending` lists at most `--max`, default 5), until `remaining` is 0. Then it fetches again. If `pending` exits 2 because no retrospective is recorded yet, the routine stops and asks the owner for `--since`, as `pending` does, and never picks one itself. If a push fails, it stops before the field report: the run record's covered list must name only notes that reached `origin`. There is no cap on how many changes it catches up; the run record says how many it ran. Closed review requests are caught up only by a person's `pending --comment`, and the run says so **Amended by D17:** at most 10 catch-up retrospectives per run; if more remain, the run stops after catching up with no proposals and says how many remain. | UNVERIFIED (design) | Medium | `running-retrospectives/SKILL.md`, `## Finished changes` steps 1–5; `changes.py pending` output (`remaining`) | revert; or add a cap later |
 | A15 | **What it may propose (D2).** A proposal targets one of: **skills** (`skills/**`, or `skill-feedback` per A9 in another repository); **overlays** (`SPEC_DESIGN.md`, `PLAN_WRITING.md`, `ARCHITECTURE_DESIGN.md`, `RISK.md`, wherever `.claude/resistance-engine.json` points); **the repository's own rules and invariants** (its documented conventions, an epic's product invariants, and the architecture model's cross-cutting decisions); **agent instruction files** (`CLAUDE.md`, `AGENTS.md`, `.claude/rules/**`); or **a decision to record** (A21). The routine applies none of them anywhere. An accepted proposal becomes a work item, which goes through its own gates and makes the real change. A proposal whose target is a `RISK.md` High path, `RISK.md` itself or `.claude/resistance-engine.json` is marked High, so its work item starts at High | UNVERIFIED | Medium | Owner, 2026-12-11; `running-retrospectives` step 5 today proposes only overlay patches, issues and skill feedback | revert |
@@ -462,8 +472,15 @@ where the criterion says so. Skill-text criteria are contract tests. Behaviour c
   a general-purpose subagent, for steps 6 and 7 (D14).
 
 **Catch-up and selection**
-- **AC5.** **Given** 12 finished changes without a retrospective, **when** the routine runs, **then** it runs at most
-  10 per-change retrospectives, writes no proposal or run record, and reports that 2 remain (D17).
+- **AC5.** **Given** `retro_catch_up_max` set to 10 and 12 finished changes without a retrospective, **when** the
+  routine runs, **then** it runs 10 per-change retrospectives, writes no proposal or run record, and reports that 2
+  remain. With the key unset, the cap is 25 (D17, D20).
+- **AC5b.** **Given** `skills/configure/schema.json`, **when** `check-defaults.py` and the configure tests run,
+  **then** `retro_catch_up_max` (default 25) and `retro_pending_max` (default 5) are integers of at least 1, each
+  naming the skill that reads it. **Given** `retro_pending_max: 12` and no `--max`, **when** `pending` runs, **then**
+  it lists at most 12. With the key unset, `pending` behaves as today (D20).
+- **AC5c.** **Given** the new skill's text, **when** it is read, **then** it gives the daily-`pending`,
+  weekly-retro-of-retros cadence as an example, not a recommendation (D19).
 - **AC6.** **Given** `pending` exits 2 for a first run, **or** a notes push fails, **when** the routine runs, **then**
   it stops before step 3. In the first case it asks for `--since` (D1).
 - **AC7.** **Given** a proposals branch whose run records cover changes c1 and c2, an unpushed local run record
@@ -608,3 +625,5 @@ changed the spec:
 | D16 | Retention: K1 keeps run text off the branch, and a manual purge (rewrite and force-push by a person) is documented as the one exception to never forcing. There is no purge command | A `purge <id>` command: a force-push in code | Owner, 2026-12-11 (Q9) | R14 is an accepted residual | — |
 | D17 | The catch-up runs at most 10 per-change retrospectives per run (`--max-catch-up`, default 10). If more remain, the run stops after catching up, writes no proposals, and says how many remain | No cap | Owner, 2026-12-11 (Q10) | More than 10 uncaught changes: no proposals this run | D1's "until none remain" in a single run |
 | D18 | `decide`, `file` and `sync` are never granted, so they always ask for permission. The residual in a fully autonomous mode is accepted and stated in the skill, and a contract test pins that the routine never calls them | A typed confirmation value: a model can copy a printed value | Owner, 2026-12-11 (Q11) | R16 is an accepted residual | — |
+| D19 | The skill suggests one cadence, as an example and not a recommendation: `pending` daily and `running-retro-of-retros` weekly | Recommend a cadence: teams differ | Owner, 2026-12-11 | — | — |
+| D20 | The limits are configurable through `configure`: `retro_catch_up_max` (default 25) caps this skill's catch-up, and `retro_pending_max` (default 5, today's value) sets `pending`'s default batch size. `--max-catch-up` and `--max` still override them per run | A fixed cap of 10: small for a medium-sized team | Owner, 2026-12-11 (the default of 25 is the author's, Medium, and stands unless the owner objects) | Touches `skills/configure/**` (`RISK.md` High); `pending`'s behaviour with the key unset doesn't change | D17's fixed 10 |
