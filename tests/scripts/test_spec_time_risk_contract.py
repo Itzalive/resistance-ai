@@ -285,3 +285,12 @@ def test_ac11_schema_and_readme() -> None:
     blob = json.dumps(schema)
     assert "that class's audits, spec and plan risk-assessor and alignment check" in blob
     assert "`risk-assessor` (the risk register for a High spec and after a plan)" in flat(text("README.md"))
+
+
+def test_ac11_design_doc() -> None:
+    doc = text("docs/design/skill-architecture.md")
+    assert "| `specifying-work-items` | Stage | No | `design` | Explore (grounding), `risk-assessor` for High, fork, `auditor` |" in doc
+    assert "The fresh-context risk register for a High spec and after a plan" in doc
+    assert "| Risk register on a High spec | **`risk-assessor` plugin agent** | Fresh context, as for the plan (#142) |" in doc
+    assert "| High | `risk-assessor` on Opus, then forked self-review, then independent audit on **Opus** |" in doc
+    assert "| Fresh risk register on a High spec | `specifying-work-items` step 11 | High (Opus) | `risk-assessor` agent | Judgment, independent |" in doc
