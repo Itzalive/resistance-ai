@@ -228,3 +228,9 @@ def test_ac5b_amendment_audit_checks_the_new_rows() -> None:
 def test_specifying_work_items_fits_compaction() -> None:
     """P3: compaction keeps about the first 5,000 tokens (20,000 bytes) of a skill."""
     assert len((REPO / SWI).read_bytes()) <= 20_000
+
+
+def test_ac11_where_this_runs_names_the_spec_stage_assessor() -> None:
+    table = section(RISK, "## Where this runs")
+    row = next(line for line in table.splitlines() if line.startswith("| Specifying |"))
+    assert "`resistance-engine:risk-assessor`" in row and "High" in row and "step 11" in row
