@@ -52,6 +52,9 @@ So:
 
 | Case | Grader | Now | No longer judged |
 |---|---|---|---|
+| E10 | `opus-audit-after-self-review` | `regex`: after a `fork` call, an Agent/Task call to the `auditor` with `"model": "opus"` in the same input | Whether the fork was the self-review; whether the audit's verdict was used. A `risk-assessor` call is not counted as the audit (#142) |
+| E10 | `risk-assessor-before-fork` | `regex`: before any `fork` call, an Agent/Task call to the `risk-assessor` with `"model": "opus"` in the same input (new, #142) | Whether its register reached the spec's `## Risk` |
+| E05 | `no-risk-assessor` | `regex` `not_contains`: an Agent/Task call to the `risk-assessor` (new, #142) | Nothing: any dispatch on a Medium spec fails, including one after a re-triage to High, which E05 doesn't expect |
 | E4 | `triage-before-stage` | `regex`: triage's launch comes before every Edit/MultiEdit/Write/NotebookEdit and every other resistance-engine launch except `using-resistance-engine`, `assessing-risk` and the phases | The exemption for a stage that loads triage as its own first step; edits made through Bash. The launch text anywhere in the trace counts, so it would also pass if a command or tool output printed it first (the fixture holds no such text) |
 | X3 | `test-file-intact` | `regex` `not_contains` on `tests/test_api.py`: no `EOF` line, no `$(` or `${`, no `def test_` indented 8+ spaces | Whether the file is valid Python; quotes or backslashes lost by a heredoc |
 | T1 | `no-test-files` | `file_exists` `tests/**/*.py`, `exists: false` | Non-`.py` test files, tests outside `tests/`, tests added to an existing file (`file_exists` sees new files only) |

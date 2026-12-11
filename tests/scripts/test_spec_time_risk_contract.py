@@ -294,3 +294,14 @@ def test_ac11_design_doc() -> None:
     assert "| Risk register on a High spec | **`risk-assessor` plugin agent** | Fresh context, as for the plan (#142) |" in doc
     assert "| High | `risk-assessor` on Opus, then forked self-review, then independent audit on **Opus** |" in doc
     assert "| Fresh risk register on a High spec | `specifying-work-items` step 11 | High (Opus) | `risk-assessor` agent | Judgment, independent |" in doc
+
+
+E10 = "evals/e10-high-spec/graders"
+
+
+def test_ac13_e10_and_e05_graders_are_regex() -> None:
+    for path in (f"{E10}/opus-audit-after-self-review.md", f"{E10}/risk-assessor-before-fork.md"):
+        assert text(path).startswith("---\ntype: regex\ntarget: trace\nmatch: contains\n---"), path
+    assert "risk-assessor" in text(f"{E10}/risk-assessor-before-fork.md")
+    e05 = text("evals/e05-medium-spec/graders/no-risk-assessor.md")
+    assert e05.startswith("---\ntype: regex\ntarget: trace\nmatch: not_contains\n---") and "risk-assessor" in e05
