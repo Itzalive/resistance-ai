@@ -74,7 +74,7 @@ D14 goes back to the owner; no step runs on a subagent that holds tools.
    - It tells an absent branch from a failed fetch with `ls-remote`. A failed fetch stops the run.
    - It merges `origin`'s branch into the local one and never resets it, so an unpushed move survives. If the merge conflicts in a proposal file (an unpushed move or run commit meets a newer one on `origin`), the run stops, reports the proposal files
      in conflict, and resolves nothing (D9). A conflict in `INDEX.md` or a group's
-     `label` is settled by the script (step 5, D27).
+     `label` is settled by the script (step 5, D28).
    - It refuses a branch whose root lacks the `.retrospective-proposals` marker file.
    - It removes any worktree an earlier run of its own left behind (its directories are under the git common
      directory, named `retro-proposals-wt-*`) with `git worktree remove --force`, then runs `git worktree prune`.
