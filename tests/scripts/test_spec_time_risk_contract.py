@@ -472,3 +472,9 @@ def test_c1p2_spec_register_changed_rows_reopen_and_new_high() -> None:
     assert "A Closed row it reopens re-triages the work." in s
     assert "A new High row stops for the owner (step 9), and needs a recorded owner decision before the alignment check passes." in s
     assert "A risk the spec already closed is carried by reference: its must-not-change test runs first, like every other." in s
+
+
+def test_survivability_shallow_clone_has_no_baseline() -> None:
+    """Chaos probe (#142 survivability): in a shallow clone the lookup returns the cut-off commit, not the approval."""
+    s = flat(section(REVIEWER, "## Risk"))
+    assert "In a shallow clone (`git rev-parse --is-shallow-repository` prints `true`), the first commit found may be where the history was cut, not the approval: treat the file as having no baseline." in s
