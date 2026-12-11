@@ -458,7 +458,8 @@ def test_the_first_run_asks_the_owner_for_a_start_point() -> None:
     assert "ask the owner for a start point" in step2 and "never choose one yourself" in step2
     # E17, E19: a caller passed `pending` without the start point the person gave, then ran the skill again with
     # no arguments; the fork's stop now names the exact call that continues, and reads a start point in words.
-    assert step2.startswith(" Pass a start point the arguments give in words (`start from v1.2`) as `--since`: ")
+    assert "`<rev>` left for the owner to fill" in step2  # the fork names no start point of its own
+    assert step2.lstrip().startswith("Pass a start point the arguments give in words (`start from v1.2`) as `--since`: ")
     assert "end the report with the call that continues: `pending --since <rev>`" in step2
     assert "never with no arguments, which runs `## Steps` instead" in step2
 

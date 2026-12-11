@@ -37,7 +37,7 @@
 **Unknown variables:**
 - GitHub's `pulls` and `commits/<sha>/pulls` field names (`merged_at`, `closed_at`, `head.sha`, `head.repo.full_name`, `merge_commit_sha`) were not re-read from the docs (C1).
 - Azure DevOps' `pullRequestThreads` resource name for `az devops invoke`, and Linear's `commentCreate` with an identifier as `issueId`, are unconfirmed (C2, C3).
-- Whether `claude plugin eval` applies a case's `.claude/settings.json` `env.PATH` (C14), and whether its `file_exists` sees a file in a git-excluded folder (C21).
+- Resolved 2026-12-11: `claude plugin eval` doesn't apply a case's `.claude/settings.json` (C14's correction). Still open: whether its `file_exists` sees a file in a git-excluded folder (C21).
 
 ---
 
