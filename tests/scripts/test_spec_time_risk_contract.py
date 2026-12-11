@@ -438,3 +438,36 @@ def test_ac15_alignment_marker() -> None:
     s = flat(text(ALIGNMENT))
     assert "On `[APPROVED - READY FOR EXECUTION]`, add `**Alignment:** [APPROVED - READY FOR EXECUTION]` to the plan's header, on a line of its own, in a commit after the approval." in s
     assert "Code review takes the first commit that adds that line as the plan's baseline for Closed risks (`resistance-engine:assessing-risk`, closed risks); don't add it before the approval or edit it later." in s
+
+
+# --- C1 checkpoint of plan 2: survivors (#142 plan 2 C1) ------------------------------
+
+def test_c1p2_baseline_lookup_is_anchored_and_escaped() -> None:
+    """AC14, D16: each baseline is the first commit adding a header line, matched at the start
+    of a line with `*`, `[` and `]` escaped; only `[SPEC-APPROVED]` counts for a spec ever High;
+    the must-not-change rows are compared too, and a row missing from the copy is carried."""
+    s = flat(section(REVIEWER, "## Risk"))
+    assert "for the spec, the first commit that adds a status line starting `**Status:** `[SPEC-APPROVED]`` (`git log --reverse --format=%H -G'^\\*\\*Status:\\*\\* .\\[SPEC-APPROVED\\]' -- <spec>`, first result, where `.` stands for the backtick)" in s
+    assert "or, for a spec never triaged High (`git log -G'^Triage:.*Risk: High' -- <spec>` finds nothing), one starting `**Status:** `APPROVED - INDEPENDENT AUDIT`` (`-G'^\\*\\*Status:\\*\\* .APPROVED - INDEPENDENT AUDIT'`)" in s
+    assert "(`-G'^\\*\\*Alignment:\\*\\* \\[APPROVED - READY FOR EXECUTION\\]'`)" in s
+    assert "Compare the Closed rows, and the must-not-change rows behind them, with the file at its baseline (`git show <baseline>:<path>`)" in s
+    assert "List every Closed row or must-not-change row added or changed since the baseline" in s
+    assert "A baseline row missing from the copy is carried too." in s
+    assert "For each carried Closed risk, run the reopen check in `assessing-risk`'s closed-risks file" in s
+
+
+def test_c1p2_where_this_runs_names_the_baseline() -> None:
+    """AC11, D16: the Code review row says the carried rows are compared with their first approval."""
+    table = section(RISK, "## Where this runs")
+    review = next(line for line in table.splitlines() if line.startswith("| Code review"))
+    assert "which it compares with their first approval and puts through the reopen check" in review
+
+
+def test_c1p2_spec_register_changed_rows_reopen_and_new_high() -> None:
+    """AC8, AC9, D4, D12, R3: a changed or dropped row gets a new id, a reopened Closed row
+    re-triages, a new High row stops for the owner, and a carried closure's MNC test runs first."""
+    s = flat(text(SPEC_REGISTER))
+    assert "A spec row the assessor reports as changed or dropped is scored again under a new id, so it isn't read as carried." in s
+    assert "A Closed row it reopens re-triages the work." in s
+    assert "A new High row stops for the owner (step 9), and needs a recorded owner decision before the alignment check passes." in s
+    assert "A risk the spec already closed is carried by reference: its must-not-change test runs first, like every other." in s
