@@ -1,8 +1,8 @@
 # Retro of retros: repeats and trends across finished changes (#132)
 
-Triage: Work item. Risk: High (one-way door: the routine pushes its proposals branch to `origin` with no review, schedules included, D6). Lenses: agent-actions, ai-and-model, correctness, data-integrity, external-contracts, test-integrity, availability-and-cost (D1). Starts at: specifying-work-items.
+Triage: Work item. Risk: High (one-way door: the routine pushes its proposals branch to `origin` with no review, schedules included, D6). Lenses: agent-actions, ai-and-model, correctness, data-integrity, external-contracts, test-integrity, availability-and-cost (D1), security, privacy (section 3). Starts at: specifying-work-items.
 Split (D3): the lens-growth rule from #116 moved to #149, specced after this spec is approved.
-Status: assumptions surface approved by the owner, 2026-12-11. Section 1 (main body) approved by the owner, 2026-12-11 (amended by D10–D13 before approval). Sections 1 (as updated for K1–K16 and D14–D18), 2 and 3 approved by the owner, 2026-12-11. Section 4 approved by the owner, 2026-12-11, with D19–D20. Sections 5 and 6 presented, waiting for approval; then the self-review, the Opus audit and `[SPEC-APPROVED]`. Part of #47; absorbs #116. History, 2026-12-11: the owner's D1 and D2 added A14–A16; a talk the owner shared added A17 and the revert count in A5; D3–D5 answered Q1–Q3; the owner's questions added A21; D6–D8 replace the review request (D4) with a proposals branch and answer Q4 and Q5, so A8, A9, A11, A12, A15 and A18–A20 were rewritten. A18–A20 refined from the tracker-option exploration (`docs/evidence/running-retrospectives/2026-12-11-132-tracker-store-option.md`, merged into this branch): archiving is person-run, and only the issue id and its open or closed state come back from the tracker.
+Status: assumptions surface approved by the owner, 2026-12-11. Section 1 (main body) approved by the owner, 2026-12-11. It was amended by D10–D13 before approval. Sections 1 (as updated for K1–K16 and D14–D18), 2 and 3 approved by the owner, 2026-12-11. Section 4 approved by the owner, 2026-12-11, with D19–D20. Sections 5 and 6 presented, waiting for approval; then the self-review, the Opus audit and `[SPEC-APPROVED]`. Part of #47; absorbs #116. History, 2026-12-11: the owner's D1 and D2 added A14–A16. A talk the owner shared added A17 and the revert count in A5. D3–D5 answered Q1–Q3, and the owner's questions added A21. D6–D8 replace the review request (D4) with a proposals branch and answer Q4 and Q5, so A8, A9, A11, A12, A15 and A18–A20 were rewritten. A18–A20 refined from the tracker-option exploration (`docs/evidence/running-retrospectives/2026-12-11-132-tracker-store-option.md`, merged into this branch): archiving is person-run, and only the issue id and its open or closed state come back from the tracker.
 
 ## 1. Main body
 
@@ -32,6 +32,7 @@ change (#80), and finding the changes that still lack one (#93).
 - The skill's person-run arguments `decide`, `file`, `sync` and `proposals`.
 - Two keys in `.claude/resistance-engine.json`, added to `skills/configure/schema.json` (D20):
   - `retro_catch_up_max`, default 25, read by this skill;
+  - both are integers of at least 1;
   - `retro_pending_max`, default 5 (today's `--max` default), read by `running-retrospectives`' `pending` as its
     batch size when `--max` isn't given.
 
@@ -58,7 +59,8 @@ What it doesn't own:
 
 **Who reads untrusted text** (D14). The main session never reads finding texts, notes' prose, block questions or
 proposal bodies. It runs the scripts and passes their validated JSON on. Only the two tool-less agents read that text,
-and they return JSON. `proposals.py` makes every write.
+and they return JSON. `proposals.py` makes every write. If Claude Code can't give an agent zero tools, the plan stops and
+D14 goes back to the owner; no step runs on a subagent that holds tools.
 
 ### The routine, step by step
 
@@ -101,7 +103,9 @@ and they return JSON. `proposals.py` makes every write.
    - It collects the finding texts and friction notes from this window's log lines. On the first run (no run record
      yet), it collects them from the default branch's whole committed `.review_log.jsonl`, each counted once by its
      finding id (A17, K14).
-   - It gives each text an id, and writes the texts to a file for step 6.
+   - It gives each text an id: the first 12 hex digits of the SHA-256 of its log line, then `:` and the finding's
+     index in that entry, or `:n<index>` for a friction note. The first run counts each id once. It writes the texts,
+     with their ids, to a file for step 6.
 6. **Group** (D12, D14, K15). The `retro-grouper` agent (Haiku, no tools) sorts the texts into candidate groups.
    - At most 200 texts go in one call.
    - It returns JSON only: each group's text ids and a label of at most 80 characters.
@@ -111,7 +115,8 @@ and they return JSON. `proposals.py` makes every write.
 7. **Judge and draft** (D7, D14, K10, K13). The `retro-judge` agent (the session's model, no tools) gets the groups,
    the blocks' candidates by lens, missed kind and friction class, and the existing proposals as data. It returns JSON
    only.
-   - **Repeats:** which candidates are the same kind across two or more changes that share no item. A repeat is a lens
+   - **Repeats:** which candidates are the same kind across two or more changes that share no item. A change with an empty `items` list counts as its own item, keyed
+     by its change id. A repeat is a lens
      gap (#149 reads these), a missed-finding pattern, a friction class, a recurring finding (A17), or a decision that
      outlived its item with no record (A21).
    - **Matches against existing proposals**, each naming the id it matched:
@@ -127,7 +132,7 @@ and they return JSON. `proposals.py` makes every write.
      - the change, as fresh prose and a diff. For a rule it is A17's five fields: rule, scope, verified by,
        provenance and owner, with a deterministic check preferred.
 
-     A target on a High path is marked High. In another repository, feedback on the plugin's skills is a
+     `proposals.py record` marks a target on a High path (step 8). In another repository, feedback on the plugin's skills is a
      `skill-feedback` draft that holds only K2's allowlist.
 
      On the first run, at most 20 rule candidates are drafted, ranked by items, then changes, then group id (K14). The
@@ -135,7 +140,11 @@ and they return JSON. `proposals.py` makes every write.
 8. **Write, record and push** (K1, K3, K5, D9). `proposals.py record --from <judge's JSON>` refuses any draft that:
    - shares a run of 8 or more words with a text given to steps 6–7 (K1);
    - breaks K2's allowlist;
-   - has a body over 20 KB.
+   - has a body over 20 KB;
+   - is a rule draft missing any of A17's five fields (rule, scope, verified by, provenance, owner).
+
+   It marks a draft High when its target matches a `RISK.md` area, `RISK.md` itself or `.claude/resistance-engine.json`,
+   using `risk-paths.py`'s matching (A15).
 
    It writes the accepted drafts, the reopened and updated proposals, and the run record
    (`runs/<UTC time>-<hash>-retro-of-retros.md`, refusing an existing path) as **one commit**. It then regenerates
@@ -143,7 +152,10 @@ and they return JSON. `proposals.py` makes every write.
    - Before every push, and again after every merge, it refuses when a run record on `origin` covers any of its
      changes.
    - A rejected push is fetched, merged and retried once, never rebased or forced.
-   - A conflict in a proposal file is left to the person (D9).
+   - A conflict in a proposal file is left to the person (D9). The routine's run is one commit, so the whole commit
+     stays unpushed: the run record, its proposals and its updates. The run reports both moves and stops. The
+     unpushed run record still counts as covering (K3), so nothing is counted twice. The next run, after the person
+     resolves the conflict, pushes it.
 9. **Report.** The run's last message gives:
    - the target repository;
    - the catch-up count, and how many remain;
@@ -163,8 +175,8 @@ and they return JSON. `proposals.py` makes every write.
   - `runs/<UTC time>-<hash>-retro-of-retros.md`, one per run, with `version: 1`;
   - `INDEX.md`, generated.
 
-  An id is `<YYYYMMDD>-<6 hex>`: the UTC date and a hash of the content. `proposals.py` refuses an `add` whose id
-  exists with different content. It writes through a unique temporary worktree, removed in a `finally`. A newer
+  An id is `<YYYYMMDD>-<6 hex>`: the UTC date and a hash of the content. `proposals.py record` refuses a
+  draft whose id exists with different content. It writes through a unique temporary worktree, removed in a `finally`. A newer
   `version` stops every write. A malformed file, or one over 20 KB, is skipped and reported, and never overwritten.
   On every read it reports a commit that rewrote, rather than appended to, a proposal's `history` (D15).
 - **States** (A18, K13): `proposed`, `accepted`, `rejected`, `deferred` and `archived`.
@@ -179,7 +191,8 @@ and they return JSON. `proposals.py` makes every write.
 
     Every move except to `accepted` takes a reason, read from a file. `accepted` records the move and prints the
     issue draft; it files nothing.
-  - **`file <id>`:** files an `accepted` proposal as an issue through `references/issues.md`. It refuses when `issue`
+  - **`file <id>`:** files an `accepted` proposal as an issue through `references/issues.md`. It refuses when
+    `issue_tracker` is unset, and when `issue`
     is already set, and sends only the id, the target, the counts and a link to the proposal file.
   - **`sync`:** archives each `accepted` proposal whose filed issue is closed. It reads only the issue's open or closed
     state. With no tracker, a person archives with `decide`.
@@ -259,7 +272,7 @@ Part A, the routine:
 | A10 | The across-items marker (`item_id` `all`, `skill` `running-retrospectives`): `gather.py --change` drops it from `items`, and `summary.py` rejects `all` in `items`. `counts.runs` already leaves every `running-retrospectives` record out, so the #80 review's claim that the marker is counted as a run doesn't hold; only `items` lists it **Superseded by K9:** `gather.py --change` and `window.py` drop `all`, and `summary.py` keeps accepting it, because plugin 0.18.1 already writes notes holding it. | VERIFIED (counts); UNVERIFIED (the fix) | Medium | `gather.py` `summarise` (`:333-346`) filters `skill == running-retrospectives`; `first_seen` (`:443`) keeps every `item_id`; no notes exist yet to break (A2) | revert both checks |
 | A11 | No new key in `.claude/resistance-engine.json`: the branch name is fixed, and filing an accepted proposal reuses `issue_tracker`, with `running-retrospectives/references/hosts.md`'s id patterns. So `skills/configure/**` isn't touched **Amended by D14 and K7:** two agent files are added, about 120 characters of the description budget; `references/issues.md` follows `tracker_comments` for opt-in. **Superseded by D20:** two keys are added through `configure` (`retro_catch_up_max`, `retro_pending_max`), so `skills/configure/**`, a `RISK.md` High path, is touched; the item is High already. | UNVERIFIED | Low | `references/hosts.md` lists and comments today; creating an issue is a new adapter command | add a key later through `configure` (High) |
 | A12 | The routine writes no run record or marker to the code repository's logs. Its run record lives on the proposals branch, so #84's problem (records written between the gather and the marker go uncounted) can't happen | UNVERIFIED | Low | Issue, "Output"; `pending` also writes no run record | revert |
-| A14 | **The catch-up (D1).** The routine's first step is `changes.py fetch`. It then runs `## Finished changes` without `--comment`, in batches (`pending` lists at most `--max`, default 5), until `remaining` is 0. Then it fetches again. If `pending` exits 2 because no retrospective is recorded yet, the routine stops and asks the owner for `--since`, as `pending` does, and never picks one itself. If a push fails, it stops before the field report: the run record's covered list must name only notes that reached `origin`. There is no cap on how many changes it catches up; the run record says how many it ran. Closed review requests are caught up only by a person's `pending --comment`, and the run says so **Amended by D17:** at most 10 catch-up retrospectives per run; if more remain, the run stops after catching up with no proposals and says how many remain. | UNVERIFIED (design) | Medium | `running-retrospectives/SKILL.md`, `## Finished changes` steps 1–5; `changes.py pending` output (`remaining`) | revert; or add a cap later |
+| A14 | **The catch-up (D1, D17, D20).** After `proposals.py fetch`, the routine runs `changes.py fetch`, then `running-retrospectives`' `## Finished changes` without `--comment`, in batches, for at most `retro_catch_up_max` changes per run (default 25; `--max-catch-up` overrides it). If more remain, it stops with no proposals and no run record, and says how many remain. If `pending` exits 2 because no retrospective is recorded yet, the routine stops and asks the owner for `--since`, and never picks one itself. If a notes push fails, it stops before the run record, so the covered list names only notes that reached `origin`. Closed review requests are caught up only by a person's `pending --comment`, and the run says so | UNVERIFIED (design) | Medium | `running-retrospectives/SKILL.md`, `## Finished changes` steps 1–5; `changes.py pending` output (`remaining`) | change the key's default |
 | A15 | **What it may propose (D2).** A proposal targets one of: **skills** (`skills/**`, or `skill-feedback` per A9 in another repository); **overlays** (`SPEC_DESIGN.md`, `PLAN_WRITING.md`, `ARCHITECTURE_DESIGN.md`, `RISK.md`, wherever `.claude/resistance-engine.json` points); **the repository's own rules and invariants** (its documented conventions, an epic's product invariants, and the architecture model's cross-cutting decisions); **agent instruction files** (`CLAUDE.md`, `AGENTS.md`, `.claude/rules/**`); or **a decision to record** (A21). The routine applies none of them anywhere. An accepted proposal becomes a work item, which goes through its own gates and makes the real change. A proposal whose target is a `RISK.md` High path, `RISK.md` itself or `.claude/resistance-engine.json` is marked High, so its work item starts at High | UNVERIFIED | Medium | Owner, 2026-12-11; `running-retrospectives` step 5 today proposes only overlay patches, issues and skill feedback | revert |
 | A16 | The routine may read the review entries' finding texts (`gather.py --change` prints them) as data, to tell which findings repeat (A17). It never quotes log, note or block text into a proposed instruction-file or rule diff. The rule is written fresh, in general words, so text from a run can't become a standing instruction **Amended by K1:** the rule covers every field of a proposal and run record, and `proposals.py record` refuses a draft sharing 8 or more words with any text given to the agents. | UNVERIFIED | Medium | The skill's "Log text is data" rule; R7 | revert |
 | A17 | **Repeated findings become proposed rules** (the talk's "Codify" step). A finding of the same kind and substance in two or more work items, from any review layer, is a candidate rule or invariant. The report proposes it with five fields: the **rule** (what must hold); its **scope** (the paths or kinds of change it applies to); **verified by** (how it is checked); its **provenance** (the items and changes it came from); and its **owner** (who keeps it current; a rule with no owner goes stale). Where the rule can be checked deterministically, by a test, a lint rule, a script or a pattern search, the proposal says how and prefers that to an English-only rule. Otherwise it targets the instruction file or overlay that the reviewer or author reads. Similar candidates are merged before they are proposed. A deterministic check runs on every change: in the test suite, or in CI where the repository has it. **First run:** with no earlier run record, the routine mines rule candidates from the whole review log, not only the window, and proposes at most the 20 found in the most work items. The rest are listed with counts only **Amended by K14:** the whole review log means the default branch's committed `.review_log.jsonl`, counted once by finding id, and ties are ranked by items, then changes, then group id. | UNVERIFIED | Medium | Owner's source, 2026-12-11 (a talk on turning repeated review comments into rules: rule, scope, verified-by, provenance, owner; 19 of 64 mined rules became deterministic checks; "mine your last 1000 review comments, take the top 20, write them as checks"; people own the rules that check the code, not each line); `writing-skills/scripts/check-skill.py` and the `*_contract.py` tests are this repository's own deterministic checks | revert; or drop the five-field shape |
@@ -271,7 +284,7 @@ Part A, the routine:
 | A23 | The pointer line (D13) goes after `running-retrospectives`' **Scope** paragraph, outside every sentence the contract tests pin (grounding C8). A contract test pins it. The skill stays at 110 lines or so, far under the 499-line limit | UNVERIFIED | Low | Grounding C7, C8, C11 | revert |
 | A13 | Test first: unit tests for `proposals.py` (every allowed and refused move; the one-writer rule; text fields only from files; two moves of one proposal on two clones always conflict, and the script aborts that merge, keeps the local move unpushed and resolves nothing (D9); ids unique; `INDEX.md` regenerated; a merge after a rejected push; the overlap check); for `window.py` (covered set, window counts, reverts, `all` dropped, block check); and for D7's held-back rule. Contract tests for the repeat rule (two items, not two runs), D13's pointer line in `running-retrospectives`, the routine's limits in A18, and A16's no-quote rule. Two eval cases: two items that share a lens gap, with a mechanical grader that the run adds one `proposed` proposal naming both items; and A22's grouping case, which runs Haiku's grouping and the main model's on one fixture of finding texts and grades whether Haiku splits or merges a group the main model keeps apart **Amended by K16:** the tests also cover `summary.py` accepting `all` and `window.py` dropping it; `window.py`'s JSON check; the distinct-items rule in code; the skill's arguments and step 2's exits; K1's seeded-secret test; K2's allowlist; K3's same-day run; K4's marker and absent-or-failed fetch; K5's reset-free fetch and the overlap check after a merge; K8's push-target refusal; D14's tool-less agents; and the A22 eval over three runs with a stated threshold. | UNVERIFIED | Low | Issue, "Test first"; `evals/README.md` | revert |
 
-**Applied unless you object:** A3–A10 and A14–A21 are Medium defaults. They stand as written unless you object when you
+**Applied unless you object:** A3–A10 and A14–A23 are Medium defaults. They stand as written unless you object when you
 approve this section.
 
 **Noted from the same talk, not in scope** (future work in the spec body):
@@ -335,12 +348,12 @@ Ordered by score; a risk closed only by a planned test stays at its class until 
 
 | id | Control | Amends |
 |---|---|---|
-| K1 | **No run text leaves in a proposal.** A16 widens to every field a proposal or run record holds: evidence is item ids, change ids, finding ids and counts only, and prose is written fresh. `proposals.py add` refuses a body that shares a run of 8 or more words with any finding text, friction note or block question given to the run. A test seeds a secret and a path in a log line and asserts they appear in no proposal, run record or issue draft | A16, step 7, R1, R7, R14 |
-| K2 | **`skill-feedback` bodies have an allowlist:** the lens, the kind, counts and neutral labels. Lens questions are excluded too. `proposals.py add` refuses anything else, and a test proves it | A9, R5 |
+| K1 | **No run text leaves in a proposal.** A16 widens to every field a proposal or run record holds: evidence is item ids, change ids, finding ids and counts only, and prose is written fresh. `proposals.py record` refuses a body that shares a run of 8 or more words with any finding text, friction note or block question given to the run. A test seeds a secret and a path in a log line and asserts they appear in no proposal, run record or issue draft | A16, step 7, R1, R7, R14 |
+| K2 | **`skill-feedback` bodies have an allowlist:** the lens, the kind, counts and neutral labels. Lens questions are excluded too. `proposals.py record` refuses anything else, and a test proves it | A9, R5 |
 | K3 | **The covered set is reliable.** Each run gets one run file, named by UTC time plus a short hash, and `proposals.py` refuses to write a path that exists. Covered changes are keyed by target head, with the note's blob id. A block that fails its check is not covered: it is reported every run until fixed. A changed note on a covered change is reported. Local, unpushed run records count as covered | A8, step 3, step 8, R2, R19, R32, R33 |
 | K4 | **The branch is recognised before use.** Its root commit holds a marker file, `.retrospective-proposals`. `proposals.py` refuses a branch without it. It tells an absent branch from a failed fetch with `ls-remote`, and creates the root only when the branch is absent, with a create-only `update-ref` | A8, R19, R22 |
 | K5 | **Writes are atomic, and nothing is lost on retry.** The run's adds and its run record are one commit and one push. `fetch` merges into the local branch and never resets it. After every merge the overlap check runs again. Network calls reuse `changes.py`'s `run` (120-second timeout, process group killed, no prompts), with one retry after a rejected push, as `push_notes` does. A failed fetch stops the run. Each run gets a unique temporary worktree, removed in a `finally`, and `git worktree prune` runs at start | A19, A20, steps 1 and 8, R10, R19, R27 |
-| K6 | **Filing an issue is its own step, and nothing grants it.** `decide <id> accepted` only records the move and prints the issue draft. A separate `file <id>` command files it, refuses when the proposal already has an `issue`, and sends only the allowlist: id, target, counts and a link to the proposal file. The skill's `allowed-tools` grants `window.py` and `proposals.py` `fetch`, `add`, `record`, `list` and `push`, and never `decide`, `sync`, `file`, `git push` or a host CLI. Those always ask a person | A18, A19, R16, R17 |
+| K6 | **Filing an issue is its own step, and nothing grants it.** `decide <id> accepted` only records the move and prints the issue draft. A separate `file <id>` command files it, refuses when the proposal already has an `issue`, and sends only the allowlist: id, target, counts and a link to the proposal file. The skill's `allowed-tools` grants `window.py` and `proposals.py` `fetch`, `record`, `list` and `push`, and never `decide`, `sync`, `file`, `git push` or a host CLI. Those always ask a person | A18, A19, R16, R17 |
 | K7 | **`references/issues.md` inherits `hosts.md`'s rules:** the repository check from `origin`'s URL, credentials only from the environment, bodies only from files, no grants, and each tracker's id pattern, which is not always numeric. Opt-in follows `tracker_comments` | A11, A19, R17 |
 | K8 | **The push target is checked.** Before any push, `proposals.py` resolves `origin`'s push URL (`pushurl` and `insteadOf` applied) and refuses when it names a different repository than the fetch URL. Every run prints the target | A20, R18 |
 | K9 | **`all` is dropped on read, never rejected.** `gather.py --change` and `window.py` leave `all` out of `items`. `summary.py` keeps accepting it, so stored notes stay valid | A10, R20 |
@@ -349,10 +362,10 @@ Ordered by score; a risk closed only by a planned test stays at its class until 
 | K12 | **Formats carry `version: 1`.** A newer version stops every write and asks for an upgrade. An older one is read as it is. A malformed or oversized file (a body over 20 KB) is skipped and reported, and never overwritten | A8, R21, R28 |
 | K13 | **D7 and the states are made exact.** A change "finished" at its target commit's committer time, in UTC. Every date is ISO 8601 UTC. The rejection's `history` entry stores `items_at`, the cumulative item count. The routine moves `deferred` → `proposed` on every run. A person can decide from `proposed` or `deferred`. Matching includes `archived` proposals, and a recurrence after archiving is reported as "the fix didn't hold", linking the archived id. With no tracker, a person archives by hand | A18, D7, step 6, R9, R26 |
 | K14 | **The first-run ranking is fixed:** ordered by items, then changes, then group id. The "whole review log" means the default branch's committed `.review_log.jsonl`, and its findings are counted once, by finding id | A17, R11 |
-| K15 | **Haiku is batched and fails closed.** At most 200 findings go in one call. A call that fails, refuses or returns invalid or truncated JSON is retried once on `sonnet`; if that fails, the run stops and reports. Labels are capped at 80 characters, and their controls are checked | A22, step 6, R11 |
+| K15 | **Haiku is batched and fails closed.** At most 200 findings go in one call. A call that fails, refuses or returns invalid or truncated JSON is retried once on `sonnet`; if that fails, the run stops and reports. Labels are capped at 80 characters, and their controls are checked Haiku stays the grouper only if A13's eval passes: at most one of the fixture's known groups split or merged, in at least two of three runs; otherwise the alias becomes `sonnet` | A22, step 6, R11 |
 | K16 | **The missing tests are added to A13:** `summary.py` accepts `all` and `window.py` drops it; `window.py`'s JSON check (unknown id dropped, non-JSON refused, labels never written); the distinct-items rule in `window.py`'s code; the skill's arguments and step 2's exit handling; and the A22 eval with three runs and a stated pass threshold | A13, R29, R31 |
 
-### Threat model (CIA)
+### Threat Model (CIA)
 
 The data is review finding texts, friction notes, block questions, the proposals and decisions on the branch, and
 issues filed in trackers. The actors are:
@@ -562,6 +575,22 @@ where the criterion says so. Skill-text criteria are contract tests. Behaviour c
   grants (K7).
 - **AC34.** **Given** an accepted proposal whose issue is closed, **when** `sync` runs, **then** the proposal is
   `archived`, and only the issue's state and id were read (A18).
+
+**Review fixes, round 1**
+- **AC37.** **Given** a proposal-file conflict during the routine's push, **when** the push aborts, **then** the run
+  commit (run record, proposals and updates) stays unpushed, the run stops and reports both moves, and the next
+  `window.py select` counts that run's changes as covered (D9, K3).
+- **AC38.** **Given** a rule draft missing any of rule, scope, verified by, provenance or owner, **when** `record`
+  runs, **then** it is refused. **Given** a draft whose target is `hooks/x` (a `RISK.md` area), `RISK.md` or
+  `.claude/resistance-engine.json`, **then** it is written marked High (A15, A17).
+- **AC39.** **Given** two changes with `items: []` and one gap kind, **when** repeats are judged, **then** a repeat
+  is found, each change counting as its own item (K10).
+- **AC40.** **Given** the same review entry read twice on a first run, **when** texts get ids, **then** each finding
+  has the same id both times and is counted once (step 5, K14).
+- **AC41.** **Given** a completed run, **when** a mechanical grader reads its last message, **then** it names the
+  target repository, the catch-up count and how many remain, the rates, each proposal added, updated or reopened,
+  **Held back**, failed blocks, changed notes and unchecked accepted proposals (steps 1, 7, 9). **Given**
+  `proposals --state rejected`, **then** only rejected proposals are listed.
 
 **Evals**
 - **AC35.** **Given** a fixture with two items that share a lens gap, **when** the skill runs, **then** a mechanical
