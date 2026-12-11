@@ -2,7 +2,7 @@
 
 Triage: Work item. Risk: High (one-way door: the routine pushes its proposals branch to `origin` with no review, schedules included, D6). Lenses: agent-actions, ai-and-model, correctness, data-integrity, external-contracts, test-integrity, availability-and-cost (D1). Starts at: specifying-work-items.
 Split (D3): the lens-growth rule from #116 moved to #149, specced after this spec is approved.
-Status: assumptions surface approved by the owner, 2026-12-11. Section 1 (main body) approved by the owner, 2026-12-11 (amended by D10–D13 before approval). Sections 1 (as updated for K1–K16 and D14–D18), 2 and 3 approved by the owner, 2026-12-11. Section 4 (acceptance criteria) presented, waiting for approval. Sections 5 and 6 follow. Part of #47; absorbs #116. History, 2026-12-11: the owner's D1 and D2 added A14–A16; a talk the owner shared added A17 and the revert count in A5; D3–D5 answered Q1–Q3; the owner's questions added A21; D6–D8 replace the review request (D4) with a proposals branch and answer Q4 and Q5, so A8, A9, A11, A12, A15 and A18–A20 were rewritten. A18–A20 refined from the tracker-option exploration (`docs/evidence/running-retrospectives/2026-12-11-132-tracker-store-option.md`, merged into this branch): archiving is person-run, and only the issue id and its open or closed state come back from the tracker.
+Status: assumptions surface approved by the owner, 2026-12-11. Section 1 (main body) approved by the owner, 2026-12-11 (amended by D10–D13 before approval). Sections 1 (as updated for K1–K16 and D14–D18), 2 and 3 approved by the owner, 2026-12-11. Section 4 approved by the owner, 2026-12-11, with D19–D20. Sections 5 and 6 presented, waiting for approval; then the self-review, the Opus audit and `[SPEC-APPROVED]`. Part of #47; absorbs #116. History, 2026-12-11: the owner's D1 and D2 added A14–A16; a talk the owner shared added A17 and the revert count in A5; D3–D5 answered Q1–Q3; the owner's questions added A21; D6–D8 replace the review request (D4) with a proposals branch and answer Q4 and Q5, so A8, A9, A11, A12, A15 and A18–A20 were rewritten. A18–A20 refined from the tracker-option exploration (`docs/evidence/running-retrospectives/2026-12-11-132-tracker-store-option.md`, merged into this branch): archiving is person-run, and only the issue id and its open or closed state come back from the tracker.
 
 ## 1. Main body
 
@@ -542,9 +542,9 @@ where the criterion says so. Skill-text criteria are contract tests. Behaviour c
 - **AC27.** **Given** a remote that doesn't answer, **when** fetch or push runs, **then** it stops within the
   120-second timeout. **Given** a killed run, **then** the next run's start leaves no leftover worktree registered
   (K5).
-- **AC28.** **Given** a proposal file with `version: 2`, **then** every write stops with an upgrade message. **Given**
-  a malformed file, or one over 20 KB, **then** it is skipped and reported, and is still on the branch unchanged after
-  the run (K12).
+- **AC28.** **Given** a proposal file with `version: 2`, **when** `proposals.py` would write, **then** every write
+  stops with an upgrade message. **Given** a malformed file, or one over 20 KB, **when** a run reads the branch,
+  **then** it is skipped and reported, and is still on the branch unchanged after the run (K12).
 - **AC29.** **Given** a proposal file whose `id` is `../x`, or whose `issue` breaks the tracker's pattern, **when** it
   is read, **then** the value reaches no path, git command or tracker command, and the file is reported (trust rules).
 - **AC30.** **Given** a commit that rewrites, rather than appends to, a proposal's `history`, **when** the branch is
@@ -569,6 +569,63 @@ where the criterion says so. Skill-text criteria are contract tests. Behaviour c
 - **AC36.** **Given** a fixture of finding texts, **when** `retro-grouper` on Haiku and the judge's own grouping run
   three times each, **then** Haiku passes if no more than one of the fixture's known groups is split or merged, in at
   least two of three runs. If it fails, D12's alias becomes `sonnet` (A22, K16).
+
+## 5. Must not change
+
+Each item is today's behaviour, as a test that passes on today's code before anything changes. Where a test already
+pins it, the test is named. The rest are written first, as `writing-plans` requires.
+
+- **MNC1.** **Given** `running-retrospectives pending` without `--comment`, **when** it runs, **then** it runs no
+  command from `references/hosts.md` (`test_retrospective_pending_contract.py::test_pending_alone_runs_no_host_command`;
+  evals e17 and e19).
+- **MNC2.** **Given** `changes.py pending --since <rev>` with no `--max`, and no `retro_pending_max` key, **when** it
+  runs, **then** it lists at most 5 changes and reports the rest in `remaining`. `--max 0` exits 2
+  (`test_retrospective_changes.py::test_max_defaults_to_five`, `::test_max_below_one_exits_2`).
+- **MNC3.** **Given** a change report whose first line is `<!-- resistance-engine:retrospective change=<40 hex> -->`
+  and whose block is version 1 with `items: ["all", "132"]`, **when** `summary.py` checks it, **then** it exits 0 and
+  prints the block (new test; K9 keeps this true).
+- **MNC4.** **Given** a change whose added log lines are one across-items marker record and one `build` run record
+  for item `132`, **when** `gather.py --change` runs, **then** `counts.runs` is 1. This holds today, and it must still
+  hold once `items` stops listing `all` (new test, grounding C15d).
+- **MNC5.** **Given** the logs with a marker and later records, **when** `gather.py` runs with no scope, `--item 132`
+  or `--all`, **then** its output is as today: the marker's `cutoff` sets the start, `--all` ignores it, and
+  `counts.runs` leaves the marker out (`test_retrospective_gather.py::test_all_runs_ignores_the_marker`,
+  `::test_the_latest_marker_wins_and_runs_are_split_by_line`).
+- **MNC6.** **Given** a first-parent commit that adds only across-items marker lines to the logs, **when** `pending`
+  lists changes, **then** it is not a change, while a marker commit that also changes code or adds a review line is
+  (`test_retrospective_changes.py::test_a_commit_adding_only_retrospective_markers_is_not_a_change` and the two tests
+  after it).
+- **MNC7.** **Given** `changes.py push` after a rejected notes push, **when** it retries, **then** it fetches, merges
+  and pushes once more, and never forces (`changes.py:248-268`; `test_retrospective_changes.py`'s push tests).
+- **MNC8.** **Given** `running-retrospectives/SKILL.md`, **when** its contract tests run, **then** every pinned
+  sentence still holds: "proposes and never applies" and its carve-out, step 7's marker and `cutoff`, the D16 rule for
+  `pending` alone, and the routing order of its Scope paragraph (`test_retrospective_pending_contract.py`,
+  `test_run_record_contract.py`, `test_retrospective_change_contract.py`, `test_log_ship_contract.py`).
+- **MNC9.** **Given** an existing `.claude/resistance-engine.json` that sets no new key, **when** `check-defaults.py`
+  and `tests/test_configure.py` run, **then** it is still valid, and every existing key keeps its type and default.
+- **MNC10.** **Given** a checkout on any branch with uncommitted edits, **when** `running-retro-of-retros` runs to the
+  end, **then** `HEAD`, the current branch, the index and the working tree are unchanged. No commit is made on any
+  branch except `retrospective-proposals` (new test; `proposals.py` writes only through its temporary worktree).
+- **MNC11.** **Given** a run of `running-retro-of-retros`, **when** it ends, **then** `.review_log.jsonl` and
+  `.run_records.jsonl` have no new line from it (A12; new test).
+- **MNC12.** **Given** the plugin, **when** `evals/e08-description-budget/check.py` runs, **then** the listed
+  descriptions stay under 3,000 characters, and no other skill's place in `tests/test_skill_map.py` changes.
+
+## 6. Future work
+
+| Item | Priority | Effort |
+|---|---|---|
+| #149: a shipped lens gains a question only from a repeat this layer finds (split by D3) | High | small |
+| #150: typed cross-references and identity across renamed or absorbed items (116 into 132), so repeats count true items (R6) | Medium | large |
+| A21's mechanical half: run `architecture-delta.mjs check` once the routine can build its `--deps` file and likec4 is installed (grounding C10) | Medium | medium |
+| Retire or narrow `running-retrospectives`' no-argument across-items scope and its log marker, now that this skill exists (A4) | Medium | small |
+| Gather `skill-feedback` proposals sent to resistance-engine from other repositories, so repeats across repositories can be matched | Medium | medium |
+| Shadow mode: a proposed deterministic check runs beside the model's judgement before it becomes a gate (the talk, A17) | Low | medium |
+| Count unfiled decisions: accepted risks and follow-ups recorded in reviews but never filed, against `AGENTS.md`'s "fix or file" | Low | medium |
+| Spec drift: a merged change that no longer matches its spec's rules | Low | large |
+| A per-host helper that sets the recommended ruleset for the proposals branch (D15) | Low | medium |
+| Code-host trend counts (time to merge, review threads), which need each host's API | Low | medium |
+| An optional graph engine over the files, if the walk in #150 proves too slow (the store-options note, §8) | Low | large |
 
 ## Grounding report (Explore subagent, 2026-12-11)
 
