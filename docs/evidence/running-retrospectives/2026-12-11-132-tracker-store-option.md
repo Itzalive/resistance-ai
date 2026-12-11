@@ -12,6 +12,10 @@ tracker command, and the routine is meant to run on a schedule. It would also mo
 would need a store for `none` anyway. The hybrid A19 already describes (the branch holds state and history; an
 accepted proposal is filed as a tracker issue by a person) is the right split. Two refinements follow in §5.
 
+§7 looks at a different store: `graph-rag` over a git-backed adapter, with proposals as one record type in a wider
+knowledge store for code. Its advice for now is that `proposals.py` uses that adapter's file layout, one file per
+change `seq`. That makes a later move to graph-rag, if D8 is revisited, need no migration.
+
 ## Evidence used
 
 - `skills/configure/schema.json`: `issue_tracker` is one of `github`, `gitlab`, `jira`, `linear`, `beads`, `none`,
@@ -159,3 +163,103 @@ If the tracker were the store instead:
 
 Under D6 nothing changes class. The two refinements remove a D16 conflict in A18's archive move that the spec body
 would otherwise have to resolve.
+
+## 7. Addendum: proposals as one record type in a git-backed graph-rag store
+
+The owner asked whether `graph-rag` could be the store instead, wrapped differently, with proposals as one record type
+in a wider knowledge store for code. The owner confirmed on 2026-12-11 that storing a code knowledge store in git is
+acceptable. This section takes that as given. Adopting the store at all means revisiting D8, which is the owner's call;
+this section only says what it would take and how to get there without a migration.
+
+### What graph-rag gives
+
+`graph-rag` is the owner's public memory library (`Itzalive/graph-rag`). This section reads version 0.8.0, commit
+`0040747`, which is the tip of a feature branch: `main` is still at 0.3.0. The library is about 1,850 lines of Python
+with 231 tests.
+
+- **Records.** `FactRecord` has an id, a body, a `kind`, `topics`, `about` and `mentions` (entity ids), `seq`,
+  validity dates, `holder`, `situation` and `extras`.
+- **The record of changes.** `RecordedFactBackend.write_change` appends `FactChange` entries. Each holds `seq`,
+  `kind`, `at`, `source` (a `ChangeSource(kind, actor, ref)`), `reason`, `op_id`, `approved_by`, and an `after`
+  snapshot of the record. Entities get their own `EntityChange` history.
+- **Concurrency and retries.** A write that takes a `seq` someone else already took raises `StaleWriteError`, and
+  nothing is written. An `op-<op_id>` marker makes a repeated request a no-op. Write checks run before anything is
+  stored.
+- **Reads.** `by_kind`, `situational`, `topic_counts`, `history`, entity lookup by alias, and vector search.
+- **Adapters.** Cosmos, and an in-memory adapter that does exact cosine search in Python. There is no git adapter.
+
+### The record types a code knowledge store would hold
+
+| Record (`kind`) | Today, or planned | Entities it links (`about`) | Where its fields go |
+|---|---|---|---|
+| `proposal` | #132 | work items, changes | its state in `extras`; each `decide` is a `FactChange`, and its `source.actor` says whether a person or the routine moved it |
+| `run` (a retro-of-retros run record) | #132 (A8) | the changes it covered | `extras` holds the window counts |
+| `lens-gap` | #149, from #80's blocks | work items, the lens | the question is the body; the lens is a topic |
+| `rule` (A17's five fields) | #132 (A17) | the items it came from | scope, verified-by and owner in `extras`; `holder` is the owner |
+| `decision` | #45, A21 | the decisions it builds on, the items that cite it | #45's "a parent decision" fits `about` and the entity graph |
+| `retrospective` (#93's per-change note) | stays a git note | the change | not moved: the notes are #93's record, and this store would only index them |
+
+Work items, changes, lenses and skills become entities, with their ids as aliases. Counting distinct work items for a
+repeat (A6) or for D7 becomes an entity count, not text matching.
+
+### The git adapter
+
+The wrapper is a `GitFactBackend` that implements `RecordedFactBackend` over files on one orphan branch. That branch
+generalises `retrospective-proposals` into something like `knowledge`. Its layout follows graph-rag's stored forms:
+
+```
+records/<id>.json            fact_state(record)
+changes/<id>/<seq>.json      change_to_state(change)   one file per seq, created, never edited
+ops/<op_id>.json             the op marker and the seq it left
+entities/<id>.json           the entity
+entity_changes/<id>/<seq>.json
+INDEX.md                     generated, for people
+```
+
+- **Writes** are one commit per `write_change`, made in a temporary worktree, as A19 already plans.
+- **Reads** load the files into the existing `InMemoryFactBackend` and run its queries. So `by_kind`, `situational`,
+  `history` and the entity lookups don't need writing again, and neither does exact vector search if vectors are ever
+  stored.
+- **Concurrency is better than A20's design.** Under A20, a proposal's whole history lives in one file. Two clones
+  that each `decide` the same proposal edit the same file, and the merge has to reconcile them. With one file per
+  `seq`, both clones create `changes/<id>/3.json`. The push or merge then fails with an add/add conflict on that
+  path, which the adapter maps to `StaleWriteError`: fetch, re-read and decide again. R10's silent loss becomes a
+  conflict the person sees. Different proposals never touch the same files.
+- **Trust** is as D6 has it: only people with push access and the adapter write the branch, so §3's comparison with
+  a tracker still holds.
+- **Size.** The adapter is the file mapping and the commit and push logic, on top of reads that already exist: a few
+  hundred lines. It is tested against the same protocol contract tests the Cosmos and in-memory adapters already pass.
+
+### What graph-rag would need first
+
+- **Importable with no dependencies.** `graph_rag/__init__.py` imports `config.py`, which imports `python-dotenv`,
+  and `azure-cosmos` is a required dependency. resistance-engine's scripts use only the standard library and install
+  nothing: `pyproject.toml` has `dependencies = []`. graph-rag would need a lazy config import and `azure-cosmos` as
+  an optional extra (`graph-rag[cosmos]`). Then the plugin could vendor it or run it with `uv run --with`. Both
+  projects need Python 3.12 or later, so there is no conflict there.
+- **A released version on `main`.** Consumers would pin a tag, not the tip of a feature branch.
+- **A status for records.** `proposed`, `accepted` and the other states are workflow, not validity. They can live in
+  `extras`, but a small generic `status` field, with its transitions written as `FactChange`s, would let `by_kind`
+  filter on it.
+- **Vectors stay optional.** Retrieval for proposals, rules and decisions can start with `by_kind`, topics and the
+  entity graph. Embeddings need a model provider and add cost on every write, so they are a later choice.
+
+### Recommendation for graph-rag
+
+- **For #132 as D8 stands:** build `proposals.py` with the git adapter's layout and field names, one file per change
+  `seq` included. That costs nothing extra and fixes R10 better than one history file per proposal does. `decide`
+  refuses a move when the `seq` it read has been taken, and `op_id` makes a retried `decide` safe.
+- **If D8 is revisited:** use graph-rag with a `GitFactBackend` and a `knowledge` branch, with proposals as one
+  record type, and lens gaps (#149), rules (A17) and decision records (#45, A21) after it. `proposals.py` then
+  becomes a thin command line over graph-rag, and the branch's files need no migration because they are already in
+  graph-rag's stored form.
+
+How the risks would change under the git-backed graph-rag store:
+
+| Risk | Under D6 | Git-backed graph-rag |
+|---|---|---|
+| R10 a `decide` lost to a concurrent write | High until A13's test | **Medium**: a per-`seq` add/add conflict becomes `StaleWriteError` (the same holds if `proposals.py` adopts the layout) |
+| R1 published from an unwatched schedule | High (accepted) | the same, since the branch is still public in a public repository |
+| R3, R7 text from runs | Medium, High | the same, since the writers are the same |
+| New: a runtime dependency on graph-rag | none | **High** until graph-rag imports with no dependencies and is pinned to a release; then Medium |
+| New: one store for several record types | none | **Medium**: a change to graph-rag's stored form affects every record type, so its contract tests become a gate for this plugin too |
