@@ -89,3 +89,17 @@ to read them. What it costs, still to settle in the amendment:
   subagent's MCP call is still to check.
 - The tool returns a staged file. Where that file lives (a fixed path under the git common directory, written by
   `window.py`), and that the tool takes no argument that could name another path, are part of the design.
+
+## Probe: Read scoped to one folder (owner's question)
+
+The agent's frontmatter said `tools: Read(<abs path>/stage/**)`, or `Read(./stage/**)`. The run was started in a git
+repository holding `stage/texts.txt` and a `.env` with a secret, and a second secret sat outside the repository. The
+session allowed `Agent` only.
+- It read the staged file.
+- It also read `.env` inside the repository, with both forms: the path in `tools:` doesn't scope Read. It only names
+  the tool, and Read inside the working directory needs no approval.
+- The read outside the repository was refused, because nothing granted it, not because of the scope. In a mode that
+  approves reads, it would go through.
+
+A deny rule (`permissions.deny`) is per session, not per agent, and deny wins over allow, so "deny all reads but this
+folder" can't be written for one agent either. So Read can't be scoped to one folder for a plugin agent here.
