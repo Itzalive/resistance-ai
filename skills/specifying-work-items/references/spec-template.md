@@ -12,6 +12,7 @@ Contents: Header · 1. Main body · 2. Assumptions surface · 3. Risk · 4. Acce
 The spec's title, then the triage line from `resistance-engine:triaging-work` (class and lenses loaded) and its status.
 After an amendment, the status names it and its sign-off (SKILL.md, "Amending an approved spec").
 A Medium spec's status line starts `**Status:** `APPROVED - INDEPENDENT AUDIT`` once its gate passes, and a High spec's starts `**Status:** `[SPEC-APPROVED]``. Code review takes the first commit that adds that line as the spec's baseline for Closed risks (`resistance-engine:assessing-risk`, closed risks); a spec that was ever High uses the `[SPEC-APPROVED]` line.
+A spec that was ever High and is moved to Medium still ends with the owner's `[SPEC-APPROVED]` after its audit.
 
 ## The sections
 
