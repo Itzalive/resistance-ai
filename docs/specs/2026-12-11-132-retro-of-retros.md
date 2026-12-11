@@ -66,7 +66,9 @@ D14 goes back to the owner; no step runs on a subagent that holds tools.
 
 1. **Fetch the proposals** (K4, K5, K8). `proposals.py fetch` checks the branch and brings it up to date.
    - It tells an absent branch from a failed fetch with `ls-remote`. A failed fetch stops the run.
-   - It merges `origin`'s branch into the local one and never resets it, so an unpushed move survives.
+   - It merges `origin`'s branch into the local one and never resets it, so an unpushed move survives. If the merge
+     conflicts (an unpushed move or run commit meets a newer one on `origin`), the run stops, reports the proposal files
+     in conflict, and resolves nothing (D9).
    - It refuses a branch whose root lacks the `.retrospective-proposals` marker file.
    - It runs `git worktree prune`, and checks that `origin`'s push URL names the same repository as its fetch URL.
    - It prints the target repository.
@@ -362,7 +364,7 @@ Ordered by score; a risk closed only by a planned test stays at its class until 
 | K12 | **Formats carry `version: 1`.** A newer version stops every write and asks for an upgrade. An older one is read as it is. A malformed or oversized file (a body over 20 KB) is skipped and reported, and never overwritten | A8, R21, R28 |
 | K13 | **D7 and the states are made exact.** A change "finished" at its target commit's committer time, in UTC. Every date is ISO 8601 UTC. The rejection's `history` entry stores `items_at`, the cumulative item count. The routine moves `deferred` → `proposed` on every run. A person can decide from `proposed` or `deferred`. Matching includes `archived` proposals, and a recurrence after archiving is reported as "the fix didn't hold", linking the archived id. With no tracker, a person archives by hand | A18, D7, step 6, R9, R26 |
 | K14 | **The first-run ranking is fixed:** ordered by items, then changes, then group id. The "whole review log" means the default branch's committed `.review_log.jsonl`, and its findings are counted once, by finding id | A17, R11 |
-| K15 | **Haiku is batched and fails closed.** At most 200 findings go in one call. A call that fails, refuses or returns invalid or truncated JSON is retried once on `sonnet`; if that fails, the run stops and reports. Labels are capped at 80 characters, and their controls are checked Haiku stays the grouper only if A13's eval passes: at most one of the fixture's known groups split or merged, in at least two of three runs; otherwise the alias becomes `sonnet` | A22, step 6, R11 |
+| K15 | **Haiku is batched and fails closed.** At most 200 findings go in one call. A call that fails, refuses or returns invalid or truncated JSON is retried once on `sonnet`; if that fails, the run stops and reports. Labels are capped at 80 characters, and their controls are checked. Haiku stays the grouper only if A13's eval passes: at most one of the fixture's known groups split or merged, in at least two of three runs; otherwise the alias becomes `sonnet` | A22, step 6, R11 |
 | K16 | **The missing tests are added to A13:** `summary.py` accepts `all` and `window.py` drops it; `window.py`'s JSON check (unknown id dropped, non-JSON refused, labels never written); the distinct-items rule in `window.py`'s code; the skill's arguments and step 2's exit handling; and the A22 eval with three runs and a stated pass threshold | A13, R29, R31 |
 
 ### Threat Model (CIA)
@@ -579,7 +581,8 @@ where the criterion says so. Skill-text criteria are contract tests. Behaviour c
 **Review fixes, round 1**
 - **AC37.** **Given** a proposal-file conflict during the routine's push, **when** the push aborts, **then** the run
   commit (run record, proposals and updates) stays unpushed, the run stops and reports both moves, and the next
-  `window.py select` counts that run's changes as covered (D9, K3).
+  `window.py select` counts that run's changes as covered. **Given** that conflict still unresolved, **when** the next
+  run fetches, **then** it stops and reports, writing nothing (D9, K3).
 - **AC38.** **Given** a rule draft missing any of rule, scope, verified by, provenance or owner, **when** `record`
   runs, **then** it is refused. **Given** a draft whose target is `hooks/x` (a `RISK.md` area), `RISK.md` or
   `.claude/resistance-engine.json`, **then** it is written marked High (A15, A17).
