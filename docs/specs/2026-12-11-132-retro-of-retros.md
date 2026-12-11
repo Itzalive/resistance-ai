@@ -2,7 +2,7 @@
 
 Triage: Work item. Risk: High (one-way door: the routine pushes its proposals branch to `origin` with no review, schedules included, D6). Lenses: agent-actions, ai-and-model, correctness, data-integrity, external-contracts, test-integrity, availability-and-cost (D1). Starts at: specifying-work-items.
 Split (D3): the lens-growth rule from #116 moved to #149, specced after this spec is approved.
-Status: assumptions surface approved by the owner, 2026-12-11. Section 1 (main body) presented, waiting for the owner's approval; sections 3–6 follow one at a time. Part of #47; absorbs #116. History, 2026-12-11: the owner's D1 and D2 added A14–A16; a talk the owner shared added A17 and the revert count in A5; D3–D5 answered Q1–Q3; the owner's questions added A21; D6–D8 replace the review request (D4) with a proposals branch and answer Q4 and Q5, so A8, A9, A11, A12, A15 and A18–A20 were rewritten. A18–A20 refined from the tracker-option exploration (`docs/evidence/running-retrospectives/2026-12-11-132-tracker-store-option.md`, merged into this branch): archiving is person-run, and only the issue id and its open or closed state come back from the tracker.
+Status: assumptions surface approved by the owner, 2026-12-11. Section 1 (main body) approved by the owner, 2026-12-11 (amended by D10–D13 before approval). Section 3 (risk) presented, waiting for the owner's answers to Q7–Q11; sections 1 and 2 are then updated to match it and its controls K1–K16, and the changed parts come back for approval. Sections 4–6 follow. Part of #47; absorbs #116. History, 2026-12-11: the owner's D1 and D2 added A14–A16; a talk the owner shared added A17 and the revert count in A5; D3–D5 answered Q1–Q3; the owner's questions added A21; D6–D8 replace the review request (D4) with a proposals branch and answer Q4 and Q5, so A8, A9, A11, A12, A15 and A18–A20 were rewritten. A18–A20 refined from the tracker-option exploration (`docs/evidence/running-retrospectives/2026-12-11-132-tracker-store-option.md`, merged into this branch): archiving is person-run, and only the issue id and its open or closed state come back from the tracker.
 
 ## 1. Main body
 
@@ -222,20 +222,177 @@ approve this section.
 - **Unfiled decisions.** Accepted risks and deferred follow-ups recorded in reviews but never filed. `AGENTS.md`'s "fix or file" rule covers this today, and the retro of retros could count breaches of it.
 - **Spec drift.** A merged change that no longer matches its spec's rules.
 
-### Risks found at triage (the full register and threat model come with the spec body)
+## 3. Risk
 
-| id | Risk | Lens | Score | Class |
-|---|---|---|---|---|
-| R1 | The proposals branch, with model-written text, is pushed to `origin` from a schedule no person watches; in a public repository anyone can read it | external-contracts, agent-actions | 3 × 2 | High (one-way door, accepted by the owner in D6; the controls are A7, A16, A9's neutral labels and A19's file-only text) |
-| R2 | A late note or a closed review request is never counted, with no error | correctness, data-integrity | 3 × 2 | Closed by D5 once A13's covered-set test exists; until then High |
-| R3 | Injected text in a block's `lens_gaps` steers a proposal's text or what it proposes | ai-and-model | 2 × 2 | Medium (A7; the owner decides every proposal) |
-| R5 | Skill feedback from another repository names a private item | privacy | 3 × 1 | High (A9's neutral labels, #116 D11; checked in code review) |
-| R6 | "The same kind" is stretched to make a repeat, or a real one is missed | correctness | 2 × 2 | Medium (A6: the proposal names the items; the owner decides) |
-| R7 | Text from a run (an injected log line or block question) becomes a standing instruction through a `CLAUDE.md`, `AGENTS.md` or rule proposal the owner accepts and builds | ai-and-model | 3 × 1 | High (D2 widens the targets; A16 and the owner's review of each diff are the controls. The threat model in the body must cover it) |
-| R9 | A rejected proposal is wrongly matched and held back, so a real repeat never reaches the owner; or it is not matched, and the owner sees it again with no new evidence | correctness | 2 × 2 | Medium (D7: the run names the id it matched, and **Held back** lists it with the new count) |
-| R11 | The Haiku subagent splits one kind into two groups, or merges two kinds, so a repeat is missed or invented | correctness | 2 × 2 | Medium (D12: the main model judges every group; A22's eval decides Haiku or Sonnet) |
-| R8 | The catch-up runs one model retrospective per uncaught change, with no cap: a large backlog costs many runs | availability-and-cost | 2 × 2 | Medium (A14: the run record counts them; `pending`'s first-run start point is the owner's) |
-| R10 | A person's `decide` is lost when two clones write the branch at once, so a rejected proposal comes back as if never decided | data-integrity | 3 × 2 | Closed by D9 once A13's tests exist (every move rewrites the `state` line, so two moves always conflict; the script never resolves a proposal-file conflict and never forces); until then High |
+**Class: High.** Five floors apply: a one-way door (R1, R17), data that could be lost or never recorded (R2, R10, R19,
+R20), untrusted text reaching a model that can act (R12), retention with no deletion path (R14), and an uncapped paid
+call (R15). **Lenses:** ai-and-model, security, agent-actions, data-integrity, correctness, external-contracts,
+privacy, test-integrity and availability-and-cost. Each lens ran as its own fresh-context assessor on 2026-12-11; this
+section merges their findings. R4 moved to #149 with the lens rule.
+
+The findings fall into two groups:
+- **Controls I can design.** These are listed as K1–K19 below, each naming the step or row it amends.
+- **Five decisions only the owner can make.** These are Q7–Q11 at the end of this section.
+
+Sections 1 and 2 are updated to match once Q7–Q11 are answered, and the changed parts come back for approval.
+
+### Risk register
+
+Ordered by score; a risk closed only by a planned test stays at its class until the test exists.
+
+| id | Risk | Lens | I × L (evidence) | Class | Control |
+|---|---|---|---|---|---|
+| R15 | The catch-up runs one main-model retrospective per uncaught change, inline and uncapped. This repository's first run is about 29 changes, and a lapsed schedule grows that | availability-and-cost | 3 × 3 (29 measured; A14 says "no cap") | High (uncapped paid call) | Q10 |
+| R12 | Injected text in a finding, friction note or proposal body steers the **main model**, which holds Bash and push rights during a scheduled run. "Read as data" is prompt text only (`running-retrospectives/SKILL.md:85`), and finding texts have no length limit (`review-log.py:163-171`) | ai-and-model, security | 3 × 2 | High | Q7 |
+| R1 | Model-written proposals and run records are pushed to `origin` by a schedule with no review, and in a public repository anyone can read them | external-contracts, agent-actions, privacy | 3 × 2 | High (accepted in D6) | K1, K2, K14 |
+| R2 | A change is never counted, with no error: a late note, a block that fails its check, a forged run record (R13) or an overwritten run record (R19) | data-integrity, correctness | 3 × 2 | High until K3's and A13's tests exist | D5, K3, K5 |
+| R5 | A `skill-feedback` body names a private repository, client, path or person, and the owner sends it to public resistance-engine. A9 doesn't exclude lens questions, and nothing checks the body in code | privacy | 3 × 2 (no test; "checked in code review" is stale since D6) | High | K2 |
+| R7 | Text from a run becomes a standing instruction through an accepted `CLAUDE.md`, `AGENTS.md` or rule proposal. A16 is enforced only by a wording test | ai-and-model | 3 × 2 | High | K1, Q7 |
+| R10 | A person's `decide` is lost when two clones write at once, or when `fetch` resets a local branch that holds an unpushed move | data-integrity | 3 × 2 | High until K5's and A13's tests exist | D9, K5 |
+| R13 | Anyone with push access forges a proposal's `state` or `history`, forges a run record that marks changes covered, or force-pushes or deletes the branch | security | 3 × 2 | High | Q8 |
+| R14 | The branch keeps a copy of anything a proposal or run record holds. A secret or customer detail scrubbed from the logs survives there, because `history` is append-only and there is no purge | privacy | 3 × 2 | High (deletion misses a copy) | K1, Q9 |
+| R16 | A schedule reaches `decide` or `sync`, or files a tracker issue, because a prefix grant on `proposals.py` covers every subcommand. "A schedule never runs `decide`" (A18) is prose only | security, agent-actions | 3 × 2 | High | K6, Q11 |
+| R17 | An issue is filed twice (a re-run after a D9 conflict), to the wrong tracker, or with text that wasn't meant to leave. `references/issues.md` has no stated rules | external-contracts, privacy | 3 × 2 | High (sent out) | K6, K7 |
+| R18 | The push goes somewhere unexpected: `origin`'s `pushurl` or `insteadOf` rewrites it, or `origin` is a fork or a mirror. Only the remote's name is checked (`changes.py:200`) | agent-actions | 3 × 2 | High | K8 |
+| R19 | Stored state breaks partway. `add`s and the run record are separate writes. The run file is named by date only, so a second run on the same day overwrites the first. The overlap check runs only before the first push. A first run creates a second orphan root when `fetch` failed rather than found nothing. A crashed run leaves its worktree behind | data-integrity, agent-actions | 3 × 2 | High (non-atomic write, overwrite) | K3, K4, K5 |
+| R20 | A10 makes `summary.py` reject `all`, but plugin 0.18.1 already writes it, so stored notes in other repositories would fail `show` and #93's `comment`, and their judgements would be lost | external-contracts, data-integrity, test-integrity | 3 × 2 (released; A2 checked only this `origin`) | High (stored shape) | K9 |
+| R22 | A user already has a branch named `retrospective-proposals`, and the routine reads or pushes to it | external-contracts | 3 × 1 | High (impact 3) | K4 |
+| R23 | Repeats are judged inside one window only, so item A in one window and item B in the next never meet. Frequent schedules make windows small | correctness | 2 × 3 | Medium | K10 |
+| R25 | Trend numbers mislead. Windows of different sizes are compared as raw totals. Reverts are read from first-parent messages only, so a merge-commit repository misses them and a squash invents them. SHA-256 ids are missed | correctness | 2 × 3 | Medium | K11 |
+| R21 | The file formats have no version, so a mixed-version team's routine stops at the first format change | external-contracts | 2 × 3 | Medium | K12 |
+| R9 | A rejected proposal is wrongly held back or wrongly brought back. D7 names no date source, no time zone and no stored count at rejection | correctness | 2 × 3 | Medium | K13 |
+| R3 | Injected `lens_gaps` text steers a proposal's wording or target | ai-and-model | 2 × 2 | Medium | A7, Q7, the owner decides |
+| R6 | "The same kind" is stretched, or aliased ids (116 into 132, `#132` against `132`) inflate a repeat | correctness | 2 × 2 | Medium | A6; #150 |
+| R11 | Haiku splits or merges groups; its call fails, refuses or returns invalid JSON; or the first run's whole log (425 lines, 1,350 findings, about 300 KB today) overflows one call | ai-and-model, availability-and-cost | 2 × 2 | Medium | D12, K15 |
+| R24 | A block that lists several items lets one change look like a two-item repeat | correctness | 2 × 2 | Medium | K10 |
+| R26 | State gaps: nothing triggers `deferred` → `proposed`; a person can't decide a `deferred` proposal; "the fix didn't hold" needs the tracker that A18 forbids; `archived` proposals are never matched; with no tracker, an `accepted` proposal never archives | correctness | 2 × 2 | Medium | K13 |
+| R27 | `proposals.py`'s network calls have no timeout or retry cap, and a failed `fetch` doesn't stop the run | availability-and-cost | 2 × 2 | Medium | K5 |
+| R28 | One malformed or oversized proposal file blocks every run | security, availability-and-cost | 2 × 2 | Medium | K12 |
+| R29 | Planned tests miss the code they protect: `summary.py` and `gather.py` dropping `all`; `window.py`'s JSON check; counting distinct items; the eval's pass threshold | test-integrity | 2 × 2 | Medium | K16 |
+| R31 | A schedule's prompt hard-codes the skill's arguments, and a rename breaks it silently | external-contracts | 2 × 2 | Medium | K16 |
+| R32 | A note replaced after its change was covered is never read again | data-integrity | 2 × 2 | Medium | K3 |
+| R33 | One closed request is counted twice: once as `<base>...<head>` and once as its later squash commit | data-integrity | 2 × 2 | Medium | K3 |
+| R30 | Low items: the run stops loudly when git has no `user.name`; `INDEX.md` merge conflicts are regenerated; Haiku is the same provider that already reads these texts; a leftover worktree is handled by K5 | several | 1 × 2 | Low | K5 |
+
+### Controls added by this section
+
+| id | Control | Amends |
+|---|---|---|
+| K1 | **No run text leaves in a proposal.** A16 widens to every field a proposal or run record holds: evidence is item ids, change ids, finding ids and counts only, and prose is written fresh. `proposals.py add` refuses a body that shares a run of 8 or more words with any finding text, friction note or block question given to the run. A test seeds a secret and a path in a log line and asserts they appear in no proposal, run record or issue draft | A16, step 7, R1, R7, R14 |
+| K2 | **`skill-feedback` bodies have an allowlist:** the lens, the kind, counts and neutral labels. Lens questions are excluded too. `proposals.py add` refuses anything else, and a test proves it | A9, R5 |
+| K3 | **The covered set is reliable.** Each run gets one run file, named by UTC time plus a short hash, and `proposals.py` refuses to write a path that exists. Covered changes are keyed by target head, with the note's blob id. A block that fails its check is not covered: it is reported every run until fixed. A changed note on a covered change is reported. Local, unpushed run records count as covered | A8, step 3, step 8, R2, R19, R32, R33 |
+| K4 | **The branch is recognised before use.** Its root commit holds a marker file, `.retrospective-proposals`. `proposals.py` refuses a branch without it. It tells an absent branch from a failed fetch with `ls-remote`, and creates the root only when the branch is absent, with a create-only `update-ref` | A8, R19, R22 |
+| K5 | **Writes are atomic, and nothing is lost on retry.** The run's adds and its run record are one commit and one push. `fetch` merges into the local branch and never resets it. After every merge the overlap check runs again. Network calls reuse `changes.py`'s `run` (120-second timeout, process group killed, no prompts), with one retry after a rejected push, as `push_notes` does. A failed fetch stops the run. Each run gets a unique temporary worktree, removed in a `finally`, and `git worktree prune` runs at start | A19, A20, steps 1 and 8, R10, R19, R27 |
+| K6 | **Filing an issue is its own step, and nothing grants it.** `decide <id> accepted` only records the move and prints the issue draft. A separate `file <id>` command files it, refuses when the proposal already has an `issue`, and sends only the allowlist: id, target, counts and a link to the proposal file. The skill's `allowed-tools` grants `window.py` and `proposals.py` `fetch`, `add`, `record`, `list` and `push`, and never `decide`, `sync`, `file`, `git push` or a host CLI. Those always ask a person | A18, A19, R16, R17 |
+| K7 | **`references/issues.md` inherits `hosts.md`'s rules:** the repository check from `origin`'s URL, credentials only from the environment, bodies only from files, no grants, and each tracker's id pattern, which is not always numeric. Opt-in follows `tracker_comments` | A11, A19, R17 |
+| K8 | **The push target is checked.** Before any push, `proposals.py` resolves `origin`'s push URL (`pushurl` and `insteadOf` applied) and refuses when it names a different repository than the fetch URL. Every run prints the target | A20, R18 |
+| K9 | **`all` is dropped on read, never rejected.** `gather.py --change` and `window.py` leave `all` out of `items`. `summary.py` keeps accepting it, so stored notes stay valid | A10, R20 |
+| K10 | **Repeats are judged across all history.** Windows are for trends only. Every run reads every noted change's block, which is small, and matches against all proposals. A repeat needs two or more changes with no item in common | A6, steps 5–6, R23, R24 |
+| K11 | **Trends are rates.** Each count is divided by the window's number of changes. Reverts are found in every commit in the window's range, not only first-parent commits, matching `This reverts commit <40 or 64 hex>`. A revert counts against the reverting change | A5, step 4, R25 |
+| K12 | **Formats carry `version: 1`.** A newer version stops every write and asks for an upgrade. An older one is read as it is. A malformed or oversized file (a body over 20 KB) is skipped and reported, and never overwritten | A8, R21, R28 |
+| K13 | **D7 and the states are made exact.** A change "finished" at its target commit's committer time, in UTC. Every date is ISO 8601 UTC. The rejection's `history` entry stores `items_at`, the cumulative item count. The routine moves `deferred` → `proposed` on every run. A person can decide from `proposed` or `deferred`. Matching includes `archived` proposals, and a recurrence after archiving is reported as "the fix didn't hold", linking the archived id. With no tracker, a person archives by hand | A18, D7, step 6, R9, R26 |
+| K14 | **The first-run ranking is fixed:** ordered by items, then changes, then group id. The "whole review log" means the default branch's committed `.review_log.jsonl`, and its findings are counted once, by finding id | A17, R11 |
+| K15 | **Haiku is batched and fails closed.** At most 200 findings go in one call. A call that fails, refuses or returns invalid or truncated JSON is retried once on `sonnet`; if that fails, the run stops and reports. Labels are capped at 80 characters, and their controls are checked | A22, step 6, R11 |
+| K16 | **The missing tests are added to A13:** `summary.py` accepts `all` and `window.py` drops it; `window.py`'s JSON check (unknown id dropped, non-JSON refused, labels never written); the distinct-items rule in `window.py`'s code; the skill's arguments and step 2's exit handling; and the A22 eval with three runs and a stated pass threshold | A13, R29, R31 |
+
+### Threat model (CIA)
+
+The data is review finding texts, friction notes, block questions, the proposals and decisions on the branch, and
+issues filed in trackers. The actors are:
+- anyone who can push to `origin` or append a log line;
+- anyone who can edit a tracker issue;
+- a schedule with no person watching;
+- the models running the routine.
+
+**Confidentiality.**
+- **A secret or customer detail in a finding is paraphrased into a pushed proposal.** K1's fresh-prose rule and its
+  8-word overlap refusal stop it, and a seeded-secret test proves them.
+- **A private item reaches public resistance-engine in a `skill-feedback` body.** K2's allowlist, plus the owner
+  sending it by hand.
+- **A tracker issue carries proposal text to a wider audience.** K6's allowlist body, and the person who runs `file`.
+- **An injected finding makes a subagent read a credential file and leak it.** Q7: a subagent with no tools can't
+  read.
+- **Retention:** Q9.
+
+**Integrity.**
+- **Forged state, forged run records, or a force-push of the branch:** Q8.
+- **Fields read back from the branch reach a path, git or a tracker command** (an `id` of `../x`, an `issue` of
+  `1;rm`). Every read checks `id` against `[0-9]{8}-[0-9a-f]{6}`, `issue` against the tracker's `hosts.md` pattern,
+  and changes against `changes.py`'s full-hex `FULL`/`PAIR`.
+- **Block text with `-->`, HTML or control characters:** `summary.py`'s `check_strings` and `check_lens_gaps`, which
+  exist today.
+- **A commit message that says "This reverts commit" and carries a payload:** an anchored hex match; nothing else in
+  the message is read.
+- **A lost decision:** D9 and K5.
+- **A wrong push target:** K8.
+- **An injected instruction steering the model that writes:** Q7.
+
+**Availability.**
+- **Uncapped spend:** Q10.
+- **An oversized log or a failing Haiku call:** K15.
+- **A malformed proposal file:** K12.
+- **A slow or down remote:** K5.
+- **A deleted branch:** Q8.
+- **A ruleset that refuses the first push:** reported and not retried (A20).
+
+**Least privilege.**
+- **`allowed-tools`** grants only K6's list.
+- **Subagents** get no tools (Q7).
+- **The push credential** is the session's own, which can also write every code branch: Q8 decides whether a ruleset
+  narrows it.
+- **Tracker credentials** come only from the environment (K7).
+
+**Supply chain.** There is no new dependency: Python's standard library and git, and the branch is created with git
+plumbing that predates `worktree add --orphan`. Haiku and Sonnet are named by alias (`triaging-work`'s model rule).
+
+### Blocking questions (High; sections 1 and 2 are updated once they are answered)
+
+**Q7. Run the untrusted reading in subagents with no tools?** The grouping subagent's "no tools" (A22) can't hold: a
+subagent dispatched with no agent file inherits every tool, and this repository restricts tools only through an agent
+file's `tools:` line (`agents/auditor.md:4`). The main model also reads untrusted text while it holds Bash and push
+rights (R12).
+- **Recommended: two plugin agents with no tools.**
+  - `retro-grouper` (Haiku) does step 6's grouping.
+  - `retro-judge` (the session's model) does the judging and drafts the proposals, and returns JSON only.
+  - The main session never reads finding texts, notes or proposal bodies itself. It runs the scripts and passes
+    validated JSON from one step to the next, and `proposals.py` makes every write.
+  - Cost: their descriptions count against the 3,000-character budget. The plugin is at 2,770 today, and two short
+    descriptions take about 120.
+  - UNVERIFIED: how Claude Code gives an agent no tools at all (`tools:` left empty, or one harmless tool). The plan's
+    first task verifies it, and a test pins it.
+- Alternative: accept R12 as a residual and rely on the prompt rule. Not recommended, because a schedule runs it with
+  no one watching.
+
+**Q8. Who is trusted to write the branch?** Anyone with push access can forge a decision, mark changes covered, or
+delete the branch (R13).
+- **Recommended: trust push access, as the code already does.** Anyone who can push can already rewrite skills and
+  logs. `proposals.py` checks that each new commit only appends `history`, and reports a rewrite. The skill's docs
+  recommend a ruleset that blocks force-pushes and deletion of `retrospective-proposals`, but the plugin doesn't
+  require one.
+- Alternatives: require signed commits for `decide`; or refuse to run without a ruleset, which needs a host API per
+  code host.
+
+**Q9. Retention.** With K1, no finding text should reach the branch. But a slip, or a reason a person writes in
+`decide`, stays in git history for good (R14).
+- **Recommended: prevent, and document a manual purge.** K1 keeps run text out. The docs give the person-run steps to
+  rewrite the branch and force-push it, the one exception to "never force". The plugin has no purge command.
+- Alternative: a `purge <id>` command that rewrites history. That is a force-push in code, which is what K5 and D9
+  rule out.
+
+**Q10. A cap on the catch-up?** D1 says to catch up until none remain. Uncapped, one run can cost 29 or more
+model retrospectives (R15).
+- **Recommended:** at most 10 catch-up retrospectives per run (`--max-catch-up`). If more remain, the run stops
+  after catching up, writes no proposals, and says how many remain. The next run continues. This keeps D1's rule
+  that no proposals are written on an incomplete catch-up. It amends D1.
+- Alternative: no cap, as D1 says now.
+
+**Q11. "Only a person" for `decide`, `sync` and `file`.** A script can't tell a person from a schedule. K6 makes these
+commands always ask for permission, because nothing grants them. In a fully autonomous mode, though, a schedule could
+still approve its own prompt.
+- **Recommended:** accept that residual, and state it in the skill and in R16. In such modes the routine itself never
+  calls these commands; that is a contract test on the skill text.
+- Alternative: these commands demand a value typed by a person, such as a hash printed by `decide --draft`. A model
+  can copy a printed value, so this adds friction without enforcing anything.
 
 ## Grounding report (Explore subagent, 2026-12-11)
 
