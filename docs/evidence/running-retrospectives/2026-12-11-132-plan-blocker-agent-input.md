@@ -175,3 +175,29 @@ texts on stdin:
 **Both directions are isolated.** The reply goes to a file that `window.py` or `proposals.py` validates, and the main
 session sees only ids, counts and refusals. Neither the texts nor the agents' replies reach it, which the hook
 hand-off couldn't do for the reply.
+
+## Probe: auto mode (owner's question)
+
+Three sessions ran `claude -p --permission-mode auto --model haiku`, with no `--allowedTools` unless stated:
+- The script that resolves the session's binary and runs the tool-less `claude -p` child ran, with no grant and again
+  with an exact `Bash(python3 <path>/group.py)` grant. Nothing was denied, and the reply went to a file.
+- The same child call written straight into the Bash command, with the binary's path and every flag on the command
+  line, also ran with no denial. So the script isn't hiding from the classifier a call it would refuse in plain sight.
+
+What the docs say (`code.claude.com/docs/en/permission-modes.md`, `permissions.md`, `skills.md`, read through the
+`claude-code-guide` agent):
+- Auto mode's block list covers "launching an autonomous agent loop that runs without human approval or a sandbox,
+  such as one started with `--dangerously-skip-permissions` or `--no-sandbox`" (and `--yes-always` runners). The
+  child has no tools, so it is one model call, not an agent loop, and the plan must never give it a permission-skipping
+  flag.
+- On entering auto mode, broad allow rules are dropped (`Bash(*)`, interpreter wildcards such as `Bash(python*)`, and
+  `Agent` allow rules); narrow ones stay. The classifier "can block a Bash or PowerShell command listed in
+  `allowed-tools`", so a skill's grant doesn't bypass it. Whether `Bash(python3 "${CLAUDE_SKILL_DIR}/scripts/window.py" *)`
+  counts as narrow isn't stated.
+- The classifier sees the user's messages, CLAUDE.md and tool calls. The docs don't say whether it reads a script's
+  body.
+- The docs give no guidance on a script that runs `claude -p`.
+
+The classifier is a model, so a verdict can differ between runs. A block stops the routine before anything is written,
+which fails safe. In a headless `-p` schedule, a blocked call needs a PermissionRequest hook to go ahead, so there the
+routine stops and reports.
