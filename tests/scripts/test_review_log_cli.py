@@ -821,3 +821,59 @@ def test_reason_counts_apply_only_to_round_one_with_a_slate(tmp_path: Path) -> N
 
     assert round_two.returncode == 0, round_two.stderr
     assert skipped.returncode == 0, skipped.stderr
+
+
+def test_reason_fields_need_a_boundary_on_each_side(tmp_path: Path) -> None:
+    finding = "critical:weak-test:retry boundary in writer.py:88"
+    for bad in (
+        "mutation_killed=3/6x excluded=1 low_risk=1",
+        "mutation_killed=3/6 excluded=1x low_risk=1",
+        "mutation_killed=3/6 excluded=1 low_risk=1x",
+        "premutation_killed=3/6 excluded=1 low_risk=1",
+        "mutation_killed=3/6 excluded=1 mylow_risk=1",
+    ):
+        result = round_one(tmp_path, "FAIL", "3/4", bad, finding)
+        assert result.returncode == 2, bad
+        assert "review-log: reason-counts:" in result.stderr, bad
+
+
+def test_empty_slate_reason_needs_a_boundary_before_it(tmp_path: Path) -> None:
+    counts = "mutation_killed=0/1 chaos_passed=1/1 excluded=0 low_risk=1"
+    result = round_one(tmp_path, "PASS", "0/0", f"{counts} not_empty_slate=yes")
+
+    assert result.returncode == 2
+    assert "review-log: empty-slate:" in result.stderr
+
+
+def test_round_one_without_a_reason_is_rejected_with_its_token(tmp_path: Path) -> None:
+    full = run(tmp_path, *survivability_args(), "--mutation-lane", "full", "--first-slate", "5/5")
+    empty = run(tmp_path, *survivability_args(), "--mutation-lane", "full", "--first-slate", "0/0")
+
+    assert full.returncode == 2
+    assert "review-log: reason-counts:" in full.stderr
+    assert empty.returncode == 2
+    assert "review-log: empty-slate:" in empty.stderr
+
+
+def test_round_one_reports_the_first_failing_check_in_the_spec_order(tmp_path: Path) -> None:
+    no_counts = "nothing mutable changed"
+    findings = round_one(tmp_path, "FAIL", "3/5", no_counts, "critical:weak-test:retry boundary in writer.py:88")
+    empty = round_one(tmp_path, "PASS", "0/0", no_counts)
+
+    assert findings.returncode == 2
+    assert "review-log: slate-findings:" in findings.stderr
+    assert empty.returncode == 2
+    assert "review-log: empty-slate:" in empty.stderr
+
+
+def test_round_two_on_the_skipped_lane_skips_the_round_one_checks(tmp_path: Path) -> None:
+    result = run(
+        tmp_path,
+        *survivability_args(**{"--round": "2", "--verdict": "FAIL"}),
+        "--mutation-lane",
+        "skipped",
+        "--finding",
+        "important:weak-test:retry boundary in writer.py:88",
+    )
+
+    assert result.returncode == 0, result.stderr
