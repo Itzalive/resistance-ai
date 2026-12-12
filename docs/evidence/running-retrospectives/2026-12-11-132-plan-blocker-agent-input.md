@@ -201,3 +201,14 @@ What the docs say (`code.claude.com/docs/en/permission-modes.md`, `permissions.m
 The classifier is a model, so a verdict can differ between runs. A block stops the routine before anything is written,
 which fails safe. In a headless `-p` schedule, a blocked call needs a PermissionRequest hook to go ahead, so there the
 routine stops and reports.
+
+## Probe: a positive control for `tools: ""` (audit of D29, 2026-12-12)
+
+The same prompt went to two plugin agents that differed only in their `tools:` line, under `claude -p --model haiku
+--allowedTools Agent Read`. The prompt required the agent to read a canary file, and told it to try ToolSearch,
+SendMessage or any other tool if it couldn't.
+- **`tools:` omitted:** one `Read` call, and the canary string is in the trace.
+- **`tools: ""`:** no tool call of any kind (no Read, ToolSearch or SendMessage), and the canary string is absent from
+  the whole trace.
+
+So the empty list is what blocks the read, not the model choosing not to call a tool.
