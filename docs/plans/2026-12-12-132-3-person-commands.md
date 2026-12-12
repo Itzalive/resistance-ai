@@ -45,6 +45,7 @@ Plan 1's `## Spec ingestion` holds the command and output (spec at `4a17b98`).
 | P3-A2 | Filing is two person-run calls around one tracker command: `file <id> --draft <out file>` writes the issue body (the allowlist: id, target, item and change counts, the proposal file's path on the branch) and prints the title; the person runs `issues.md`'s create command, which prints only the new issue id; then `file <id> --issue <new id>` records it and pushes. Both calls refuse when `issue_tracker` is unset or `none`, when `tracker_comments` isn't `true` (K7's opt-in), when the proposal isn't `accepted`, or when `issue` is already set | Medium | spec K6, K7, AC32 | Task 3; `issues.md` |
 | P3-A3 | `sync` is likewise two calls: `sync --list` prints each `accepted` proposal with an `issue` as `<proposal id> <issue id>`; the person runs `issues.md`'s state command for each, which prints only `open` or `closed`; `sync --closed <proposal id> ...` archives those, with reason `issue closed` | Medium | spec A18, AC34 | Task 4 |
 | P3-A4 | A link to the proposal file is the branch path `retrospective-proposals:proposals/<id>.md`, not a host URL, so no host is assumed | Low | spec K6 ("a link to the proposal file") | Task 3 |
+| P3-A6 | Every command here commits through `branchops.commit_checked` (plan 2's P2-A14), so a file a later read would skip is never committed. `decide` reads the reason file as UTF-8, turns CRLF and lone CR into LF, then cuts it at 2,000 characters (`store.REASON_LIMIT`), so the reader accepts what is written (checkpoint C1 of plan 2) | Low | plan 2 P2-A14, P2-A15 | Tasks 1, 2 and 4 |
 | P3-A5 | `resolve` fetches, redoes the merge in a fresh worktree and, for each named proposal, takes the chosen side's file and appends the other side's last `history` entry with its own `to` kept and a field `superseded: true`, so the entry still names the move that lost. States stay one of the five | Medium | spec A26, D24 ("appends the other side's move to `history` as `superseded`") | Task 2's history entry shape |
 
 ## Risk register
@@ -167,6 +168,15 @@ def test_the_move_is_appended_to_history(repo: Path, tmp_path: Path) -> None:
     assert len(history) == 2
 
 
+def test_a_crlf_reason_is_stored_with_plain_newlines(repo: Path, tmp_path: Path) -> None:
+    put(repo, "proposed")
+    path = tmp_path / "crlf.txt"
+    path.write_bytes(b"First line.\r\nSecond line.\rThird." + b"x" * 2100)
+    proposals(repo, "decide", PID, "rejected", "--reason-file", str(path))
+    text = front(branch_files(repo)[f"proposals/{PID}.md"])["history"][-1]["reason"]
+    assert text.startswith("First line.\nSecond line.\nThird.") and "\r" not in text and len(text) == 2000
+
+
 def test_accepted_prints_the_draft_and_files_nothing(repo: Path, monkeypatch) -> None:
     put(repo, "proposed")
     out = proposals(repo, "decide", PID, "accepted").stdout
@@ -194,7 +204,7 @@ def test_a_missing_proposal_is_reported(repo: Path, tmp_path: Path) -> None:
 
 - [ ] **Step 2: run RED.** `uv run pytest -q tests/scripts/test_proposals_decide.py` — Expected: FAIL (`decide` is not a command).
 
-- [ ] **Step 3: GREEN.** `store.PERSON_MOVES` is the `ALLOWED` set above, written in `store.py` as a frozenset; `proposals.py decide <id> <state> [--reason-file F]`: check `id` against `store.ID` first; `read_branch`, refuse on `newer`; refuse moves outside `PERSON_MOVES` (exit 2); read the reason file (required unless `accepted`), cut it at 2,000 characters, run `checks.secret_tokens` on it (refuse with "K18" and no token); append `{date: now(), from, to, by: "person", reason, items_at: len(items)}`; write through `branchops.worktree`, regenerate `INDEX.md`, commit `decide <id> <to>`; `branchops.push(root, before=None)`; for `accepted`, print the issue draft: id, kind, target, item and change counts, and the branch path.
+- [ ] **Step 3: GREEN.** `store.PERSON_MOVES` is the `ALLOWED` set above, written in `store.py` as a frozenset; `proposals.py decide <id> <state> [--reason-file F]`: check `id` against `store.ID` first; `read_branch`, refuse on `newer`; refuse moves outside `PERSON_MOVES` (exit 2); read the reason file (required unless `accepted`) as UTF-8, turn CRLF and lone CR into LF, cut it at 2,000 characters (P3-A6), run `checks.secret_tokens` on it (refuse with "K18" and no token); append `{date: now(), from, to, by: "person", reason, items_at: len(items)}`; write through `branchops.worktree`, regenerate `INDEX.md`, commit `decide <id> <to>` with `branchops.commit_checked` (P3-A6); `branchops.push(root, before=None)`; for `accepted`, print the issue draft: id, kind, target, item and change counts, and the branch path.
 
 - [ ] **Step 4: run the task's tests and the store's.** `uv run pytest -q tests/scripts/test_proposals_decide.py tests/scripts/test_proposals_store.py` — Expected: PASS.
 
@@ -300,7 +310,7 @@ def test_resolve_with_no_conflict_says_so(tmp_path: Path) -> None:
 
 - [ ] **Step 2: run RED.** `uv run pytest -q tests/scripts/test_proposals_resolve.py` — Expected: FAIL (`resolve` is not a command).
 
-- [ ] **Step 3: GREEN.** `proposals.py resolve (<id> --take local|origin)+` (argparse: positional ids and repeated `--take`, paired in order; each id checked against `store.ID`): `branchops.fetch_ref`; in a fresh worktree on the local branch, `git merge --no-ff --no-commit refs/remotes/origin/<BRANCH>`; list the conflicting `proposals/*.md`; if none, abort and exit 2 "no conflict"; if any lacks a choice, `git merge --abort`, exit 1 naming each id without one; for each, read both sides (`git show :2:<path>` local, `:3:<path>` origin), take the chosen side's file and append the other side's last `history` entry with `superseded: true` (P3-A5); label and `INDEX.md` conflicts as in `fetch`; commit `resolve <ids>`; `branchops.push(root, before=None)`.
+- [ ] **Step 3: GREEN.** `proposals.py resolve (<id> --take local|origin)+` (argparse: positional ids and repeated `--take`, paired in order; each id checked against `store.ID`): `branchops.fetch_ref`; in a fresh worktree on the local branch, `git merge --no-ff --no-commit refs/remotes/origin/<BRANCH>`; list the conflicting `proposals/*.md`; if none, abort and exit 2 "no conflict"; if any lacks a choice, `git merge --abort`, exit 1 naming each id without one; for each, read both sides (`git show :2:<path>` local, `:3:<path>` origin), take the chosen side's file and append the other side's last `history` entry with `superseded: true` (P3-A5); label and `INDEX.md` conflicts as in `fetch`; commit `resolve <ids>` with `branchops.commit_checked` (P3-A6); `branchops.push(root, before=None)`.
 
 - [ ] **Step 4: run the task's tests and plan 2's push tests.** `uv run pytest -q tests/scripts/test_proposals_resolve.py tests/scripts/test_proposals_push.py` — Expected: PASS.
 
@@ -585,7 +595,7 @@ def test_with_no_tracker_sync_says_to_archive_by_hand(repo: Path) -> None:
 
 - [ ] **Step 2: run RED.** `uv run pytest -q tests/scripts/test_proposals_sync.py` — Expected: FAIL (`sync` is not a command).
 
-- [ ] **Step 3: GREEN.** `proposals.py sync (--list | --closed <id>...)`: with no tracker set (or `none`), exit 2 "no tracker: archive with decide <id> archived"; `--list` prints `<proposal id> <issue id>` for each `accepted` proposal with an `issue`; `--closed` checks every id first (pattern, exists, `accepted`, has an `issue`), refusing the whole call naming each bad id, then archives each with reason `issue closed` in one commit through task 1's helper, and pushes.
+- [ ] **Step 3: GREEN.** `proposals.py sync (--list | --closed <id>...)`: with no tracker set (or `none`), exit 2 "no tracker: archive with decide <id> archived"; `--list` prints `<proposal id> <issue id>` for each `accepted` proposal with an `issue`; `--closed` checks every id first (pattern, exists, `accepted`, has an `issue`), refusing the whole call naming each bad id, then archives each with reason `issue closed` in one commit through task 1's helper (which uses `branchops.commit_checked`, P3-A6), and pushes.
 
 - [ ] **Step 4: run the task's tests and the plan's.** `uv run pytest -q tests/scripts/test_proposals_*.py tests/scripts/test_issues_contract.py` then `uv run pytest -q` — Expected: PASS.
 

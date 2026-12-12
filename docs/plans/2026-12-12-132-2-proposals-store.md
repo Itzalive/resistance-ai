@@ -54,6 +54,8 @@ Plan 1's `## Spec ingestion` holds the command and output (spec at `4a17b98`, sh
 | P2-A10 | A High target (A15) is matched with `risk-paths.py`'s `glob_regex` over the paths of every row of the repository's risk overlay (`overlay_path`, then `parse`), plus `RISK.md` itself (or the overlay path) and `.claude/resistance-engine.json`; the module is loaded with `importlib` from `skills/assessing-risk/scripts/risk-paths.py` relative to the plugin, never copied | Low | `risk-paths.py:49,88,109` | Task 6 |
 | P2-A11 | `record` reads the branch through a temporary worktree it creates under the git common directory (K5) and makes one commit there; the commit's author is git's configured user, and with no `user.name` the run stops (R30) | Low | spec K5, R30 | Task 7 |
 | P2-A12 | The time `record` writes (dates, run file name) comes from one `now()` function that reads `RETRO_NOW` (an ISO 8601 UTC time) when the tests set it, else the clock | Low | none | Every date test |
+| P2-A14 | Every writer of the branch (`record`, `fetch`'s root commit, and plan 3's `decide`, `resolve` and `sync`) stages its files in a `branchops.worktree` and commits with `branchops.commit_checked(wt, message)`. It re-reads every staged `proposals/` and `runs/` file with `store.parse_proposal`/`parse_run`, and every staged `groups/` folder with `store.parse_groups` (UTF-8 only). On any problem it raises `BranchError(1, "<file>: <problem>")` without committing, so nothing a later read would skip reaches the branch (checkpoint C1: the write side must apply the read side's checks) | Low | P2-R1; store's read checks | Task 7 defines it; task 3's root commit and plan 3's commands use it |
+| P2-A15 | `store` accepts a history `reason` of up to 2,000 characters (`REASON_LIMIT`, matching plan 3's cut, P3-A1). A history entry holds exactly `date`, `from`, `to`, `by`, `reason`, `items_at`, plus an optional `superseded: true` (plan 3's `resolve`). Links are proposal ids (`LINK = ID`). `Branch` also carries `marker` and `ok`; `store.safe(name)` is the public name cleaner. Run nonces are exactly 16 hex (D29) | Low | checkpoint C1 findings; spec D29, step 7 | Tasks 1 and 2 (applied at C1) |
 | P2-A13 | Between plan 2 task 1 and plan 5, `SKILL.md` holds its final frontmatter and a body of three lines: what the skill is, that its routine is being built under #132 and must not be run yet, and that the scripts are not to be called by hand. The branch isn't released in between | Low | `tests/test_check_skill_all.py`, `tests/test_skill_map.py:49-51` | Plan 5 task replaces the body; nothing else depends on it |
 
 ## Risk register
@@ -466,7 +468,7 @@ def text_id(name: str) -> str | None
 def group_id(text_ids: list[str]) -> str             # "g-" + sha256(min(text_ids, by bytes))[:8]
 def parse_groups(files: dict[str, str]) -> tuple[dict[str, Group], list[str]]   # applies the lowest-id rule
 def render_index(proposals: list[Proposal]) -> str
-def read_branch(root: Path, ref: str) -> Branch      # Branch: proposals, runs, groups, problems, newer (bool)
+def read_branch(root: Path, ref: str, tracker: str | None = None) -> Branch   # Branch: proposals, runs, groups, problems, newer, marker, ok
 ```
 
 `parse_proposal` checks, in order: size (`over 20 KB`), front matter (`---\n<json>\n---\n`), `version` (`> VERSION` → a problem starting `NEWER_VERSION`; `< 1` or not an int → malformed), each field's pattern (the problem names the field), `id` matching the file name, `history` entries' `date` against `DATE` and `from`/`to` against `STATES`. A problem string names the file and the field, never the field's value. `read_branch` lists the tree with `git ls-tree -r -z <ref>`, reads each blob with `git cat-file blob`, skips symlinks and anything outside `proposals/`, `runs/`, `groups/`, `INDEX.md` and the marker, and reports every skipped or malformed file.
@@ -495,7 +497,7 @@ git commit -m "feat(132): the proposals branch formats and field patterns (#132 
 **Callers that move with this task:** none.
 
 **Reviewer looks at:**
-- Nonce pattern — mutation: accept 15 hex digits — killed by: `test_proposals_runfolders.py::test_a_malformed_nonce_is_refused[0123456789abcde]`.
+- Nonce pattern — mutation: accept 15 hex digits — killed by: `test_proposals_runfolders.py::test_a_malformed_nonce_is_refused[0123456789abcde]` (its match is `"malformed nonce"`, so the fall-through "no run.json" refusal can't pass it; checkpoint C1).
 - Age gate — mutation: `> 24h` to `>= 0` — killed by: `::test_cleanup_removes_only_old_nonce_directories`.
 - Symlink refusal — mutation: `os.path.isdir` (follows links) instead of `lstat` — killed by: `::test_an_unsafe_folder_stops_before_any_delete[replies-symlink]`.
 - Exclude line once — mutation: append every run — killed by: `::test_exclude_holds_the_line_once`.
@@ -549,7 +551,7 @@ def test_two_runs_get_different_nonces(repo: Path) -> None:
 
 @pytest.mark.parametrize("nonce", ["0123456789abcde", "0123456789ABCDEF", "../../etc/passwd0", "0123456789abcdefg", ""])
 def test_a_malformed_nonce_is_refused(repo: Path, nonce: str) -> None:
-    with pytest.raises(runfolders.RunError, match="nonce"):
+    with pytest.raises(runfolders.RunError, match="malformed nonce"):
         runfolders.open_run(repo, nonce)
 
 
@@ -1703,6 +1705,7 @@ git commit -m "feat(132): record's checks against window.json, the branch and D7
 - Existing run path refused — mutation: overwrite — killed by: `::test_an_existing_run_file_is_refused`.
 - State-folder only — mutation: read the judge reply from the replies folder — killed by: `::test_record_reads_only_the_stored_copies`.
 - Waits for `done` — mutation: skip the check — killed by: `::test_record_refuses_before_judging_is_done`.
+- Write side re-reads (P2-A14) — mutation: `commit_checked` commits without parsing — killed by: `test_proposals_commit_checked.py::test_a_file_the_reader_would_skip_is_never_committed`.
 
 - Satisfies Spec AC: AC22, AC45, AC46, AC48 (storage), AC50 (label written or refused), AC51, AC52 (ungrouped one-text groups stored), AC55 (state out of reach), AC58 (what `record` reads).
 - Decisions applied: K3, K5, D25, D27, D28, D29, A12, P2-A4, P2-A11.
@@ -1883,9 +1886,59 @@ def test_group_merges_never_conflict_in_text_ids(tmp_path: Path) -> None:
     assert "0123456789ab:1" in groups["g-00000001"].texts and "0123456789ab:1" not in groups["g-00000002"].texts
 ```
 
-- [ ] **Step 2: run RED.** `uv run pytest -q tests/scripts/test_proposals_record.py tests/scripts/test_proposals_e2e_store.py` — Expected: FAIL (`record` is not a command).
+And create `tests/scripts/test_proposals_commit_checked.py` (P2-A14):
 
-- [ ] **Step 3: GREEN** — `proposals.py record --run <nonce>`: `runfolders.open_run`; refuse unless `judging_done` (exit 2, "judging isn't done"); read `window.json` and every `judge-<n>.json` listed under `calls.judge` from the **state** folder, in call order; `fetch`-free (step 1 already fetched); `read_branch`; `recordplan.plan`; then in one `branchops.worktree`: write added, updated and reopened proposals (`store.render_proposal`), new group folders (`label` after `checks.label_problems`; a group whose label is refused isn't created this run, its texts are unsent and the run reports the group id; a draft citing that group id still passes, since the id is in `window.json`), new text-id files for changed groups, `unjudged` markers added for `window["unjudged"]` and removed for `outcome.judged`, the run file at `store.run_file_name(now, nonce)` (refuse if it exists, exit 1), and `INDEX.md`; a new draft whose id already names a file on the branch with different content is refused and reported (`<id>: exists with different content`), and the existing file is left as it is; one `git commit`; then `branchops.push(root, before=<ref before the commit>)`; on success `runfolders.finish(run)`. Print only counts and ids: `added N`, `updated N`, `reopened N`, `held back <ids with counts>`, `refused N (<draft index or id>: <rule>)`, `unjudged N`.
+```python
+"""#132 P2-A14: nothing a later read would skip is ever committed to the branch."""
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+from retro_support import BRANCH, NOW, git, init_repo, meta, proposal_text, proposals
+
+import branchops  # noqa: E402
+
+
+def bad_history() -> list[dict]:
+    return [{"date": NOW, "from": None, "to": "proposed", "by": "routine", "reason": "a\x07", "items_at": 1}]
+
+
+@pytest.mark.parametrize("name, text", [
+    ("proposals/20261212-abcdef.md", proposal_text(meta(history=bad_history()))),
+    ("runs/20261212T000000Z-abcdef-retro-of-retros.md", "---\n{}\n---\n"),
+    ("groups/g-00000001/0123456789ab-1", ""),          # a group folder with no label
+])
+def test_a_file_the_reader_would_skip_is_never_committed(tmp_path: Path, name: str, text: str) -> None:
+    repo = init_repo(tmp_path / "repo")
+    proposals(repo, "fetch")
+    before = git(repo, "rev-parse", BRANCH)
+    with branchops.worktree(repo) as wt:
+        (wt / name).parent.mkdir(parents=True, exist_ok=True)
+        (wt / name).write_text(text, encoding="utf-8")
+        git(wt, "add", "-A")
+        with pytest.raises(branchops.BranchError) as err:
+            branchops.commit_checked(wt, "bad")
+    assert err.value.code == 1 and name.split("/")[1][:10] in str(err.value)
+    assert git(repo, "rev-parse", BRANCH) == before
+
+
+def test_a_good_file_is_committed(tmp_path: Path) -> None:
+    repo = init_repo(tmp_path / "repo")
+    proposals(repo, "fetch")
+    before = git(repo, "rev-parse", BRANCH)
+    with branchops.worktree(repo) as wt:
+        (wt / "proposals").mkdir(exist_ok=True)
+        (wt / "proposals" / "20261212-abcdef.md").write_text(proposal_text(meta()), encoding="utf-8")
+        git(wt, "add", "-A")
+        branchops.commit_checked(wt, "good")
+    assert git(repo, "rev-list", "--count", f"{before}..{BRANCH}") == "1"
+```
+
+- [ ] **Step 2: run RED.** `uv run pytest -q tests/scripts/test_proposals_record.py tests/scripts/test_proposals_e2e_store.py tests/scripts/test_proposals_commit_checked.py` — Expected: FAIL (`record` is not a command).
+
+- [ ] **Step 3: GREEN** — `proposals.py record --run <nonce>`: `runfolders.open_run`; refuse unless `judging_done` (exit 2, "judging isn't done"); read `window.json` and every `judge-<n>.json` listed under `calls.judge` from the **state** folder, in call order; `fetch`-free (step 1 already fetched); `read_branch`; `recordplan.plan`; then in one `branchops.worktree`: write added, updated and reopened proposals (`store.render_proposal`), new group folders (`label` after `checks.label_problems`; a group whose label is refused isn't created this run, its texts are unsent and the run reports the group id; a draft citing that group id still passes, since the id is in `window.json`), new text-id files for changed groups, `unjudged` markers added for `window["unjudged"]` and removed for `outcome.judged`, the run file at `store.run_file_name(now, nonce)` (refuse if it exists, exit 1), and `INDEX.md`; a new draft whose id already names a file on the branch with different content is refused and reported (`<id>: exists with different content`), and the existing file is left as it is; one commit through `branchops.commit_checked(wt, message)` (P2-A14: `git add -A`'d files are re-read with `store.parse_proposal`/`parse_run`/`parse_groups`, any problem raises `BranchError(1, "<file>: <problem>")` with nothing committed; `fetch`'s `create_root` is plumbing and holds only the marker and `INDEX.md`, so it needs no re-read); then `branchops.push(root, before=<ref before the commit>)`; on success `runfolders.finish(run)`. Print only counts and ids: `added N`, `updated N`, `reopened N`, `held back <ids with counts>`, `refused N (<draft index or id>: <rule>)`, `unjudged N`.
 
 - [ ] **Step 4: run the task's tests and the store's.** `uv run pytest -q tests/scripts/test_proposals_*.py` — Expected: PASS.
 
@@ -1894,7 +1947,7 @@ def test_group_merges_never_conflict_in_text_ids(tmp_path: Path) -> None:
 - [ ] **Step 6: commit.**
 
 ```bash
-git add skills/running-retro-of-retros/scripts/proposals.py skills/running-retro-of-retros/scripts/branchops.py tests/scripts/test_proposals_record.py tests/scripts/test_proposals_e2e_store.py
+git add skills/running-retro-of-retros/scripts/proposals.py skills/running-retro-of-retros/scripts/branchops.py tests/scripts/test_proposals_record.py tests/scripts/test_proposals_e2e_store.py tests/scripts/test_proposals_commit_checked.py
 git commit -m "feat(132): record writes one commit from the stored copies and pushes it (#132 K3 K5 D27)"
 ```
 
