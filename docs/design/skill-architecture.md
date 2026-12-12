@@ -610,16 +610,17 @@ the gates are preconditions, not a classification. A1–A6 resume a recorded his
 grader left the trace judge (#92).
 
 **As built (step 10, C3):** `survivability` had no support files or evidence to move, so C3 is wording only. Dropped:
-Overview (now the opening paragraph, which also says when the gate passes), Quick Reference (it redrew the sections' order), Integration (`executing-plans`' plan end and `ship`
-say when it runs; the score it handed to retrospectives is the `--reason` field and the `weak-test` findings) and Red
-Flags. Each red-flag row lands in a rule that stays: one probe as "enough" (the slate's 3 to 5 probes), an undefined
-decision point or dependency scope (the two definitions), a chaos probe with no restore path (each probe includes its
-restore steps), raw output in the log (the log rule, now with its reason: the log is committed), and skipping the
-mutation lane on a claim that checkpoints ran (Lane Selection, now with its reason). PASS logged after hardening is
-rejected by `review-log.py`; the rule that stays is the one the CLI can't check, the hardened rerun logged as round 1.
-When to Use became When it runs, the entry condition (after implementation and before `ship`, without going back for a
-review when `ship` loads it; executable logic; not Low). "CRITICAL FRICTION", a label no reader consumes, gave way to
-the reason for the `critical:weak-test` finding.
+Overview (now the opening paragraph, which also says when the gate passes), Quick Reference (it redrew the sections'
+order), Integration (`executing-plans`' plan end and `ship` say when it runs; the score it handed to retrospectives is
+the `--reason` field and the `weak-test` findings) and Red Flags. Each red-flag row lands in a rule that stays: one
+probe as "enough" (the slate's 3 to 5 probes), an undefined decision point or dependency scope (the two definitions),
+a chaos probe with no restore path (each probe includes its restore steps), raw output in the log (the log rule, now
+with its reason: the log is committed), and skipping the mutation lane on a claim that checkpoints ran (Lane
+Selection, now with its reason). PASS logged after hardening is rejected by `review-log.py`; the rule that stays is
+the one the CLI can't check, the hardened rerun logged as round 1. When to Use became When it runs, the entry
+condition (after implementation and before `ship`, without going back for a review when `ship` loads it; executable
+logic; not Low). "CRITICAL FRICTION", a label no reader consumes, gave way to the reason for the `critical:weak-test`
+finding.
 
 **As built (step 10, C3b, #159):** surviving mutants are triaged before round 1 is logged: `equivalent`, or a
 `weak-test` rated High, Medium or Low by the behaviour it changed, with Low only when nothing relied on changes and
