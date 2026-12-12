@@ -181,7 +181,30 @@ def parse_first_slate(raw: str) -> dict[str, int]:
     return {"killed": int(killed), "total": int(total)}
 
 
-def survivability_fields(args: argparse.Namespace, phase: str, verdict: str) -> dict[str, object]:
+def round_one_checks(findings: list[dict[str, str]], verdict: str, slate: dict[str, int] | None) -> None:
+    """The round-1 checks, in the spec's order; each message starts with its check's token."""
+    weak = [finding for finding in findings if finding["kind"] == "weak-test"]
+    require(
+        all(finding["severity"] == "critical" for finding in weak),
+        "severity: a round-1 weak-test finding must be critical; log a Low survivor in --reason, not as a finding",
+    )
+    if slate is None:
+        require(weak == [], "slate-findings: a skipped mutation lane has no survivors to log as weak-test findings")
+        return
+    require(
+        not (verdict != "FAIL" and weak),
+        "pass-over-failure: only a round-1 FAIL can carry a critical weak-test finding",
+    )
+    require(
+        slate["total"] - slate["killed"] == len(weak),
+        f"slate-findings: N - K is {slate['total'] - slate['killed']} but there are {len(weak)} "
+        "critical weak-test findings; log one per survivor that fails round 1",
+    )
+
+
+def survivability_fields(
+    args: argparse.Namespace, phase: str, verdict: str, findings: list[dict[str, str]]
+) -> dict[str, object]:
     if phase != "SURVIVABILITY":
         require(
             args.mutation_lane is None and args.first_slate is None,
@@ -192,11 +215,15 @@ def survivability_fields(args: argparse.Namespace, phase: str, verdict: str) -> 
     fields: dict[str, object] = {"mutation_lane": one_of("--mutation-lane", args.mutation_lane, MUTATION_LANES)}
     if args.mutation_lane == "skipped":
         require(args.first_slate is None, "--first-slate is not allowed when the mutation lane was skipped")
+        if args.round == 1:
+            round_one_checks(findings, verdict, None)
         return fields
     require(args.first_slate is not None, "SURVIVABILITY needs --first-slate unless the mutation lane was skipped")
     slate = parse_first_slate(args.first_slate)
-    if args.round == 1 and slate["killed"] < slate["total"]:
-        require(verdict == "FAIL", "round 1 with surviving mutants must be logged as FAIL; log the hardened rerun as round 2")
+    if args.round == 1:
+        round_one_checks(findings, verdict, slate)
+        if slate["killed"] < slate["total"]:
+            require(verdict == "FAIL", "round 1 with surviving mutants must be logged as FAIL; log the hardened rerun as round 2")
     fields["first_slate"] = slate
     return fields
 
@@ -228,7 +255,7 @@ def build_entry(args: argparse.Namespace) -> dict[str, object]:
         require(args.risk_class is not None, f"{phase} needs --risk-class ({'|'.join(RISK_CLASSES)})")
     if args.risk_class is not None:
         entry["risk_class"] = one_of("risk_class", args.risk_class, RISK_CLASSES)
-    entry.update(survivability_fields(args, phase, verdict))
+    entry.update(survivability_fields(args, phase, verdict, findings))
     if args.tokens is not None:
         entry["tokens"] = count("tokens", args.tokens)
     if args.reason is not None:
