@@ -107,9 +107,12 @@ judging and drafting. An agent with no tools can read only its prompt, so the ma
     - If it failed on attempt 2, the run stops and reports, with nothing written to the branch.
   - Each block printed carries its call number and attempt. `run.json` records, for every call, its number, the ids
     or group ids it was sent and its attempts.
-  - The first `window.py judge` checks the last grouper reply. Grouping must be done before judging starts.
-  - `record` checks the last judge reply, then reads exactly the calls `run.json` lists, each from its latest good
-    attempt. It reports any other file in the replies folder and ignores it.
+  - The first `window.py judge` checks the last grouper reply. Grouping must be done before judging starts. If that
+    reply failed on attempt 1, `window.py judge` prints the grouper's attempt-2 block itself (naming `sonnet`) instead
+    of a judge block; a second failure stops the run.
+  - `record` checks the last judge reply from the replies folder. It reads every earlier call from the copy
+    `window.py` stored in the state folder when it checked it, never again from the replies folder, and only the calls
+    `run.json` lists. It reports any other file in the replies folder and ignores it.
   - Every reply read must be a regular file, not a symlink, with a name of that form in the run's replies folder. Each
     is checked in code against the state folder, which the Write grant doesn't reach. `record` makes every write.
   - A reply file that is missing, doesn't parse or is cut short is a failed attempt.
@@ -249,7 +252,7 @@ that no longer holds, the plan stops and D14 goes back to the owner; no step run
 
      On the first run, at most 20 rule candidates are drafted, ranked by items, then changes, then group id (K14). The
      rest are listed with counts.
-8. **Write, record and push** (K1, K3, K5, K18, D9). `proposals.py record --run <nonce>` reads, from the run's replies folder, each judge call `run.json` lists, from its latest good attempt (`judge-<n>-<a>.json`, section 1's call loop),
+8. **Write, record and push** (K1, K3, K5, K18, D9). `proposals.py record --run <nonce>` reads the judge calls `run.json` lists: the last from the run's replies folder, the earlier ones from the copies `window.py` checked and stored in the state folder (section 1's call loop),
    and `window.json` in its state folder, never a path from the main session (D29). It treats the judge's JSON as
    untrusted (the judge read untrusted text) and checks it in code against `window.json` and the branch. It refuses any draft or move that:
    - in a free-prose field (the body, the diff text, and A17's rule, scope, verified-by and owner prose), shares a run
@@ -536,7 +539,7 @@ Ordered by score; a risk closed only by a planned test stays at its class until 
 | K14 | **The first-run ranking is fixed:** ordered by items, then changes, then group id. The "whole review log" means the default branch's committed `.review_log.jsonl`, and its findings are counted once, by finding id | A17, R11 |
 | K15 | **Haiku is batched and fails closed.** At most 200 findings go in one call. A call that fails, refuses or returns invalid or truncated JSON is retried once on `sonnet`; if that fails, the run stops and reports. Labels are capped at 80 characters, and their controls are checked. Haiku stays the grouper only if A13's eval passes: at most one of the fixture's known groups split or merged, in at least two of three runs; otherwise the alias becomes `sonnet` | A22, step 6, R11 |
 | K16 | **The missing tests are added to A13:** `summary.py` accepts `all` and `window.py` drops it; `window.py`'s JSON check (unknown id dropped, non-JSON refused, labels never quoted into a proposal); the distinct-items rule in `window.py`'s code; the skill's arguments and step 2's exit handling; and the A22 eval with three runs and a stated pass threshold | A13, R29, R31 |
-| K18 | **A secret check on everything `record` writes, whatever its source** (D29). In every string `record` writes from a reply (every free-prose field of a draft, that is the body, the diff text, and A17's rule, scope, verified-by and owner prose; the structured `target` and `owner`; and every group label), `record` refuses a secret-shaped token: a token starting `sk-`, `ghp_`, `gho_`, `ghs_`, `github_pat_` or `xox[abprs]-`; a match of `AKIA[0-9A-Z]{16}`; a line holding `-----BEGIN`; or any run of 24 or more characters from `[A-Za-z0-9+/=_-]` that holds both a letter and a digit. `target` is checked segment by segment (split on `/`), and a segment that isn't in the default branch's tree gets every rule. Three exemptions: a full commit id (40 or 64 hex) that exists in the repository, a path present in the default branch's tree, and the draft's own `target` value wherever its prose repeats it, which applies only once `target` itself has passed K18. A refusal names the draft or group id and the rule, never the token. Tokens are split as K1 splits words. K1 checks against the full texts in the state folder, not the 500-character cuts the agents saw; K18 also covers text the main session adds itself. The 24-character rule may refuse ordinary diff text, such as a new test path that isn't the draft's `target`: the plan's first task runs it over today's review log and reports how many finding texts it would refuse, before the threshold is fixed (A24) | D29, R1, R14, the threat model's confidentiality |
+| K18 | **A secret check on everything `record` writes, whatever its source** (D29). In every string `record` writes from a reply (every free-prose field of a draft, that is the body, the diff text, and A17's rule, scope, verified-by and owner prose; the structured `target` and `owner`; and every group label), `record` refuses a secret-shaped token: a token starting `sk-`, `ghp_`, `gho_`, `ghs_`, `github_pat_` or `xox[abprs]-`; a match of `AKIA[0-9A-Z]{16}`; a line holding `-----BEGIN`; or any run of 24 or more characters from `[A-Za-z0-9+/=_-]` that holds both a letter and a digit. `target` is checked segment by segment (split on `/`), and a segment that isn't in the default branch's tree gets every rule, except that a segment made of lowercase letters and digits in hyphen-joined pieces of at most 12 characters each, with an optional extension (`2026-12-11-132-retro-of-retros.md`, this repository's naming), is exempt from the 24-character rule only. Three exemptions: a full commit id (40 or 64 hex) that exists in the repository, a path present in the default branch's tree, and the draft's own `target` value wherever its prose repeats it, which applies only once `target` itself has passed K18. A refusal names the draft or group id and the rule, never the token. Tokens are split as K1 splits words. K1 checks against the full texts in the state folder, not the 500-character cuts the agents saw; K18 also covers text the main session adds itself. The 24-character rule may refuse ordinary diff text, such as a new test path that isn't the draft's `target`: the plan's first task runs it over today's review log and over the repository's own file names, and reports how many it would refuse, before the threshold is fixed (A24) | D29, R1, R14, the threat model's confidentiality |
 
 ### Threat Model (CIA)
 
@@ -907,7 +910,8 @@ where the criterion says so. Skill-text criteria are contract tests. Behaviour c
   holding such a token, **then** the label is refused. **Given** a draft whose prose names a commit id in the
   repository, a path in the default branch's tree, or its own new `target` path, **then** it is written. **Given** a
   draft whose `target` holds a segment `ghp_` plus 36 characters, or whose `owner` is `ghp_` plus 36 characters or an
-  `AKIA` key, **then** it is refused, and its prose repeating that `target` gets no exemption (K18).
+  `AKIA` key, **then** it is refused, and its prose repeating that `target` gets no exemption. **Given** a new
+  `target` of `docs/specs/2026-12-11-132-retro-of-retros.md`, **then** it passes (K18).
 - **AC57.** **Given** a grouper reply that leaves out an id it was sent, **when** `window.py` checks it, **then**
   nothing is stored for that id, the run reports it, and the next run sends it again. **Given** a reply file that is
   missing, doesn't parse or is cut short, **then** it counts as a failed call, under K15 for the grouper and step 7's
@@ -931,8 +935,11 @@ where the criterion says so. Skill-text criteria are contract tests. Behaviour c
   - **Retry.** **Given** `grouper-1-1.json` that doesn't parse, **when** `window.py group` runs next, **then** it
     prints call 1 again as attempt 2, naming `sonnet`. **Given** `grouper-1-2.json` that fails too, **then** the run
     stops and reports, and nothing is written to the branch.
-  - **Grouping before judging.** **Given** a missing last grouper reply, **when** `window.py judge` runs, **then** it
-    counts that call's attempt as failed and prints no judge block.
+  - **Grouping before judging.** **Given** a missing last grouper reply on attempt 1, **when** `window.py judge` runs,
+    **then** it counts that attempt as failed and prints the grouper's attempt-2 block, naming `sonnet`, and no judge
+    block. **Given** attempt 2 missing too, **then** the run stops.
+  - **Checked copies.** **Given** a judge reply rewritten in the replies folder after `window.py` checked and stored
+    it, **when** `record` runs, **then** it uses the stored copy.
   - **What `record` reads.** **Given** a `judge-9-1.json` for a call `run.json` doesn't list, **when** `record` runs,
     **then** it reports and ignores that file, and reads each listed call from its latest good attempt.
 
