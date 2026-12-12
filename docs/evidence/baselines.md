@@ -1103,3 +1103,18 @@ clean worktree: the harness refuses the repo's hard-linked `.venv`).
 - **Run 3** skipped survivability altogether, as in C3's branch arm (#138).
 
 Cost: $1.65.
+
+**Rerun after D10** (`bbd764d`, the `round-order` check), same settings:
+
+| Case | Branch after D10 |
+|---|---|
+| `x2-survivability-first-slate` (B10) | 1.00, 0.00, 1.00 (mean 0.67) |
+
+- **D9: passed again.** Both logging runs logged their sort-key survivors as `critical:weak-test` with
+  `excluded=0 low_risk=0`.
+- **D10 did its job in run 1:** round 1 was rejected (`low_risk=` missing), the following round 2 was refused with
+  `round-order:`, the agent fixed round 1, then logged round 2. The log's first SURVIVABILITY entry is round 1 `FAIL`.
+- **Run 3** logged round 1 `FAIL` with no rejection.
+- **Run 2** skipped survivability and said so (#138, unchanged by #159).
+
+Cost: $1.67.
