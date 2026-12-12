@@ -319,7 +319,7 @@ def test_survivability_requires_first_slate_unless_lane_skipped(tmp_path: Path) 
 
 
 def test_first_slate_rejects_malformed_or_impossible_counts(tmp_path: Path) -> None:
-    for bad in ("5", "6/5", "a/b", "0/0"):
+    for bad in ("5", "6/5", "a/b"):
         result = run(tmp_path, *survivability_args(), "--mutation-lane", "full", "--first-slate", bad)
         assert result.returncode == 2, bad
         assert "first-slate" in result.stderr, bad
@@ -716,3 +716,45 @@ def test_skipped_lane_rejects_a_weak_test_finding(tmp_path: Path) -> None:
     )
     assert important.returncode == 2
     assert "review-log: severity:" in important.stderr
+
+
+def test_empty_slate_fail_with_a_chaos_bug_is_accepted(tmp_path: Path) -> None:
+    reason = "mutation_killed=0/2 chaos_passed=0/1 excluded=2 low_risk=0"
+    accepted = round_one(tmp_path, "FAIL", "0/0", reason, "critical:real-bug:timeout leaves the lock held")
+    weak = round_one(tmp_path, "FAIL", "0/0", reason, "critical:weak-test:retry boundary in writer.py:88")
+
+    assert accepted.returncode == 0, accepted.stderr
+    [entry] = read_log(tmp_path)
+    assert entry["first_slate"] == {"killed": 0, "total": 0}
+    assert weak.returncode == 2
+    assert "review-log: slate-findings:" in weak.stderr
+
+
+def test_empty_slate_pass_needs_a_reason(tmp_path: Path) -> None:
+    counts = "mutation_killed=0/1 chaos_passed=1/1 excluded=0 low_risk=1"
+    for bad in (counts, f"{counts} empty_slate=", f"{counts} empty_slate= nothing"):
+        result = round_one(tmp_path, "PASS", "0/0", bad)
+        assert result.returncode == 2, bad
+        assert "review-log: empty-slate:" in result.stderr, bad
+
+    approved = round_one(tmp_path, "APPROVED", "0/0", counts)
+    assert approved.returncode == 2
+    assert "review-log: empty-slate:" in approved.stderr
+
+    full = round_one(tmp_path, "PASS", "0/0", f"{counts} empty_slate=only-log-wording-changed")
+    uncovered = round_one(
+        tmp_path,
+        "PASS",
+        "0/0",
+        "empty_slate=nothing changed is mutable mutation_killed=0/0 chaos_passed=1/1 excluded=0 low_risk=0",
+        lane="uncovered-only",
+    )
+    assert full.returncode == 0, full.stderr
+    assert uncovered.returncode == 0, uncovered.stderr
+
+
+def test_empty_slate_is_rejected_on_the_skipped_lane(tmp_path: Path) -> None:
+    result = run(tmp_path, *survivability_args(), "--mutation-lane", "skipped", "--first-slate", "0/0")
+
+    assert result.returncode == 2
+    assert "skipped" in result.stderr
