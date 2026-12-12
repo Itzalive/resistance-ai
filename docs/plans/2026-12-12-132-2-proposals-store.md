@@ -193,10 +193,33 @@ def init_repo(path: Path) -> Path:
     return path
 
 
+URL = "ssh://git@github.com/o/n.git"   # K8 refuses a bare path, so tests reach the bare origin through a fake ssh
+
+
+def fake_ssh(origin: Path) -> Path:
+    """An ssh stand-in that ignores the host and runs git's own command against the local bare origin."""
+    script = origin.parent / f"ssh-{origin.name}.sh"
+    script.write_text("#!/bin/sh\n"
+                      "while [ \"$#\" -gt 1 ]; do shift; done\n"
+                      f"exec sh -c \"$(printf '%s' \"$1\" | sed \"s#'/o/n.git'#'{origin}'#\")\"\n")
+    script.chmod(0o755)
+    return script
+
+
+def point_at(repo: Path, origin: Path) -> None:
+    git(repo, "remote", "set-url", "origin", URL)
+    git(repo, "config", "core.sshCommand", str(fake_ssh(origin)))
+
+
 def with_origin(repo: Path, tmp: Path, name: str = "origin.git") -> Path:
     origin = tmp / name
     git(tmp, "init", "-q", "--bare", "-b", "main", str(origin))
-    git(repo, "remote", "add", "origin", str(origin))
+    # The origin itself refuses any non-fast-forward push or deletion, so a forced push or a reset-and-push fails
+    # every test that pushes (P2-R1).
+    git(origin, "config", "receive.denyNonFastForwards", "true")
+    git(origin, "config", "receive.denyDeletes", "true")
+    git(repo, "remote", "add", "origin", URL)
+    git(repo, "config", "core.sshCommand", str(fake_ssh(origin)))
     git(repo, "push", "-q", "origin", "main")
     git(repo, "fetch", "-q", "origin")
     git(repo, "remote", "set-head", "origin", "main")
@@ -207,6 +230,7 @@ def clone(origin: Path, path: Path) -> Path:
     git(origin.parent, "clone", "-q", str(origin), str(path))
     for key, value in (("user.name", "t"), ("user.email", "t@example.com"), ("commit.gpgsign", "false")):
         git(path, "config", key, value)
+    point_at(path, origin)
     return path
 
 
@@ -974,9 +998,21 @@ def test_push_refuses_another_repository(pair, tmp_path: Path) -> None:
 
 
 def test_only_owner_and_name_are_printed(pair) -> None:
+    origin, a, _ = pair
+    from retro_support import fake_ssh
+    git(a, "remote", "set-url", "origin", "ssh://tokenuser@github.com/o/n.git")
+    commit_files(a, {"proposals/20261212-abcdef.md": proposal_text(meta())}, "add")
+    result = proposals(a, "push")
+    printed = result.stdout + result.stderr
+    assert "target o/n" in printed
+    assert "tokenuser" not in printed and "://" not in printed and "@" not in printed
+
+
+def test_no_variable_or_flag_skips_the_target_check(pair, tmp_path: Path) -> None:
     _, a, _ = pair
-    out = proposals(a, "push").stdout
-    assert "https://" not in out and "/" not in out.split("target", 1)[-1].split()[0][:0] + ""  # no URL at all
+    git(a, "remote", "set-url", "--push", "origin", str(tmp_path / "elsewhere.git"))
+    for env in ({}, {"RETRO_SKIP_TARGET": "1"}, {"RETRO_TEST": "1"}):
+        assert proposals(a, "push", rc=2, env=env).returncode == 2
 
 
 def test_a_plain_push_sends_local_commits(pair) -> None:
@@ -1067,11 +1103,29 @@ def test_a_proposal_conflict_aborts_and_keeps_the_local_move(pair) -> None:
     assert '"state": "rejected"' in branch_files(origin)["proposals/20261212-abcdef.md"]
 
 
-def test_no_command_ever_forces() -> None:
-    source = (Path(branchops.__file__).parent / "branchops.py").read_text()
-    source += (Path(branchops.__file__).parent / "proposals.py").read_text()
-    for banned in ("--force", "+refs/heads/" + "retrospective", " reset ", "-X ours", "-X theirs", "--force-with-lease"):
-        assert banned not in source.replace('"--force", str(', "").replace("worktree\", \"remove\", \"--force", ""), banned
+def test_no_command_ever_forces(pair, monkeypatch) -> None:
+    """Every git call goes through branchops.git_argv; record them over a fetch, a conflicting push and a rollback."""
+    seen: list[list[str]] = []
+    real = branchops.git_argv
+
+    def spy(root, *args, **kw):
+        seen.append(list(args))
+        return real(root, *args, **kw)
+    monkeypatch.setattr(branchops, "git_argv", spy)
+    origin, a, b = pair
+    commit_files(a, {"proposals/20261212-abcdef.md": proposal_text(meta())}, "add")
+    branchops.push(a, before=None)
+    commit_files(b, {"proposals/20261212-abcdef.md": proposal_text(meta(state="deferred"))}, "defer")
+    with pytest.raises(branchops.BranchError):
+        branchops.push(b, before=None)
+    for args in seen:
+        joined = " ".join(args)
+        assert "reset" not in args and "-X" not in args and "--force-with-lease" not in joined, args
+        if args and args[0] == "push":
+            assert not any(arg.startswith("+") for arg in args), args   # a fetch's +refspec into origin/* is fine
+        if "--force" in args or "-f" in args:
+            assert args[:2] == ["worktree", "remove"], args
+    assert seen, "the spy saw no git call: every call must go through branchops.git_argv"
 
 
 def test_a_hung_remote_stops_within_the_timeout(pair, monkeypatch) -> None:
@@ -1100,7 +1154,7 @@ def test_a_refused_first_push_is_reported_and_not_retried(pair, tmp_path: Path) 
     assert "refused" in result.stderr
 ```
 
-`test_no_command_ever_forces` reads the sources for the banned strings after removing the one allowed use, `git worktree remove --force` for leftover worktrees (K5). `test_only_owner_and_name_are_printed` is replaced in GREEN by the precise form: assert `out` contains `target o/n` style text for the configured origin and no `://` and no `@` (write it as `assert "://" not in out and "@" not in out`).
+`test_no_command_ever_forces` spies on `branchops.git_argv`, the one function every git call in `branchops.py` and `proposals.py` goes through (network calls pass `network=True` to it, which uses `changes.run`), and allows `--force` only in `worktree remove`. The fixture origins also set `receive.denyNonFastForwards` and `receive.denyDeletes`, so a forced push fails every pushing test as well (P2-R1).
 
 - [ ] **Step 2: run RED.** `uv run pytest -q tests/scripts/test_proposals_push.py` — Expected: FAIL (`push`, `normalise` don't exist).
 
@@ -1113,7 +1167,10 @@ def covered_changes(root, ref) -> dict[str, str]       # change -> run file name
 def overlap(root, local_before, local_after, origin_ref) -> list[str]   # changes covered both by a run file added between before..after and by a run file on origin's ref
 def push_once(root) -> str                             # "ok" | "rejected" | "refused"; changes.run(..., network=True)
 def push(root, *, before: str | None) -> list[str]    # the K5 sequence below
+def git_argv(root, *args, network=False) -> subprocess.CompletedProcess   # the only way branchops and proposals run git
 ```
+
+`push_target` has no bypass: no environment variable, flag or path form skips it (`test_no_variable_or_flag_skips_the_target_check`). Tests reach their local bare origins through `retro_support.fake_ssh`, an `ssh://git@github.com/o/n.git` URL whose `core.sshCommand` runs git's command against the bare repository, so the real check runs on every test push.
 
 `push` sequence: `push_target`; if `before` is given, run the overlap check against origin's tip; `push_once`; on "rejected": `fetch_ref`, overlap check again (before merging), merge in a worktree (D9 abort as in task 3), overlap check after the merge, `push_once` once more; any overlap → `update-ref refs/heads/<BRANCH> <before> <current>` and `BranchError(1, "overlap: ...")` naming the changes; "refused" on the branch's first push → `BranchError(1, "origin refused the push ... not retried")`. `proposals.py push` calls `push(root, before=None)` (a person's push after a failed run: no run commit to drop).
 
@@ -1363,6 +1420,8 @@ JUDGE_SCHEMA_EXAMPLE = {
 }
 ```
 
+`recordplan.check_window(obj) -> list[str]` validates a `window.json` against `WINDOW_SCHEMA_EXAMPLE`'s keys and types (and each id against its pattern); `record` refuses a `window.json` it rejects, and plan 4's `select` and plan 5's `group` and `judge` tests assert `check_window(window) == []` on what they write, so the contract can't drift between plans (risk-assessor R5).
+
 - [ ] **Step 2: RED tests** (validation half) in `tests/scripts/test_proposals_record.py`:
 
 ```python
@@ -1405,6 +1464,14 @@ def plan(judge: dict, *, w: dict | None = None, existing: list | None = None, fi
     props = {p.meta["id"]: p for p in (existing or [])}
     return recordplan.plan(w, [judge], props, tree=TREE, commits={C1, C2, C3}, risk_paths=["hooks/**"],
                            overlay="RISK.md", now=NOW)
+
+
+def test_the_window_example_passes_its_own_check_and_a_bad_one_fails() -> None:
+    assert recordplan.check_window(window()) == []
+    bad = window()
+    bad["changes"]["not-hex"] = {"items": [], "finished": "x"}
+    del bad["texts"]
+    assert len(recordplan.check_window(bad)) >= 2
 
 
 def test_a_valid_draft_is_added_as_proposed() -> None:
