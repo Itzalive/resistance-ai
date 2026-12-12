@@ -15,7 +15,7 @@ SCHEMA = SKILL / "schema.json"
 CHECK = SKILL / "scripts" / "check-defaults.py"
 SCAN = SKILL / "scripts" / "find-old-names.py"
 
-KEYS = {"test_command", "issue_tracker", "epics_dir", "specs_dir", "plans_dir", "reviewer_models",
+KEYS = {"test_command", "issue_tracker", "code_host", "tracker_comments", "epics_dir", "specs_dir", "plans_dir", "reviewer_models",
         "inline_max_tasks", "friction_threshold", "run_logs", "overlays"}
 OVERLAY_DEFAULTS = {"risk": "RISK.md", "spec_design": "SPEC_DESIGN.md", "plan_writing": "PLAN_WRITING.md",
                     "architecture_design": "ARCHITECTURE_DESIGN.md"}
@@ -41,6 +41,16 @@ def test_schema_lists_every_key_with_type_default_and_description() -> None:
         assert len(spec["description"]) > 20, name
 
 
+def test_the_about_line_and_the_table_name_every_key_and_type() -> None:
+    data = schema()
+    types = data["about"].split("Types:", 1)[1]
+    for kind in {spec["type"] for spec in data["keys"].values()}:
+        assert re.search(rf"\b{kind} \(|\b{kind},", types), kind
+    rows = [line for line in (SKILL / "SKILL.md").read_text(encoding="utf-8").splitlines() if line.startswith("   | `")]
+    for key in KEYS:
+        assert any(f"`{key}`" in row or f"`{key}." in row for row in rows), key
+
+
 def test_overlay_paths_default_to_the_root_files() -> None:
     overlays = schema()["keys"]["overlays"]
     assert overlays["type"] == "object"
@@ -53,6 +63,8 @@ def test_defaults_match_what_the_skills_say_today() -> None:
     assert keys["specs_dir"]["default"] == "docs/specs"
     assert keys["plans_dir"]["default"] == "docs/plans"
     assert keys["inline_max_tasks"]["default"] == 3
+    assert keys["tracker_comments"]["default"] is False
+    assert keys["code_host"]["default"] is None  # no review-request command runs until the owner sets one
 
 
 @pytest.mark.parametrize("name", ["friction_threshold"])
@@ -69,7 +81,8 @@ def test_reviewer_models_is_read_by_triage() -> None:
 
 def test_a_file_of_non_default_values_passes(tmp_path: Path) -> None:
     result = check(tmp_path, {"test_command": "python3 -m unittest discover -s tests -q",
-                              "issue_tracker": "github", "inline_max_tasks": 2,
+                              "issue_tracker": "github", "code_host": "azure-devops", "tracker_comments": True,
+                              "inline_max_tasks": 2,
                               "overlays": {"risk": "docs/RISK.md"},
                               "reviewer_models": {"high": "opus"}})
     assert result.returncode == 0, result.stdout + result.stderr
@@ -100,6 +113,9 @@ def test_unknown_keys_are_errors(tmp_path: Path, data: dict, needle: str) -> Non
     ({"overlays": {"risk": 3}}, "overlays.risk"),
     ({"reviewer_models": {"high": ""}}, "reviewer_models.high"),
     ({"issue_tracker": "trello"}, "issue_tracker"),
+    ({"code_host": "bitbucket"}, "code_host: 'bitbucket' is not one of"),
+    ({"tracker_comments": "yes"}, "tracker_comments: must be true or false"),
+    ({"tracker_comments": 1}, "tracker_comments: must be true or false"),
 ])
 def test_wrong_types_are_errors(tmp_path: Path, data: dict, needle: str) -> None:
     result = check(tmp_path, data)
@@ -116,7 +132,8 @@ def test_paths_must_stay_inside_the_repo(tmp_path: Path, path: str) -> None:
 
 
 @pytest.mark.parametrize("data", [{"specs_dir": "docs/specs"}, {"inline_max_tasks": 3},
-                                  {"overlays": {"risk": "RISK.md"}}, {"overlays": {}}])
+                                  {"overlays": {"risk": "RISK.md"}}, {"overlays": {}},
+                                  {"tracker_comments": False}])
 def test_values_equal_to_the_default_are_errors(tmp_path: Path, data: dict) -> None:
     result = check(tmp_path, data)
     assert result.returncode == 1
@@ -215,7 +232,7 @@ def _readers() -> list[tuple[str, str]]:
 
 def test_every_key_with_a_reader_names_one() -> None:
     keyed = {k for k, _ in _readers()}
-    assert keyed == {"test_command", "issue_tracker", "epics_dir", "specs_dir", "plans_dir", "inline_max_tasks",
+    assert keyed == {"test_command", "issue_tracker", "code_host", "tracker_comments", "epics_dir", "specs_dir", "plans_dir", "inline_max_tasks",
                      "run_logs", "overlays.risk", "overlays.spec_design", "overlays.plan_writing",
                      "overlays.architecture_design"}
 

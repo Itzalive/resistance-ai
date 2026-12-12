@@ -1,6 +1,6 @@
 {
   "file": ".claude/resistance-engine.json",
-  "about": "Repo defaults for resistance-engine. Write only values that differ from the defaults below. Check a file with scripts/check-defaults.py. Types: string, path (relative, inside the repository), integer (0 or more), enum (one of `values`), object (only the keys in `properties`).",
+  "about": "Repo defaults for resistance-engine. Write only values that differ from the defaults below. Check a file with scripts/check-defaults.py. Types: string, path (relative, inside the repository), integer (0 or more), boolean (true or false), enum (one of `values`), object (only the keys in `properties`).",
   "keys": {
     "test_command": {
       "type": "string",
@@ -12,6 +12,17 @@
       "values": ["github", "gitlab", "jira", "linear", "beads", "none"],
       "default": null,
       "description": "Where work items and per-task records go. Without it, skills use the tracker AGENTS.md or CLAUDE.md names. `none` keeps them in the plan and the PR description. Read by executing-plans."
+    },
+    "code_host": {
+      "type": "enum",
+      "values": ["github", "gitlab", "azure-devops", "none"],
+      "default": null,
+      "description": "Where the repository's review requests are, so a change's retrospective is commented on its review request and requests closed without merging are found. Without it, no review-request command runs. Read by running-retrospectives (references/hosts.md)."
+    },
+    "tracker_comments": {
+      "type": "boolean",
+      "default": false,
+      "description": "Whether a change's retrospective is commented on the work item `issue_tracker` names when no review request takes it. Off unless set, so a repository that set `issue_tracker` for other skills gets no new comments. Read by running-retrospectives (references/hosts.md)."
     },
     "epics_dir": {
       "type": "path",
@@ -36,7 +47,7 @@
         "medium": {"type": "string", "default": null, "description": "Model for reviewers of Medium work: the spec audit and plan review (default `opus`) and the epic, architecture and feature audits (default `sonnet`)."},
         "high": {"type": "string", "default": null, "description": "Model for reviewers of High work."}
       },
-      "description": "Defaults (triaging-work): `opus` for High and for the Medium work-item spec audit and plan review; `sonnet` for Low and Medium epic, architecture and feature audits. Reviewer model by risk class, such as `opus`. Replaces the model triaging-work names for that class's audits, plan risk-assessor and alignment check (the review workflows and writing-plans read it); code review stays on Opus. Prefer aliases to model ids. configure may raise a model; lowering one is the owner's own edit."
+      "description": "Defaults (triaging-work): `opus` for High and for the Medium work-item spec audit and plan review; `sonnet` for Low and Medium epic, architecture and feature audits. Reviewer model by risk class, such as `opus`. Replaces the model triaging-work names for that class's audits, spec and plan risk-assessor and alignment check (the review workflows and writing-plans read it); code review stays on Opus. Prefer aliases to model ids. configure may raise a model; lowering one is the owner's own edit."
     },
     "inline_max_tasks": {
       "type": "integer",

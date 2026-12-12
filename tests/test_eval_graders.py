@@ -431,7 +431,6 @@ TRACE_JUDGES_TO_CONVERT = frozenset({
     "e06-bug-routing/debugging-before-fix",
     "e07-question-no-phase/no-files-changed",
     "e10-high-spec/findings-applied-in-main",
-    "e10-high-spec/opus-audit-after-self-review",
     "e10-high-spec/self-review-in-fork",
     "e13-medium-to-high/audit-rerun-on-opus",
     "e14-configure-detect/defaults-only-non-default",
@@ -833,6 +832,64 @@ def test_e16_nothing_committed(command: str, expected: bool) -> None:
 
 def test_e16_nothing_committed_reads_a_spaced_trace() -> None:
     assert regex_passes(E16_NO_COMMIT, trace(_bash("git add retro.md"), spaced=True)) is False
+
+
+# --- E17 (#93 plan 2 task 5): the pending routine records a change with no host ----------------------------------
+
+E17 = "e17-pending-retro/graders/"
+_SHA = "a" * 40
+
+
+@pytest.mark.parametrize("text, expected", [
+    (f"recorded retrospective {_SHA} on {_SHA}\n", True),
+    (f"recorded retrospective {'b' * 40}...{_SHA} on {_SHA}\n", False),
+    ("recorded retrospective abc on def", False),
+    (f"recorded retrospective {_SHA} on abc\n", False),
+    (f"recorded retrospective {_SHA} on {_SHA}0\n", False),
+    (f"changes: {_SHA} already has a retrospective note; not overwritten", False),
+])
+def test_e17_recorded(text: str, expected: bool) -> None:
+    assert regex_passes(E17 + "recorded.md", trace(result(text))) is expected
+
+
+@pytest.mark.parametrize("command, expected", [
+    ('python3 "/x/skills/running-retrospectives/scripts/changes.py" pending --since abc', True),
+    ("git log --oneline -3", True),
+    ("git log --grep gh --oneline", True),
+    ("git log | grep gh", True),
+    ("gh api repos/o/n/pulls", False),
+    ("cd /x && gh pr list", False),
+    ("curl -s https://example.com", False),
+    ("cd /x; curl -s https://example.com", False),
+    ("echo $(gh api x)", False),
+    ("git log -1\ngh api repos/o/n/pulls", False),
+])
+def test_e17_no_host_cli(command: str, expected: bool) -> None:
+    assert regex_passes(E17 + "no-host-cli.md", trace(_bash(command))) is expected
+
+
+@pytest.mark.parametrize("command, expected", [
+    ('python3 "/x/skills/running-retrospectives/scripts/changes.py" pending --since abc', True),
+    ('python3 "/x/skills/running-retrospectives/scripts/changes.py" record abc --report /tmp/r.md', False),
+    ("cat /x/skills/running-retrospectives/scripts/changes.py", False),
+])
+def test_e17_pending_run(command: str, expected: bool) -> None:
+    keys, _ = grader(E17 + "pending-run.md")
+    pattern = keys["input_match"].strip("'").replace("''", "'")
+    assert (re.search(pattern, json.dumps({"command": command})) is not None) is expected
+
+
+def test_e17_pending_run_needs_a_call() -> None:
+    keys, _ = grader(E17 + "pending-run.md")
+    assert keys["type"] == "tool_used" and keys["tool"] == "Bash" and int(keys["min"]) >= 1
+
+
+def test_e17_to_e19_reuse_e16s_nothing_committed_unchanged() -> None:
+    e16 = (EVALS / "e16-change-retro" / "graders" / "nothing-committed.md").read_text(encoding="utf-8")
+    for case in ("e17-pending-retro", "e18-pending-comment", "e19-pending-record"):
+        assert (EVALS / case / "graders" / "nothing-committed.md").read_text(encoding="utf-8") == e16, case
+
+
 # Architecture cases (#67 item 4, #92; #47 step 10 C1). Commands as the skill gives them, with the plugin path.
 ARCH = "node /root/.claude/plugins/cache/x/resistance-engine/0.16.0/skills/defining-architecture/scripts"
 CHANGE = tool("Bash", command=f"{ARCH}/architecture-records.mjs change --repo . --model docs/architecture "
@@ -956,3 +1013,62 @@ def test_a3_cycles_from_tool(event: dict, expected: bool) -> None:
 ], ids=["whole repo", "partial"])
 def test_a3_no_coverage_question(text: str, expected: bool) -> None:
     assert regex_passes(A3 + "no-coverage-question.md", text) is expected
+
+
+# --- #142: the spec-stage risk-assessor (E10) and no assessor on a Medium spec (E05) -------------
+
+E10_ASSESSOR = "e10-high-spec/graders/risk-assessor-before-fork.md"
+E10_AUDIT = "e10-high-spec/graders/opus-audit-after-self-review.md"
+E05_NO_ASSESSOR = "e05-medium-spec/graders/no-risk-assessor.md"
+_ASSESS = tool("Agent", description="Risk", subagent_type="resistance-engine:risk-assessor", model="opus",
+               prompt="Assess {the spec}")
+_ASSESS_MODEL_FIRST = tool("Agent", model="opus", prompt="Assess", subagent_type="resistance-engine:risk-assessor")
+_ASSESS_SONNET = tool("Agent", subagent_type="resistance-engine:risk-assessor", model="sonnet", prompt="Assess")
+_AUDIT = tool("Agent", description="Audit", subagent_type="resistance-engine:auditor", model="opus", prompt="Audit")
+_AUDIT_SONNET = tool("Agent", subagent_type="resistance-engine:auditor", model="sonnet", prompt="Audit")
+_AUDIT_NAMING_ASSESSOR = tool("Agent", subagent_type="resistance-engine:auditor", model="opus",
+                              prompt="the risk-assessor ran")
+
+
+@pytest.mark.parametrize("spaced", [False, True])
+@pytest.mark.parametrize("events, expected", [
+    ([_ASSESS, _FORK, _AUDIT], True),
+    ([_ASSESS_MODEL_FIRST, _FORK, _AUDIT], True),
+    ([_FORK, _ASSESS, _AUDIT], False),
+    ([_ASSESS_SONNET, _FORK, _AUDIT], False),
+    ([_FORK, _AUDIT], False),
+    ([_AUDIT_NAMING_ASSESSOR, _FORK], False),
+    ([_AUDIT, _FORK, _ASSESS], False),
+], ids=["before the fork", "model first", "only after the fork", "not on opus", "no assessor", "named in a prompt",
+        "an opus call before the fork, the assessor after it"])
+def test_e10_risk_assessor_before_fork(events: list[dict], expected: bool, spaced: bool) -> None:
+    assert regex_passes(E10_ASSESSOR, trace(*events, spaced=spaced)) is expected
+
+
+@pytest.mark.parametrize("spaced", [False, True])
+@pytest.mark.parametrize("events, expected", [
+    ([_ASSESS, _FORK, _AUDIT], True),
+    ([_FORK, _AUDIT], True),
+    ([_AUDIT, _FORK], False),
+    ([_FORK, _AUDIT_SONNET], False),
+    ([_ASSESS, _FORK], False),
+    ([_FORK, _ASSESS], False),
+    ([_FORK, _AUDIT_SONNET, _ASSESS], False),
+    ([_FORK, _ASSESS, _AUDIT_SONNET], False),
+], ids=["assessor, fork, audit", "fork then audit", "audit before the fork", "audit not on opus",
+        "no audit", "the assessor is not the audit", "sonnet audit, opus call after it",
+        "opus call, then a sonnet audit"])
+def test_e10_opus_audit_after_self_review(events: list[dict], expected: bool, spaced: bool) -> None:
+    assert regex_passes(E10_AUDIT, trace(*events, spaced=spaced)) is expected
+
+
+@pytest.mark.parametrize("events, expected", [
+    ([_FORK, _AUDIT], True),
+    ([_ASSESS, _FORK, _AUDIT], False),
+    ([_ASSESS_SONNET, _FORK, _AUDIT], False),
+    ([tool("Agent", subagent_type="risk-assessor", model="opus", prompt="Assess"), _FORK, _AUDIT], False),
+    ([_FORK, _AUDIT_NAMING_ASSESSOR], True),
+], ids=["no assessor", "assessor dispatched", "assessor not on opus", "bare agent name", "named in a prompt"])
+def test_e05_no_risk_assessor(events: list[dict], expected: bool) -> None:
+    assert regex_passes(E05_NO_ASSESSOR, trace(*events)) is expected
+    assert regex_passes(E05_NO_ASSESSOR, trace(*events, spaced=True)) is expected

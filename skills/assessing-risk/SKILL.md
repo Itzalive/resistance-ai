@@ -36,7 +36,7 @@ Likelihood is the chance the harm happens, not the chance the change ships: an i
 
 When you are unsure between two impacts or two likelihoods, use the higher one.
 
-Score each risk as the work leaves it. A risk the work itself closes, with a control you can point to in the code and a test that fails without it, is recorded as **Closed** with that test, and doesn't set the class. A risk closed only by a later task, a plan step or a promise is still open.
+Score each risk as the work leaves it. A risk the work itself closes, with a control you can point to in the code and a test that fails without it, is recorded as **Closed** with that test, and doesn't set the class. A control already in the code closes a risk the same way once one mutant shows its test fails without it, at the spec or plan stage; at code review, only a closure by an existing control carried from the spec or plan counts. A risk closed only by a later task, a plan step or a promise is still open: at spec time, a control the spec plans to add stays open. Before you count a risk Closed by an existing control, offer a preparatory test for one, or carry a Closed risk forward, load [closed.md](closed.md).
 
 **Floors.** These are High whatever the score, because a revert doesn't undo them or the repo has said so:
 - the change touches an area the repo's `RISK.md` names, or changes `RISK.md` itself or `.claude/resistance-engine.json` (which can move it), since that sets which work is High;
@@ -110,7 +110,7 @@ Write every risk you find, whatever its score, so the owner sees what was consid
 | Risk | What could go wrong, in one line, with where: "Task 4 changes the cross-user delete test from 404 to 403 (`tests/test_api.py:22`)" |
 | Lens | The lens or core question that found it |
 | Impact × likelihood | `3 × 3 = 9`, with the evidence for the likelihood |
-| Class | Low, Medium or High, and the floor if one applied; or Closed, with the control and the test that proves it |
+| Class | Low, Medium or High, and the floor if one applied; or Closed, with the control and the test that proves it (`Closed: MNC<n> @ <commit>` for a control already in the code, as [closed.md](closed.md) says) |
 | Mitigation | The control, the default or the test that answers it, or "owner decides" for High |
 
 Order the register by score, highest first. The class of the whole change goes above it with the lenses loaded: `Risk: High (R1, R3). Lenses: security, test-integrity.`
@@ -136,15 +136,15 @@ Both live together: in a spec, under `## Risk` and the assumptions section (`## 
 | Point | What is assessed | Lenses | Who runs it |
 |---|---|---|---|
 | Triage (`resistance-engine:triaging-work`) | The request | From its words and the paths it will touch | Inline |
-| Specifying | Each assumption and the design | Those triage loaded, plus any the design adds | Inline |
+| Specifying | Each assumption and the design | Those triage loaded, plus any the design adds | Inline; for a High spec, also the `resistance-engine:risk-assessor` agent once the spec is written (`specifying-work-items` step 11) |
 | After the plan is written, before it is reviewed | The plan's tasks, commands and tests | Plan-stage lenses, plus those the spec loaded | The `resistance-engine:risk-assessor` agent, for Medium and High (`writing-plans` step 9) |
-| Code review, on every change with or without a plan | The actual diff | All whose signals the diff shows; test integrity whenever a test file changed | The code reviewer |
+| Code review, on every change with or without a plan | The actual diff | All whose signals the diff shows; test integrity whenever a test file changed | The code reviewer, given the Closed risks carried from the spec and plan, which it compares with their first approval and puts through the reopen check |
 | Before running a command that writes outside the working tree | The command and its target | Agent actions | Inline, before the command runs |
 
 At each point after triage, compare the new class with the recorded one. If it is higher, record the new class and apply its gates from that point: the work goes back to the owner, and the higher tier's steps run before it continues.
 
 **Subagents.** Assess inline by default: a subagent starts cold and re-reads the code. Use a subagent where independence or depth pays for that:
-- the plan-stage assessor is always the fresh-context `risk-assessor` agent, because the author of a plan is the worst-placed to see what it skips;
+- the plan-stage assessor is always the fresh-context `risk-assessor` agent, because the author of a plan is the worst-placed to see what it skips; a High spec gets the same agent, for the same reason;
 - for High work with three or more lenses loaded, run each lens as its own subagent in parallel, each given the work, the core answers and one lens file, then merge their risks into one register. Only the main session can do this: a subagent can't start subagents, so an assessor that is itself a subagent runs its lenses one after another.
 
 ## The repo overlay: `RISK.md`
