@@ -12,7 +12,7 @@
 
 **Open decisions:** none (R23 and R24 decided by the owner as spec D41 and D42) — assumptions: A1–A9 in `## Assumptions`
 
-**Size:** 7 tasks, 2 entry paths (`check-defaults.py`; `mutation.py plan`), 1436 lines (reported, not a target)
+**Size:** 7 tasks, 2 entry paths (`check-defaults.py`; `mutation.py plan`), 1452 lines (reported, not a target)
 
 **Trust boundary:** changed — repository config (`command`, `paths`, patterns, `results_file`) and changed file names reach a printed shell line, git and the file system; see the Trust-boundary table.
 
@@ -192,6 +192,13 @@ def test_mutation_tool_entry_shape_faults(tmp_path: Path, entries: list, field: 
     assert any(field in line for line in lines), result.stdout
 
 
+def test_one_fault_prints_one_line(tmp_path: Path) -> None:  # AC2
+    result = check(tmp_path, {"mutation_tools": [_without("command")]})
+    assert [line for line in result.stdout.splitlines() if "mutation_tools[" in line] == [
+        line for line in result.stdout.splitlines() if "mutation_tools[0].command" in line]
+    assert result.stdout.count("mutation_tools[0].command") == 1
+
+
 def test_a_non_list_mutation_tools_is_an_error(tmp_path: Path) -> None:
     result = check(tmp_path, {"mutation_tools": {"name": "x"}})
     assert result.returncode == 1 and "mutation_tools: must be a list" in result.stdout
@@ -211,7 +218,11 @@ def test_a_non_list_mutation_tools_is_an_error(tmp_path: Path) -> None:
 }
 ```
 
-    and change `about`'s type list to end `..., object (only the keys in `properties`), list (a JSON list; `mutation_tools` entries are checked field by field).`
+    and replace `about` with:
+
+```json
+"about": "Repo defaults for resistance-engine. Write only values that differ from the defaults below. Check a file with scripts/check-defaults.py. Types: string, path (relative, inside the repository), integer (0 or more), boolean (true or false), enum (one of `values`), object (only the keys in `properties`), list (a JSON list; `mutation_tools` entries are checked field by field).",
+```
   - `check-defaults.py`: add the `list` branch to `check_value` before the `else`:
 
 ```python
@@ -260,8 +271,11 @@ CHECKS = {"mutation_tool": mutation_tool_problems}
 ```
 
     (`path_problem` already refuses absolute, backslash, drive and `..` paths.)
-  - `skills/configure/SKILL.md`: after the `run_logs` row add
-    `   | \`mutation_tools\` | none | no skill reads it yet: survivability will (#140), and shard 2 (#141) proposes entries |`
+  - `skills/configure/SKILL.md`: after the `run_logs` row add:
+
+```markdown
+   | `mutation_tools` | none | no skill reads it yet: survivability will (#140), and shard 2 (#141) proposes entries |
+```
 
 - [ ] **Step 5: run GREEN.** `uv run pytest -q tests/test_configure.py tests/test_check_skill_all.py` — expected: PASS. Then `python3 skills/writing-skills/scripts/check-skill.py skills/configure` — 0 errors.
 
@@ -453,7 +467,7 @@ def launcher_problem(argv: list[str]) -> str | None:
 - A24 equality — mutation: compare only `name` (or only `command`) — killed by: `test_an_entry_edited_on_the_branch_is_changed_on_branch[timeout]`
 - no defaults file at `<rev>` — mutation: treat as "every entry unchanged" — killed by: `test_no_defaults_file_at_the_base_means_every_entry_is_changed`
 - `--skip` of an unknown name — mutation: ignore it, or check it after the run folder is made — killed by: `test_an_unknown_skip_name_is_exit_2`
-- unexpected errors — mutation: let the exception escape — killed by: `test_an_unexpected_error_is_exit_2_not_1`
+- unexpected errors — mutation: let the exception escape — killed by: `test_an_unexpected_error_is_exit_2_not_1` (written in Task 5, where the exclude write gives it a real exception; C2 covers both)
 
 - Satisfies Spec AC: AC11; AC25; AC33 (second half); AC36; AC16 (`plan`'s half); AC30 (`no-files`)
 - Decisions applied: D17/A24, D27, D30, A3, A5, A6, A8, A9
@@ -468,6 +482,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -552,6 +567,20 @@ def entry(data: dict, name: str = "stub") -> dict:
 def run_line(line: str, timeout: float = 700) -> subprocess.CompletedProcess[str]:
     # From the filesystem root, so the line's own `cd` is what puts the tool in the repository.
     return subprocess.run(["bash", "-c", line], cwd="/", capture_output=True, text=True, timeout=timeout)
+
+
+def path_with(tmp_path: Path, **tools: str | None) -> dict:
+    """A PATH holding git and python plus the named tools (a name mapped to None is left out)."""
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir(exist_ok=True)
+    for name in ("git", Path(sys.executable).name):
+        found = shutil.which(name) or sys.executable
+        (bin_dir / name).symlink_to(found)
+    for alias, real in tools.items():
+        if real:
+            (bin_dir / alias).symlink_to(shutil.which(real))
+    return dict(os.environ, PATH=str(bin_dir))
+
 
 ```
 
@@ -701,24 +730,16 @@ def test_a_defaults_file_without_the_key_is_exit_2(tmp_path: Path) -> None:  # A
     result = plan(root)
     assert result.returncode == 2 and "mutation_tools" in result.stderr and result.stdout == ""
     assert_untouched(root)
-
-
-def test_an_unexpected_error_is_exit_2_not_1(tmp_path: Path) -> None:  # R32
-    root = make_repo(tmp_path / "r", [ENTRY])
-    commit(root, {"src/api.py": "x = 2\n"})
-    (root / ".git" / "HEAD").write_text("garbage\n")
-    result = plan(root)
-    assert result.returncode == 2 and "Traceback" not in result.stderr
 ```
 
 - [ ] **Step 3: run RED.** `uv run pytest -q tests/scripts/test_mutation_plan.py` — expected: every test fails (`mutation.py` doesn't exist).
 
 - [ ] **Step 4: GREEN.** Create `mutation.py` (shebang, docstring naming `plan` and `parse` and saying neither executes a configured command, D21). Interfaces the tests fix:
-  - `main(argv)`: `argparse` with subcommand `plan` taking `--skip NAME` (repeatable); `parse` is added in 140-B. Errors print `mutation: <message>` to stderr and return 2; argparse's own errors exit 2. Any other exception is caught in `main` and becomes `mutation: unexpected error: <type>: <message>` with exit 2, never a traceback with exit 1 (R32). The JSON is printed once, at the end.
+  - `main(argv)`: `argparse` with subcommand `plan` taking `--skip NAME` (repeatable); `parse` is added in 140-B. Errors print `mutation: <message>` to stderr and return 2; argparse's own errors exit 2. Any other exception is caught in `main` and becomes `mutation: unexpected error: <type>: <message>` with exit 2, never a traceback with exit 1 (R32). The JSON is printed once, at the end; stdout and `state.json` use `json.dumps(..., ensure_ascii=True)`, so a surrogate-escaped name never fails to encode.
   - Every git call goes through one helper `run_git(root, *args) -> bytes` with `cwd=root`; text is decoded as UTF-8 with `surrogateescape` (R29, R32).
   - All exit-2 checks of Tasks 3, 5 and 6 (defaults, `--skip`, base, `timeout`, dirty tree, run folder, `check-ignore`) run before the first write (R27).
   - `repo_root() -> Path`: `git rev-parse --show-toplevel`.
-  - `check_defaults(root)`: runs `[sys.executable, <scripts>/../../configure/scripts/check-defaults.py, root/.claude/resistance-engine.json]`; non-zero → exit 2 with its stdout and "any problem in the file stops the lane until it is fixed". Missing file or no `mutation_tools` key → exit 2 (A5).
+  - `check_defaults(root)`: runs `[sys.executable, <scripts>/../../configure/scripts/check-defaults.py, root/.claude/resistance-engine.json]`; non-zero → exit 2 with its stdout and "any problem in the file stops the lane until it is fixed". First, before running it: a missing file, or one with no `mutation_tools` key, → exit 2 with `mutation: no mutation_tools in .claude/resistance-engine.json; nothing to plan` (A5).
   - `resolve_base(root) -> str`: first of `refs/remotes/origin/main`, `refs/remotes/origin/master`, `refs/heads/main`, `refs/heads/master` that `git rev-parse --verify -q` finds; then `git merge-base HEAD <ref>`; none or a failing merge base → exit 2 naming `origin/main, origin/master, main, master`.
   - `base_entries(root, rev) -> list[dict] | None`: `git show <rev>:.claude/resistance-engine.json`, parsed; `None` when absent, unparsable, or `mutation_tools` not a list.
   - `changed_files(root, rev) -> list[str]`: `git -c core.quotePath=false diff -z -M --no-relative --name-only --diff-filter=d <rev> HEAD`, split on `\0`, empty names dropped.
@@ -853,11 +874,9 @@ def test_a_name_git_quotes_is_still_read(tmp_path: Path) -> None:  # A4
 ```python
 import os
 import shutil
-import subprocess
-import sys
 import time
 
-from mutation_support import MUTATION, RUN_ID_RE, run_folders
+from mutation_support import NOTES, RUN_ID_RE, path_with, run_folders  # noqa: F401
 
 
 @pytest.mark.parametrize("dirty", ["staged", "unstaged", "other-jsonl"])
@@ -904,11 +923,11 @@ def test_plan_reads_changed_lines_from_a_subdirectory_despite_diff_settings(tmp_
     root = make_repo(tmp_path / "r", [ENTRY])
     for key, value in (("diff.relative", "true"), ("diff.noprefix", "true")):
         git(root, "config", key, value)
-    commit(root, {"src/api.py": "x = 2\n", "src/notes/api.py": NOTES + "tail = 1\n"})
+    commit(root, {"src/api.py": "x = 2\n", "src/notes/api.py": NOTES + "tail = 1\n", "src/é.py": "e = 1\n"})
     data = json.loads(plan(root, cwd=root / "src").stdout)
-    assert entry(data)["files"] == ["src/api.py", "src/notes/api.py"]
+    assert entry(data)["files"] == ["src/api.py", "src/notes/api.py", "src/é.py"]
     state = json.loads((root / ".resistance-mutation" / data["run"] / "state.json").read_text())
-    assert state["changed_lines"] == {"src/api.py": [1], "src/notes/api.py": [21]}
+    assert state["changed_lines"] == {"src/api.py": [1], "src/notes/api.py": [21], "src/é.py": [1]}
 
 
 def test_a_symlinked_run_folder_is_refused(tmp_path: Path) -> None:  # AC33
@@ -942,33 +961,12 @@ def test_a_tracked_run_folder_is_refused(tmp_path: Path, where: str) -> None:  #
     assert_untouched(root, frozenset({"20260101T000000Z-deadbeef"}))
 
 
-def path_with(tmp_path: Path, **tools: str | None) -> dict:
-    """A PATH holding git and python plus the named tools (a name mapped to None is left out)."""
-    bin_dir = tmp_path / "bin"
-    bin_dir.mkdir(exist_ok=True)
-    for name in ("git", Path(sys.executable).name):
-        found = shutil.which(name) or sys.executable
-        (bin_dir / name).symlink_to(found)
-    for alias, real in tools.items():
-        if real:
-            (bin_dir / alias).symlink_to(shutil.which(real))
-    return dict(os.environ, PATH=str(bin_dir))
-
-
 def test_no_timeout_on_the_path_is_exit_2(tmp_path: Path) -> None:
     root = make_repo(tmp_path / "r", [ENTRY])
     commit(root, {"src/api.py": "x = 2\n"})
     result = plan(root, env=path_with(tmp_path))
     assert result.returncode == 2 and "GNU timeout" in result.stderr
     assert_untouched(root)
-
-
-def test_gtimeout_is_used_when_timeout_is_missing(tmp_path: Path) -> None:  # R34
-    root = make_repo(tmp_path / "r", [ENTRY])
-    commit(root, {"src/api.py": "x = 2\n"})
-    result = plan(root, env=path_with(tmp_path, gtimeout="timeout"))
-    assert result.returncode == 0, result.stderr
-    assert "gtimeout" in entry(json.loads(result.stdout))["steps"][0]["line"]
 
 
 def age(path: Path, days: float) -> None:
@@ -1012,6 +1010,15 @@ def test_purge_removes_only_old_run_folders(tmp_path: Path) -> None:  # AC38, R3
     assert (folder / data["run"]).is_dir()
 
 
+def test_an_unexpected_error_is_exit_2_not_1(tmp_path: Path) -> None:  # R32
+    root = make_repo(tmp_path / "r", [ENTRY])
+    commit(root, {"src/api.py": "x = 2\n"})
+    shutil.rmtree(root / ".git" / "info")
+    (root / ".git" / "info").write_text("not a folder\n")  # creating the exclude file's parent raises
+    result = plan(root)
+    assert result.returncode == 2 and "Traceback" not in result.stderr and "unexpected error" in result.stderr
+
+
 def exclude_file(root: Path) -> Path:
     return Path(git(root, "rev-parse", "--path-format=absolute", "--git-path", "info/exclude").strip())
 
@@ -1038,7 +1045,6 @@ def test_a_linked_worktree_uses_its_git_path_exclude(tmp_path: Path) -> None:  #
     assert git(tree, "status", "--porcelain").strip() == ""
 ```
 
-  Add `NOTES` to the `mutation_support` import line at the top of the file.
 
 - [ ] **Step 2: run RED.** `uv run pytest -q tests/scripts/test_mutation_plan.py` — the new tests fail.
 
@@ -1098,7 +1104,8 @@ import sys
 import time
 from pathlib import Path
 
-from mutation_support import ENTRY, assert_untouched, commit, entry, git, isolated, make_repo, plan, plan_json, run_line  # noqa: F401
+from mutation_support import (ENTRY, assert_untouched, commit, entry, git, isolated, make_repo, path_with,  # noqa: F401
+                              plan, plan_json, run_line)
 
 ECHO = ("import json, sys\n"
         "open(sys.argv[1], 'w').write(json.dumps(sys.argv[2:]))\n"
@@ -1245,6 +1252,7 @@ def test_results_file_is_hashed_and_must_be_ignored(tmp_path: Path) -> None:  # 
     commit(unignored, {"src/api.py": "x = 2\n"})
     result = plan(unignored)
     assert result.returncode == 2 and "stub" in result.stderr
+    assert_untouched(unignored)
 
 
 def test_a_symlinked_results_file_has_no_hash(tmp_path: Path) -> None:  # AC29 (plan's half)
@@ -1260,6 +1268,14 @@ def test_a_symlinked_results_file_has_no_hash(tmp_path: Path) -> None:  # AC29 (
     state = json.loads((root / ".resistance-mutation" / data["run"] / "state.json").read_text())
     assert state["results_files"]["0"] is None
     assert outside.read_text() == "{}\n"
+
+
+def test_gtimeout_is_used_when_timeout_is_missing(tmp_path: Path) -> None:  # R34
+    root = make_repo(tmp_path / "r", [ENTRY])
+    commit(root, {"src/api.py": "x = 2\n"})
+    result = plan(root, env=path_with(tmp_path, gtimeout="timeout"))
+    assert result.returncode == 0, result.stderr
+    assert "gtimeout" in entry(json.loads(result.stdout))["steps"][0]["line"]
 
 
 def test_a_symlinked_reports_folder_is_refused(tmp_path: Path) -> None:  # R28
@@ -1328,7 +1344,7 @@ def test_running_a_step_in_a_linked_worktree_leaves_it_clean(tmp_path: Path) -> 
     where `seconds` is the entry's `timeout_seconds`, default 540.
   - Step ids `f"{i}-{n}"`, `n` from 1; each step in the output and the state is `{"step", "argv", "line"}`.
   - With `results_command`: one more step after the command step, its argv the `results_command` as written.
-  - `results_file`: before the first write (R27), `git check-ignore -q -- <results_file>` (from `root`); any non-zero status → exit 2 naming the entry (R28). Then `lstat`: a regular file (not a symlink) whose `os.path.realpath` is inside `root`, opened with `os.open(path, os.O_RDONLY | os.O_NOFOLLOW)` (R39) and read at most 10 MB (`read(10 * 2**20 + 1)`; longer → no hash) → `sha256` hex; otherwise `None`. Store under `state["results_files"][str(i)]`.
+  - `results_file`: before the first write (R27), `git check-ignore -q -- <results_file>` (from `root`); any non-zero status → exit 2 with `mutation: entry <name>: results_file <path> is not ignored by git (or check-ignore failed); add it to .gitignore` (R28). Then `lstat`: a regular file (not a symlink) whose `os.path.realpath` is inside `root`, opened with `os.open(path, os.O_RDONLY | os.O_NOFOLLOW)` (R39) and read at most 10 MB (`read(10 * 2**20 + 1)`; longer → no hash) → `sha256` hex; otherwise `None`. Store under `state["results_files"][str(i)]`.
 
 - [ ] **Step 4: run GREEN.** `uv run pytest -q tests/scripts/test_mutation_plan.py tests/scripts/test_mutation_steps.py` — PASS.
 - [ ] **Step 5: REFACTOR,** rerun.
