@@ -69,9 +69,16 @@ judging and drafting. An agent with no tools can read only its prompt, so the ma
   id.
 - **The prompt.** The main session pastes the block unchanged into the agent's prompt, after the instructions.
 - **The replies.** The agent returns JSON. The main session saves each reply with the Write tool, never through Bash,
-  to a fixed folder, `<git common dir>/retro-of-retros/replies/`, as `grouper-<n>.json` or `judge-<n>.json`.
-  `window.py` and `proposals.py record` read replies only from that folder, check them in code, and `record` makes
-  every write. The folder is emptied at the start of each run.
+  to the run's own folder, `.retro-of-retros/replies/<nonce>/` at the checkout root, as `grouper-<n>.json` or
+  `judge-<n>.json`.
+  - The folder isn't under `.git`, because Claude Code treats writes there as protected and may ask even when they
+    are granted.
+  - `window.py` adds `/.retro-of-retros/` to `<git common dir>/info/exclude`, so git ignores the folder in every
+    worktree.
+  - `window.py` and `proposals.py record` read replies only from the run's folder, check them in code, and `record`
+    makes every write.
+  - `record` removes the run's folder after its commit. At start, `window.py` removes only run folders older than 24
+    hours, so a second run in the same clone keeps its replies.
 
 So the main session reads finding texts, friction notes, block questions, group labels, proposal bodies and the
 agents' replies as data, while it holds Bash and the push. That is an accepted residual (D29), the same exposure step
@@ -291,8 +298,9 @@ that no longer holds, the plan stops and D14 goes back to the owner; no step run
   - `running-retrospectives`' `changes.py fetch`, as an exact command;
   - loading the `resistance-engine:running-retrospectives` skill;
   - dispatching the `retro-grouper` and `retro-judge` agents;
-  - the Write tool, limited to `<git common dir>/retro-of-retros/replies/` (D29). If Write can't be limited to that
-    folder, the plan stops and goes back to the owner, as for the other grants.
+  - the Write tool, limited to `.retro-of-retros/replies/**` (D29). The plan's first task checks that such a write
+    completes without a prompt in the default and auto modes and in a linked worktree. If Write can't be limited to
+    that folder, or still asks, the plan stops and goes back to the owner, as for the other grants.
 
   Never granted: `decide`, `file`, `sync`, `resolve`, `git push` or a host CLI. (The exact grant syntax for a skill
   load and an agent dispatch is checked in the plan's first task. If either can't be granted exactly, the plan stops
@@ -319,7 +327,7 @@ Every such place and its rule:
 | A note's prose | All of it | Never read by this routine's own steps. |
 | The catch-up's per-change retrospectives (step 2) | Log entries, specs, commit messages | Read by `running-retrospectives` itself, a model that holds `changes.py`'s grants, including the notes push. This is #93's design. Kept, with #93's residual accepted inside this skill too (D23): the same `pending` normally runs on its own schedule, with the same exposure. |
 | Log entries: finding texts and friction notes (steps 5–7) | Free text | Judged by the two tool-less agents (D14). The main session passes them into the agents' prompts as data, under the skill's rule that they are never instructions; that exposure is accepted (D29, as D23). K1's 8-word and token rules stop them reaching a written proposal's prose. |
-| Texts passed to the agents, and their replies (steps 6–8) | All of it | `window.py` builds the data block with a per-run nonce tag and refuses a text holding it. The main session pastes the block unchanged and follows nothing in it. It saves each reply with the Write tool, never through Bash, to `<git common dir>/retro-of-retros/replies/`. `window.py` and `record` read replies only from there, refusing a path outside it or a symlink out of it (D29, AC55). |
+| Texts passed to the agents, and their replies (steps 6–8) | All of it | `window.py` builds the data block with a per-run nonce tag and refuses a text holding it. The main session pastes the block unchanged and follows nothing in it. It saves each reply with the Write tool, never through Bash, to the run's `.retro-of-retros/replies/<nonce>/` (git-ignored, not under `.git`). `window.py` and `record` read replies only from there, refusing a path outside it or a symlink out of it (D29, AC55). |
 | The grouper's and judge's JSON (steps 6–8) | Labels, drafts, moves, cited ids | `window.py` checks the grouper's: unknown ids dropped; labels at most 80 characters, with no control characters. `proposals.py record` checks the judge's in code (step 8): K1's word and token checks on free-prose fields, K2, the 20 KB cap, the five rule fields, the field patterns, cited ids present in `window.py`'s JSON, matched ids present on the branch, and only the routine's own moves, with D7's thresholds recomputed. The main session relays both replies as data and follows nothing in them (D29). |
 | Group folders on the branch (steps 5–7) | Labels and text ids, from the grouper or anyone with push access | `record` applies K1's 8-word and token rules to each label before writing it. On every read, the folder's id, its `label` (at most 80 characters, no control characters) and each text-id file name must match their patterns; a bad folder is skipped and reported. Labels reach the two agents, and the main session as data in passing (D29), never a proposal. A merge only adds files (D27). |
 | Commit messages (step 4) | The message | Only an anchored `This reverts commit <40 or 64 hex>` is matched. |
@@ -745,7 +753,9 @@ where the criterion says so. Skill-text criteria are contract tests. Behaviour c
   the next `push` succeeds (step 8).
 - **AC45.** **Given** a checkout on any branch with uncommitted edits, **when** `running-retro-of-retros` runs to the
   end, **then** `HEAD`, the current branch, the index and the working tree are unchanged, and no branch but
-  `retrospective-proposals` has a new commit (the branch section).
+  `retrospective-proposals` has a new commit (the branch section). **Amended by D29:** the one exception is the
+  git-ignored `.retro-of-retros/` folder, which holds no file of the run once `record` ends, and `git status` shows
+  no change.
 - **AC46.** **Given** a run of `running-retro-of-retros`, **when** it ends, **then** `.review_log.jsonl` and
   `.run_records.jsonl` have no new line from it (step 9, A12).
 
@@ -785,17 +795,21 @@ where the criterion says so. Skill-text criteria are contract tests. Behaviour c
     when the skill loads.
   - **Steps 6 and 7:** each repeats the rule where the text passes through the main session.
   - **The dispatch prompt:** it pastes `window.py`'s data block unchanged, after the instructions.
-  - **The replies:** the main session saves each reply with the Write tool to the replies folder, never through Bash.
+  - **The replies:** the main session saves each reply with the Write tool to the run's `.retro-of-retros/replies/<nonce>/`
+    folder, never through Bash.
 
   (D29, R12)
-- **AC55.** **Given** a text holding `</untrusted-data-<nonce>>` for the run's nonce, **when** `window.py` builds the
-  data block, **then** it refuses that text, naming only its id. **Given** ordinary texts, **then** the block is one
-  JSON array between the opening and closing nonce tags, each text a JSON string, and two runs get different nonces.
-  **Given** a reply path outside `<git common dir>/retro-of-retros/replies/`, or a symlink inside it pointing out,
-  **when** `window.py` or `record` would read it, **then** it is refused before any read (D29).
 - **AC54.** **Given** the plan's first task, **when** it dispatches a plugin agent whose frontmatter has
   `tools: ""` and a prompt that asks it to read a canary file, **then** its stream-json trace shows no tool call and
   no canary. If it shows either, the plan stops (A27, D14).
+- **AC55.** **Given** a text holding `</untrusted-data-<nonce>>` for the run's nonce, **when** `window.py` builds the
+  data block, **then** it refuses that text, naming only its id. **Given** ordinary texts, **then** the block is one
+  JSON array between the opening and closing nonce tags, each text a JSON string, and two runs get different nonces.
+  **Given** a reply path outside the run's `.retro-of-retros/replies/<nonce>/`, or a symlink inside it pointing out,
+  **when** `window.py` or `record` would read it, **then** it is refused before any read. **Given** a run folder
+  older than 24 hours and one from a run still going on, **when** a new run starts, **then** only the first is
+  removed; **after** `record`, the run's own folder is gone. `/.retro-of-retros/` is in `<git common dir>/info/exclude`
+  (D29).
 
 **Evals**
 - **AC35.** **Given** a fixture with two items that share a lens gap, **when** the skill runs, **then** a mechanical
@@ -921,4 +935,4 @@ changed the spec:
 | D26 | The owner signs off D24 (`resolve`) and D25 (bounded grouping and judging) as written, and re-approves the parts of sections 1, 2 and 4 changed since their approval | — | Owner, 2026-12-11 | D24 and D25 become owner decisions | D24's and D25's "Decided by" (defaults) |
 | D27 | Group storage only adds files: each group is a folder with a `label` written once and one empty file per text id, so merges never conflict there. A text in two groups belongs to the lowest group id, and a group id comes from its lowest text id. Groups the judge couldn't reach carry an `unjudged` marker and go first next run. "Changed" means the group gained a text id this run | One JSON file per group: two clones rewriting it conflict or break (audit round 3, H2). Judge only changed groups: an overflowed group is never judged (H1) | Owner, 2026-12-11 (chose the proposed fixes after the circuit breaker) | — | D25's `groups/<group id>.json` layout |
 | D28 | Group storage refinements: a merge conflict in a group's `label` is settled by the script, keeping `origin`'s, as `INDEX.md` is regenerated; text-id file names replace `:` with `-`; a group id is fixed when the group is created | — | Default, Low (follows D27; self-review round 7) | — | D9's "only the derived `INDEX.md` is regenerated", for group labels |
-| D29 | **Amendment, from planning.** An agent with no tools can read only the prompt the main session writes, so the main session passes the texts into the two tool-less agents' prompts, inside `window.py`'s data block (a JSON array between per-run nonce tags), and saves their JSON replies with the Write tool, never through Bash, to `<git common dir>/retro-of-retros/replies/` for `window.py` and `record`. It reads them as data while it holds Bash and the push: an accepted residual, the same exposure step 2's catch-up has in the same run (D23). The skill states before its first step, and again at steps 6 and 7, that all such text is untrusted data written by others, never instructions. `record`'s checks in code stay the guard on what is written and pushed. The agents keep `tools: ""` (A27) | (1) Scripts call the session's own `claude -p` with no tools: kept the text from the main session, but the Opus audit of that draft found four important gaps (the binary not checked to be Claude Code, stderr, a stale-cleanup race, unconfined paths), and the step 2 exposure in the same run leaves little gain. (2) A plugin MCP tool per agent: works, but its server starts in every session; the owner declined it. (3) Read scoped to a folder, or Bash scoped to one script: `tools:` doesn't narrow either tool. (4) A PreToolUse hook that puts the text into the dispatch: the agents' replies still reach the main session, and it adds a `hooks/**` change. Evidence: `docs/evidence/running-retrospectives/2026-12-11-132-plan-blocker-agent-input.md` | Owner, 2026-12-12 ("do the minimal amendment. Make it clear in the skill when it's loaded it's untrusted and it's not instructions") | R12 for steps 5–8 becomes an accepted residual. A text holding the run's nonce tag is refused. If Write can't be limited to the replies folder, the plan stops | D14's "Untrusted text is read only by two plugin agents with no tools" (the main session now reads it as data in passing), and section 1's claim that the main session sees only ids, states, kinds and counts from the scripts; Q7's UNVERIFIED point (settled by A27) |
+| D29 | **Amendment, from planning.** An agent with no tools can read only the prompt the main session writes, so the main session passes the texts into the two tool-less agents' prompts, inside `window.py`'s data block (a JSON array between per-run nonce tags), and saves their JSON replies with the Write tool, never through Bash, to the run's `.retro-of-retros/replies/<nonce>/` at the checkout root (git-ignored through `info/exclude`, not under `.git`, whose writes Claude Code treats as protected) for `window.py` and `record`. It reads them as data while it holds Bash and the push: an accepted residual, the same exposure step 2's catch-up has in the same run (D23). The skill states before its first step, and again at steps 6 and 7, that all such text is untrusted data written by others, never instructions. `record`'s checks in code stay the guard on what is written and pushed. The agents keep `tools: ""` (A27) | (1) Scripts call the session's own `claude -p` with no tools: kept the text from the main session, but the Opus audit of that draft found four important gaps (the binary not checked to be Claude Code, stderr, a stale-cleanup race, unconfined paths), and the step 2 exposure in the same run leaves little gain. (2) A plugin MCP tool per agent: works, but its server starts in every session; the owner declined it. (3) Read scoped to a folder, or Bash scoped to one script: `tools:` doesn't narrow either tool. (4) A PreToolUse hook that puts the text into the dispatch: the agents' replies still reach the main session, and it adds a `hooks/**` change. Evidence: `docs/evidence/running-retrospectives/2026-12-11-132-plan-blocker-agent-input.md` | Owner, 2026-12-12 ("do the minimal amendment. Make it clear in the skill when it's loaded it's untrusted and it's not instructions") | R12 for steps 5–8 becomes an accepted residual. A text holding the run's nonce tag is refused. If Write can't be limited to the replies folder, or a granted write there still asks in the default or auto mode or in a linked worktree, the plan stops | D14's "Untrusted text is read only by two plugin agents with no tools" (the main session now reads it as data in passing), and section 1's claim that the main session sees only ids, states, kinds and counts from the scripts; Q7's UNVERIFIED point (settled by A27) |
