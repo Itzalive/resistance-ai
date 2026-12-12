@@ -8,7 +8,7 @@ user-invocable: false
 
 **Before you start:** if the work has no triage record (the spec or epic header, the plan's **Risk** line, the work item or the PR description), load `resistance-engine:triaging-work` first. If triage says the work starts somewhere else, go there.
 
-Survivability proves two things before a branch ships: the tests catch faults in the changed logic, and the system degrades safely under realistic disruption. Run the sections below in order. The gate passes only when no mutant survives and every chaos probe degrades safely and restores; otherwise the work goes back to implementation, and `ship` waits.
+Survivability proves two things before a branch ships: the tests catch faults in the changed logic, and the system degrades safely under realistic disruption. Run the sections below in order. The gate passes only when no surviving mutant is a High or Medium weak test (see the triage in the mutation lane) and every chaos probe degrades safely and restores; otherwise the work goes back to implementation, and `ship` waits.
 
 ## When it runs
 
@@ -62,7 +62,15 @@ Loop for each probe:
 3. classify the result as killed or survived
 4. restore the original state before the next probe
 
-If any mutant survives, fail the gate and route the work back to implementation hardening and stronger tests.
+Triage each surviving mutant before logging round 1:
+
+- **`equivalent`:** no test could tell the mutant from the original, because the observable behaviour is the same (`i >= 1` against `i > 0` on integers). Say why no input distinguishes them.
+- **`weak-test`:** a real gap, rated by the behaviour the mutant changed:
+  - **High:** the decision point is named by a `RISK.md` area, a Medium or High row of the plan's `## Risk register` or trust-boundary table, or the spec's `## Risk`.
+  - **Low:** only when the mutant changes nothing a caller, user, stored record, outbound message or contract relies on, such as log or message wording, or a debug-only path. A decision point that matches a High source is never Low.
+  - **Medium:** every other behavioural change, and any case where Low isn't clear.
+
+If any survivor is a High or Medium weak test, fail the gate and route the work back to implementation hardening: add behavioural assertions tied to the rule the code implements, not an assertion whose only job is to kill one mutant. `equivalent` and Low survivors don't fail the gate; they are recorded in `--reason` (Review Log Submission).
 
 ## Chaos Probe Lane
 
@@ -87,12 +95,12 @@ If a chaos probe causes unsafe degradation or restore cannot complete, fail the 
 
 Append a bounded experiment summary to `.review_log.jsonl` with the append CLI described in the `resistance-engine:recording-runs` skill, using `--skill survivability --phase SURVIVABILITY`. Keep full stdout/stderr, full diffs and secret-bearing output out of the log: it is committed with the work.
 
-Every entry records the lane and the **first slate**: the result of the first mutation run, before any test was hardened.
+Every entry records the lane and the **first slate**: the first mutation run, before any test was hardened, counted as below.
 
 - `--mutation-lane full|uncovered-only|skipped`
-- `--first-slate <killed>/<total>` (omit only when the lane was skipped)
-- the survivability score in `--reason`: `mutation_killed=<killed>/<total> chaos_passed=<passed>/<total>`
+- `--first-slate <K>/<N>` (omit only when the lane was skipped): K is the mutants killed, and N is K plus the High and Medium weak-test survivors. `equivalent` and Low survivors are in neither. When no mutant was killed and none fails the gate (every mutant survived as `equivalent` or Low, or nothing changed is mutable), the slate is `0/0`, and a `PASS` needs `empty_slate=<why>` in `--reason`.
+- the survivability score in `--reason`: `mutation_killed=<killed>/<total> chaos_passed=<passed>/<total> excluded=<n> low_risk=<n>`. `mutation_killed` counts every mutant, `excluded` the `equivalent` survivors and `low_risk` the Low ones. Round 1 needs all three mutation fields, at 0 when there are none, and they must add up: killed is K, and total is N plus `excluded` plus `low_risk`. After the counts, add one `<class> <location>: <why>` item per `equivalent` or Low survivor, and write no `mutation_killed=`, `excluded=` or `low_risk=` in the items: the CLI counts each field once. Keep `--reason` within 2,000 characters by cutting items, never the counts.
 
-**Survivors mean FAIL, then hardened.** If the first slate has any survivor, log round 1 with `--verdict FAIL` and one `critical:weak-test:<mutant and location>` finding per survivor, so the retrospective counts each weak test. Harden the tests, rerun the slate and the chaos lane, then log round 2 with the same `--first-slate`, the new score, `--verdict PASS` and `--reason` starting `FAIL -> hardened`. The CLI rejects a round 1 with survivors logged as PASS. It can't tell a hardened rerun from a first slate, so never log the hardened rerun as round 1: the first slate is the measure of how good the tests were before survivability ran.
+**Failing survivors mean FAIL, then hardened.** If any survivor is a High or Medium weak test, log round 1 with `--verdict FAIL` and one `critical:weak-test:<mutant and location>` finding per failing survivor, so the retrospective counts each weak test that failed the gate. `equivalent` and Low survivors are never findings. Harden the tests, rerun the slate and the chaos lane, then log round 2 with the same `--first-slate`, the new score, `--verdict PASS` and `--reason` starting `FAIL -> hardened`. The CLI rejects a round 1 whose slate, findings, verdict and counts disagree. It can't tell a hardened rerun from a first slate, so never log the hardened rerun as round 1: the first slate is the measure of how good the tests were before survivability ran.
 
 A chaos probe that degrades unsafely is logged the same way: round 1 `FAIL` with a `real-bug` finding, then the rerun after the fix.
