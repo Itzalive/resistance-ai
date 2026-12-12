@@ -10,6 +10,7 @@ The schema is documented in ../SKILL.md (the recording-runs skill). Standard lib
       INDEPENDENT_AUDIT, PLAN_REVIEW and CODE_REVIEW need --risk-class
       SURVIVABILITY also takes --mutation-lane LANE [--first-slate K/N]
       round 1 of lanes full and uncovered-only: --reason needs mutation_killed=K/T excluded=X low_risk=Y (T = N + X + Y)
+      SURVIVABILITY round 2+ needs the item's round 1 already in the log
 
   review-log.py run-record --from FILE|- [--log PATH]
       one record per run, written by the skill that ends it; plan fields only when a plan ran
@@ -436,7 +437,7 @@ def has_round_one(path: Path, entry: dict[str, object]) -> bool:
         return True
     try:
         lines = path.read_text(encoding="utf-8").splitlines()
-    except OSError:
+    except (OSError, ValueError):
         return False
     for line in lines:
         try:
@@ -505,18 +506,35 @@ def log_path(command: str, given: str | None) -> Path:
     return folder / name
 
 
+def other_log(command: str, written: Path) -> Path | None:
+    """In a linked worktree, the log in the folder not written to: the main checkout's or the worktree's own (#82)."""
+    root = checkout_root(Path.cwd())
+    if root is None:
+        return None
+    main = main_checkout_root(root)
+    if main is None or main == root:
+        return None
+    return (root if written.resolve().parent == main.resolve() else main) / LOG_NAMES[command]
+
+
+def round_order_message(entry: dict[str, object], path: Path, elsewhere: Path | None) -> str:
+    lead = (f"review-log: round-order: SURVIVABILITY round {entry['round']} for {entry['item_id']} needs its"
+            f" round 1 in {path} first")
+    if elsewhere is not None:
+        return (f"{lead}; round 1 is in {elsewhere}: run from that checkout, or merge the logs (#82). Don't log"
+                " round 1 again")
+    return (f"{lead}; if round 1 was logged on another branch, merge that branch in. Otherwise log the first slate"
+            " as round 1, then the hardened rerun")
+
+
 def split_warning(command: str, entry: dict[str, object], written: Path) -> str | None:
     """Rule 1: in a linked worktree, name the log in the folder not written to (the main checkout's under committed,
     the worktree's own under main-checkout) when it holds lines of this item that the written log lacks: a branch
     made before run_logs changed can split an item's log, in either direction."""
     item_id = entry.get("item_id")
-    root = checkout_root(Path.cwd())
-    if root is None or not isinstance(item_id, str):
+    other = other_log(command, written)
+    if other is None or not isinstance(item_id, str):
         return None
-    main = main_checkout_root(root)
-    if main is None or main == root:
-        return None
-    other = (root if written.resolve().parent == main.resolve() else main) / LOG_NAMES[command]
     try:
         mine = {line.rstrip() for line in written.read_text(encoding="utf-8").splitlines()}
         theirs = other.read_text(encoding="utf-8").splitlines()
@@ -648,11 +666,9 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     path = log_path(args.command, args.log)
     if args.command == "append" and not has_round_one(path, entry):
-        print(
-            f"review-log: round-order: SURVIVABILITY round {entry['round']} for {entry['item_id']} needs its round 1"
-            f" in {path} first; log the first slate as round 1, then the hardened rerun",
-            file=sys.stderr,
-        )
+        other = other_log(args.command, path) if args.log is None else None
+        elsewhere = other if other is not None and has_round_one(other, entry) else None
+        print(round_order_message(entry, path, elsewhere), file=sys.stderr)
         return 2
     append_line(path, entry)
     if args.log is None and (warning := split_warning(args.command, entry, path)):

@@ -926,3 +926,22 @@ def test_a_later_survivability_round_needs_round_one_in_the_log(tmp_path: Path) 
     after = run(tmp_path, *later)
     assert after.returncode == 0, after.stderr
     assert [entry["round"] for entry in read_log(tmp_path)] == [1, 1, 2, 1, 2]
+
+
+def test_round_order_refuses_cleanly_on_a_log_that_is_not_utf8(tmp_path: Path) -> None:
+    (tmp_path / ".review_log.jsonl").write_bytes(b"\xff\xfe not utf-8\n")
+
+    result = run(
+        tmp_path,
+        *survivability_args(**{"--round": "2"}),
+        "--mutation-lane",
+        "skipped",
+    )
+
+    assert result.returncode == 2
+    assert "review-log: round-order:" in result.stderr
+
+
+def test_usage_names_the_round_order_rule() -> None:
+    assert "SURVIVABILITY round 2+ needs the item's round 1 already in the log" in CLI.read_text(encoding="utf-8")
+
