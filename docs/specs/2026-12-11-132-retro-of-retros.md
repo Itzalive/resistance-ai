@@ -945,7 +945,7 @@ where the criterion says so. Skill-text criteria are contract tests. Behaviour c
   - **Checked copies.** **Given** a judge reply rewritten in the replies folder after `window.py` checked and stored
     it, **when** `record` runs, **then** it uses the stored copy.
   - **What `record` reads.** **Given** a `judge-9-1.json` for a call `run.json` doesn't list, **when** `record` runs,
-    **then** it reports and ignores that file, and reads each listed call from its latest good attempt.
+    **then** it reports and ignores that file, and reads each listed call from the copy `window.py` stored in the state folder.
 
 **Evals**
 - **AC35.** **Given** a fixture with two items that share a lens gap, **when** the skill runs, **then** a mechanical
