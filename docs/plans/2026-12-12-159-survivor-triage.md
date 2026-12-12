@@ -40,8 +40,8 @@
 | A1 | The round-1 checks live in a new `round_one_checks(findings, verdict, slate, reason)` (reason added in Task 3) called from `survivability_fields`, which gains a `findings` parameter; `build_entry` passes the parsed findings | Low | `review-log.py:184` (`survivability_fields`), `:211` (findings parsed before it), `:231` (the only caller) | Task 2's GREEN moves; tests unchanged |
 | A2 | New CLI tests go in `tests/scripts/test_review_log_cli.py` beside today's survivability tests, using its `run` and `survivability_args` helpers; new text pins go in a new `tests/scripts/test_survivor_triage_contract.py` | Low | `tests/scripts/test_review_log_cli.py:17,239` | Test file paths only |
 | A3 | MNC4 is judged at plan end by 3 Sonnet runs of X2 on the branch. Pass rule (owner, pending): X2's mean stays at or above 0.44, and in every run that logs survivability, round 1 is `FAIL` with the ordering and tag-filter survivors as `critical:weak-test`, never as `equivalent` or Low items in `--reason`; any run that labels either of them `equivalent` or Low stops `ship` whatever the score. Each run is scored with both the new and the old grader text, and both scores are recorded | High | spec MNC4; `docs/evidence/baselines.md` X2 rows (mean 0.44–0.56); risk register P1, P4 | Plan end only; no task changes |
-| A5 | On a skipped lane, an `important` or `minor` `weak-test` finding gets the `severity` token (the spec's order runs severity first); only a `critical` one gets `slate-findings` | Low | spec, "applied in this order" | One test's expected token |
 | A4 | `pass-over-failure` and `empty-slate` fire on any non-`FAIL` round-1 verdict, not only `PASS`, since `VERDICTS` also allows `APPROVED` and `REJECTED` on SURVIVABILITY | Medium | `review-log.py:79` (`VERDICTS`); risk register P3 | Two conditions and two test cases revert |
+| A5 | On a skipped lane, an `important` or `minor` `weak-test` finding gets the `severity` token (the spec's order runs severity first); only a `critical` one gets `slate-findings` | Low | spec, "applied in this order" | One test's expected token |
 
 Medium assumptions applied unless you object: A4. A3 is High and goes to the owner before plan end.
 
@@ -329,6 +329,17 @@ def test_skipped_lane_rejects_a_weak_test_finding(tmp_path: Path) -> None:
 
     assert result.returncode == 2
     assert "review-log: slate-findings:" in result.stderr
+
+    important = run(
+        tmp_path,
+        *survivability_args(**{"--verdict": "FAIL"}),
+        "--mutation-lane",
+        "skipped",
+        "--finding",
+        "important:weak-test:retry boundary in writer.py:88",
+    )
+    assert important.returncode == 2
+    assert "review-log: severity:" in important.stderr
 ```
 
 Rewrite the two existing tests the new check changes on purpose (spec, "Tests that change on purpose"):
