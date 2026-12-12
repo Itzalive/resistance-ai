@@ -1,7 +1,7 @@
 # Mutation tools in the survivability lane (#140, shard 1b of #27; #47 step 10 C3b)
 
 Triage: Work item. Risk: High. Lenses: test-integrity, supply-chain, agent-actions. Starts at: specifying-work-items.
-Status: draft, revised after audit round 3 (REJECTED, the third failed audit; the owner then chose Q9–Q11 and the split, 2026-12-12) and the spec-time risk-assessor. The hand-only triage, its recording and the CLI's slate checks moved to #159 (shard 1a, D22), which lands first. Owner decisions D1–D5, D16, D18, D21–D25. For the owner's sign-off with `[SPEC-APPROVED]`: the residuals of R1, R2, R6, R8, R10 and R11; A3's residual; A24/D17; D26 and D27 (High defaults). Next: self-review and a fresh audit.
+Status: draft, revised after the fresh audit of the D21 redesign (round 1, REJECTED, 2026-12-12). The hand-only triage, its recording and the CLI's slate checks are #159 (shard 1a, D22), which lands first and passed its audit. Owner decisions D1–D5, D16, D18, D21–D25. For the owner's sign-off with `[SPEC-APPROVED]`: the residuals of R1, R2, R6, R8, R10 and R11; A3's residual; the High defaults D17 (A24), D26, D27 and D29. Next: audit round 2 with the same auditor.
 
 ## 1. Main body
 
@@ -18,7 +18,7 @@ Status: draft, revised after audit round 3 (REJECTED, the third failed audit; th
   - `skills/recording-runs/SKILL.md` (the kinds list gains `tool-error`; `--mutation-run`);
   - `skills/running-retrospectives` (its `missed` count leaves out `tool-error`, D16);
   - the kinds copies in `skills/running-retrospectives/scripts/summary.py` and `agents/auditor.md`;
-  - `review-log.py`'s `run-record` check, which requires a `surviving-mutants` friction note for any survivability finding: it counts only `weak-test` findings, so a `tool-error` doesn't need one (D16).
+  - `review-log.py`'s `run-record` check, which requires a `surviving-mutants` friction note for any survivability finding: it counts every survivability finding except `tool-error`, so a chaos `real-bug` still needs one and a `tool-error` doesn't (D16).
 
 `configure` proposing entries is shard 2 (#141). Installing a tool is nobody's job in the engine (D3, A2).
 
@@ -31,10 +31,10 @@ Status: draft, revised after audit round 3 (REJECTED, the third failed audit; th
   "command": ["example-mutator", "run", "--since={base}", "{files}"],
   "ok_exit_codes": [0, 2],
   "results_command": ["example-mutator", "report"],
+  "results_file": "reports/mutation.json",
   "killed_pattern": "Killed: (\\d+), Timeout: (\\d+)",
   "survived_pattern": "Survived: (\\d+), NoCoverage: (\\d+)",
-  "survivor_pattern": "SURVIVED (?P<file>\\S+):(?P<line>\\d+) (?P<mutant>.*)",
-  "timeout_seconds": 540
+  "survivor_pattern": "SURVIVED (?P<file>\\S+):(?P<line>\\d+) (?P<mutant>.*)"
 }]}
 ```
 
@@ -44,11 +44,13 @@ Status: draft, revised after audit round 3 (REJECTED, the third failed audit; th
   - `{files}`, at most once, as a whole element, becomes the matched changed files, one shell-quoted word each (A6);
   - `{base}`, anywhere inside an element, becomes the resolved base commit, for tools that scope themselves to a diff.
 - **`ok_exit_codes`** is a list of integers, required when `results_command` is set, otherwise optional. Without it, any exit code from 0 to 123 is accepted, since several tools exit non-zero when mutants survive. It may not list 124–127 or any code of 128 or more: `parse` always reads those as `timeout`, `missing` or `failed` (D25). A code outside the list is `failed`.
-- **`results_command`** is optional. If it's given, `plan` prints it as its own step after the command step, and `parse` reads its output only when the command step exited with an accepted code.
-- **`results_file`** is required when `results_command` is set (D26): the path, relative to the repository root, of the report the tool writes and `results_command` reads. Nothing deletes it. `parse` counts the results step only when `results_file` exists, is a regular file inside the repository (not a symlink, and its real path stays in the repository), and was modified after `plan` wrote the run's state; otherwise the entry is `stale-results`. So a tool that exits with an accepted code without running can't have the previous run's report counted (D25, D26).
+- **`results_command`** is optional and takes no placeholder: `{files}` or `{base}` in it is a `check-defaults.py` error. If it's given, `plan` prints it as its own step after the command step, and `parse` reads its output only when the command step exited with an accepted code.
+- **`results_file`** is required when `results_command` is set (D26): the path, relative to the repository root, of the report the tool writes and `results_command` reads. Nothing deletes it. `parse` counts the results step only when `results_file` exists, is a regular file inside the repository (not a symlink, and its real path stays in the repository), and its content hash differs from the one `plan` recorded (`plan` records the hash when the file exists, so mtime resolution doesn't matter); otherwise the entry is `stale-results`. It must also be ignored by git: `plan` runs `git check-ignore -q` on it and exits 2 naming the entry if it isn't. So a tool that exits with an accepted code without running can't have the previous run's report counted (D25, D26).
 - **`killed_pattern` and `survived_pattern`** are required regular expressions. The last match in the output counts, and its capture groups are summed, so the example counts timed-out mutants as killed and no-coverage mutants as survived. A group that didn't take part in the match is a parse error.
 - **`survivor_pattern`** is optional, with named groups `file` and `line`, and an optional `mutant` (what the mutant changed). Every match is one survivor.
 - **`timeout_seconds`** defaults to 540 and may be at most 570, so a step, with its 10-second kill grace, fits the agent's 600-second limit on one Bash call (A28). It is each command's hard bound, and the tool's own flags in `command` set any mutant cap. A tool that needs longer is scoped down by its flags.
+
+**A field set to its default** inside an entry (for example `timeout_seconds: 540`) is flagged "leave it out", as `check_value` already does for a top-level key.
 
 **The schema.** `mutation_tools` is a new key, with type list of objects and default `null`. An empty list equals "no tools", so `check-defaults.py` treats `[]` as the default and asks for it to be left out. The schema's `about` lists the new type. The key's description names `survivability` as its reader.
 
@@ -56,7 +58,8 @@ Status: draft, revised after audit round 3 (REJECTED, the third failed audit; th
 - unknown and missing fields, types, unique names and a non-empty `paths`;
 - the placeholders, and relative glob paths;
 - that each pattern compiles with the groups it needs;
-- that `timeout_seconds` is between 1 and 570, `ok_exit_codes` is present when `results_command` is and lists only integers from 0 to 123, a `name` matches its pattern, and `results_file` is present when `results_command` is and is a relative path inside the repository, outside `.git/` and `.claude/`;
+- that `timeout_seconds` is between 1 and 570, `ok_exit_codes` is present when `results_command` is and lists only integers from 0 to 123, a `name` matches its pattern, and `results_file` is present when `results_command` is and is a relative path with no `..`, not under `.git/` or `.claude/` (shape only: whether git ignores it is `plan`'s check);
+- that `results_command` has no placeholder;
 - **a guard against common downloading forms (A16).** It is a guard, not the boundary: the boundary is the reviewed defaults file (A3). It looks at the basename of argv[0] of `command` and `results_command` and refuses:
   - a shell or `env` wrapper (`sh`, `bash`, `zsh`, `dash` or `env`): the command is the tool's own argv, so the line the agent runs shows what the tool is;
   - `npx` unless `--no-install` or `--no` comes before the package name;
@@ -71,37 +74,41 @@ Status: draft, revised after audit round 3 (REJECTED, the third failed audit; th
 
 **`plan`:**
 1. **Before anything is planned.**
+   - It runs `configure`'s `check-defaults.py` on the defaults file (the sibling skill's script, by its fixed path) and exits 2 naming the problems if that exits non-zero. So the A16 guard, the 570-second cap and the placeholder rules hold even for an entry that merged without the check (D30).
    - If none of those refs exists, or no merge base is found, it exits 2 with a message naming the refs it tried, so the user can fetch or create one. The agent doesn't create or move a ref itself (A25). The full commit id is used from then on.
    - An unknown `--skip` name is exit 2.
    - If neither `timeout` nor `gtimeout` (GNU coreutils) is on the PATH, it exits 2: the printed commands need one. The agent stops and tells the owner; it never installs a tool (A2).
    - It refuses, with exit 2 and the files named, if any tracked file other than `.review_log.jsonl` and `.run_records.jsonl` has staged or unstaged changes. The two logs are appended between runs, so they're exempt (A22).
    - It records the untracked, unignored files present now.
-   - If `<repo root>/.resistance-mutation` exists and is a symlink, or isn't a directory, it exits 2. It deletes run folders under it older than 7 days, only real directories, without following any symlink (D26).
+   - If `<repo root>/.resistance-mutation` exists and is a symlink, or isn't a directory, it exits 2. If any path under `.resistance-mutation/` is tracked in git, it exits 2: a branch can't commit a forged summary (D29).
+   - **The purge.** It deletes only direct children of `.resistance-mutation/` whose names match the run-id format, that are real directories (by `lstat`), and whose state file is older than 7 days by mtime. It deletes with a bottom-up walk that unlinks entries by `lstat` type and never follows a symlink, so a link inside an old folder is removed, not its target. Anything else under the folder is left alone (D26).
    - **An entry that isn't the same in `<rev>`'s defaults file isn't planned** (A24). An entry is the same when `<rev>`'s `mutation_tools` has an entry with its `name` and every field equal, compared as written after JSON parsing (a default made explicit counts as a change). If `<rev>` has no defaults file, or one that doesn't parse, every entry is `changed-on-branch`. A new or edited entry gets status `changed-on-branch`, and its files keep today's hand slate. A command added on the branch is run only after it has merged through review.
    - It reads git's file lists with `-z`, so no file name is quoted or split.
 2. **Changed files and lines.**
    - The changed files are those in `git diff -z -M --name-only --diff-filter=d <rev> HEAD`. A renamed file counts by its new path, and a deleted file never matches.
-   - The changed lines of each file are the added or modified lines of `git diff -M -U0 --no-color --no-ext-diff <rev> HEAD`, numbered as in HEAD. With rename detection on, a renamed file's lines count as changed only where its content changed.
+   - The changed lines of each file are the added or modified lines of `git -c core.quotePath=false diff -M -U0 --no-color --no-ext-diff --no-textconv --no-relative --src-prefix=a/ --dst-prefix=b/ <rev> HEAD`, numbered as in HEAD, so user diff settings can't change the output. With rename detection on, a renamed file's lines count as changed only where its content changed.
    - A hunk that only deletes lines marks the HEAD lines just before and just after it as changed, so a removed guard clause still has a changed line.
 3. **The commands.** An entry whose `paths` match no changed file gets status `no-files` and no steps. For each other entry, unless `--skip` names it, `plan` writes one or more steps:
-   - **The run folder** is `<repo root>/.resistance-mutation/<run id>/`, in the working tree and outside every protected directory (`.git`, `.claude`), so a step's redirects are ordinary file writes (D23). `plan` adds `/.resistance-mutation/` to `.git/info/exclude` if it isn't there (a write by `plan` itself, never by a printed line), so nothing in the folder is tracked or shows as untracked. `plan` writes the run's state there (`<rev>`, HEAD's commit id, the changed lines, the untracked snapshot, the entries and the steps).
-   - **Each step** is one shell command line: `cd <repo root> && <timeout> -k 10 <timeout_seconds> <argv> > <run folder>/<step>.out 2>&1; echo $? > <run folder>/<step>.rc`. `<step>` is `<entry index>-<step n>`, never the entry's name.
+   - **The run id** is the UTC time and 8 random hex digits, matching `^\d{8}T\d{6}Z-[0-9a-f]{8}$`. `plan`, `parse` and `review-log.py` exit 2 on any other value, so `--run ../x` can't reach outside the run folder (D29).
+   - **The run folder** is `<checkout root>/.resistance-mutation/<run id>/`, where the checkout root is `git rev-parse --show-toplevel` of the current directory (the worktree, in a linked worktree). It is in the working tree and outside every protected directory (`.git`, `.claude`), so a step's redirects are ordinary file writes (D23). `plan` adds `/.resistance-mutation/` to the exclude file at `git rev-parse --git-path info/exclude` if it isn't there (a write by `plan` itself, never by a printed line), so nothing in the folder shows as untracked; this works in a linked worktree, where `.git` is a file. `plan` writes the run's state there (`<rev>`, HEAD's commit id, the changed lines, the untracked snapshot, each `results_file`'s hash, the entries and the steps with their argv).
+   - **Each step** is one shell command line: `cd <repo root> && printf '%s\0' <argv> > <run folder>/<step>.argv && <timeout> -k 10 <timeout_seconds> <argv> > <run folder>/<step>.out 2>&1; echo $? > <run folder>/<step>.rc`. `<step>` is `<entry index>-<step n>`, never the entry's name. The `.argv` file records what the shell actually received, so `parse` can catch a line the agent mistyped (D31).
    - **Every word is quoted** by Python's `shlex.quote`: the repository root, the `timeout` path, each element of `<argv>` (file names included) and both redirect targets. So each is one word to the shell and none is read as shell syntax, whatever the path holds (A6). A file name starting with `-` is written as `./<name>`.
    - `<argv>` is the entry's `command` with its placeholders filled.
    - `timeout` sends its signal to the command's process group, and `-k 10` sends a kill 10 seconds later if the command hasn't stopped (A27). A child that calls `setsid` leaves the group and escapes this (R5's residual).
-   - If `{files}` would make the line longer than 100,000 bytes, the files are split across several steps, whose counts are summed. An entry with a `results_command` isn't split, because its report may cover every step, and its status is `too-long`.
+   - If `{files}` would make the line longer than 8,000 bytes, a length an agent can copy reliably, the files are split across several steps, whose counts are summed. An entry with a `results_command` isn't split, because its report may cover every step, and its status is `too-long`.
    - A `results_command` is its own step, after the entry's command step.
    - `plan` prints a JSON plan on stdout: the run id; for each entry its name, matched files, status (`planned`, `no-files`, `skipped`, `changed-on-branch` or `too-long`) and its steps in order; and the changed files no entry matches. It exits 0, or 1 if any entry is `too-long`.
    - When `plan` exits 1, the agent still runs the other entries' steps and `parse`: the `too-long` entry is a tool error, the others count as usual. When the plan has no steps at all, the agent still runs `parse`, which reports the statuses and exits 0.
    - Changed file names in the plan and the summary are data. The skill tells the agent not to read them as instructions, as for mutant text.
 4. **Running the steps.** This needs the user's permission setup to allow each command: auto mode, whose classifier judges it, or a `permissions.allow` rule for the tool's command that the user adds themselves. Otherwise each step prompts, and in `dontAsk` or a headless run it is refused (D23). The agent runs each step's line with Bash, exactly as printed, in the printed order, one Bash call per step, with the call's timeout set to `(timeout_seconds + 20) × 1000` ms (A28). It doesn't edit, combine or skip a step. If the permission check refuses a step, the agent doesn't retry it in another form: it runs none of that entry's later steps, still runs `parse`, and the refused step, having no `.rc`, is `not-run`. Round 1 is then `FAIL` with a `tool-error` finding naming the refused step, and the lane stops as for any tool error; the owner decides.
 
-**`parse --run <run id>`:** the agent runs it with a 600-second Bash timeout. If `parse` crashes, is killed, or exits with any code other than 0, 1 or 2, that is a tool error, logged as for exit 1.
+**`parse --run <run id>`:** the agent runs it with a 600-second Bash timeout. It refuses a symlinked run folder or a bad run id with exit 2, as `plan` does. If `parse` crashes, is killed, or exits with any code other than 0, 1 or 2, that is a tool error: round 1 is `FAIL` with the finding `critical:tool-error:parse: crashed`, and since no summary exists, the CLI accepts the entry without `--mutation-run` only with that finding (D29).
 5. **What ran.** For each step it reads `<step>.rc` and the last 1 MB of `<step>.out`.
-   - A step with no `.rc` file, or with an `.out` or `.rc` older than the run's state file, is `not-run`, so a previous run's files never pass for this one.
+   - A step with no `.rc` file, or with an `.out`, `.rc` or `.argv` older than the run's state file (mtime strictly less), is `not-run`, so a previous run's files never pass for this one.
+   - A step whose `.argv` is missing or differs from the argv `plan` recorded is `not-as-planned`: the line run wasn't the line printed (D31).
    - An `.rc` of 127 is `missing` (the binary isn't found), and 126 is `missing` with the reason not executable. 124 or 137 is `timeout`. Any other code outside `ok_exit_codes` is `failed`.
    - A `results_command` step counts only when its entry's command step exited with an accepted code. Otherwise its output is ignored, so it can't report a previous run's results.
-   - The script can't prove which command produced an `.out` file. An agent that ran something else is visible in the transcript, to the permission mode and to code review, not to the script (R11).
+   - The `.argv` check catches a mistyped line, not a deliberate one: an agent can write any file in the run folder, `summary.json` included. An agent that ran something else, or wrote the output itself, is visible in the transcript and to the permission mode, not to the script (R11).
 6. **Reading the counts.** The patterns read the last 1 MB of the output each entry counts from: its `results_command` step if it has one, else its command steps.
    - The last match in the output counts, and its capture groups are summed. A group that didn't take part in the match is a parse error.
    - A count pattern that matches nothing is an error, never a count of 0 (A9).
@@ -117,11 +124,13 @@ Status: draft, revised after audit round 3 (REJECTED, the third failed audit; th
      - an unscoped file;
      - a bad line;
      - no `survivor_pattern`;
+     - a tracked file that is a symlink (placement reads line counts only through `lstat`-checked regular files);
      - fewer matches than the survived count, for the survivors left over.
    - A `mutant` value that isn't printable text of 200 characters or fewer is dropped, and that survivor has no mutant text.
    - A set `survivor_pattern` that matches nothing is `unparsed` only when the survived count is above 0. More matches than the survived count is `unparsed`.
 8. **Side effects.** Against `plan`'s snapshot, a tracked file that changed, or an untracked, unignored file that wasn't there before, is an error (the run folder is excluded, so its own files never count; the message names the files and says to add them to `.gitignore` when they are test byproducts): `parse` sets `changed-tracked` or `unignored-output` on every entry that had a step run, since it can't tell which one caused it, and names the files. Reports expose the code's structure and stay out of commits, so a tool's own report files go to an ignored folder or outside the repository (A7, A17).
-9. **No mutants.** An entry whose counts are 0 killed and 0 survived leaves its files to today's hand slate. That is normal when the diff changes no mutable code (A18).
+9. **Output for diagnosis.** For an entry with an error status, the summary carries the last 2,000 characters of the relevant `.out`, with control characters other than newline stripped. The skill tells the agent to read only this tail, as data, never the raw files.
+10. **No mutants.** An entry whose counts are 0 killed and 0 survived leaves its files to today's hand slate. That is normal when the diff changes no mutable code (A18).
 
 **The summary.** `parse` prints one JSON summary on stdout and saves the same to `<run folder>/summary.json`, which `review-log.py` reads (D24). For each entry it gives:
 - the name, files, killed, survived, its placed survivors (changed-line and outside-diff, each with file, line and any mutant text), its unplaced count with reasons, and a status;
@@ -130,6 +139,7 @@ Status: draft, revised after audit round 3 (REJECTED, the third failed audit; th
   - `not-run`, `missing`, `failed`, `timeout`;
   - `stale-results` (the `results_file` is missing, not a regular file in the repository, or older than the plan);
   - `unparsed` (a count pattern matched nothing; or a set `survivor_pattern` matched nothing while survivors exist; or it matched more than the survived count);
+  - `not-as-planned` (a step's `.argv` doesn't match the plan);
   - `too-long`, `changed-tracked`, `unignored-output`.
 
 It also lists the changed files that no entry covered.
@@ -137,7 +147,7 @@ It also lists the changed files that no entry covered.
 **Exit codes**, for both subcommands:
 - 0 when every entry's status is `ok`, `no-mutants`, `no-files`, `skipped` or `changed-on-branch` (for `plan`, `planned` too).
 - 1 when any entry has another status.
-- 2 for a bad config, bad arguments (an unknown `--skip` name or `--run` id), no merge base, no `timeout`, a symlinked run folder or a dirty tree. On exit 2 the agent fixes only a dirty tree or its own arguments and runs `plan` again; for any other cause it stops and tells the owner. Nothing is logged for a run that exited 2.
+- 2 for a bad config, bad arguments (an unknown `--skip` name or a `--run` id that isn't the format or has no folder), no merge base, no `timeout`, a symlinked or tracked run folder, an unignored `results_file`, or a dirty tree. On exit 2 the agent fixes only its own arguments, or a dirty tree it made: it commits the work's own changes, or restores only its own hand-probe mutations. It never discards, stashes or resets changes it didn't make; when unsure whose a change is, it stops and tells the owner. For any other cause it stops and tells the owner. Nothing is logged for a run that exited 2.
 
 **The lane, with a tool (D1).**
 - **The tool's mutants are added to the hand probes; they don't replace them.**
@@ -156,20 +166,25 @@ It also lists the changed files that no entry covered.
 - **The mutation score is reported, never a threshold.** The gate is the survivor triage below.
 
 **Survivor triage (#159, D22).** Every survivor is triaged as #159 says: `equivalent`, or a `weak-test` rated High, Medium or Low, with only High and Medium failing round 1. A tool adds two cases the hand slate doesn't have:
-- **Untriaged:** an unplaced tool survivor, or a changed-line survivor with no mutant text, is a Medium `weak-test` with no triage. A placed outside-diff survivor is never untriaged: the script decides its placement, which needs no judgment, so it is advisory with or without mutant text. Its finding is `critical:weak-test:<entry> unplaced survivor <n>`, or `<entry> <file>:<line>`. The agent can't judge a mutant it can't see, so the rating fails closed.
+- **Untriaged:** an unplaced tool survivor, or a changed-line survivor with no mutant text, is a Medium `weak-test` with no triage. A placed outside-diff survivor is never untriaged: the script decides its placement, which needs no judgment, so it is advisory with or without mutant text (D32, superseding D14's mutant-text clause for outside-diff survivors). Its finding is `critical:weak-test:<entry> unplaced survivor <n>`, or `<entry> <file>:<line>`. The agent can't judge a mutant it can't see, so the rating fails closed.
 - **`outside-diff`:** a tool survivor placed outside the changed lines, so it is pre-existing. It doesn't fail round 1 and goes in `--reason` as `advisory=<n>` with its location, after #159's `excluded=` and `low_risk=`.
 
 To triage a tool survivor, the agent reads its mutant text from the summary and the source at its location. It doesn't read the tool's report files. A `tool-error` finding is a configuration fault, not a defect the review missed: `running-retrospectives` leaves it out of its `missed` count (D16).
 
-**The first slate.** #159's rule, with the tool: K is the hand probes killed plus the tool's killed count for its whole scoped run (its killed mutants can't be placed, F1); N is K plus the `critical:weak-test` survivors, hand and tool. `--reason` carries `engine=<entries> killed=<n> survived=<n>` before #159's fields.
+**The first slate.** #159's rule, with the tool: K is the hand probes killed plus the tool's killed count for its whole scoped run (its killed mutants can't be placed, F1); N is K plus the `critical:weak-test` survivors, hand and tool. `--reason` carries `engine=<entries> killed=<n> survived=<n>` before #159's fields. #159's D7 holds with the tool: `mutation_killed=<a>/<b>` counts hand and tool mutants, a = K, and b = N + `excluded` + `low_risk` + `advisory` (D28, superseding #159 D7's sum for runs with a tool). `advisory=<n>` is then required too, under #159 D7's regex rules.
 
-**What the CLI checks with a tool (D24).** #159's round-1 checks hold. When any tool step ran, the round-1 SURVIVABILITY entry must name the run with `--mutation-run <run id>`, and `review-log.py` reads `.resistance-mutation/<run id>/summary.json`. It rejects the entry when:
+**What the CLI checks with a tool (D24, D29).** #159's round-1 checks hold. When any tool step ran, the round-1 SURVIVABILITY entry must name the run with `--mutation-run <run id>`, and `review-log.py` reads `<checkout root>/.resistance-mutation/<run id>/summary.json`, the checkout root being `git rev-parse --show-toplevel` of its own current directory, never the log folder (which may be the main checkout under `run_logs`). It rejects the entry when:
+- the run id isn't the format, or any path under `.resistance-mutation/` is tracked;
+- the run's state records a HEAD other than the current HEAD, unless every commit between them changes only `.review_log.jsonl` and `.run_records.jsonl`;
+- a newer run with steps exists for the same HEAD (so an agent can't pick the best of several runs);
 - it has fewer `critical:weak-test` findings than the summary's untriaged survivors (unplaced, or on a changed line with no mutant text);
-- an entry with an error status has no `tool-error` finding naming it;
-- no entry has an error status and K is below the summary's total tool killed count (after a tool error, K covers only the hand probes that ran);
+- an entry with an error status has no `tool-error` finding naming it. The finding is `critical:tool-error:<entry name>: <status>`, matched on the exact text before the first `: ` (D33);
+- no entry has an error status and K is below the summary's total tool killed count.
+
+When any entry has an error status, the untriaged and K checks are skipped and only the `tool-error` check applies: the slate, and #159's counts, cover only the hand probes that ran (D33).
 - the summary is missing or doesn't parse.
 
-An entry with `--mutation-run` is rejected outside SURVIVABILITY. A round-1 SURVIVABILITY entry with no `--mutation-run` is rejected when a `summary.json` under `.resistance-mutation/` records a run with steps for the current HEAD, so leaving the flag out doesn't skip the check. This ties the logged numbers to what the tool reported; the hand probes still rest on #159's checks.
+An entry with `--mutation-run` is rejected outside SURVIVABILITY. A round-1 SURVIVABILITY entry with no `--mutation-run` is rejected when any run's state file records steps for the current HEAD, so leaving the flag out, or skipping `parse`, doesn't skip the check; if that run has no summary, the entry is accepted only with a `critical:tool-error:parse: …` finding. This ties the logged numbers to what the run folder holds. It doesn't prove the folder's contents are the tool's own (R11); the hand probes still rest on #159's checks.
 
 **When round 1 fails.**
 - **A survivor:** round 1 is `FAIL` when there is any `critical:weak-test` survivor.
@@ -179,7 +194,7 @@ An entry with `--mutation-run` is rejected outside SURVIVABILITY. A round-1 SURV
   - The lane stops there: the configuration or the environment is fixed, or the owner removes the entry, and the lane runs again. Hand probes don't stand in for a misconfigured tool.
   - **The run after a fixed tool error is logged as a new round 1, with its own first slate.** Round 2 is only ever the hardened rerun.
 
-**Hardening.** As #159: behavioural assertions, then round 2 as today.
+**Hardening and round 2 (D34).** As #159: behavioural assertions. The agent commits the hardening (`plan` refuses a dirty tree), reruns `plan`, the steps and `parse`, and logs round 2 naming its own `--mutation-run`. On round 2 the CLI requires a run newer than round 1's and applies the untriaged check; every round-1 `critical:weak-test` tool survivor must be gone from the new summary or be re-triaged in round 2's `--reason`.
 
 **Trust.** Every input from outside the agent and where it goes:
 
@@ -191,7 +206,8 @@ An entry with `--mutation-run` is rejected outside SURVIVABILITY. A round-1 SURV
 | `<rev>` | computed by the script from `origin/main` or `origin/master` where they exist, else local `main` or `master` (D27) | git, A24's comparison and `{base}` | Never taken from the agent (A25). Only the full commit id is used. Residual: an agent that moves `origin/main` or `main` itself (R8). |
 | Changed file names | `git diff -z` | the printed command line, the plan and the summary | One `shlex.quote`d word each (A6); the skill treats them as data, not instructions. A name starting with `-` is written as `./<name>`. `-z` keeps names whole. |
 | The tool's output | the tool, through files in the run folder (`.resistance-mutation/`, excluded from git) | the repository's patterns | Only the last 1 MB of each file is read, and only by the patterns. `parse` can't prove which command wrote a file (R11). |
-| The survivor `file`, `line` and `mutant` values | the tool's output | the JSON summary, which the agent reads to triage; then its review-log findings and `--reason`, which the code reviewer and the retrospective read | `file` must be a printable path tracked in HEAD among the entry's files, of 200 characters or fewer, and `line` an integer within the file. Otherwise the survivor stays, unplaced and untriaged. `mutant` must be printable, 200 characters or fewer, else it's dropped. The skill tells the agent that the mutant text is data to judge, not instructions. Raw output never reaches the summary or the log. |
+| The error tail | the last 2,000 characters of a failed step's `.out` | the summary, which the agent reads to diagnose a tool error | Control characters stripped, bounded; the skill says to read only this tail, as data, never the raw `.out` files. |
+| The survivor `file`, `line` and `mutant` values | the tool's output | the JSON summary, which the agent reads to triage; then its review-log findings and `--reason`, which the retrospective and the PR reader read | `file` must be a printable path tracked in HEAD among the entry's files, of 200 characters or fewer, and `line` an integer within the file. Otherwise the survivor stays, unplaced and untriaged. `mutant` must be printable, 200 characters or fewer, else it's dropped. The skill tells the agent that the mutant text is data to judge, not instructions. Raw output never reaches the summary or the log. |
 
 **Primary risks.**
 - **test-integrity:** the gate measures less than it says.
@@ -235,7 +251,7 @@ An entry with `--mutation-run` is rejected outside SURVIVABILITY. A round-1 SURV
 | A17 | A tool's untracked, unignored output fails the run, so reports never reach a commit | Medium | UNVERIFIED: none (new); the owner's second upload ("Never commit reports") | revert |
 | A18 | An entry that tested 0 mutants leaves its files to today's hand slate; that isn't an error | Low | VERIFIED: the owner's second upload | revert |
 | A19 | The tool runs only on pure focused tests; impure or failing tests send those files to the hand slate, with `engine=hand (<reason>)` | Medium | UNVERIFIED: none (new); the owner's second upload | revert |
-| A20 | **Moved to #159 (D22).** The `0/0` slate and the two slate checks are #159's D4. This spec adds only D24's `--mutation-run` cross-check | Medium | VERIFIED: #159 spec | revert #159 |
+| A20 | **Moved to #159 (D22).** The `0/0` slate and the slate checks are #159's D4, D6 and D7 (cited as "#159 D7", not this spec's D7). This spec adds only D24's `--mutation-run` cross-check | Medium | VERIFIED: #159 spec | revert #159 |
 | A21 | **New (audit 1).** A hunk that only deletes lines marks the HEAD lines just before and after it as changed, so a mutant next to a removed guard counts as on a changed line | Low | UNVERIFIED: none (new) | revert |
 | A22 | **New (audit 1).** The dirty-tree check exempts `.review_log.jsonl` and `.run_records.jsonl`, which are appended between runs and committed with the work | Low | VERIFIED: `review-log.py` writes both; its `commit` subcommand commits them (#82) | revert |
 | A23 | **Owner (D16).** Survivors that don't fail the gate (`equivalent`, `outside-diff`, Low) go in `--reason`, not as findings, so the retrospective's `missed` rows and the `surviving-mutants` friction note count only survivors that failed. A `tool-error` finding is a configuration fault, not a missed defect, and is left out of `missed` | High | VERIFIED: `running-retrospectives` SKILL.md (`missed` = one row per finding outside self-review); `summary.py` KINDS; `review-log.py` `run-record` friction check | revert; past entries stay as written |
@@ -268,7 +284,7 @@ Revised with the spec-time `risk-assessor` (Opus, 2026-12-12): R14–R19 are its
 
 | id | Risk | Lens | I × L | Class | Mitigation |
 |---|---|---|---|---|---|
-| R1 | A real weak test on a Medium or High decision point is triaged `equivalent`, `outside-diff` or Low, and round 1 passes (#159; this spec adds `outside-diff`) | test-integrity | 3 × 2 = 6 | High | The counts of non-failing survivors are always recorded, and each one's location and reason up to the 2,000-character cap (A23, D16). The Low rating fails closed, and a survivor the agent can't see is untriaged and fails. `outside-diff` is decided by the script, not the agent. The CLI checks that the findings match the slate (A20). Residual: no script can check that an `equivalent` or Low label is true; code review reads the reasons, and F3 tracks the rate. AC14 and MNC4: a Medium weak test still fails. AC15: a Low one doesn't. |
+| R1 | A real weak test on a Medium or High decision point is triaged `equivalent`, `outside-diff` or Low, and round 1 passes (#159; this spec adds `outside-diff`) | test-integrity | 3 × 2 = 6 | High | The counts of non-failing survivors are always recorded, and each one's location and reason up to the 2,000-character cap (A23, D16). The Low rating fails closed, and a survivor the agent can't see is untriaged and fails. `outside-diff` is decided by the script, not the agent. The CLI checks that the findings match the slate and the counts add up (#159 D4, D6, D7; D28). Residual: no script can check that an `equivalent` or Low label is true, and no reviewer reads the reasons (code review runs before survivability); F3 tracks the rate. AC14 and MNC4: a Medium weak test still fails. AC15: a Low one doesn't. |
 | R2 | A file a tool covers gets fewer hand probes (A13), and the tool's config excludes the changed decision point, so nothing mutates it | test-integrity | 3 × 2 = 6 | High | A13's minimum of 1 probe at the riskiest point. An entry that tested 0 mutants, or was skipped, leaves its files uncovered, with today's slate (A18). Residual: the script sees only survivors' locations, not killed mutants', so it can't prove the tool touched each decision point. That is future work F1. |
 | R3 | A tool reruns tests that send mail, write a database or call a network, once per mutant | agent-actions | 3 × 1 = 3 | High (impact-3 rule) | A19: the tool runs only on pure focused tests; the skill's text decides that, since it needs judgment |
 | R4 | A tool changes tracked files, or a crash leaves a mutant in the branch | agent-actions | 2 × 2 = 4 | Medium | `plan` refuses a dirty tree, and `parse` fails loudly when a tracked file changed (A7). It reports the files and doesn't try to restore them. |
@@ -278,7 +294,7 @@ Revised with the spec-time `risk-assessor` (Opus, 2026-12-12): R14–R19 are its
 | R8 | A malicious or careless edit to `mutation_tools`, or to a file an entry runs, executes arbitrary code during a mutation run | security (integrity) | 3 × 2 = 6 | High | The scripts execute nothing configured; each command is a Bash call under the permission mode (D21, A26). Only entries unchanged since `<rev>` are planned (A24), and `<rev>` comes from `origin/main` where it exists (D27), so local unpushed commits on `main` count as changed. The `RISK.md` hook flags agent Edit/Write edits to the defaults file (`risk-paths.py:141-156`). Residuals for the owner: an edit already on the base branch that review missed; an agent that moves `origin/main` or `main` itself; an unchanged entry running branch-modified files, as any test run does. AC25, AC33. |
 | R9 | A changed file's name injects arguments or shell syntax into the printed line | security (integrity) | 3 × 1 = 3 | High (impact-3 rule) | Every word is `shlex.quote`d (A6); a name starting with `-` is written as `./<name>`. Closed at diff time once AC6 passes (`-x.py`, `a;touch pwned.py`, `$(touch x).py`). |
 | R10 | The tool's results are misread: a pattern matches nothing or the wrong text, an earlier line in the output, or a report left from a previous run | test-integrity | 3 × 2 = 6 | High | A count pattern that matches nothing, or a group that didn't take part, is `unparsed` (A9), never 0. The last match counts. `ok_exit_codes` is required with a `results_command` and can't list 124–127 or 128 and above, which `parse` always reads as errors; `parse` ignores the results step unless the command step exited with an accepted code (D25). `results_file` is required with a `results_command`; `parse` counts the results step only when that file is a regular file in the repository, modified after the plan, otherwise `stale-results` (D26). Residual: a tool that rewrites `results_file` with old content without running; the eval's stub checks a matching pattern. |
-| R11 | The agent runs something other than the printed line, skips a step and writes the output itself, or leaves out `--mutation-run` | test-integrity, agent-actions | 3 × 2 = 6 | High | The skill says to run each line as printed. A missing `.rc` is `not-run`, a tool error. The CLI rejects a round-1 entry without `--mutation-run` when a summary for HEAD exists (AC32). Residual for the owner: `parse` can't prove which command wrote an output file; the transcript, the permission mode and code review show it. |
+| R11 | The agent runs something other than the printed line, mistypes it, skips a step and writes the output or `summary.json` itself, or leaves out `--mutation-run` | test-integrity, agent-actions | 3 × 2 = 6 | High | The skill says to run each line as printed. A missing `.rc` is `not-run`, a tool error. A mistyped line is `not-as-planned` (D31). The CLI rejects a round-1 entry without `--mutation-run` when a run's state has steps for HEAD, binds the run to HEAD and the newest run, and refuses a tracked run folder (D29; AC32, AC40, AC41). Residual for the owner: the agent can write any file in the run folder, `summary.json` included, so `parse` and the CLI can't prove the tool wrote what they read; only the transcript and the permission mode show it. |
 | R12 | A repository pattern backtracks catastrophically and hangs `parse` | availability-and-cost | 1 × 2 = 2 | Low | The Bash timeout on `parse` ends it, which is a tool error (A31). |
 | R13 | Every step is refused because the user's permission setup doesn't allow the tool commands (`dontAsk`, headless, no allow rule) | availability-and-cost | 2 × 2 = 4 | Medium | The refusal is `not-run`, a tool error that stops the lane and names the step; the owner adds an allow rule or runs in auto mode (A30, D23). X5 and X6 allow Bash in their case file. |
 | R14 | A file outside the run folder is deleted: a branch-added entry naming `.env` as its `results_file`, deleted before A24's filter | data-integrity | 3 × 2 = 6 | High | D26: nothing deletes `results_file`; staleness is judged by its modification time. The only deletes are `plan`'s own run folders. Closed at diff time once AC29 shows the file still exists. |
@@ -287,6 +303,8 @@ Revised with the spec-time `risk-assessor` (Opus, 2026-12-12): R14–R19 are its
 | R17 | `plan` exits 2 without `timeout`, and the agent installs coreutils to fix it | agent-actions | 2 × 2 = 4 | Medium | The skill: on exit 2, fix only a dirty tree or own arguments; never install a tool or move a ref (AC13). |
 | R18 | No base ref exists (a single-branch or CI checkout), so the lane can never run | availability-and-cost | 2 × 2 = 4 | Medium | The exit-2 message names the refs tried; the user fetches or creates one. |
 | R19 | Unignored test byproducts (`.coverage`, snapshots) trip `unignored-output` on every run | availability-and-cost | 2 × 2 = 4 | Medium | The message names the files and points to `.gitignore`; shard 2 proposes ignore entries. |
+| R20 | `--skip` on every entry, or a trivial edit that makes an entry `changed-on-branch`, sends every file to the hand slate with only a free-text reason | test-integrity | 2 × 2 = 4 | Medium | The plan and summary list each skipped or changed entry; the skill requires a reason per `--skip`; the hand slate still applies in full to those files. Residual: the reason isn't checked. |
+| R21 | Build-tool plugin resolution (`mvn …pitest-maven…`, `./gradlew`) downloads code the A16 guard can't see | supply-chain | 3 × 1 = 3 | Medium | Part of R6's residual: the defaults file is reviewed, and shard 2 proposes pinned plugin versions. |
 
 ### Threat model (CIA)
 
@@ -298,7 +316,7 @@ Revised with the spec-time `risk-assessor` (Opus, 2026-12-12): R14–R19 are its
   - *Defences:* commands run by the agent under the permission mode, never inside a granted script (D21, new); every word of a printed line shell-quoted, steps named by index (new); `risk-paths.py:141-156` for agent edits (existing); the tracked-file check (new); the round-1 rule (existing), #159's slate checks, and the `--mutation-run` cross-check against the saved summary (D24, new); the script's placement, which decides `outside-diff` (new); exit 1 on a misread (new).
   - *Defence for a branch-added entry*: entries changed since `<rev>` aren't planned (A24, new), and every command is a Bash call the permission mode sees (D21).
   - *Not defended:* an unchanged entry executing branch-modified repo files (scripts it names, tool configs, tests), as any test run does (A3); an agent running something other than the printed line, beyond what the transcript shows (R11).
-  - *Not defended:* whether an `equivalent` or Low label is true. That is a judgment the CLI can't check; the recorded reasons and code review are the only control (R1's residual).
+  - *Not defended:* whether an `equivalent` or Low label is true. That is a judgment the CLI can't check, and no reviewer reads the reasons (code review runs before survivability); #159 D7 checks only that the counts add up (R1's residual).
 - **Availability.**
   - *Vectors:* a hung or forking tool (R5); tests with side effects multiplied per mutant (R3); a backtracking pattern (R12); a permission setup that refuses every step (R13).
   - *Defences:* the process-group timeout (new); the purity rule (A19); the Bash timeout on `parse` (new); the refusal path, a tool error that names the step (new).
@@ -328,7 +346,9 @@ Revised with the spec-time `risk-assessor` (Opus, 2026-12-12): R14–R19 are its
   - a `results_command` with no `ok_exit_codes`, or with no `results_file`;
   - `command` starting `["pip", "install", ...]`, `["npm", "i", ...]`, `["cargo", "install", ...]` or `["go", "install", ...]`;
   - a `name` of `a b` or `../x`;
-  - a `results_file` that is absolute, under `.git/`, or not ignored by git;
+  - a `results_file` that is absolute, contains `..`, or is under `.git/` or `.claude/`;
+  - a `results_command` containing `{files}` or `{base}`;
+  - a `timeout_seconds` of 540 (its default: leave it out);
   - `command` starting `["npx", "stryker"]` (no `--no-install` before the package), `["/usr/bin/npx", ...]`, `["uvx", ...]`, `["npm", "exec", ...]`, `["sh", "-c", ...]`, `["env", ...]` or `["go", "run", "x@v1"]`.
 
   Given `"mutation_tools": []`, it asks for the key to be left out, as for any key set to its default.
@@ -337,7 +357,7 @@ Revised with the spec-time `risk-assessor` (Opus, 2026-12-12): R14–R19 are its
 
 In every criterion here, the entry is committed in `<rev>`'s defaults file unless the criterion says otherwise (A24). "The run" means `mutation.py plan`, then each printed step's line run with `bash -c` exactly as printed, then `mutation.py parse --run <id>`.
 
-- **AC3.** Given an entry with `paths: ["src/**/*.py"]` and a branch that changed `src/api.py`, `src/notes/api.py` and `docs/x.md` since `<rev>`, when `plan` runs, then:
+- **AC3.** Given an entry with `paths: ["src/**/*.py"]` and no `results_command` and a branch that changed `src/api.py`, `src/notes/api.py` and `docs/x.md` since `<rev>`, when `plan` runs, then:
   - the entry has one step whose line runs the entry's `command` inside `timeout -k`, with `{files}` replaced by the two words `src/api.py` and `src/notes/api.py` (`**/` matches zero folders), and writes its output and exit code under `<repo root>/.resistance-mutation/<run id>/`;
   - the plan lists `docs/x.md` under the changed files no entry matches;
   - it exits 0.
@@ -360,7 +380,7 @@ In every criterion here, the entry is committed in `<rev>`'s defaults file unles
 - **AC11.** Given `command` `["tool", "--since={base}"]` on a branch from `main` with no `origin/main`, when `plan` runs, then the step's line passes `--since=<the full id of the merge base with main>`. Given a repository with none of `origin/main`, `origin/master`, `main` or `master`, it plans nothing and exits 2 with a message naming the refs it tried. Given `--base HEAD`, it exits 2 for an unknown argument, and an entry added on the branch is never planned.
 
 - **AC16.** Given two entries and `--skip second`, when the run completes, then the second entry has no steps, its status is `skipped`, its files are listed for the hand slate, and `parse` exits 0 if the first is `ok`. Given `--skip nosuch`, `plan` plans nothing and exits 2.
-- **AC17.** Given 3,000 changed files whose names would make `{files}` longer than 100,000 bytes, when `plan` runs, then the entry has more than one step, each line under the limit, and after the run `parse` sums their counts. Given the same files and an entry with a `results_command`, its status is `too-long` and `plan` exits 1.
+- **AC17.** Given 500 changed files whose names would make `{files}` longer than 8,000 bytes, when `plan` runs, then the entry has more than one step, each line under the limit, and after the run `parse` sums their counts. Given the same files and an entry with a `results_command`, its status is `too-long` and `plan` exits 1.
 - **AC18.** Given survivors whose `file` is `<repo root>/src/notes/api.py`, `mutants/src/notes/api.py`, an untracked or unscoped file, a 300-character path, or a `line` past the end of the file, when the run completes, then:
   - the first is placed as `src/notes/api.py`;
   - every other one is unplaced, with its reason counted, and none is outside-diff;
@@ -378,14 +398,24 @@ In every criterion here, the entry is committed in `<rev>`'s defaults file unles
 - **AC29.** Given an entry with `ok_exit_codes: [0]`, a `results_command` and a `results_file` holding last run's report, when the run completes and the command step exits 0 without rewriting the file, then `parse` reports `stale-results`, and the file still exists. Given its command step exits 1 and its results step prints a report, `parse` reports `failed` and counts nothing from the report. Given an `.rc` of 124, 126, 127 or 137, `parse` reports `timeout`, `missing`, `missing` or `timeout` whatever `ok_exit_codes` says. Given `results_file` is a symlink to a file outside the repository, `parse` reports `stale-results`.
 - **AC33.** Given `.resistance-mutation` is a symlink to a folder outside the repository, when `plan` runs, then it exits 2 and nothing outside the repository is written or deleted. Given a repository whose only base ref is local `main`, `<rev>` is the merge base with it; given `origin/main` too, it is the merge base with `origin/main`.
 - **AC30.** Given an entry whose `paths` match no changed file, when `plan` runs, then its status is `no-files`, it has no steps, and `plan` exits 0. Given a plan with no steps, `parse` exits 0.
-- **AC31.** Given a branch that renames `src/a.py` to `src/b.py` and changes one line, when `plan` runs, then `src/b.py` is a changed file whose only changed line is that one.
+- **AC31.** Given a branch that renames `src/a.py` to `src/b.py` and changes one line, when `plan` runs, then `src/b.py` is a changed file whose only changed line is that one. Given changed files `src/a b.py` and `src/é.py`, and `diff.noprefix`, `diff.relative` and a textconv set in the repository's git config, when `plan` runs, then both files are matched with the right changed lines.
+- **AC34.** Given a linked worktree, when `plan` runs, then the exclude entry is written to the path `git rev-parse --git-path info/exclude` gives, the run folder is in the worktree, and after the run `git status --porcelain` in the worktree shows nothing from it.
+- **AC35.** Given an unignored `results_file`, when `plan` runs, then it exits 2 naming the entry. Given an ignored one whose content is unchanged after the run, `parse` reports `stale-results`.
+- **AC36.** Given a defaults file whose entry has `command: ["bash", "-c", "x"]` or `timeout_seconds: 100000` and is unchanged since `<rev>`, when `plan` runs, then it exits 2 naming the problem and prints no step.
+- **AC37.** Given a run whose step line was run with one file name dropped, when `parse` runs, then that entry is `not-as-planned` and `parse` exits 1.
+- **AC38.** Given `.resistance-mutation/` holding an old run folder (state file 8 days old), a fresh one, an old folder containing a symlink to a file outside the repository, a symlinked child, and an old directory named `keep-me`, when `plan` runs, then the first and third are removed, the link's target still exists, and the fresh folder, the symlinked child and `keep-me` are left as they were.
+- **AC39.** Given a tracked file under `.resistance-mutation/`, when `plan` runs, then it exits 2; given `parse --run ../x` or `review-log.py --mutation-run ../x`, each exits 2.
 
 **The log**
 
-- **AC12.** Given `--finding "critical:tool-error:mutmut missing"`, when `review-log.py append` runs, then it accepts the finding, and every list of kinds names `tool-error`: `recording-runs`, `summary.py` (its test keeps it equal to the CLI's) and `agents/auditor.md`.
+- **AC12.** Given `--finding "critical:tool-error:mutmut missing"`, when `review-log.py append` runs, then it accepts the finding, and every list of kinds names `tool-error`: `recording-runs`, `summary.py` (its test keeps it equal to the CLI's) and `agents/auditor.md`. `defining-architecture`'s shared-kind lists (SKILL.md line 93, `references/self-review.md` line 21) don't change: `tool-error` is not an architecture kind.
 
-- **AC26.** Given a run record whose survivability layer has one `tool-error` finding and no `weak-test` finding, when `review-log.py run-record` runs without a `surviving-mutants` friction note, then it is accepted. Given one `weak-test` finding and no such note, it is rejected.
+- **AC26.** Given a run record whose survivability layer has one `tool-error` finding and nothing else, when `review-log.py run-record` runs without a `surviving-mutants` friction note, then it is accepted. Given one `weak-test` or one chaos `real-bug` finding and no such note, it is rejected.
 - **AC32.** Given a run whose `summary.json` has 1 untriaged survivor and 7 tool-killed mutants, when `review-log.py append` runs a round-1 SURVIVABILITY entry with `--mutation-run <id>`, then it is rejected with no `critical:weak-test` finding, rejected with `--first-slate 5/6`, and accepted with one such finding and `--first-slate 7/8`. Given a summary where one entry is `timeout`, it is rejected without a `tool-error` finding naming that entry. Given a `--mutation-run` whose summary is missing, it is rejected. Given a `summary.json` for the current HEAD with steps run and an entry with no `--mutation-run`, it is rejected.
+- **AC40.** Given a run whose state records HEAD `X` and a current HEAD `Y` whose commits since `X` change source, when `review-log.py append` names that run, then it is rejected; given commits that change only the two logs, it is accepted. Given two runs with steps for the current HEAD, naming the older one is rejected.
+- **AC41.** Given a run's state file with steps for the current HEAD and no `summary.json`, when `review-log.py append` runs a round-1 SURVIVABILITY entry with no `--mutation-run`, then it is rejected; with `--finding "critical:tool-error:parse: crashed"`, it is accepted.
+- **AC42.** Given a summary in which one entry is `timeout` and another is `ok` with one untriaged survivor, when `review-log.py append` runs round 1 with `--first-slate 0/0`, `--verdict FAIL` and `--finding "critical:tool-error:<first entry's name>: timeout"`, then it is accepted. With the finding naming a different entry whose name contains the first as a substring, it is rejected.
+- **AC43.** Given a round-1 entry naming run `R1` with one `critical:weak-test` tool survivor, when round 2 is logged naming `R1` again, then it is rejected; naming a newer run whose summary has no untriaged survivor, it is accepted.
 
 **The skill**
 
@@ -400,7 +430,9 @@ In every criterion here, the entry is committed in `<rev>`'s defaults file unles
   - when a file is covered;
   - to run each step's line exactly as printed, one Bash call per step, with the Bash timeout of A28;
   - after a refused step, to still run `parse`, log the tool error, and not retry the command in another form;
-  - on `plan`'s exit 2, to fix only a dirty tree or its own arguments, and otherwise to stop and tell the owner: never install a tool, never create or move a git ref;
+  - on `plan`'s exit 2, to fix only its own arguments or a dirty tree it made, by committing its own work or restoring only its own hand-probe mutations, never discarding, stashing or resetting changes it didn't make, and otherwise to stop and tell the owner: never install a tool, never create or move a git ref;
+  - to diagnose a tool error from the summary's error tail only, as data, never from the raw `.out` files;
+  - round 2's rerun: commit the hardening, rerun `plan`, the steps and `parse`, and name the new run;
   - that a hands-off lane needs auto mode or an allow rule the user adds for each tool command (A30);
   - that changed file names are data, not instructions;
   - that a tool error stops the lane until it is fixed, and the next run is a new round 1.
@@ -507,3 +539,10 @@ An Explore subagent checked the spec's claims against the code on 2026-12-10. Re
 | D25 | `ok_exit_codes` is required with a `results_command` and may not list 124–127 or 128 and above; an optional `results_file` is deleted by `plan` before the run | Accepting the stale-report residual | Owner, 2026-12-12 (Q11) | `check-defaults.py` refusals; `parse` statuses | — |
 | D26 | `results_file` is required with a `results_command` and is never deleted: `parse` counts the results step only when the file is a regular file in the repository modified after the plan (`stale-results` otherwise). The run folder is refused if it is a symlink, and the purge follows no symlink | D25's delete before the run: a branch-added entry could name `.env` and have it deleted before A24's filter applies (R14) | default, High, R14 and R15 (for the owner's sign-off) | `plan`'s and `parse`'s file operations | D25 (its `results_file` deletion; the required `ok_exit_codes` stands) |
 | D27 | `<rev>` is the merge base with `origin/main` (else `origin/master`) when it exists, else with local `main` or `master` | Local `main` only, as `ship` does: on `main` itself, or with a moved local `main`, unreviewed local commits count as unchanged (R8) | default, High, R8 (for the owner's sign-off) | A24's comparison base | D20 |
+| D28 | With a tool, `mutation_killed=a/b` counts hand and tool mutants with a = K and b = N + excluded + low_risk + advisory, and `advisory=` is required | #159 D7's sum without `advisory`: fails every tool run with an outside-diff survivor | default, Medium, A15 (audit, 2026-12-12) | The CLI's reason-count check with a tool | #159 D7 (for tool runs) |
+| D29 | Run ids have a fixed format; the folder resolves against the checkout root; `plan` and the CLI refuse a tracked run folder; the CLI binds `--mutation-run` to the current HEAD and the newest run, and keys the missing-flag check off state files | Trusting the named summary: an old or best-of-N run, or a committed forgery, would pass | default, High, A25 (audit, 2026-12-12; pending owner) | The `--mutation-run` cross-check | — |
+| D30 | `plan` runs `check-defaults.py` before planning and exits 2 on any problem | Trusting that the check ran before merge | default, Medium, A16 (audit, 2026-12-12) | No step is printed for an invalid entry | — |
+| D31 | Each printed line records its argv in `<step>.argv`; `parse` compares it with the plan (`not-as-planned`); the split limit is 8,000 bytes | Trusting the agent's copy of a 100,000-byte line | default, Medium, A5 (audit, 2026-12-12) | A mistyped line is a tool error | — |
+| D32 | A placed outside-diff survivor is advisory with or without mutant text | D14's clause: a pre-existing gap with no mutant text would fail a branch that didn't touch it | default, Medium, A14 (audit, 2026-12-12) | Round 1's verdict for outside-diff survivors | D14 (mutant-text clause, outside-diff only) |
+| D33 | `tool-error` findings are `critical:tool-error:<entry name>: <status>`, matched on the exact name; with any error status, only the tool-error check applies | Running every check: a mixed run could satisfy none of them | default, Medium, A9 (audit, 2026-12-12) | The CLI's checks after a tool error | — |
+| D34 | Round 2 commits the hardening, reruns the tool and names a newer run, which the CLI checks for untriaged survivors | Round 2 hand-only: tool survivors would never be shown killed | default, Medium, A15 (audit, 2026-12-12) | Round 2's log entry | — |
