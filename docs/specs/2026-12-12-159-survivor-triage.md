@@ -9,7 +9,7 @@ Status: draft. Split from the #140 spec on the owner's decision of 2026-12-12 (D
 
 **What this work item owns.**
 - The triage rule, the recording rule and the counting rule in `skills/survivability/SKILL.md`.
-- Three new round-1 checks in `skills/recording-runs/scripts/review-log.py`.
+- Four new round-1 checks in `skills/recording-runs/scripts/review-log.py`.
 - Text that states today's "any survivor fails" rule, which changes with it:
   - `skills/survivability/SKILL.md`: the opening ("The gate passes only when no mutant survives"), the mutation lane's "If any mutant survives, fail the gate" (line 65) and "Survivors mean FAIL, then hardened" (one finding per survivor, "so the retrospective counts each weak test");
   - the message at `review-log.py:199` ("round 1 with surviving mutants must be logged as FAIL"), which becomes "with weak-test survivors";
@@ -43,7 +43,7 @@ Out of scope: mutation tools, tool survivors (`outside-diff`, unplaced, untriage
 - **Only critical weak tests:** a round-1 SURVIVABILITY entry with a `weak-test` finding of any other severity is rejected, so a failing survivor can't be logged as `important` or `minor` to slip past the next two checks (D6).
 - **No PASS over a failure:** `PASS` with any `critical:weak-test` finding is rejected.
 - **Findings match the slate:** N − K must equal the number of `critical:weak-test` findings. A chaos lane's `real-bug` finding is not counted.
-- **The empty slate:** `0/0` is accepted for lanes `full` and `uncovered-only`, for a slate where triage left nothing that could fail. A `0/0` `PASS` needs `empty_slate=` in `--reason`, followed by a non-empty reason. Lane `skipped` still takes no first slate.
+- **The empty slate:** `0/0` (no mutant killed and none failing, e.g. every survivor `equivalent` or Low, or no mutable change) is accepted for lanes `full` and `uncovered-only`. A `0/0` `PASS` needs `empty_slate=` in `--reason`, followed by a non-empty reason. Lane `skipped` still takes no first slate.
 
 Each rejection exits 2 with a message naming the check, as the CLI's other checks do.
 
@@ -126,7 +126,7 @@ From the spec-time `risk-assessor` (Opus, 2026-12-12), with its mitigations appl
   - `ship`'s friction-note line says survivors that failed round 1.
 
   Each has a pin.
-- **AC6.** Given `docs/design/skill-architecture.md`, when it is read, then the §9 C3 note no longer says the gate passes only when no mutant survives, and a step-10 note names this change.
+- **AC6.** Given `docs/design/skill-architecture.md`, when it is read, then the §9 C3 note no longer says the gate passes only when no mutant survives, and a step-10 note names this change. A contract test pins both.
 
 ## Must not change
 
