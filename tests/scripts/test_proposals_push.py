@@ -7,17 +7,11 @@ from pathlib import Path
 
 import pytest
 
+from retro_support import hermetic_git  # noqa: F401  (autouse)
 from retro_support import BRANCH, NOW, branch_files, clone, commit_files, git, init_repo, meta, proposal_text, proposals, with_origin
 
 import branchops  # noqa: E402
 import store  # noqa: E402
-
-
-@pytest.fixture(autouse=True)
-def hermetic_git(monkeypatch) -> None:
-    """In-process branchops calls drop config injected through the environment, as retro_support's ENV does for
-    subprocesses (a sandbox's url.*.insteadOf would send ssh://git@github.com/o/n.git to a real host)."""
-    monkeypatch.setenv("GIT_CONFIG_COUNT", "0")
 
 
 @pytest.fixture
@@ -50,7 +44,8 @@ def test_token_and_ssh_forms_name_the_same_repository(fetch_url: str, push_url: 
     assert a is not None and b is not None and (a == b) is same
 
 
-@pytest.mark.parametrize("url", ["https://github.com:8443/o/n.git", "file:///x/y", "not a url", "git@host"])
+@pytest.mark.parametrize("url", ["https://github.com:8443/o/n.git", "file:///x/y", "not a url", "git@host",
+                                 "/srv/git/o/n.git", "./o/n", "../o/n.git", "o/n"])
 def test_a_url_that_does_not_parse_refuses(url: str) -> None:
     assert branchops.normalise(url) is None
 
@@ -226,3 +221,156 @@ def test_a_push_the_origin_declines_is_reported_and_not_retried(pair, tmp_path: 
     commit_files(a, {"proposals/20261212-abcdef.md": proposal_text(meta())}, "add")
     result = proposals(a, "push", rc=1)
     assert "refused" in result.stderr
+
+
+# --- checkpoint C2: tests that kill the mutants the plan's tests let through ---------------------------------
+
+def test_push_refuses_the_same_path_on_another_host(pair) -> None:
+    origin, a, _ = pair
+    git(a, "remote", "set-url", "--push", "origin", "ssh://git@evil.example/o/n.git")
+    commit_files(a, {"proposals/20261212-abcdef.md": proposal_text(meta())}, "add")
+    result = proposals(a, "push", rc=2)
+    assert "evil" not in result.stdout + result.stderr
+    assert "proposals/20261212-abcdef.md" not in branch_files(origin)
+
+
+def test_a_second_push_url_to_another_repository_is_refused(pair) -> None:
+    origin, a, _ = pair
+    git(a, "config", "--add", "remote.origin.pushurl", "ssh://git@github.com/o/n.git")
+    git(a, "config", "--add", "remote.origin.pushurl", "ssh://git@github.com/o/other.git")
+    commit_files(a, {"proposals/20261212-abcdef.md": proposal_text(meta())}, "add")
+    result = proposals(a, "push", rc=2)
+    assert "o/other" in result.stderr
+    assert "proposals/20261212-abcdef.md" not in branch_files(origin)
+
+
+def test_git_error_details_never_carry_a_url() -> None:
+    detail = branchops._detail("x\nfatal: unable to access 'https://tok:secret@github.com/o/n.git/': 403\n")
+    assert "://" not in detail and "secret" not in detail and "403" in detail
+
+
+def test_origins_branch_without_the_marker_stops_the_retry(pair, tmp_path: Path) -> None:
+    origin, a, _ = pair
+    c = clone(origin, tmp_path / "c")
+    git(origin, "config", "receive.denyNonFastForwards", "false")
+    git(origin, "config", "receive.denyDeletes", "false")
+    git(c, "checkout", "-q", "--orphan", "x")
+    git(c, "rm", "-rq", "--cached", ".")
+    (c / "other.txt").write_text("not ours")
+    git(c, "add", "other.txt")
+    git(c, "commit", "-qm", "someone else's branch")
+    git(c, "push", "-q", "--force", "origin", f"x:{BRANCH}")   # the fixture's setup, not the code under test
+    commit_files(a, {"proposals/20261212-abcdef.md": proposal_text(meta())}, "add")
+    result = proposals(a, "push", rc=2)
+    assert "marker" in result.stderr and "other.txt" in branch_files(origin)
+
+
+def test_a_local_branch_without_the_marker_is_never_pushed(tmp_path: Path) -> None:
+    a = init_repo(tmp_path / "a")
+    origin = with_origin(a, tmp_path)
+    git(a, "checkout", "-q", "--orphan", BRANCH)
+    git(a, "rm", "-rq", "--cached", ".")
+    (a / "other.txt").write_text("not ours")
+    git(a, "add", "other.txt")
+    git(a, "commit", "-qm", "someone else's branch")
+    git(a, "checkout", "-q", "-f", "main")
+    assert "marker" in proposals(a, "push", rc=2).stderr
+    assert git(origin, "rev-parse", "--verify", "--quiet", BRANCH, check=False) == ""
+
+
+def test_two_clones_that_each_created_the_root_merge(tmp_path: Path) -> None:
+    a = init_repo(tmp_path / "a")
+    origin = with_origin(a, tmp_path)
+    b = clone(origin, tmp_path / "b")
+    proposals(a, "fetch")
+    proposals(b, "fetch")   # origin has no branch yet: each clone creates its own root
+    commit_files(a, {"proposals/20261212-aaaaaa.md": proposal_text(meta(id="20261212-aaaaaa"))}, "a")
+    commit_files(b, {"proposals/20261212-bbbbbb.md": proposal_text(meta(id="20261212-bbbbbb"))}, "b")
+    proposals(a, "push")
+    proposals(b, "push")
+    files = branch_files(origin)
+    assert {"proposals/20261212-aaaaaa.md", "proposals/20261212-bbbbbb.md", ".retrospective-proposals"} <= set(files)
+
+
+def test_the_overlap_check_runs_before_a_push_that_would_succeed(pair) -> None:
+    origin, a, b = pair
+    change = "d" * 40
+    name, text = run_file("aaaaaaaaaaaaaaaa", [change])
+    commit_files(a, {name: text}, "run a")
+    proposals(a, "push")
+    proposals(b, "fetch")
+    before = git(b, "rev-parse", BRANCH)
+    name_b, text_b = run_file("bbbbbbbbbbbbbbbb", [change])
+    commit_files(b, {name_b: text_b}, "run b")
+    with pytest.raises(branchops.BranchError, match="overlap"):
+        branchops.push(b, before=before)
+    assert git(b, "rev-parse", BRANCH) == before
+    assert name_b not in branch_files(origin)
+
+
+def test_runs_that_cover_different_changes_merge_and_push(pair) -> None:
+    origin, a, b = pair
+    before = git(b, "rev-parse", BRANCH)
+    name_b, text_b = run_file("bbbbbbbbbbbbbbbb", ["e" * 40])
+    commit_files(b, {name_b: text_b}, "run b")
+    name, text = run_file("aaaaaaaaaaaaaaaa", ["d" * 40])
+    commit_files(a, {name: text}, "run a")
+    proposals(a, "push")
+    branchops.push(b, before=before)
+    assert {name, name_b} <= set(branch_files(origin))
+
+
+def _race(monkeypatch, root: Path) -> dict:
+    """Another writer (a person's `decide`) moves the proposals branch just before branchops's first update-ref of it."""
+    real, state = branchops.git_argv, {}
+
+    def spy(r, *args, **kw):
+        if not state and str(r) == str(root) and args[:1] == ("update-ref",) and branchops.REF in args:
+            cur = git(root, "rev-parse", "--verify", "--quiet", BRANCH, check=False) or git(root, "rev-parse", "main")
+            new = git(root, "commit-tree", git(root, "rev-parse", f"{cur}^{{tree}}"), "-p", cur, "-m", "decide")
+            git(root, "update-ref", branchops.REF, new)
+            state["moved"] = new
+        return real(r, *args, **kw)
+    monkeypatch.setattr(branchops, "git_argv", spy)
+    return state
+
+
+def _diverge(a: Path, b: Path) -> None:
+    commit_files(a, {"proposals/20261212-aaaaaa.md": proposal_text(meta(id="20261212-aaaaaa"))}, "a")
+    proposals(a, "push")
+    commit_files(b, {"proposals/20261212-bbbbbb.md": proposal_text(meta(id="20261212-bbbbbb"))}, "b")
+
+
+@pytest.mark.parametrize("case", ["create", "fetch-new", "fetch-ff", "fetch-merge", "push-ff", "push-merge",
+                                  "rollback"])
+def test_no_ref_move_overwrites_a_concurrent_write(pair, tmp_path: Path, monkeypatch, case: str) -> None:
+    origin, a, b = pair
+    if case == "create":
+        root = init_repo(tmp_path / "solo")
+        call = lambda: branchops.fetch(root)
+    elif case == "fetch-new":
+        root = clone(origin, tmp_path / "c")
+        call = lambda: branchops.fetch(root)
+    elif case in ("fetch-ff", "push-ff"):
+        commit_files(a, {"proposals/20261212-aaaaaa.md": proposal_text(meta(id="20261212-aaaaaa"))}, "a")
+        proposals(a, "push")
+        root = b
+        call = (lambda: branchops.fetch(b)) if case == "fetch-ff" else (lambda: branchops.push(b, before=None))
+    elif case in ("fetch-merge", "push-merge"):
+        _diverge(a, b)
+        root = b
+        call = (lambda: branchops.fetch(b)) if case == "fetch-merge" else (lambda: branchops.push(b, before=None))
+    else:
+        name, text = run_file("aaaaaaaaaaaaaaaa", ["d" * 40])
+        commit_files(a, {name: text}, "run a")
+        proposals(a, "push")
+        before = git(b, "rev-parse", BRANCH)
+        name_b, text_b = run_file("bbbbbbbbbbbbbbbb", ["d" * 40])
+        commit_files(b, {name_b: text_b}, "run b")
+        root = b
+        call = lambda: branchops.push(b, before=before)
+    state = _race(monkeypatch, root)
+    with pytest.raises(branchops.BranchError):
+        call()
+    assert state, "no update-ref of the branch ran"
+    assert git(root, "rev-parse", BRANCH) == state["moved"]

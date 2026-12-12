@@ -7,6 +7,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 REPO = Path(__file__).resolve().parents[2]
 SCRIPTS = REPO / "skills" / "running-retro-of-retros" / "scripts"
 PROPOSALS = SCRIPTS / "proposals.py"
@@ -14,12 +16,20 @@ WINDOW = SCRIPTS / "window.py"
 BRANCH = "retrospective-proposals"
 NOW = "2026-12-12T10:00:00Z"
 ENV = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com", "GIT_COMMITTER_NAME": "t",
-       "GIT_COMMITTER_EMAIL": "t@example.com", "RETRO_NOW": NOW,
-       # Hermetic: drop config injected through the environment (e.g. url.*.insteadOf rewrites a sandbox sets),
-       # which would send the tests' ssh://git@github.com/o/n.git origin to a real host.
-       "GIT_CONFIG_COUNT": "0"}
+       "GIT_COMMITTER_EMAIL": "t@example.com", "RETRO_NOW": NOW}
+# Hermetic git: drop config injected through the environment and the global and system files (a sandbox's or a
+# developer's url.*.insteadOf would send the tests' ssh://git@github.com/o/n.git origin to a real host).
+HERMETIC = {"GIT_CONFIG_COUNT": "0", "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
+ENV.update(HERMETIC)
 
 sys.path.insert(0, str(SCRIPTS))
+
+
+@pytest.fixture(autouse=True)
+def hermetic_git(monkeypatch) -> None:
+    """Autouse in every module that imports it: in-process git calls get HERMETIC, as subprocesses get ENV."""
+    for key, value in HERMETIC.items():
+        monkeypatch.setenv(key, value)
 
 
 def git(cwd: Path, *args: str, check: bool = True) -> str:

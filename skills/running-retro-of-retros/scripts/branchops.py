@@ -119,20 +119,24 @@ def normalise(url: str) -> tuple[str, str] | None:
 
 
 def push_target(root: Path | str) -> str:
-    """origin's `owner/name` when its push URL (pushurl and insteadOf applied) names the repository its fetch URL
-    names; else BranchError(2), naming only `owner/name` values."""
+    """origin's `owner/name` when every push URL (pushurl and insteadOf applied; `git push` sends to each) names the
+    repository its fetch URL names; else BranchError(2), naming only `owner/name` values."""
     fetch_url = git(root, "config", "--get", "remote.origin.url").stdout.strip()
-    push_url = git(root, "remote", "get-url", "--push", "origin").stdout.strip()
-    fetched, pushed = normalise(fetch_url), normalise(push_url)
+    push_urls = git(root, "remote", "get-url", "--push", "--all", "origin").stdout.split()
+    fetched = normalise(fetch_url)
     if fetched is None:
         raise BranchError(2, "origin's fetch URL is not an https, ssh or user@host:owner/name URL "
                              "(a port or a local path is refused); nothing is pushed")
-    if pushed is None:
-        raise BranchError(2, "origin's push URL is not an https, ssh or user@host:owner/name URL "
-                             "(a port or a local path is refused); nothing is pushed")
-    if pushed != fetched:
-        raise BranchError(2, f"origin's push URL names {pushed[1]} on another host or repository than its fetch URL "
-                             f"({fetched[1]}); nothing is pushed")
+    if not push_urls:
+        raise BranchError(2, "origin has no push URL; nothing is pushed")
+    for push_url in push_urls:
+        pushed = normalise(push_url)
+        if pushed is None:
+            raise BranchError(2, "origin's push URL is not an https, ssh or user@host:owner/name URL "
+                                 "(a port or a local path is refused); nothing is pushed")
+        if pushed != fetched:
+            raise BranchError(2, f"origin's push URL names {pushed[1]} on another host or repository than its fetch "
+                                 f"URL ({fetched[1]}); nothing is pushed")
     return fetched[1]
 
 
