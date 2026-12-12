@@ -76,7 +76,7 @@ judging and drafting. An agent with no tools can read only its prompt, so the ma
     `replies` is a symlink, isn't a directory, or is tracked by git.
 - **The data blocks.** `window.py group` and `window.py judge` print each call's data block ready-made, wrapped in
   `<untrusted-data-<nonce>>` and `</untrusted-data-<nonce>>`. Every string in a block is a JSON string in which `<`
-  and `>` are written as `<` and `>`, so no tag can appear inside it, whoever wrote the string.
+  and `>` are written as the JSON escapes `\u003c` and `\u003e`, so no tag can appear inside it, whoever wrote the string.
   - The grouper's block holds the new texts (`id`, `text`), each cut to its first 500 characters, and the existing
     groups (`id`, `label`).
   - The judge's block holds step 7's inputs: each group's id, label, item ids, change ids, counts and samples; the
@@ -200,6 +200,8 @@ that no longer holds, the plan stops and D14 goes back to the owner; no step run
      its folder, is listed in the report, and comes first next run; judging a group removes the file.
    - A judge call that fails, refuses, or returns invalid JSON is retried once. If that fails too, the run stops and
      reports, with nothing written.
+   - A group the judge was sent but its reply leaves out keeps or gains its `unjudged` marker and is reported, so the
+     next run judges it first (D29).
    - **Repeats:** which candidates are the same kind across two or more changes that share no item. A change with an empty `items` list counts as its own item, keyed
      by its change id. A repeat is a lens
      gap (#149 reads these), a missed-finding pattern, a friction class, a recurring finding (A17), or a decision that
@@ -222,7 +224,7 @@ that no longer holds, the plan stops and D14 goes back to the owner; no step run
 
      On the first run, at most 20 rule candidates are drafted, ranked by items, then changes, then group id (K14). The
      rest are listed with counts.
-8. **Write, record and push** (K1, K3, K5, D9). `proposals.py record --from <judge's JSON> --input <window.py's JSON>`
+8. **Write, record and push** (K1, K3, K5, K18, D9). `proposals.py record --run <nonce> --from <the judge's reply file in the run folder> --input <window.py's JSON in the run folder>`
    treats the judge's JSON as untrusted (the judge read untrusted text) and checks it in code against `window.py`'s
    JSON and the branch. It refuses any draft or move that:
    - in a free-prose field (the body, the diff text, and A17's rule, scope, verified-by and owner prose), shares a run
@@ -232,6 +234,7 @@ that no longer holds, the plan stops and D14 goes back to the owner; no step run
      present in the default branch's tree, and the structured fields (`target`, ids, counts), which pass their own
      patterns instead;
    - breaks K2's allowlist;
+   - holds a secret-shaped token in a free-prose field or a label (K18);
    - has a body over 20 KB;
    - is a rule draft missing any of A17's five fields (rule, scope, verified by, provenance, owner);
    - has a `target`, `kind` or `owner` outside its pattern (trust rules);
@@ -506,7 +509,7 @@ Ordered by score; a risk closed only by a planned test stays at its class until 
 | K14 | **The first-run ranking is fixed:** ordered by items, then changes, then group id. The "whole review log" means the default branch's committed `.review_log.jsonl`, and its findings are counted once, by finding id | A17, R11 |
 | K15 | **Haiku is batched and fails closed.** At most 200 findings go in one call. A call that fails, refuses or returns invalid or truncated JSON is retried once on `sonnet`; if that fails, the run stops and reports. Labels are capped at 80 characters, and their controls are checked. Haiku stays the grouper only if A13's eval passes: at most one of the fixture's known groups split or merged, in at least two of three runs; otherwise the alias becomes `sonnet` | A22, step 6, R11 |
 | K16 | **The missing tests are added to A13:** `summary.py` accepts `all` and `window.py` drops it; `window.py`'s JSON check (unknown id dropped, non-JSON refused, labels never quoted into a proposal); the distinct-items rule in `window.py`'s code; the skill's arguments and step 2's exit handling; and the A22 eval with three runs and a stated pass threshold | A13, R29, R31 |
-| K18 | **A secret check on everything `record` writes, whatever its source** (D29). In every free-prose field of a draft (the body, the diff text, and A17's rule, scope, verified-by and owner prose), and in every group label, `record` refuses a secret-shaped token: a token starting `sk-`, `ghp_`, `gho_`, `ghs_`, `github_pat_` or `xox[abprs]-`; a match of `AKIA[0-9A-Z]{16}`; a line holding `-----BEGIN`; or any run of 24 or more characters from `[A-Za-z0-9+/=_-]` that holds both a letter and a digit. Two exemptions: a full commit id (40 or 64 hex) that exists in the repository, and a path present in the default branch's tree. A refusal names the draft or group id and the rule, never the token. Tokens are split as K1 splits words. K1 checks only against the texts given to the agents; K18 also covers text the main session adds itself | D29, R1, R14, the threat model's confidentiality |
+| K18 | **A secret check on everything `record` writes, whatever its source** (D29). In every free-prose field of a draft (the body, the diff text, and A17's rule, scope, verified-by and owner prose), and in every group label, `record` refuses a secret-shaped token: a token starting `sk-`, `ghp_`, `gho_`, `ghs_`, `github_pat_` or `xox[abprs]-`; a match of `AKIA[0-9A-Z]{16}`; a line holding `-----BEGIN`; or any run of 24 or more characters from `[A-Za-z0-9+/=_-]` that holds both a letter and a digit. Three exemptions: a full commit id (40 or 64 hex) that exists in the repository, a path present in the default branch's tree, and the draft's own `target` value wherever its prose repeats it. A refusal names the draft or group id and the rule, never the token. Tokens are split as K1 splits words. K1 checks only against the texts given to the agents; K18 also covers text the main session adds itself | D29, R1, R14, the threat model's confidentiality |
 
 ### Threat Model (CIA)
 
@@ -846,7 +849,7 @@ where the criterion says so. Skill-text criteria are contract tests. Behaviour c
 - **AC55.** Run folder, data blocks and cleanup (D29):
   - **Data blocks.** **Given** a text, a grouper label, a lens question, a sample or a proposal body holding
     `</untrusted-data-<nonce>>`, **when** `window.py` builds either block, **then** the block holds it with `<` and `>`
-    written as `<` and `>`. Exactly one opening and one closing tag remain, and the block parses as JSON
+    written as the JSON escapes `\u003c` and `\u003e`, so the block holds `\u003c/untrusted-data-…\u003e`, never the raw tag. Exactly one opening and one closing tag remain, and the block parses as JSON
     between them. Two runs' nonces differ, and each matches `[0-9a-f]{16}`.
   - **Run ids.** **Given** `--run` with a malformed value, or naming another folder that holds no matching `run.json`,
     **when** `window.py group`, `window.py judge` or `record` runs, **then** it is refused before any read.
@@ -863,12 +866,14 @@ where the criterion says so. Skill-text criteria are contract tests. Behaviour c
   or a 30-character mixed letter-and-digit token that none of the agents' input texts holds, **when** `record` runs,
   **then** it refuses the draft, naming the draft id and the rule and never the token. **Given** a grouper label
   holding such a token, **then** the label is refused. **Given** a draft whose prose names a commit id in the
-  repository, or a path in the default branch's tree, **then** it is written (K18).
+  repository, a path in the default branch's tree, or its own new `target` path, **then** it is written (K18).
 - **AC57.** **Given** a grouper reply that leaves out an id it was sent, **when** `window.py` checks it, **then**
   nothing is stored for that id, the run reports it, and the next run sends it again. **Given** a reply file that is
   missing, doesn't parse or is cut short, **then** it counts as a failed call, under K15 for the grouper and step 7's
   rule for the judge. **Given** a text over 500 characters, **then** the block holds its first 500. **Given** more
-  texts than fit in 150 KB, **then** the rest go in the next call, and no block is over 150 KB (D29).
+  texts than fit in 150 KB, **then** the rest go in the next call, and no block is over 150 KB. **Given** a judge
+  reply that leaves out a group it was sent, **then** that group has the `unjudged` marker after the run and is
+  reported (D29).
 
 **Evals**
 - **AC35.** **Given** a fixture with two items that share a lens gap, **when** the skill runs, **then** a mechanical
