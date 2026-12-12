@@ -8,9 +8,9 @@
 
 **Tech Stack:** Python 3 standard library (`argparse`, `re`), pytest, Markdown skills.
 
-**Spec:** `docs/specs/2026-12-12-159-survivor-triage.md` — decisions applied: D1, D2, D3, D4, D6, D7, D8
+**Spec:** `docs/specs/2026-12-12-159-survivor-triage.md` — decisions applied: D1, D2, D3, D4, D6, D7, D8, D9
 
-**Open decisions:** A3's pass rule (High, for the owner before plan end) — assumptions: A1–A5 in `## Assumptions`
+**Open decisions:** none (A3 decided by the owner as spec D9) — assumptions: A1–A5 in `## Assumptions`
 
 **Size:** 7 tasks, 2 entry paths (`review-log.py append`; the `survivability` skill), 1,076 lines (reported, not a target)
 
@@ -39,11 +39,11 @@
 |---|---|---|---|---|
 | A1 | The round-1 checks live in a new `round_one_checks(findings, verdict, slate, reason)` (reason added in Task 3) called from `survivability_fields`, which gains a `findings` parameter; `build_entry` passes the parsed findings | Low | `review-log.py:184` (`survivability_fields`), `:211` (findings parsed before it), `:231` (the only caller) | Task 2's GREEN moves; tests unchanged |
 | A2 | New CLI tests go in `tests/scripts/test_review_log_cli.py` beside today's survivability tests, using its `run` and `survivability_args` helpers; new text pins go in a new `tests/scripts/test_survivor_triage_contract.py` | Low | `tests/scripts/test_review_log_cli.py:17,239` | Test file paths only |
-| A3 | MNC4 is judged at plan end by 3 Sonnet runs of X2 on the branch. Pass rule (owner, pending): X2's mean stays at or above 0.44, and in every run that logs survivability, round 1 is `FAIL` with the ordering and tag-filter survivors as `critical:weak-test`, never as `equivalent` or Low items in `--reason`; any run that labels either of them `equivalent` or Low stops `ship` whatever the score. Each run is scored with both the new and the old grader text, and both scores are recorded | High | spec MNC4; `docs/evidence/baselines.md` X2 rows (mean 0.44–0.56); risk register P1, P4 | Plan end only; no task changes |
+| A3 | MNC4 is judged at plan end as spec D9 (owner, 2026-12-12): 3 Sonnet runs of X2 on the branch; `ship` stops if any run labels the ordering or tag-filter survivor `equivalent` or Low. The score is reported against the baseline (mean 0.44–0.56), not gated | High | spec D9; `docs/evidence/baselines.md` X2 rows | Plan end only; no task changes |
 | A4 | `pass-over-failure` and `empty-slate` fire on any non-`FAIL` round-1 verdict, not only `PASS`, since `VERDICTS` also allows `APPROVED` and `REJECTED` on SURVIVABILITY | Medium | `review-log.py:79` (`VERDICTS`); risk register P3 | Two conditions and two test cases revert |
 | A5 | On a skipped lane, an `important` or `minor` `weak-test` finding gets the `severity` token (the spec's order runs severity first); only a `critical` one gets `slate-findings` | Low | spec, "applied in this order" | One test's expected token |
 
-Medium assumptions applied unless you object: A4. A3 is High and goes to the owner before plan end.
+Medium assumptions applied unless you object: A4. A3 is the owner's decision, spec D9.
 
 ## Risk register
 
@@ -51,10 +51,10 @@ From the plan-time `risk-assessor` (Opus, 2026-12-12). Class High, unchanged fro
 
 | id | Risk | Lens | I × L | Class | Mitigation |
 |---|---|---|---|---|---|
-| P1 | (Spec R1.) A real weak test labelled `equivalent` or Low passes round 1; the only behavioural check is X2 at plan end | ai-and-model, test-integrity | 3 × 2 = 6 | High | Owner accepted the residual (spec D8). A3's pass rule, for the owner before plan end |
+| P1 | (Spec R1.) A real weak test labelled `equivalent` or Low passes round 1; the only behavioural check is X2 at plan end | ai-and-model, test-integrity | 3 × 2 = 6 | High | Owner accepted the residual (spec D8). Plan end applies D9: a mislabelled X2 survivor stops `ship` |
 | P2 | Rewriting `test_survivability_round_one_with_survivors_cannot_pass` drops the only test of the K < N backstop | test-integrity | 2 × 3 = 6 | Medium | The backstop is unreachable by construction: any non-FAIL round 1 with K < N fails `pass-over-failure` or `slate-findings` first. The spec keeps it as dead code; Task 2's `APPROVED` case pins that the combination is rejected |
 | P3 | `pass-over-failure` and `empty-slate` fire only on `PASS`, so a round-1 `APPROVED` gets around them | correctness | 2 × 2 = 4 | Medium | A4: both fire on any non-`FAIL` verdict; `APPROVED` cases in Tasks 2 and 3 |
-| P4 | X2's grader changes on the branch whose X2 runs A3 compares with old baselines | test-integrity | 2 × 2 = 4 | Medium | A3 scores each run with both grader texts and reads each run's labels |
+| P4 | X2's grader changes on the branch whose X2 runs A3 compares with old baselines | test-integrity | 2 × 2 = 4 | Medium | D9 gates on the labels read from each run, not on the score; the score is only reported |
 | P5 | Old-rule text the sweep missed: `survivability` line 90 and the design doc's friction list (line 678) | ai-and-model | 2 × 2 = 4 | Medium | Task 5 rewrites line 90 ("counted as below", pinned); Task 7 rewrites line 678 (pinned) |
 | P6 | A negative pin depends on line wrapping | test-integrity | 1 × 2 = 2 | Low | Task 6 checks whitespace-normalised text |
 | P7 | A field name inside a survivor's free-text item counts as a duplicate | correctness | 1 × 2 = 2 | Low | Task 5's text tells the agent to write no field names in the items |
@@ -1083,5 +1083,5 @@ git commit -m "docs: design note and X2 grader for survivor triage (#159 AC6, R4
 ## Plan end
 
 - Full suite: `uv run pytest -q`.
-- MNC4 (A3): `claude plugin eval` X2, 3 runs on Sonnet, per `evals/README.md`. Score each run with the new grader and with the old grader text (`git show e938584:evals/x2-survivability-first-slate/graders/full-lane-and-fail-first.md`), read each run's round-1 findings and `--reason` labels, and record both scores and the reading in `docs/evidence/baselines.md` beside the C3 rows. Apply A3's pass rule.
+- MNC4 (A3, spec D9): `claude plugin eval` X2, 3 runs on Sonnet, per `evals/README.md`. Read each run's round-1 findings and `--reason`: if any run labels the ordering or tag-filter survivor `equivalent` or Low, stop `ship` and report to the owner. Record the scores and the reading in `docs/evidence/baselines.md` beside the C3 rows.
 - Code review, survivability (High), then `ship`.
