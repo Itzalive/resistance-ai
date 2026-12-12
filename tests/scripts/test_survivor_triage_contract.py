@@ -149,3 +149,12 @@ def test_design_note_states_the_rule_not_only_the_heading() -> None:
         "the `--reason` counts add up to the slate",
     ):
         assert phrase in c3b, phrase
+
+
+def test_round_two_waits_for_round_one() -> None:
+    survivability = flat("skills/survivability/SKILL.md")
+    recording = flat("skills/recording-runs/SKILL.md")
+
+    assert "log round 2 in a command of its own, after round 1 is accepted" in survivability
+    assert "the CLI refuses a later round until the item's round 1 is in the log" in recording
+

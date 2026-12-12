@@ -133,7 +133,8 @@ once, at 0 when there are none, adding up to the slate. Survivability entries al
 survivors that fail round 1, so `0/0` is allowed when none was killed and none fails,
 and a `0/0` PASS needs `empty_slate=<why>`).
 They are stored as `mutation_lane` and `first_slate: {killed, total}`. Round 1 with
-failing survivors must be `FAIL`; the hardened rerun is round 2.
+failing survivors must be `FAIL`; the hardened rerun is round 2, and the CLI refuses
+a later round until the item's round 1 is in the log.
 
 ## Run record (one per run)
 

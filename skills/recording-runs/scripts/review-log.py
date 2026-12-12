@@ -429,6 +429,30 @@ def append_line(path: Path, entry: dict[str, object]) -> None:
         log.write(line + "\n")
 
 
+def has_round_one(path: Path, entry: dict[str, object]) -> bool:
+    """A later SURVIVABILITY round needs this item's round 1 already in the log, so a rejected round 1 can't leave
+    the hardened rerun as the first entry (#159 D10)."""
+    if entry.get("phase") != "SURVIVABILITY" or entry.get("round") == 1:
+        return True
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return False
+    for line in lines:
+        try:
+            record = json.loads(line)
+        except ValueError:
+            continue
+        if (
+            isinstance(record, dict)
+            and record.get("item_id") == entry["item_id"]
+            and record.get("phase") == "SURVIVABILITY"
+            and record.get("round") == 1
+        ):
+            return True
+    return False
+
+
 def read_json(source: str) -> object:
     text = sys.stdin.read() if source == "-" else Path(source).read_text(encoding="utf-8")
     try:
@@ -623,6 +647,13 @@ def main(argv: list[str] | None = None) -> int:
         print(f"review-log: {error}", file=sys.stderr)
         return 2
     path = log_path(args.command, args.log)
+    if args.command == "append" and not has_round_one(path, entry):
+        print(
+            f"review-log: round-order: SURVIVABILITY round {entry['round']} for {entry['item_id']} needs its round 1"
+            f" in {path} first; log the first slate as round 1, then the hardened rerun",
+            file=sys.stderr,
+        )
+        return 2
     append_line(path, entry)
     if args.log is None and (warning := split_warning(args.command, entry, path)):
         print(warning, file=sys.stderr)

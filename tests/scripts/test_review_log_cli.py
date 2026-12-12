@@ -243,6 +243,7 @@ def survivability_args(**overrides: str) -> list[str]:
 
 
 def test_survivability_entry_records_first_slate_and_lane(tmp_path: Path) -> None:
+    seed_round_one(tmp_path)
     result = run(
         tmp_path,
         *survivability_args(**{"--round": "2"}),
@@ -255,7 +256,7 @@ def test_survivability_entry_records_first_slate_and_lane(tmp_path: Path) -> Non
     )
 
     assert result.returncode == 0, result.stderr
-    [entry] = read_log(tmp_path)
+    [_, entry] = read_log(tmp_path)
     assert entry["mutation_lane"] == "uncovered-only"
     assert entry["first_slate"] == {"killed": 3, "total": 5}
 
@@ -645,6 +646,7 @@ def test_round_one_rejects_non_critical_weak_test(tmp_path: Path) -> None:
         assert result.returncode == 2, severity
         assert "review-log: severity:" in result.stderr, severity
 
+    seed_round_one(tmp_path)
     round_two = run(
         tmp_path,
         *survivability_args(**{"--round": "2"}),
@@ -800,6 +802,7 @@ def test_reason_counts_are_each_given_once(tmp_path: Path) -> None:
 
 
 def test_reason_counts_apply_only_to_round_one_with_a_slate(tmp_path: Path) -> None:
+    seed_round_one(tmp_path)
     round_two = run(
         tmp_path,
         *survivability_args(**{"--round": "2"}),
@@ -867,6 +870,7 @@ def test_round_one_reports_the_first_failing_check_in_the_spec_order(tmp_path: P
 
 
 def test_round_two_on_the_skipped_lane_skips_the_round_one_checks(tmp_path: Path) -> None:
+    seed_round_one(tmp_path)
     result = run(
         tmp_path,
         *survivability_args(**{"--round": "2", "--verdict": "FAIL"}),
@@ -877,3 +881,48 @@ def test_round_two_on_the_skipped_lane_skips_the_round_one_checks(tmp_path: Path
     )
 
     assert result.returncode == 0, result.stderr
+
+
+def seed_round_one(
+    tmp_path: Path, item_id: str = "re-11", phase: str = "SURVIVABILITY", round_number: int = 1
+) -> None:
+    entry = {"item_id": item_id, "skill": "survivability", "phase": phase, "round": round_number, "verdict": "FAIL"}
+    with (tmp_path / ".review_log.jsonl").open("a", encoding="utf-8") as log:
+        log.write(json.dumps(entry) + "\n")
+
+
+def test_a_later_survivability_round_needs_round_one_in_the_log(tmp_path: Path) -> None:
+    later = [
+        *survivability_args(**{"--round": "2"}),
+        "--mutation-lane",
+        "full",
+        "--first-slate",
+        "2/4",
+        "--reason",
+        "FAIL -> hardened",
+    ]
+
+    alone = run(tmp_path, *later)
+    assert alone.returncode == 2
+    assert "review-log: round-order:" in alone.stderr
+    assert not (tmp_path / ".review_log.jsonl").exists()
+
+    seed_round_one(tmp_path, item_id="another-item")
+    other_item = run(tmp_path, *later)
+    assert other_item.returncode == 2
+    assert "review-log: round-order:" in other_item.stderr
+
+    seed_round_one(tmp_path, phase="CODE_REVIEW")
+    other_phase = run(tmp_path, *later)
+    assert other_phase.returncode == 2
+    assert "review-log: round-order:" in other_phase.stderr
+
+    seed_round_one(tmp_path, round_number=2)
+    only_round_two = run(tmp_path, *later)
+    assert only_round_two.returncode == 2
+    assert "review-log: round-order:" in only_round_two.stderr
+
+    seed_round_one(tmp_path)
+    after = run(tmp_path, *later)
+    assert after.returncode == 0, after.stderr
+    assert [entry["round"] for entry in read_log(tmp_path)] == [1, 1, 2, 1, 2]

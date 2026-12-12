@@ -1085,6 +1085,7 @@ git commit -m "docs: design note and X2 grader for survivor triage (#159 AC6, R4
 ## Plan changes
 
 - 2026-12-12, during execution: Task 6 hit a missed caller, the #93 MNC2 frozen hash of `ship`'s Step 1b. Added A6 and a sweep row; the hash is re-frozen in Task 6's commit.
+- 2026-12-12, after plan end's X2 runs: spec D10 adds the `round-order` check (`has_round_one` in `review-log.py`, called from `main`, where the log path is known), a test with five cases, four round-2 tests now seed a round 1, and one sentence each in `survivability` and `recording-runs` with a pin. Mutated by the coordinator on a scratch copy: 5/5 killed after two cases were added.
 
 ## Plan end
 
