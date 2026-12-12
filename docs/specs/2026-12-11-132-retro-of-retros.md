@@ -87,8 +87,9 @@ judging and drafting. An agent with no tools can read only its prompt, so the ma
 - **The prompt.** The main session pastes the block unchanged into the agent's prompt, after the instructions.
 - **The replies.** The agent returns JSON. The main session saves each reply with the Write tool, never through Bash,
   to the run's folder as `grouper-<n>.json` or `judge-<n>.json`.
-  - `window.py` and `proposals.py record` read replies only from the run's folder, refusing a path outside it or a
-    symlink out of it. They check the replies in code, and `record` makes every write.
+  - Every path `window.py` and `proposals.py record` read under `--run` (the replies, and `record`'s `--input`) must
+    resolve inside the run's folder; a path outside it, or a symlink out of it, is refused before any read. They
+    check the replies in code, and `record` makes every write.
   - The grouper's reply must hold every id it was sent, once. An id that is missing is unsent: nothing is stored for
     it, the run reports it, and the next run sends it again.
   - A reply file that is missing, doesn't parse or is cut short counts as a failed call: K15's retry for the grouper,
@@ -853,8 +854,8 @@ where the criterion says so. Skill-text criteria are contract tests. Behaviour c
     between them. Two runs' nonces differ, and each matches `[0-9a-f]{16}`.
   - **Run ids.** **Given** `--run` with a malformed value, or naming another folder that holds no matching `run.json`,
     **when** `window.py group`, `window.py judge` or `record` runs, **then** it is refused before any read.
-  - **Reply paths.** **Given** a reply path outside the run's folder, or a symlink inside it pointing out, **when**
-    `window.py` or `record` would read it, **then** it is refused before any read.
+  - **Paths.** **Given** a reply path or `record`'s `--input` path outside the run's folder, or a symlink inside it
+    pointing out, **when** `window.py` or `record` would read it, **then** it is refused before any read.
   - **Cleanup.** **Given** a run folder older than 24 hours, one from a run still going on, and an entry whose name
     isn't a nonce, **when** `select` starts, **then** it removes only the first and reports the third. **After**
     `record`, the run's own folder is gone.
