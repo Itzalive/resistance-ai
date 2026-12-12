@@ -527,3 +527,70 @@ def test_cutoff_is_refused_outside_a_retrospective_marker(tmp_path: Path, entry:
 def test_cutoff_needs_two_non_negative_counts(tmp_path: Path, cutoff: object) -> None:
     result = run(tmp_path, "run-record", "--from", "-", stdin=json.dumps({**MARKER, "cutoff": cutoff}))
     assert result.returncode == 2 and "cutoff" in result.stderr
+
+
+def test_mnc1_round_one_pass_needs_every_mutant_killed(tmp_path: Path) -> None:
+    rejected = run(tmp_path, *survivability_args(), "--mutation-lane", "full", "--first-slate", "2/3")
+    accepted = run(
+        tmp_path,
+        *survivability_args(),
+        "--mutation-lane",
+        "full",
+        "--first-slate",
+        "3/3",
+        "--reason",
+        "mutation_killed=3/3 chaos_passed=0/0 excluded=0 low_risk=0",
+    )
+
+    assert rejected.returncode == 2
+    assert accepted.returncode == 0, accepted.stderr
+    [entry] = read_log(tmp_path)
+    assert entry["first_slate"] == {"killed": 3, "total": 3}
+
+
+def test_mnc2_skipped_lane_rejects_a_slate(tmp_path: Path) -> None:
+    result = run(tmp_path, *survivability_args(), "--mutation-lane", "skipped", "--first-slate", "3/3")
+
+    assert result.returncode == 2
+    assert "skipped" in result.stderr
+
+
+def test_mnc3_round_one_fail_with_one_finding_per_survivor(tmp_path: Path) -> None:
+    findings = [arg for n in range(3) for arg in ("--finding", f"critical:weak-test:guard {n} in writer.py:{n + 10}")]
+    accepted = run(
+        tmp_path,
+        *survivability_args(**{"--verdict": "FAIL"}),
+        "--mutation-lane",
+        "full",
+        "--first-slate",
+        "0/3",
+        "--reason",
+        "mutation_killed=0/3 chaos_passed=0/0 excluded=0 low_risk=0",
+        *findings,
+    )
+    rejected = run(
+        tmp_path,
+        *survivability_args(**{"--verdict": "FAIL"}),
+        "--mutation-lane",
+        "full",
+        "--first-slate",
+        "4/3",
+        *findings,
+    )
+
+    assert accepted.returncode == 0, accepted.stderr
+    assert rejected.returncode == 2
+    assert "first-slate" in rejected.stderr
+
+
+def test_mnc5_every_kind_is_accepted_on_an_audit(tmp_path: Path) -> None:
+    kinds = (
+        "missed-caller", "weak-test", "plan-hole", "spec-hole", "real-bug",
+        "slip", "wording", "model-drift", "deps-defect", "unsourced",
+    )
+    findings = [arg for kind in kinds for arg in ("--finding", f"important:{kind}:example")]
+    result = run(tmp_path, *append_args(**{"--verdict": "REJECTED"}), *findings)
+
+    assert result.returncode == 0, result.stderr
+    [entry] = read_log(tmp_path)
+    assert [f["kind"] for f in entry["findings"]] == list(kinds)
