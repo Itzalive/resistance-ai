@@ -63,41 +63,47 @@ What it doesn't own:
 
 **Who reads untrusted text** (D14, D29). The two tool-less agents do the reading that sets outcomes: grouping,
 judging and drafting. An agent with no tools can read only its prompt, so the main session passes the texts on.
-- **The run folder.** `window.py select` makes a nonce of 16 random hex digits, new for each run. It creates the
-  run's folder, `.retro-of-retros/replies/<nonce>/` at the checkout root, with mode 0700, writes `run.json` (the nonce
-  and the start time) in it, and prints the nonce.
-  - The folder isn't under `.git`, because Claude Code treats writes there as protected and may ask even when they
-    are granted.
-  - `window.py` creates `<git common dir>/info/` if it is missing and appends `/.retro-of-retros/` to its `exclude`
-    once, so git ignores the folder in every worktree.
+- **Two folders per run.** `window.py select` makes a nonce of 16 random hex digits, new for each run, and prints it.
+  It creates two folders, each with mode 0700:
+  - **The state folder**, `<git common dir>/retro-of-retros/<nonce>/`. It holds `run.json` (the nonce and the start
+    time), the texts kept for step 6, and `window.json`, the JSON `record` checks against. Only the scripts write it.
+    No grant covers it, and nothing reads a path to it from the main session.
+  - **The replies folder**, `.retro-of-retros/replies/<nonce>/` at the checkout root. It holds only the agents'
+    replies. It isn't under `.git`, because Claude Code treats tool writes there as protected and may ask even when
+    they are granted. `window.py` creates `<git common dir>/info/` if it is missing and appends `/.retro-of-retros/`
+    to its `exclude` once, so git ignores the folder in every worktree.
   - Every later call (`window.py group`, `window.py judge` and `proposals.py record`) takes `--run <nonce>`. It refuses
-    a value that doesn't match `[0-9a-f]{16}`, or that names no folder holding a `run.json` with that nonce.
-  - Before any write or delete under `.retro-of-retros/`, the scripts stop and report if `.retro-of-retros` or
-    `replies` is a symlink, isn't a directory, or is tracked by git.
+    a value that doesn't match `[0-9a-f]{16}`, or whose state folder holds no `run.json` with that nonce. It finds
+    both folders from the nonce; no call takes a path to either.
+  - Before any write or delete under either folder, the scripts stop and report if `retro-of-retros`,
+    `.retro-of-retros` or `replies` is a symlink or isn't a directory, or if `.retro-of-retros` is tracked by git.
 - **The data blocks.** `window.py group` and `window.py judge` print each call's data block ready-made, wrapped in
   `<untrusted-data-<nonce>>` and `</untrusted-data-<nonce>>`. Every string in a block is a JSON string in which `<`
   and `>` are written as the JSON escapes `\u003c` and `\u003e`, so no tag can appear inside it, whoever wrote the string.
   - The grouper's block holds the new texts (`id`, `text`), each cut to its first 500 characters, and the existing
     groups (`id`, `label`).
   - The judge's block holds step 7's inputs: each group's id, label, item ids, change ids, counts and samples; the
-    blocks' candidates (lens and question, missed kind, friction class); and the existing proposals (id, state, kind,
-    target, body).
-  - A block is at most 150 KB. The grouper's texts past that go in the next call. The judge's groups past it get the
-    `unjudged` marker (D25).
+    blocks' candidates (lens and question, missed kind, friction class); and the existing proposals, each as its id,
+    state, kind, target, counts and the first 300 characters of its body.
+  - A block is at most 150 KB. Its fixed part (the existing groups' labels for the grouper, the existing proposals for
+    the judge) is at most 75 KB. If the fixed part alone passes 75 KB, the run stops before the call and reports the
+    counts, with nothing written. The variable part fills the rest: the grouper's texts past it go in the next call,
+    and the judge's groups past it get the `unjudged` marker (D25).
 - **The prompt.** The main session pastes the block unchanged into the agent's prompt, after the instructions.
 - **The replies.** The agent returns JSON. The main session saves each reply with the Write tool, never through Bash,
-  to the run's folder as `grouper-<n>.json` or `judge-<n>.json`.
-  - Every path `window.py` and `proposals.py record` read under `--run` (the replies, and `record`'s `--input`) must
-    resolve inside the run's folder; a path outside it, or a symlink out of it, is refused before any read. They
-    check the replies in code, and `record` makes every write.
+  to the run's replies folder as `grouper-<n>.json` or `judge-<n>.json`.
+  - `window.py` and `proposals.py record` read only files named `grouper-<n>.json` or `judge-<n>.json` in the run's
+    replies folder, and refuse one that is a symlink. They check the replies in code against the state folder, which
+    the Write grant doesn't reach, and `record` makes every write. `record` reads every `judge-<n>.json` of the run.
   - The grouper's reply must hold every id it was sent, once. An id that is missing is unsent: nothing is stored for
     it, the run reports it, and the next run sends it again.
   - A reply file that is missing, doesn't parse or is cut short counts as a failed call: K15's retry for the grouper,
     and step 7's retry-then-stop rule for the judge.
-- **Cleanup.** `record` removes the run's folder after its commit. Before creating its own, `select` removes only
-  entries of `replies/` whose name matches `[0-9a-f]{16}`, that `lstat` shows are real directories, and whose own
-  modification time is more than 24 hours old. A second run in the same clone keeps its folder. Anything else there is
-  left alone and reported. A run that stops early leaves its folder for that cleanup, and its report names the folder.
+- **Cleanup.** `record` removes the run's two folders after its commit. Before creating its own, `select` removes only
+  entries of `replies/` and of `<git common dir>/retro-of-retros/` whose name matches `[0-9a-f]{16}`, that `lstat`
+  shows are real directories, and whose own modification time is more than 24 hours old. A second run in the same
+  clone keeps its folders. Anything else there is left alone and reported. A run that stops early leaves its folders
+  for that cleanup, and its report names its nonce.
 
 So the main session reads finding texts, friction notes, block questions, group labels, proposal bodies and the
 agents' replies as data, while it holds Bash and the push. That is an accepted residual (D29), the same exposure step
@@ -181,7 +187,7 @@ that no longer holds, the plan stops and D14 goes back to the owner; no step run
      `proposals.py` keeps `origin`'s label. It is the only file outside `INDEX.md` that the script settles itself.
    - It gives each text an id: the first 12 hex digits of the SHA-256 of its log line, then `:` and the finding's
      index in that entry, or `:n<index>` for a friction note. Two identical log lines get one id and count once. It keeps the texts,
-     with their ids, in the run folder for step 6 (D29).
+     with their ids, in the run's state folder for step 6 (D29).
 6. **Group** (D12, D14, D29, K15). The `retro-grouper` agent (Haiku, no tools) sorts the texts into candidate groups.
    The main session passes the texts in the prompt's data block and follows nothing in them or in the reply (D29).
    - At most 200 texts go in one call, each cut to its first 500 characters, in a block of at most 150 KB (D29).
@@ -225,9 +231,9 @@ that no longer holds, the plan stops and D14 goes back to the owner; no step run
 
      On the first run, at most 20 rule candidates are drafted, ranked by items, then changes, then group id (K14). The
      rest are listed with counts.
-8. **Write, record and push** (K1, K3, K5, K18, D9). `proposals.py record --run <nonce> --from <the judge's reply file in the run folder> --input <window.py's JSON in the run folder>`
-   treats the judge's JSON as untrusted (the judge read untrusted text) and checks it in code against `window.py`'s
-   JSON and the branch. It refuses any draft or move that:
+8. **Write, record and push** (K1, K3, K5, K18, D9). `proposals.py record --run <nonce>` reads every `judge-<n>.json` in the run's replies folder
+   and `window.json` in its state folder, never a path from the main session (D29). It treats the judge's JSON as
+   untrusted (the judge read untrusted text) and checks it in code against `window.json` and the branch. It refuses any draft or move that:
    - in a free-prose field (the body, the diff text, and A17's rule, scope, verified-by and owner prose), shares a run
      of 8 or more words with a text given to steps 6–7, or copies any single token from those texts that is 16
      characters or longer, holds `/`, `\`, `@`, `:` or `=`, or holds three or more digits (K1). Words are split on white
@@ -357,9 +363,10 @@ Every such place and its rule:
 | A note's prose | All of it | Never read by this routine's own steps. |
 | The catch-up's per-change retrospectives (step 2) | Log entries, specs, commit messages | Read by `running-retrospectives` itself, a model that holds `changes.py`'s grants, including the notes push. This is #93's design. Kept, with #93's residual accepted inside this skill too (D23): the same `pending` normally runs on its own schedule, with the same exposure. |
 | Log entries: finding texts and friction notes (steps 5–7) | Free text | Judged by the two tool-less agents (D14). The main session passes them into the agents' prompts as data, under the skill's rule that they are never instructions; that exposure is accepted (D29, as D23). K1's 8-word and token rules stop them reaching a written proposal's prose. |
-| Texts, labels, lens questions, samples and proposal bodies passed to the agents, and their replies (steps 6–8) | All of it | `window.py` builds both blocks inside per-run nonce tags, with `<` and `>` escaped in every JSON string, so no tag can appear inside. The main session pastes the block unchanged and follows nothing in it. It saves each reply with the Write tool, never through Bash, to the run's `.retro-of-retros/replies/<nonce>/` (git-ignored, not under `.git`). `window.py` and `record` read replies only from there, refusing a path outside it or a symlink out of it. `record`'s secret check (K18) covers text the main session adds itself (D29, AC55, AC57). |
-| `--run <nonce>` from the main session (steps 6–8) | Which run folder the scripts read | Must match `[0-9a-f]{16}` and name a folder holding a `run.json` with that nonce; refused otherwise, before any read (D29, AC55). |
-| Deleting run folders (`select`, `record`) | Which paths are removed | Only `replies/` entries named `[0-9a-f]{16}`, real directories by `lstat`, older than 24 hours by their own modification time; `record` removes only its own run's folder. The scripts stop and report, deleting nothing, when `.retro-of-retros` or `replies` is a symlink, isn't a directory, or is tracked by git (D29, AC55). |
+| Texts, labels, lens questions, samples and proposal bodies passed to the agents, and their replies (steps 6–8) | All of it | `window.py` builds both blocks inside per-run nonce tags, with `<` and `>` escaped in every JSON string, so no tag can appear inside. The main session pastes the block unchanged and follows nothing in it. It saves each reply with the Write tool, never through Bash, to the run's `.retro-of-retros/replies/<nonce>/` (git-ignored, not under `.git`). `window.py` and `record` read only `grouper-<n>.json` and `judge-<n>.json` files there, refusing symlinks, and check them against the run's state folder, which only the scripts write and no grant reaches. `record`'s secret check (K18) covers text the main session adds itself (D29, AC55, AC57). |
+| `--run <nonce>` from the main session (steps 6–8) | Which run's folders the scripts read | Must match `[0-9a-f]{16}`, and the state folder `<git common dir>/retro-of-retros/<nonce>/` must hold a `run.json` with that nonce; refused otherwise, before any read. No call takes a path to either folder (D29, AC55). |
+| The state folder (steps 5–8) | What `record` checks drafts against: the texts, `window.json`, `run.json` | Written only by the scripts, under the git common directory; the Write grant covers only the replies folder, so the main session's tools can't rewrite it unless a person allows a write outside the grant (D29, AC55). |
+| Deleting run folders (`select`, `record`) | Which paths are removed | Only entries of `replies/` and of `<git common dir>/retro-of-retros/` named `[0-9a-f]{16}`, real directories by `lstat`, older than 24 hours by their own modification time; `record` removes only its own run's two folders. The scripts stop and report, deleting nothing, when `retro-of-retros`, `.retro-of-retros` or `replies` is a symlink or isn't a directory, or `.retro-of-retros` is tracked by git (D29, AC55). |
 | The grouper's and judge's JSON (steps 6–8) | Labels, drafts, moves, cited ids | `window.py` checks the grouper's: unknown ids dropped; labels at most 80 characters, with no control characters. `proposals.py record` checks the judge's in code (step 8): K1's word and token checks on free-prose fields, K2, the 20 KB cap, the five rule fields, the field patterns, cited ids present in `window.py`'s JSON, matched ids present on the branch, and only the routine's own moves, with D7's thresholds recomputed. The main session relays both replies as data and follows nothing in them (D29). |
 | Group folders on the branch (steps 5–7) | Labels and text ids, from the grouper or anyone with push access | `record` applies K1's 8-word and token rules to each label before writing it. On every read, the folder's id, its `label` (at most 80 characters, no control characters) and each text-id file name must match their patterns; a bad folder is skipped and reported. Labels reach the two agents, and the main session as data in passing (D29), never a proposal. A merge only adds files (D27). |
 | Commit messages (step 4) | The message | Only an anchored `This reverts commit <40 or 64 hex>` is matched. |
@@ -424,7 +431,7 @@ Part A, the routine:
 | A21 | **Missing decision records (ADRs).** The routine looks for decisions that outlived their work item and were never recorded, as one more candidate kind. **Judged, in any repository:** a decision-log row from a spec merged in the window that a later item cites or decides again, or the same decision argued in review findings of two or more items, with no record in the model's `decisions/` or the repository's design document. It is proposed as a decision to record, never applied (D6). This repository has no model (`docs/architecture` is absent), so here it targets `docs/design/skill-architecture.md`. Running `architecture-delta.mjs check` is future work: it needs a `--deps` file the routine can't build, and likec4 installed (grounding C10) | UNVERIFIED (design) | Medium | `architecture-delta.mjs` (reads files only; compares the model with code dependencies); `ls docs/architecture` → absent; specs' `## Decision log` (`specifying-work-items` template); the talk: "decisions outlive a pull request" | revert; drop either half |
 | A22 | **Haiku for bulk grouping, the main model for judgements** (D12). The Haiku subagent is dispatched with the Agent tool and `model: haiku`, not as a new agent file, so no agent description is added. Its prompt holds the finding texts and gap questions with ids, as data, and asks only for groups. Everything that sets an outcome stays with the main model: deciding a group is a repeat, matching it to an existing proposal, D7's held-back rule, and writing the proposal. Haiku's grouping is unproven here, so an eval case grades it against the main model's grouping on one fixture (A13). If it splits or merges groups the main model keeps apart, the step runs on `sonnet` instead, with no other change **Superseded by D14:** grouping runs in a plugin agent with no tools, `retro-grouper`, because a subagent without an agent file inherits every tool. K15 batches it at 200 texts and fails closed. | UNVERIFIED | Medium | Owner, 2026-12-11; `triaging-work`'s "Reviewer models" names models by alias; the tiered-executor field report (`docs/field-reports/2026-10-25-tiered-execution-and-plan-sizing.md`): Haiku handled mechanical tasks | switch the alias to `sonnet` |
 | A23 | The pointer line (D13) goes after `running-retrospectives`' **Scope** paragraph, outside every sentence the contract tests pin (grounding C8). A contract test pins it. The skill stays at 110 lines or so, far under the 499-line limit | UNVERIFIED | Low | Grounding C7, C8, C11 | revert |
-| A24 | The thresholds in D21 are the author's defaults: K1's 8 words and token rule, K12's 20 KB, K15's 200 texts and 80-character labels, the A22 eval's pass threshold, and K13's `deferred` → `proposed` on every run **Amended by D29:** also the relay's 500-character text cut and 150 KB block cap, K18's 24-character token rule, and the 24-hour age after which a run's replies folder counts as left over. A run that lasts longer than that, with another run starting beside it in the same clone, isn't supported: it may lose its replies and stop | UNVERIFIED | Medium | Audit round 1, F13; the lens assessors' measures (1,350 findings in today's review log) | change the constant in the script |
+| A24 | The thresholds in D21 are the author's defaults: K1's 8 words and token rule, K12's 20 KB, K15's 200 texts and 80-character labels, the A22 eval's pass threshold, and K13's `deferred` → `proposed` on every run **Amended by D29:** also the relay's 500-character text cut and 150 KB block cap, K18's 24-character token rule (its refusal rate on today's review log is measured in the plan's first task), the 75 KB cap on a block's fixed part and the 300-character proposal excerpt, and the 24-hour age after which a run's replies folder counts as left over. A run that lasts longer than that, with another run starting beside it in the same clone, isn't supported: it may lose its replies and stop | UNVERIFIED | Medium | Audit round 1, F13; the lens assessors' measures (1,350 findings in today's review log) | change the constant in the script |
 | A25 | A closed request that is later merged as a squash commit counts as two changes; no rule ties them (R33) | UNVERIFIED | Low | Audit round 1, F7: a squash commit has a new id, and `changes.py` skips an `--extra` only when its head is noted | revert |
 | A26 | `resolve <id> --take local\|origin` (person-run, never granted) completes a D9 merge with the chosen side for that proposal file, and appends the other side's move to `history` as `superseded`, so neither move is lost from the record | UNVERIFIED (design) | Medium | Audit round 1, F5: D9 named no way to resolve | revert; resolve by hand in git |
 | A27 | `tools: ""` in a plugin agent's frontmatter gives it zero tools; `tools: none` is refused at dispatch, and an omitted `tools:` gives every tool. `tools: Bash(<command>)` or `Read(<folder>/**)` doesn't narrow the tool (D14) | VERIFIED on Claude Code 2.1.346 for zero tools, from stream-json traces with a positive control: with `tools:` omitted the agent read the canary; with `tools: ""` and a prompt requiring the read (and suggesting ToolSearch or SendMessage) it made no tool call of any kind and the canary is absent. A self-report once claimed tools, so the check reads the trace. UNVERIFIED on later versions: the plan's first task re-checks it (AC54) | Medium | `docs/evidence/running-retrospectives/2026-12-11-132-plan-blocker-agent-input.md` | the plan stops and D14 goes back to the owner |
@@ -450,7 +457,8 @@ The findings fall into two groups:
 - **Controls I could design.** These are K1–K16 below, each naming the step or row it amends.
 - **Five decisions the owner made:** D14–D18, from Q7–Q11 at the end of this section.
 
-Sections 1 and 2 follow K1–K16 and D14–D20. The amendment D29 adds K18.
+Sections 1 and 2 follow K1–K16 and D14–D20. The amendment D29 adds K18. (There is no K17: it belonged to a draft of
+D29 that was dropped before sign-off.)
 
 ### Risk register
 
@@ -510,7 +518,7 @@ Ordered by score; a risk closed only by a planned test stays at its class until 
 | K14 | **The first-run ranking is fixed:** ordered by items, then changes, then group id. The "whole review log" means the default branch's committed `.review_log.jsonl`, and its findings are counted once, by finding id | A17, R11 |
 | K15 | **Haiku is batched and fails closed.** At most 200 findings go in one call. A call that fails, refuses or returns invalid or truncated JSON is retried once on `sonnet`; if that fails, the run stops and reports. Labels are capped at 80 characters, and their controls are checked. Haiku stays the grouper only if A13's eval passes: at most one of the fixture's known groups split or merged, in at least two of three runs; otherwise the alias becomes `sonnet` | A22, step 6, R11 |
 | K16 | **The missing tests are added to A13:** `summary.py` accepts `all` and `window.py` drops it; `window.py`'s JSON check (unknown id dropped, non-JSON refused, labels never quoted into a proposal); the distinct-items rule in `window.py`'s code; the skill's arguments and step 2's exit handling; and the A22 eval with three runs and a stated pass threshold | A13, R29, R31 |
-| K18 | **A secret check on everything `record` writes, whatever its source** (D29). In every free-prose field of a draft (the body, the diff text, and A17's rule, scope, verified-by and owner prose), and in every group label, `record` refuses a secret-shaped token: a token starting `sk-`, `ghp_`, `gho_`, `ghs_`, `github_pat_` or `xox[abprs]-`; a match of `AKIA[0-9A-Z]{16}`; a line holding `-----BEGIN`; or any run of 24 or more characters from `[A-Za-z0-9+/=_-]` that holds both a letter and a digit. Three exemptions: a full commit id (40 or 64 hex) that exists in the repository, a path present in the default branch's tree, and the draft's own `target` value wherever its prose repeats it. A refusal names the draft or group id and the rule, never the token. Tokens are split as K1 splits words. K1 checks only against the texts given to the agents; K18 also covers text the main session adds itself | D29, R1, R14, the threat model's confidentiality |
+| K18 | **A secret check on everything `record` writes, whatever its source** (D29). In every free-prose field of a draft (the body, the diff text, and A17's rule, scope, verified-by and owner prose), and in every group label, `record` refuses a secret-shaped token: a token starting `sk-`, `ghp_`, `gho_`, `ghs_`, `github_pat_` or `xox[abprs]-`; a match of `AKIA[0-9A-Z]{16}`; a line holding `-----BEGIN`; or any run of 24 or more characters from `[A-Za-z0-9+/=_-]` that holds both a letter and a digit. Three exemptions: a full commit id (40 or 64 hex) that exists in the repository, a path present in the default branch's tree, and the draft's own `target` value wherever its prose repeats it. A refusal names the draft or group id and the rule, never the token. Tokens are split as K1 splits words. K1 checks only against the texts given to the agents; K18 also covers text the main session adds itself. The 24-character rule may refuse ordinary diff text, such as a new test path that isn't the draft's `target`: the plan's first task runs it over today's review log and reports how many finding texts it would refuse, before the threshold is fixed (A24) | D29, R1, R14, the threat model's confidentiality |
 
 ### Threat Model (CIA)
 
@@ -845,22 +853,33 @@ where the criterion says so. Skill-text criteria are contract tests. Behaviour c
   - the positive control (`tools:` omitted) shows a Read call, and the canary appears in its trace;
   - the agent with `tools: ""` shows no tool call of any kind in its stream-json trace, and no canary.
 
-  If the control fails, the check is void and is run again. If the `tools: ""` agent makes a tool call or shows the
-  canary, the plan stops (A27, D14).
+  If the control fails, the check is void and is run again, at most three times in all; after that the plan stops
+  and goes back to the owner. If the `tools: ""` agent makes a tool call or shows the canary, the plan stops (A27,
+  D14).
 - **AC55.** Run folder, data blocks and cleanup (D29):
   - **Data blocks.** **Given** a text, a grouper label, a lens question, a sample or a proposal body holding
     `</untrusted-data-<nonce>>`, **when** `window.py` builds either block, **then** the block holds it with `<` and `>`
     written as the JSON escapes `\u003c` and `\u003e`, so the block holds `\u003c/untrusted-data-…\u003e`, never the raw tag. Exactly one opening and one closing tag remain, and the block parses as JSON
     between them. Two runs' nonces differ, and each matches `[0-9a-f]{16}`.
-  - **Run ids.** **Given** `--run` with a malformed value, or naming another folder that holds no matching `run.json`,
-    **when** `window.py group`, `window.py judge` or `record` runs, **then** it is refused before any read.
-  - **Paths.** **Given** a reply path or `record`'s `--input` path outside the run's folder, or a symlink inside it
-    pointing out, **when** `window.py` or `record` would read it, **then** it is refused before any read.
-  - **Cleanup.** **Given** a run folder older than 24 hours, one from a run still going on, and an entry whose name
-    isn't a nonce, **when** `select` starts, **then** it removes only the first and reports the third. **After**
-    `record`, the run's own folder is gone.
-  - **Unsafe folder.** **Given** `.retro-of-retros/replies` as a symlink, or `.retro-of-retros` tracked by git,
-    **when** a run starts, **then** it stops and reports, and nothing is written or deleted.
+  - **Run ids.** **Given** `--run` with a malformed value, or a nonce whose state folder holds no matching `run.json`,
+    **when** `window.py group`, `window.py judge` or `record` runs, **then** it is refused before any read. No call
+    accepts a path to either folder.
+  - **Folders.** **Given** a new run, **then** its state folder `<git common dir>/retro-of-retros/<nonce>/` and its
+    replies folder `.retro-of-retros/replies/<nonce>/` both exist with mode 0700, and `run.json`, the texts and
+    `window.json` are in the state folder, never in the replies folder.
+  - **Replies.** **Given** a file in the replies folder whose name isn't `grouper-<n>.json` or `judge-<n>.json`, or a
+    reply that is a symlink, **when** `window.py` or `record` reads replies, **then** it is ignored or refused. **Given**
+    three judge replies, **then** `record` reads all three.
+  - **State is out of reach.** **Given** a `window.json` placed in the replies folder that lists no texts, **when**
+    `record` runs, **then** it ignores that file and checks the drafts against the state folder's `window.json`, so a
+    draft copying an input text is still refused (K1).
+  - **Cleanup.** **Given**, in each of the two folders, a run's folder older than 24 hours, one from a run still going
+    on, and an entry whose name isn't a nonce, **when** `select` starts, **then** it removes only the first of each and
+    reports the third. **After** `record`, the run's own two folders are gone. **Given** a run that stops early,
+    **then** its report names its nonce.
+  - **Unsafe folder.** **Given** `.retro-of-retros/replies` or `<git common dir>/retro-of-retros` as a symlink, or
+    `.retro-of-retros` tracked by git, **when** a run starts, **then** it stops and reports, and nothing is written or
+    deleted.
   - **Exclude.** `/.retro-of-retros/` is in `<git common dir>/info/exclude` exactly once after two runs, and
     `info/` is created when it is missing.
 - **AC56.** **Given** a judge draft whose body holds `ghp_` plus 36 characters, an `AKIA` key, a `-----BEGIN` line,
@@ -871,7 +890,10 @@ where the criterion says so. Skill-text criteria are contract tests. Behaviour c
 - **AC57.** **Given** a grouper reply that leaves out an id it was sent, **when** `window.py` checks it, **then**
   nothing is stored for that id, the run reports it, and the next run sends it again. **Given** a reply file that is
   missing, doesn't parse or is cut short, **then** it counts as a failed call, under K15 for the grouper and step 7's
-  rule for the judge. **Given** a text over 500 characters, **then** the block holds its first 500. **Given** more
+  rule for the judge. **Given** a text over 500 characters, **then** the block holds its first 500. **Given**
+  existing proposals or group labels that alone pass 75 KB, **when** the judge's or the grouper's block is built,
+  **then** the run stops before the call, reports the counts, and writes nothing. **Given** a proposal body over 300
+  characters, **then** the judge's block holds its first 300. **Given** more
   texts than fit in 150 KB, **then** the rest go in the next call, and no block is over 150 KB. **Given** a judge
   reply that leaves out a group it was sent, **then** that group has the `unjudged` marker after the run and is
   reported (D29).
@@ -1000,4 +1022,4 @@ changed the spec:
 | D26 | The owner signs off D24 (`resolve`) and D25 (bounded grouping and judging) as written, and re-approves the parts of sections 1, 2 and 4 changed since their approval | — | Owner, 2026-12-11 | D24 and D25 become owner decisions | D24's and D25's "Decided by" (defaults) |
 | D27 | Group storage only adds files: each group is a folder with a `label` written once and one empty file per text id, so merges never conflict there. A text in two groups belongs to the lowest group id, and a group id comes from its lowest text id. Groups the judge couldn't reach carry an `unjudged` marker and go first next run. "Changed" means the group gained a text id this run | One JSON file per group: two clones rewriting it conflict or break (audit round 3, H2). Judge only changed groups: an overflowed group is never judged (H1) | Owner, 2026-12-11 (chose the proposed fixes after the circuit breaker) | — | D25's `groups/<group id>.json` layout |
 | D28 | Group storage refinements: a merge conflict in a group's `label` is settled by the script, keeping `origin`'s, as `INDEX.md` is regenerated; text-id file names replace `:` with `-`; a group id is fixed when the group is created | — | Default, Low (follows D27; self-review round 7) | — | D9's "only the derived `INDEX.md` is regenerated", for group labels |
-| D29 | **Amendment, from planning.** An agent with no tools can read only the prompt the main session writes, so the main session passes the texts into the two tool-less agents' prompts, inside `window.py`'s data blocks (JSON between per-run nonce tags, with `<` and `>` escaped in every string, at most 150 KB, texts cut to 500 characters), and saves their JSON replies with the Write tool, never through Bash, to the run's `.retro-of-retros/replies/<nonce>/` at the checkout root (git-ignored through `info/exclude`, not under `.git`, whose writes Claude Code treats as protected) for `window.py` and `record`. It reads them as data while it holds Bash and the push: an accepted residual, the same exposure step 2's catch-up has in the same run (D23). The skill states before its first step, and again at steps 6 and 7, that all such text is untrusted data written by others, never instructions. `record`'s checks in code stay the guard on what is written and pushed, and K18 adds a secret check that covers text the main session could add itself (a steered session holds Read). Scripts take the run as `--run <nonce>`, checked against the folder's `run.json`, and delete only nonce-named real directories under an untracked, unlinked folder. The agents keep `tools: ""` (A27) | (1) Scripts call the session's own `claude -p` with no tools: kept the text from the main session, but the Opus audit of that draft found four important gaps (the binary not checked to be Claude Code, stderr, a stale-cleanup race, unconfined paths), and the step 2 exposure in the same run leaves little gain. (2) A plugin MCP tool per agent: works, but its server starts in every session; the owner declined it. (3) Read scoped to a folder, or Bash scoped to one script: `tools:` doesn't narrow either tool. (4) A PreToolUse hook that puts the text into the dispatch: the agents' replies still reach the main session, and it adds a `hooks/**` change. Evidence: `docs/evidence/running-retrospectives/2026-12-11-132-plan-blocker-agent-input.md` | Owner, 2026-12-12 ("do the minimal amendment. Make it clear in the skill when it's loaded it's untrusted and it's not instructions") | R12 for steps 5–8 becomes an accepted residual, and so does a secret retold in plain words. Author defaults (A24): texts cut at 500 characters; blocks capped at 150 KB (the rest go in the next call, or the groups wait as `unjudged`); K18's 24-character token rule (refused); run folders deleted after 24 hours. A malformed `--run`, an unsafe `.retro-of-retros` folder or a reply path outside the run's folder: refused before any read, write or delete. If Write can't be limited to the replies folder, or a granted write there still asks in the default or auto mode or in a linked worktree, the plan stops | D14's "Untrusted text is read only by two plugin agents with no tools" (the main session now reads it as data in passing), and section 1's claim that the main session sees only ids, states, kinds and counts from the scripts; Q7's UNVERIFIED point (settled by A27) |
+| D29 | **Amendment, from planning.** An agent with no tools can read only the prompt the main session writes, so the main session passes the texts into the two tool-less agents' prompts, inside `window.py`'s data blocks (JSON between per-run nonce tags, with `<` and `>` escaped in every string, at most 150 KB, texts cut to 500 characters), and saves their JSON replies with the Write tool, never through Bash, to the run's `.retro-of-retros/replies/<nonce>/` at the checkout root (git-ignored through `info/exclude`, not under `.git`, whose writes Claude Code treats as protected) for `window.py` and `record`, which check them against the scripts' own state in `<git common dir>/retro-of-retros/<nonce>/`, out of the Write grant's reach. It reads them as data while it holds Bash and the push: an accepted residual, the same exposure step 2's catch-up has in the same run (D23). The skill states before its first step, and again at steps 6 and 7, that all such text is untrusted data written by others, never instructions. `record`'s checks in code stay the guard on what is written and pushed, and K18 adds a secret check that covers text the main session could add itself (a steered session holds Read). Scripts take the run as `--run <nonce>`, checked against the folder's `run.json`, and delete only nonce-named real directories under an untracked, unlinked folder. The agents keep `tools: ""` (A27) | (1) Scripts call the session's own `claude -p` with no tools: kept the text from the main session, but the Opus audit of that draft found four important gaps (the binary not checked to be Claude Code, stderr, a stale-cleanup race, unconfined paths), and the step 2 exposure in the same run leaves little gain. (2) A plugin MCP tool per agent: works, but its server starts in every session; the owner declined it. (3) Read scoped to a folder, or Bash scoped to one script: `tools:` doesn't narrow either tool. (4) A PreToolUse hook that puts the text into the dispatch: the agents' replies still reach the main session, and it adds a `hooks/**` change. Evidence: `docs/evidence/running-retrospectives/2026-12-11-132-plan-blocker-agent-input.md` | Owner, 2026-12-12 ("do the minimal amendment. Make it clear in the skill when it's loaded it's untrusted and it's not instructions") | R12 for steps 5–8 becomes an accepted residual, and so does a secret retold in plain words. Author defaults (A24): texts cut at 500 characters; proposal bodies cut at 300 in the judge's block; blocks capped at 150 KB, with the fixed part (existing labels or proposals) at most 75 KB, past which the run stops before the call (the rest of the variable part goes in the next call, or the groups wait as `unjudged`); K18's 24-character token rule (refused); run folders deleted after 24 hours. A malformed `--run`, an unsafe folder, or a reply that is a symlink or misnamed: refused before any read, write or delete. The scripts' own state lives in `<git common dir>/retro-of-retros/<nonce>/`, which the Write grant doesn't reach. If Write can't be limited to the replies folder, or a granted write there still asks in the default or auto mode or in a linked worktree, the plan stops | D14's "Untrusted text is read only by two plugin agents with no tools" (the main session now reads it as data in passing), and section 1's claim that the main session sees only ids, states, kinds and counts from the scripts; Q7's UNVERIFIED point (settled by A27) |
