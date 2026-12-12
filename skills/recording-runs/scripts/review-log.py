@@ -9,6 +9,7 @@ The schema is documented in ../SKILL.md (the recording-runs skill). Standard lib
       [--reason TEXT] [--log PATH]
       INDEPENDENT_AUDIT, PLAN_REVIEW and CODE_REVIEW need --risk-class
       SURVIVABILITY also takes --mutation-lane LANE [--first-slate K/N]
+      round 1 of lanes full and uncovered-only: --reason needs mutation_killed=K/T excluded=X low_risk=Y (T = N + X + Y)
 
   review-log.py run-record --from FILE|- [--log PATH]
       one record per run, written by the skill that ends it; plan fields only when a plan ran
@@ -183,6 +184,21 @@ def parse_first_slate(raw: str) -> dict[str, int]:
 
 
 EMPTY_SLATE = re.compile(r"(^|\s)empty_slate=\S")
+REASON_FIELDS = {
+    "mutation_killed": re.compile(r"(?:^|\s)mutation_killed=(\d+)/(\d+)(?=\s|$)"),
+    "excluded": re.compile(r"(?:^|\s)excluded=(\d+)(?=\s|$)"),
+    "low_risk": re.compile(r"(?:^|\s)low_risk=(\d+)(?=\s|$)"),
+}
+
+
+def reason_field(reason: str, name: str) -> tuple[int, ...]:
+    matches = REASON_FIELDS[name].findall(reason)
+    require(
+        len(matches) == 1,
+        f"reason-counts: --reason needs {name}= exactly once with digits; found {len(matches)}",
+    )
+    found = matches[0]
+    return tuple(int(value) for value in (found if isinstance(found, tuple) else (found,)))
 
 
 def round_one_checks(
@@ -211,6 +227,14 @@ def round_one_checks(
             EMPTY_SLATE.search(reason or "") is not None,
             "empty-slate: a 0/0 PASS needs empty_slate=<why nothing could fail> in --reason",
         )
+    killed, total = reason_field(reason or "", "mutation_killed")
+    (excluded,) = reason_field(reason or "", "excluded")
+    (low_risk,) = reason_field(reason or "", "low_risk")
+    require(
+        killed == slate["killed"] and total == slate["total"] + excluded + low_risk,
+        f"reason-counts: mutation_killed={killed}/{total} must be K/(N + excluded + low_risk) = "
+        f"{slate['killed']}/{slate['total'] + excluded + low_risk}",
+    )
 
 
 def survivability_fields(

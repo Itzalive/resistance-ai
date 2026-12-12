@@ -333,7 +333,16 @@ def test_lane_fields_are_rejected_outside_survivability(tmp_path: Path) -> None:
 
 
 def test_survivability_round_one_with_all_killed_passes(tmp_path: Path) -> None:
-    result = run(tmp_path, *survivability_args(), "--mutation-lane", "full", "--first-slate", "5/5")
+    result = run(
+        tmp_path,
+        *survivability_args(),
+        "--mutation-lane",
+        "full",
+        "--first-slate",
+        "5/5",
+        "--reason",
+        "mutation_killed=5/5 chaos_passed=1/1 excluded=0 low_risk=0",
+    )
 
     assert result.returncode == 0, result.stderr
     [entry] = read_log(tmp_path)
@@ -758,3 +767,57 @@ def test_empty_slate_is_rejected_on_the_skipped_lane(tmp_path: Path) -> None:
 
     assert result.returncode == 2
     assert "skipped" in result.stderr
+
+
+def test_reason_counts_must_add_up(tmp_path: Path) -> None:
+    finding = "critical:weak-test:retry boundary in writer.py:88"
+    good = round_one(tmp_path, "FAIL", "3/4", "mutation_killed=3/6 chaos_passed=0/0 excluded=1 low_risk=1", finding)
+    for bad in (
+        "mutation_killed=3/5 chaos_passed=0/0 excluded=1 low_risk=1",
+        "mutation_killed=2/6 chaos_passed=0/0 excluded=1 low_risk=1",
+        "mutation_killed=3/7 chaos_passed=0/0 excluded=1 low_risk=1",
+        "mutation_killed=4/6 chaos_passed=0/0 excluded=1 low_risk=1",
+    ):
+        result = round_one(tmp_path, "FAIL", "3/4", bad, finding)
+        assert result.returncode == 2, bad
+        assert "review-log: reason-counts:" in result.stderr, bad
+
+    assert good.returncode == 0, good.stderr
+
+
+def test_reason_counts_are_each_given_once(tmp_path: Path) -> None:
+    finding = "critical:weak-test:retry boundary in writer.py:88"
+    for bad in (
+        "mutation_killed=3/6 chaos_passed=0/0 excluded=1",
+        "mutation_killed=3/6 excluded=1 low_risk=1 equivalent writer.py:9: excluded=1 in a comment",
+        "mutation_killed=3/6 excluded=one low_risk=1",
+        "mutation_killed=3/6 myexcluded=1 low_risk=1",
+        "chaos_passed=0/0 excluded=1 low_risk=1",
+    ):
+        result = round_one(tmp_path, "FAIL", "3/4", bad, finding)
+        assert result.returncode == 2, bad
+        assert "review-log: reason-counts:" in result.stderr, bad
+
+
+def test_reason_counts_apply_only_to_round_one_with_a_slate(tmp_path: Path) -> None:
+    round_two = run(
+        tmp_path,
+        *survivability_args(**{"--round": "2"}),
+        "--mutation-lane",
+        "full",
+        "--first-slate",
+        "3/4",
+        "--reason",
+        "FAIL -> hardened",
+    )
+    skipped = run(
+        tmp_path,
+        *survivability_args(),
+        "--mutation-lane",
+        "skipped",
+        "--reason",
+        "C1 and C2 covered every decision point",
+    )
+
+    assert round_two.returncode == 0, round_two.stderr
+    assert skipped.returncode == 0, skipped.stderr
