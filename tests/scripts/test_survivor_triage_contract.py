@@ -97,3 +97,55 @@ def test_x2_grader_needs_a_round_one_fail() -> None:
     assert "The case fails unless the first SURVIVABILITY entry is round 1 with verdict `FAIL`" in grader
     assert "a later round records the hardened rerun" in grader
     assert "a first entry logged `PASS` with survivors fails" not in grader
+
+
+def flat(path: str) -> str:
+    return " ".join(read(path).split())
+
+
+def test_only_high_and_medium_weak_tests_fail_the_gate() -> None:
+    text = read("skills/survivability/SKILL.md")
+    opening = " ".join(text.split("## When it runs", 1)[0].split())
+    lane = " ".join(section(text, "## Mutation Probe Lane").split())
+    log = " ".join(section(text, "## Review Log Submission").split())
+
+    assert "The gate passes only when no surviving mutant is a High or Medium weak test" in opening
+    for phrase in (
+        "If any survivor is a High or Medium weak test, fail the gate",
+        "`equivalent` and Low survivors don't fail the gate; they are recorded in `--reason`",
+        "Say why no input distinguishes them",
+        "not an assertion whose only job is to kill one mutant",
+    ):
+        assert phrase in lane, phrase
+    for phrase in (
+        "If any survivor is a High or Medium weak test, log round 1 with `--verdict FAIL`",
+        "one `critical:weak-test:<mutant and location>` finding per failing survivor",
+        "`equivalent` and Low survivors are in neither",
+        "`mutation_killed` counts every mutant",
+        "killed is K, and total is N plus `excluded` plus `low_risk`",
+        "write no `mutation_killed=`, `excluded=` or `low_risk=` in the items",
+    ):
+        assert phrase in log, phrase
+
+
+def test_recording_runs_states_the_sum_and_the_let_through_survivors() -> None:
+    text = flat("skills/recording-runs/SKILL.md")
+
+    for phrase in (
+        "`equivalent` and Low survivors go in `--reason` only",
+        "at 0 when there are none, adding up to the slate",
+        "Round 1 with failing survivors must be `FAIL`",
+        "or a chaos probe found a real bug",
+    ):
+        assert phrase in text, phrase
+
+
+def test_design_note_states_the_rule_not_only_the_heading() -> None:
+    c3b = flat("docs/design/skill-architecture.md").split("**As built (step 10, C3b, #159):**", 1)[1]
+
+    for phrase in (
+        "with Low only when nothing relied on changes and an unclear case Medium",
+        "Only High and Medium weak tests fail round 1",
+        "the `--reason` counts add up to the slate",
+    ):
+        assert phrase in c3b, phrase
