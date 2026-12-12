@@ -78,5 +78,5 @@ def test_round_order_with_no_round_one_anywhere_says_log_it_or_merge(repo: Path,
 
     assert result.returncode == 2
     assert "log the first slate as round 1" in result.stderr
-    assert "merge" in result.stderr
+    assert "merge that branch in" in result.stderr
 
