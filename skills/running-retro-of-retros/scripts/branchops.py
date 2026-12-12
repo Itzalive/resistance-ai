@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
-"""Git work on the proposals branch: recognise, create, fetch and merge it (#132 K4, K5, K8, D9, D28).
+"""Git work on the proposals branch: recognise, create, fetch, merge and push it (#132 K4, K5, K8, D9, D28).
 
 - K4: the branch is recognised by its `.retrospective-proposals` marker. An absent branch is told from a failed
   fetch with `ls-remote`, and the root is created only when the branch is absent, with a create-only `update-ref`.
 - K5: `fetch` merges origin's branch into the local one and never resets it, so an unpushed move survives. Every
   write to the local ref is conditional on its old value. Merges run in a temporary worktree under the git common
   directory (`retro-proposals-wt-<random>`), removed in a `finally`; one left by a killed run is removed at start.
-  Network calls use `changes.py`'s `run` (120-second timeout, no prompts).
+  Network calls use `changes.py`'s `run` (120-second timeout, no prompts). Every git call goes through `git_argv`.
+  `push` sends the branch unforced; a rejected push is fetched, merged and retried once, a refused one never. Given
+  the tip before a run's commit, it checks the run's run files against origin's before the push, after the fetch
+  and after the merge; an overlap moves the local ref back to that tip, conditionally, and stops.
 - K8: origin's push URL must name the repository its fetch URL names; only `owner/name` is ever printed.
 - D9: a conflict in a proposal file aborts the merge, keeps the local ref and resolves nothing. D28: a conflict in
   a group's `label` keeps origin's; `INDEX.md` is regenerated from the merged proposals.
@@ -19,7 +22,7 @@ import re
 import secrets
 import shutil
 import subprocess
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -54,10 +57,21 @@ class BranchError(Exception):
         self.message = message
 
 
-def git(root: Path | str, *args: str, input: str | None = None) -> subprocess.CompletedProcess:
-    """A local git call: stdout and stderr captured as text."""
+def git_argv(root: Path | str, *args: str, network: bool = False, input: str | None = None,
+             binary: bool = False) -> subprocess.CompletedProcess:
+    """The only way branchops and proposals run git. A network call goes through `changes.run` (a timeout, no
+    prompts, the transport killed with git); a local call captures stdout and stderr as text, or as bytes."""
+    if network:
+        return changes.run(Path(root), *args, network=True)
+    if binary:
+        return subprocess.run(["git", "-C", str(root), *args], capture_output=True, check=False)
     return subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True, encoding="utf-8",
                           errors="replace", input=input, check=False)
+
+
+def git(root: Path | str, *args: str, input: str | None = None) -> subprocess.CompletedProcess:
+    """A local git call: stdout and stderr captured as text."""
+    return git_argv(root, *args, input=input)
 
 
 def _out(root: Path | str, *args: str, input: str | None = None) -> str:
@@ -162,7 +176,7 @@ def remote_state(root: Path | str) -> str:
     """"none" (no origin), "absent" or "present", from `ls-remote`; a failed ls-remote is BranchError(1)."""
     if not changes.has_origin(Path(root)):
         return "none"
-    result = changes.run(Path(root), "ls-remote", "origin", REF, network=True)
+    result = git_argv(root, "ls-remote", "origin", REF, network=True)
     if result.returncode != 0:
         raise BranchError(1, f"fetch failed{_detail(result.stderr)}; nothing was created")
     return "present" if result.stdout.strip() else "absent"
@@ -170,7 +184,7 @@ def remote_state(root: Path | str) -> str:
 
 def fetch_ref(root: Path | str) -> str:
     """Fetch origin's branch into the remote-tracking ref (the local branch is untouched); its tip."""
-    result = changes.run(Path(root), "fetch", "--quiet", "--no-tags", "origin", f"+{REF}:{ORIGIN_REF}", network=True)
+    result = git_argv(root, "fetch", "--quiet", "--no-tags", "origin", f"+{REF}:{ORIGIN_REF}", network=True)
     if result.returncode != 0:
         raise BranchError(1, f"fetch failed{_detail(result.stderr)}")
     tip = _ref(root, ORIGIN_REF)
@@ -239,11 +253,20 @@ def fetch(root: Path | str) -> list[str]:
             raise BranchError(1, "the local branch moved during the fetch; nothing was overwritten, run fetch again")
         messages.append("fast-forwarded to origin's proposals")
         return messages
+    return messages + _merge_into_local(root, local)
+
+
+def _merge_into_local(root: Path, local: str, check: Callable[[str], None] | None = None) -> list[str]:
+    """Merge origin's branch into `local` in a worktree (D9, D28), run `check` on the merge commit, then move the
+    local ref from `local` to it, conditionally."""
     with worktree(root, local) as wt:
-        messages += merge_origin(root, wt)
+        messages = merge_origin(root, wt)
         merged = _out(wt, "rev-parse", "HEAD")
+    if check is not None:
+        check(merged)
     if git(root, "update-ref", "-m", "proposals: merge", REF, merged, local).returncode != 0:
-        raise BranchError(1, "the local branch moved during the merge; nothing was overwritten, run fetch again")
+        raise BranchError(1, "the local branch moved during the merge; nothing was overwritten, run the command "
+                             "again")
     return messages
 
 
@@ -256,8 +279,7 @@ def _no_marker(which: str) -> BranchError:
 
 def _state_at(wt: Path, stage: int, path: str, tracker: str | None) -> str:
     """The proposal's `state` on one side of a conflict (2 ours, 3 theirs), or why there is none."""
-    result = subprocess.run(["git", "-C", str(wt), "cat-file", "blob", f":{stage}:{path}"], capture_output=True,
-                            check=False)
+    result = git_argv(wt, "cat-file", "blob", f":{stage}:{path}", binary=True)
     if result.returncode != 0:
         return "deleted"
     parsed, _problem = store.parse_proposal(path, result.stdout, tracker)
@@ -329,3 +351,117 @@ def _merge_step(wt: Path, *args: str) -> str:
         raise _abort(wt, [(f"git {args[0]} failed during the merge{_detail(result.stderr)}; "
                            "the local branch is unchanged")])
     return result.stdout.strip()
+
+
+# --- K5: the overlap check and its rollback ------------------------------------------------------------------
+
+OVERLAP_SHOWN = 20
+
+
+def covered_changes(root: Path | str, ref: str) -> dict[str, str]:
+    """change -> the run file covering it, from every well-formed `runs/*.md` on `ref` (first by name wins)."""
+    covered: dict[str, str] = {}
+    for name, run in sorted(store.read_branch(Path(root), ref).runs.items()):
+        for entry in run["covered"]:
+            covered.setdefault(entry["change"], name)
+    return covered
+
+
+def overlap(root: Path | str, local_before: str, local_after: str, origin_ref: str) -> list[str]:
+    """The changes covered both by a run file added between `local_before` and `local_after` and by a run file on
+    `origin_ref`. A run file already on origin (the same name) is origin's, not one this push adds."""
+    before = store.read_branch(Path(root), local_before).runs
+    after = store.read_branch(Path(root), local_after).runs
+    theirs = store.read_branch(Path(root), origin_ref).runs
+    added = {name: run for name, run in after.items() if name not in before and name not in theirs}
+    covered = {entry["change"] for run in theirs.values() for entry in run["covered"]}
+    return sorted({entry["change"] for run in added.values() for entry in run["covered"] if entry["change"] in covered})
+
+
+def _check_overlap(root: Path, before: str, after: str, current: str) -> None:
+    """K5: when this run's run file covers a change origin's run files already cover, move the local ref back from
+    `current` to `before` (conditionally: a ref moved meanwhile is left alone) and stop."""
+    found = overlap(root, before, after, ORIGIN_REF)
+    if not found:
+        return
+    shown = ", ".join(found[:OVERLAP_SHOWN]) + (f" and {len(found) - OVERLAP_SHOWN} more"
+                                                if len(found) > OVERLAP_SHOWN else "")
+    if current != before and git(root, "update-ref", "-m", "proposals: overlap rollback", REF, before,
+                                 current).returncode != 0:
+        raise BranchError(1, f"overlap: origin's run files already cover {shown}; the local branch moved meanwhile, "
+                             "so this run's commit was not dropped. Nothing was pushed")
+    raise BranchError(1, f"overlap: origin's run files already cover {shown}; this run's commit was dropped and "
+                         "the local branch is back where the run found it. Nothing was pushed: run again")
+
+
+# --- K5, K8: the push ----------------------------------------------------------------------------------------
+
+def push_once(root: Path | str) -> str:
+    """One push of the local branch to origin's, never forced: "ok", "rejected" (not a fast-forward: fetch, merge,
+    retry) or "refused" (the remote declined it: reported, never retried). A failed transport is BranchError(1)."""
+    result = git_argv(root, "push", "--porcelain", "origin", f"{REF}:{REF}", network=True)
+    if result.returncode == 0:
+        return "ok"
+    for line in result.stdout.splitlines():
+        if not line.startswith("!"):
+            continue
+        if "[remote rejected]" in line or "[remote failure]" in line:
+            return "refused"
+        if "[rejected]" in line:
+            return "rejected"
+    raise BranchError(1, f"push failed{_detail(result.stderr)}; the local branch keeps its commits and the next "
+                         "push sends them")
+
+
+def push(root: Path | str, *, before: str | None,
+         report: Callable[[str], None] | None = None) -> list[str]:
+    """Send the local branch to origin (K5, K8, D9); the messages, each also passed to `report` as it happens.
+
+    The target check first, with no bypass. With `before` (the local tip before this run's commit), the overlap
+    check runs against origin's tip before the push, again after a rejection's fetch, and after the merge; an
+    overlap moves the local ref back to `before` and stops. A rejected push is fetched, merged (a proposal conflict
+    stops, D9) and retried once; a refused one is never retried."""
+    root = Path(root)
+    messages: list[str] = []
+
+    def note(message: str) -> None:
+        messages.append(message)
+        if report is not None:
+            report(message)
+
+    if not changes.has_origin(root):
+        note("no origin; the branch stays local")
+        return messages
+    note(f"target {push_target(root)}")
+    remove_leftover_worktrees(root)
+    local = _ref(root, REF)
+    if local is None:
+        raise BranchError(2, "there is no local proposals branch to push; run fetch first")
+    if not has_marker(root, REF):
+        raise _no_marker("the local branch")
+    if before is not None and _ref(root, ORIGIN_REF) is not None:
+        _check_overlap(root, before, local, local)
+    outcome = push_once(root)
+    if outcome == "rejected":
+        theirs = fetch_ref(root)
+        if not has_marker(root, ORIGIN_REF):
+            raise _no_marker("origin's branch")
+        if before is not None:
+            _check_overlap(root, before, local, local)
+        if local != theirs and _ancestor(root, local, theirs):
+            if git(root, "update-ref", "-m", "proposals: fast-forward", REF, theirs, local).returncode != 0:
+                raise BranchError(1, "the local branch moved during the push; nothing was overwritten, push again")
+            note("fast-forwarded to origin's proposals")
+        elif local != theirs and not _ancestor(root, theirs, local):
+            check = None if before is None else (lambda merged: _check_overlap(root, before, merged, local))
+            for message in _merge_into_local(root, local, check):
+                note(message)
+        outcome = push_once(root)
+        if outcome == "rejected":
+            raise BranchError(1, "origin's branch moved again during the push; it was retried once and not again. "
+                                 "The local branch keeps its commits and the next push sends them")
+    if outcome == "refused":
+        raise BranchError(1, "origin refused the push of the proposals branch (a hook or a branch rule declined it); "
+                             "it was not retried. The local branch keeps its commits")
+    note("pushed the proposals branch to origin")
+    return messages
