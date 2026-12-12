@@ -50,7 +50,7 @@ Plan 1's `## Spec ingestion` holds the command and output (spec at `4a17b98`, sh
 | P2-A6 | The judge's reply (stored by plan 5 as `judge-<n>.json` in the state folder) has the schema in task 6 (`JUDGE_SCHEMA_EXAMPLE`): `drafts`, `matches`, `judged` (group ids). `record` merges all stored judge calls in call order | Medium | spec step 7 | Task 6; plan 5's judge prompt |
 | P2-A7 | A `skill-feedback` draft carries only `feedback: {lens, kind, counts, labels}`; `record` writes its body itself from those four fields, so no model prose reaches it (K2). Labels match `[a-z]+-[0-9]+` | Medium | spec K2 ("the lens, the kind, counts and neutral labels") | Task 5 |
 | P2-A8 | `INDEX.md` lists proposals under a `## <state>` heading per state in the order `proposed`, `deferred`, `rejected`, `accepted`, `archived`, one line each, exactly ``- `<id>` <kind> `<target>` items=<n> changes=<n>`` | Low | spec A8 ("generated, listing the proposals grouped by state") | Task 1's `render_index` |
-| P2-A9 | `record`'s first-run cap (K14) counts drafts of kind `rule`; on a first run it refuses a reply with more than 20 and reports the extra ids. Ranking is `window.py`'s job (plan 4) | Medium | spec K14, AC19 | Task 6; plan 4's ranking task |
+| P2-A9 | On a first run, `record` keeps at most 20 `rule` drafts, ranked by their evidence's item count, then change count, then lowest cited group id (K14), and lists the rest in the run file's `over_cap` with their counts. The judge sees every group (D25); only the 500-per-run limit marks groups `unjudged` | Low | spec K14, AC19, D25 | Task 6 |
 | P2-A10 | A High target (A15) is matched with `risk-paths.py`'s `glob_regex` over the paths of every row of the repository's risk overlay (`overlay_path`, then `parse`), plus `RISK.md` itself (or the overlay path) and `.claude/resistance-engine.json`; the module is loaded with `importlib` from `skills/assessing-risk/scripts/risk-paths.py` relative to the plugin, never copied | Low | `risk-paths.py:49,88,109` | Task 6 |
 | P2-A11 | `record` reads the branch through a temporary worktree it creates under the git common directory (K5) and makes one commit there; the commit's author is git's configured user, and with no `user.name` the run stops (R30) | Low | spec K5, R30 | Task 7 |
 | P2-A12 | The time `record` writes (dates, run file name) comes from one `now()` function that reads `RETRO_NOW` (an ISO 8601 UTC time) when the tests set it, else the clock | Low | none | Every date test |
@@ -75,6 +75,8 @@ Searched `skills/`, `tests/`, `evals/`, `hooks/`, `scripts/`, `agents/`:
 | Changed | Caller, test, fake, mock or assert | Kind | Task | Literal edit |
 |---|---|---|---|---|
 | the skill map gains a folder | `tests/test_skill_map.py:22` `USER_ONLY = ("configure",)` | fixture | 1 | `USER_ONLY = ("configure", "running-retro-of-retros")  # in the / menu only: a person decides to run it` |
+| same: `retro_catch_up_max`'s reader now exists | `tests/test_configure.py:232-235` `test_every_key_with_a_reader_names_one` | assert | 1 | add `"retro_catch_up_max"` to the expected set |
+| same | `tests/test_configure.py:240-243` `test_each_named_reader_reads_the_key_from_the_defaults_file` | assert | 1 | the stub body names `.claude/resistance-engine.json` and `` `retro_catch_up_max` ``; plan 5's body keeps both |
 
 ## Trust-boundary table
 
@@ -112,7 +114,7 @@ Searched `skills/`, `tests/`, `evals/`, `hooks/`, `scripts/`, `agents/`:
 - Create: `skills/running-retro-of-retros/SKILL.md` (frontmatter and a three-line body, P2-A13)
 - Create: `skills/running-retro-of-retros/scripts/store.py`
 - Create: `tests/scripts/retro_support.py`
-- Modify: `tests/test_skill_map.py:22`
+- Modify: `tests/test_skill_map.py:22`, `tests/test_configure.py:232-235`
 - Test: `tests/scripts/test_proposals_store.py`
 
 **Callers that move with this task:** the `USER_ONLY` sweep row.
@@ -141,9 +143,10 @@ argument-hint: "[nothing to run the routine; proposals [--state <s>]; decide <id
 
 The retrospective of the retrospectives (#132). Its routine is being built under #132 and is not complete: don't run it yet.
 Its scripts in `scripts/` are run only by the steps this skill will give; don't call them by hand.
+It will read `retro_catch_up_max` from `.claude/resistance-engine.json`.
 ```
 
-In `tests/test_skill_map.py`, change line 22 as the sweep row says. Run `uv run pytest -q tests/test_skill_map.py tests/test_check_skill_all.py tests/test_evals_layout.py::test_e8_description_budget` — Expected: PASS.
+In `tests/test_skill_map.py`, change line 22 as the sweep row says. In `tests/test_configure.py`'s `test_every_key_with_a_reader_names_one`, add `"retro_catch_up_max"` to the expected set: its description names `running-retro-of-retros`, which now has a folder. Run `uv run pytest -q tests/test_skill_map.py tests/test_check_skill_all.py tests/test_configure.py tests/test_evals_layout.py::test_e8_description_budget` — Expected: PASS.
 
 - [ ] **Step 1: write `tests/scripts/retro_support.py`** (shared by plans 2–5; complete code):
 
@@ -475,7 +478,7 @@ def read_branch(root: Path, ref: str) -> Branch      # Branch: proposals, runs, 
 - [ ] **Step 7: commit.**
 
 ```bash
-git add skills/running-retro-of-retros/SKILL.md tests/test_skill_map.py skills/running-retro-of-retros/scripts/store.py tests/scripts/retro_support.py tests/scripts/test_proposals_store.py
+git add skills/running-retro-of-retros/SKILL.md tests/test_skill_map.py tests/test_configure.py skills/running-retro-of-retros/scripts/store.py tests/scripts/retro_support.py tests/scripts/test_proposals_store.py
 git commit -m "feat(132): the proposals branch formats and field patterns (#132 K12, D27)"
 ```
 
@@ -735,7 +738,7 @@ git commit -m "feat(132): the run's state and replies folders, with safe cleanup
 - Never reset — mutation: `update-ref` to origin's tip on fetch — killed by: `::test_fetch_keeps_an_unpushed_move`.
 - Marker check — mutation: skip it — killed by: `::test_a_branch_without_the_marker_is_refused`.
 
-- Satisfies Spec AC: AC24 (first half), AC25, AC27 (the leftover worktree), AC37 (second half: an unresolved conflict stops the next run's fetch), AC51 (label conflict keeps origin's).
+- Satisfies Spec AC: AC24 (first half), AC25, AC26 (fetch's half: the target is checked and printed), AC27 (the leftover worktree), AC37 (second half: an unresolved conflict stops the next run's fetch), AC41 (the target repository), AC51 (label conflict keeps origin's).
 - Decisions applied: K4, K5, D9, D27, D28, P2-A11.
 - **Test retention:** **Permanent**.
 
@@ -780,10 +783,22 @@ def test_the_root_is_created_only_when_absent(pair) -> None:
 
 def test_a_failed_ls_remote_stops_and_creates_nothing(pair, tmp_path: Path) -> None:
     _, a, _ = pair
-    git(a, "remote", "set-url", "origin", str(tmp_path / "missing.git"))
+    broken = tmp_path / "broken-ssh.sh"
+    broken.write_text("#!/bin/sh\necho 'connection refused' >&2\nexit 255\n")
+    broken.chmod(0o755)
+    git(a, "config", "core.sshCommand", str(broken))
     result = proposals(a, "fetch", rc=1)
     assert "fetch failed" in result.stderr
     assert git(a, "rev-parse", "--verify", "--quiet", BRANCH, check=False) == ""
+
+
+def test_fetch_prints_the_target_and_refuses_another_push_repository(pair, tmp_path: Path) -> None:
+    _, a, _ = pair
+    out = proposals(a, "fetch").stdout
+    assert "target o/n" in out and "://" not in out and "@" not in out
+    git(a, "remote", "set-url", "--push", "origin", "ssh://git@github.com/o/other.git")
+    result = proposals(a, "fetch", rc=2)
+    assert "o/other" in result.stderr and "://" not in result.stderr
 
 
 def test_a_branch_without_the_marker_is_refused(pair) -> None:
@@ -809,7 +824,7 @@ def test_fetch_keeps_an_unpushed_move(pair) -> None:
     commit_files(a, {"runs/x.md": "---\n{}\n---\n"}, "a moves on")
     git(a, "push", "-q", "origin", BRANCH)
     proposals(b, "fetch")
-    assert git(b, "merge-base", "--is-ancestor", local, BRANCH, check=False) == ""
+    assert git(b, "merge-base", "--is-ancestor", local, BRANCH) == ""
     files = branch_files(b)
     assert '"state": "deferred"' in files["proposals/20261212-abcdef.md"] and "runs/x.md" in files
 
@@ -886,7 +901,7 @@ def test_fetch_never_touches_the_checkout(pair) -> None:
     assert git(a, "symbolic-ref", "HEAD") == "refs/heads/main"
 ```
 
-(`git merge-base --is-ancestor` prints nothing and exits 0 when `local` is an ancestor; `git()` asserts the exit code, so the line fails when the local move was dropped.)
+(`git merge-base --is-ancestor` exits 0 when `local` is an ancestor and 1 when not; `git()` with its default `check=True` asserts exit 0, so the line fails when the local move was dropped.)
 
 - [ ] **Step 2: run RED.** `uv run pytest -q tests/scripts/test_proposals_fetch.py` — Expected: FAIL (`proposals.py` doesn't exist).
 
@@ -904,7 +919,7 @@ def fetch(root) -> list[str]                     # messages; see below
 def merge_origin(root, wt) -> list[str]          # git merge --no-ff --no-edit refs/remotes/origin/<BRANCH> in the worktree; on conflict see below
 ```
 
-`fetch`: remove leftover worktrees; `remote_state`; "absent" or "none" and no local branch → `create_root`; "present" → `git fetch origin +refs/heads/<BRANCH>:refs/remotes/origin/<BRANCH>` (network); with no local branch, `update-ref refs/heads/<BRANCH> <origin tip> ""`; check the marker on the local branch and on origin's (`git cat-file -e <ref>:.retrospective-proposals`), refusing with exit 2 when either lacks it; then, if local is not an ancestor of origin's or vice versa, merge in a worktree. In the merge: files under `groups/*/label` in conflict take origin's side (`git checkout --theirs -- <path>`, D28); `INDEX.md` in conflict is regenerated from the merged proposals; any conflict in `proposals/` aborts the merge (`git merge --abort`), leaves the local ref unchanged, and exits 1 naming each conflicting proposal id and both sides' `state` (D9); the merge commit's message is `merge origin's proposals`. If local is an ancestor of origin's, fast-forward with `update-ref <ref> <origin> <local>`. Never `reset`, never `--force`.
+`fetch`: remove leftover worktrees; with an `origin`, run K8's `push_target` first (task 4 defines it; in this task, define `normalise` and `push_target` here and task 4 reuses them) and print `target <owner>/<name>`, refusing with exit 2 when the push URL names another repository (spec step 1); `remote_state`; "absent" or "none" and no local branch → `create_root`; "present" → `git fetch origin +refs/heads/<BRANCH>:refs/remotes/origin/<BRANCH>` (network); with no local branch, `update-ref refs/heads/<BRANCH> <origin tip> ""`; check the marker on the local branch and on origin's (`git cat-file -e <ref>:.retrospective-proposals`), refusing with exit 2 when either lacks it; then, if local is not an ancestor of origin's or vice versa, merge in a worktree. In the merge: files under `groups/*/label` in conflict take origin's side (`git checkout --theirs -- <path>`, D28); `INDEX.md` in conflict is regenerated from the merged proposals; any conflict in `proposals/` aborts the merge (`git merge --abort`), leaves the local ref unchanged, and exits 1 naming each conflicting proposal id and both sides' `state` (D9); the merge commit's message is `merge origin's proposals`. If local is an ancestor of origin's, fast-forward with `update-ref <ref> <origin> <local>`. Never `reset`, never `--force`.
 
 `proposals.py`: `argparse` with subcommands; only `fetch` in this task; exit codes 0 done, 1 git failed or conflict, 2 can't go on (bad marker, newer format). Every message starts `proposals:`.
 
@@ -1178,7 +1193,7 @@ def normalise(url: str) -> tuple[str, str] | None    # (host lowercased, "owner/
 def push_target(root) -> str                          # fetch URL: git config --get remote.origin.url; push URL: git remote get-url --push origin; both must parse and be equal, else BranchError(2, "push target <a> is not <b>") printing only owner/name
 def covered_changes(root, ref) -> dict[str, str]       # change -> run file name, from every runs/*.md on ref
 def overlap(root, local_before, local_after, origin_ref) -> list[str]   # changes covered both by a run file added between before..after and by a run file on origin's ref
-def push_once(root) -> str                             # "ok" | "rejected" | "refused"; changes.run(..., network=True)
+def push_once(root) -> str                             # "ok" | "rejected" (non-fast-forward: fetch, merge, retry once) | "refused" (the remote declined, any push: reported, never retried); changes.run(..., network=True)
 # push prints `target <owner>/<name>` (from push_target) before it pushes; with no origin it prints
 # "proposals: no origin; the branch stays local" and returns without pushing (A20)
 def push(root, *, before: str | None) -> list[str]    # the K5 sequence below
@@ -1374,7 +1389,7 @@ def copied_tokens(text, inputs, tree, commits) -> bool   # a token in text that 
 def secret_tokens(text, tree, commits, allowed=()) -> bool   # K18's rules; exempt as K18 says
 def target_problems(target, tree) -> list[str]        # store.target_ok, then K18 per segment (PIECES exempt from LONG_RUN only)
 def draft_problems(d, *, inputs, tree, commits) -> list[str]
-def label_problems(label, *, inputs, tree, commits) -> list[str]
+def label_problems(label, *, inputs, tree, commits) -> list[str]   # inputs are the texts and block questions, never the labels themselves
 ```
 
 `draft_problems`: kind, target and owner patterns (`store`); `rule` drafts need all four `rule` fields and an `owner`; every free-prose field: K1 (`shares_run`, `copied_tokens`) and K18 (`secret_tokens`, with the draft's own `target` allowed only if `target_problems` returned nothing); `owner` through K18 too; body plus diff ≤ 20 KB (`store.MAX_BYTES`); `skill-feedback`: `body`, `diff` and `rule` empty, `feedback` keys exactly `FEEDBACK_KEYS`, `lens` a lens name, `kind` in `store.KINDS`, `counts` a dict of names to whole numbers, `labels` all `NEUTRAL`. Each problem names the field and the rule ("K1: shares 8 words with an input text"), never the text.
@@ -1430,6 +1445,7 @@ WINDOW_SCHEMA_EXAMPLE = {
                    "items": 2, "changes": 2, "excerpt": "first 300 characters of the body"}],
     "judged": ["g-00000001"], "unjudged": [], "unsent": [], "failed_blocks": [], "changed_notes": [],
     "left_out": {"groups": 0, "proposals": 0}, "catch_up": {"done": 0, "remaining": 0},
+    "candidates": {"changes": {}, "lens_gaps": {}, "missed": {}, "friction": {}},
 }
 JUDGE_SCHEMA_EXAMPLE = {
     "drafts": [{"kind": "rule", "target": "skills/a/SKILL.md", "owner": "maintainer",
@@ -1444,7 +1460,7 @@ JUDGE_SCHEMA_EXAMPLE = {
 }
 ```
 
-`recordplan.check_window(obj) -> list[str]` validates a `window.json` against `WINDOW_SCHEMA_EXAMPLE`'s keys and types (and each id against its pattern); `record` refuses a `window.json` it rejects, and plan 4's `select` and plan 5's `group` and `judge` tests assert `check_window(window) == []` on what they write, so the contract can't drift between plans (risk-assessor R5).
+`recordplan.check_window(obj) -> list[str]` requires every top-level key of `WINDOW_SCHEMA_EXAMPLE` (listed in `WINDOW_KEYS`, with `candidates` among them) with the same JSON type as the example's value, and for every entry of `groups` the keys `label`, `texts`, `new`, `changed`, `items`, `changes`, `unjudged`; it checks `nonce` against `[0-9a-f]{16}`, change ids against `changes.FULL`/`PAIR`, text ids against `store.TEXT_ID` and group ids against `store.GROUP`. Every fixture in plans 2, 4 and 5 that writes a `window.json` starts from `copy.deepcopy(recordplan.WINDOW_SCHEMA_EXAMPLE)` and overrides keys; `record` refuses a `window.json` it rejects, and plan 4's `select` and plan 5's `group` and `judge` tests assert `check_window(window) == []` on what they write, so the contract can't drift between plans (risk-assessor R5).
 
 - [ ] **Step 2: RED tests** (validation half) in `tests/scripts/test_proposals_record.py`:
 
@@ -1496,6 +1512,13 @@ def test_the_window_example_passes_its_own_check_and_a_bad_one_fails() -> None:
     bad["changes"]["not-hex"] = {"items": [], "finished": "x"}
     del bad["texts"]
     assert len(recordplan.check_window(bad)) >= 2
+    for key in recordplan.WINDOW_KEYS:
+        missing = window()
+        del missing[key]
+        assert any(key in p for p in recordplan.check_window(missing)), key
+    group = window()
+    del group["groups"]["g-00000001"]["items"]
+    assert any("items" in p for p in recordplan.check_window(group))
 
 
 def test_a_valid_draft_is_added_as_proposed() -> None:
@@ -1581,10 +1604,23 @@ def test_a_high_target_is_marked_high(target: str, high: bool) -> None:
     assert out.added[0].meta["high"] is high
 
 
-def test_a_first_run_takes_at_most_20_rule_drafts() -> None:
-    drafts = [d(body=f"Rule number {i} body text", target="skills/a/SKILL.md") for i in range(21)]
-    out = plan({"drafts": drafts, "matches": [], "judged": []}, first_run=True)
-    assert out.added == [] and any("20" in r for r in out.refused)
+def test_a_first_run_keeps_the_top_20_rule_drafts_and_lists_the_rest() -> None:
+    w = window(first_run=True)
+    w["changes"] = {f"{i:040x}": {"items": [f"i{i}"], "finished": "2026-12-10T09:00:00Z"} for i in range(1, 6)}
+    ids = list(w["changes"])
+    drafts = []
+    for i in range(30):
+        n_items = 2 + i % 3                                   # ties: ten drafts each with 2, 3 and 4 items
+        ev = {"items": [f"i{j}" for j in range(1, n_items + 1)], "changes": ids[:n_items], "texts": [],
+              "groups": [f"g-{i:08x}"]}
+        w["groups"][f"g-{i:08x}"] = {"label": f"l{i}", "texts": [], "new": True, "changed": True,
+                                      "items": ev["items"], "changes": ev["changes"], "unjudged": False}
+        drafts.append(d(body=f"Rule number {i} is written fresh here", evidence=ev,
+                        rule=dict(d()["rule"], provenance=f"draft {i}")))
+    out = plan({"drafts": drafts, "matches": [], "judged": []}, w=w)
+    assert len(out.added) == 20 and len(out.over_cap) == 10
+    assert min(len(p.meta["items"]) for p in out.added) == 3            # all 4s and 3s kept, all 2s listed
+    assert all(entry["items"] == 2 for entry in out.over_cap)
 
 
 def test_a_draft_needs_two_changes_that_share_no_item() -> None:
@@ -1623,13 +1659,13 @@ def test_a_draft_failing_k1_or_k18_is_refused_and_the_rest_written() -> None:
 class Outcome:
     added: list[Proposal]; updated: list[Proposal]; reopened: list[Proposal]
     held_back: list[dict]          # {"proposal", "items", "items_at"}
-    fix_did_not_hold: list[str]; unchecked_accepted: list[str]; refused: list[str]
+    fix_did_not_hold: list[str]; unchecked_accepted: list[str]; refused: list[str]; over_cap: list[dict]
     judged: list[str]
 def plan(window: dict, judges: list[dict], existing: dict[str, Proposal], *, tree: set[str], commits: set[str],
          risk_paths: list[str], overlay: str, now: str) -> Outcome
 ```
 
-Rules: a draft's evidence must name two or more changes from `window["changes"]` that share no item, where a change with an empty `items` list counts as its own item keyed by its change id (K10, AC14, AC39); `recordplan.distinct_changes(window, changes) -> bool` is the one implementation, which plan 4's `window.py` imports for its candidate list. Refuse a reply that holds any top-level key besides `drafts`, `matches`, `judged` (so a `moves` key is refused: the routine's only moves are the ones computed here); every cited `items` id must be an item of some change in `window["changes"]` (an empty `items` list counts as its change id, K10), every `changes` id a key of `window["changes"]`, every `texts` id a key of `window["texts"]`, every `groups` id a key of `window["groups"]`; `checks.draft_problems` with `inputs = texts.values() + questions + group labels`; on a first run more than 20 `rule` drafts refuses the reply's rule drafts (P2-A9); `high` from `risk_paths` (`glob_regex`), the overlay path and `.claude/resistance-engine.json`; open proposals (`proposed`, `deferred`) gain the evidence (union of items, changes, texts); every `deferred` proposal moves to `proposed` (K13) with a history entry `by: routine`; a `rejected` match reopens only when the union of items is larger than the last rejection entry's `items_at` and some cited change's `finished` is later than that entry's `date` (both ISO 8601 UTC, compared as parsed datetimes), else it is held back with the new count; `accepted` matches are reported; `archived` matches are reported as "fix didn't hold", and a draft whose `links` name one is kept. Every refusal names the draft index or proposal id and the rule.
+Rules: a draft's evidence must name two or more changes from `window["changes"]` that share no item, where a change with an empty `items` list counts as its own item keyed by its change id (K10, AC14, AC39); `recordplan.distinct_changes(window, changes) -> bool` is the one implementation, which plan 4's `window.py` imports for its candidate list. Refuse a reply that holds any top-level key besides `drafts`, `matches`, `judged` (so a `moves` key is refused: the routine's only moves are the ones computed here); every cited `items` id must be an item of some change in `window["changes"]` (an empty `items` list counts as its change id, K10), every `changes` id a key of `window["changes"]`, every `texts` id a key of `window["texts"]`, every `groups` id a key of `window["groups"]`; `checks.draft_problems` with `inputs = texts.values() + questions + group labels`; on a first run keep the top 20 `rule` drafts by item count, change count, then lowest group id, and put the rest in `Outcome.over_cap` as `{draft, items, changes}` (P2-A9); `high` from `risk_paths` (`glob_regex`), the overlay path and `.claude/resistance-engine.json`; open proposals (`proposed`, `deferred`) gain the evidence (union of items, changes, texts); every `deferred` proposal moves to `proposed` (K13) with a history entry `by: routine`; a `rejected` match reopens only when the union of items is larger than the last rejection entry's `items_at` and some cited change's `finished` is later than that entry's `date` (both ISO 8601 UTC, compared as parsed datetimes), else it is held back with the new count; `accepted` matches are reported; `archived` matches are reported as "fix didn't hold", and a draft whose `links` name one is kept. Every refusal names the draft index or proposal id and the rule.
 
 - [ ] **Step 5: run the task's tests.** `uv run pytest -q tests/scripts/test_proposals_record.py tests/scripts/test_proposals_checks.py` — Expected: PASS.
 
@@ -1684,7 +1720,8 @@ def ready(tmp_path: Path):
     git(repo, "push", "-q", "origin", BRANCH)
     run = runfolders.create(repo)
     w = window(nonce=run.nonce)
-    w["groups"]["g-00000002"] = {"label": "ungrouped", "texts": ["0123456789ab:2"], "new": True, "changed": True}
+    w["groups"]["g-00000002"] = {"label": "ungrouped", "texts": ["0123456789ab:2"], "new": True, "changed": True,
+                                 "items": ["93"], "changes": [C2], "unjudged": False}
     (run.state / "window.json").write_text(json.dumps(w))
     (run.state / "judge-1.json").write_text(json.dumps({"drafts": [d(), d(body="Second rule body", target="app.py",
                                                          rule=dict(d()["rule"], scope="app.py"))],
@@ -1746,6 +1783,17 @@ def test_a_planted_window_json_does_not_weaken_k1(ready) -> None:
     assert "refused 1" in out
 
 
+def test_a_draft_whose_id_exists_with_other_content_is_refused(ready) -> None:
+    repo, run = ready
+    from retro_support import commit_files, proposal_text
+    first = d()
+    pid = store.proposal_id(NOW, first["kind"], first["target"], first["body"])
+    commit_files(repo, {f"proposals/{pid}.md": proposal_text(meta(id=pid), "Different content.\n")}, "collide")
+    out = proposals(repo, "record", "--run", run.nonce).stdout
+    assert f"{pid}" in out and "exists with different content" in out
+    assert "Different content." in branch_files(repo)[f"proposals/{pid}.md"]
+
+
 def test_record_refuses_before_judging_is_done(ready) -> None:
     repo, run = ready
     state = runfolders.load_state(run)
@@ -1781,8 +1829,13 @@ def test_record_leaves_the_checkout_and_the_logs_alone(ready) -> None:
 
 def test_judged_groups_lose_their_marker_and_unjudged_gain_one(ready) -> None:
     repo, run = ready
+    from retro_support import commit_files
+    commit_files(repo, {"groups/g-00000001/label": "cache bugs", "groups/g-00000001/0123456789ab-1": "",
+                        "groups/g-00000001/unjudged": ""}, "an earlier run left g-00000001 unjudged")
     w = json.loads((run.state / "window.json").read_text())
-    w["groups"]["g-00000003"] = {"label": "later", "texts": ["0123456789ab:3"], "new": True, "changed": True}
+    w["groups"]["g-00000001"]["new"] = False
+    w["groups"]["g-00000003"] = {"label": "later", "texts": ["0123456789ab:3"], "new": True, "changed": True,
+                                 "items": ["99"], "changes": [C3], "unjudged": False}
     w["texts"]["0123456789ab:3"] = "x"
     w["unjudged"] = ["g-00000003"]
     (run.state / "window.json").write_text(json.dumps(w))
@@ -1824,7 +1877,7 @@ def test_group_merges_never_conflict_in_text_ids(tmp_path: Path) -> None:
 
 - [ ] **Step 2: run RED.** `uv run pytest -q tests/scripts/test_proposals_record.py tests/scripts/test_proposals_e2e_store.py` — Expected: FAIL (`record` is not a command).
 
-- [ ] **Step 3: GREEN** — `proposals.py record --run <nonce>`: `runfolders.open_run`; refuse unless `judging_done` (exit 2, "judging isn't done"); read `window.json` and every `judge-<n>.json` listed under `calls.judge` from the **state** folder, in call order; `fetch`-free (step 1 already fetched); `read_branch`; `recordplan.plan`; then in one `branchops.worktree`: write added, updated and reopened proposals (`store.render_proposal`), new group folders (`label` after `checks.label_problems`; a group whose label is refused isn't created this run, its texts are unsent and the run reports the group id; a draft citing that group id still passes, since the id is in `window.json`), new text-id files for changed groups, `unjudged` markers added for `window["unjudged"]` and removed for `outcome.judged`, the run file at `store.run_file_name(now, nonce)` (refuse if it exists, exit 1), and `INDEX.md`; one `git commit`; then `branchops.push(root, before=<ref before the commit>)`; on success `runfolders.finish(run)`. Print only counts and ids: `added N`, `updated N`, `reopened N`, `held back <ids with counts>`, `refused N (<draft index or id>: <rule>)`, `unjudged N`.
+- [ ] **Step 3: GREEN** — `proposals.py record --run <nonce>`: `runfolders.open_run`; refuse unless `judging_done` (exit 2, "judging isn't done"); read `window.json` and every `judge-<n>.json` listed under `calls.judge` from the **state** folder, in call order; `fetch`-free (step 1 already fetched); `read_branch`; `recordplan.plan`; then in one `branchops.worktree`: write added, updated and reopened proposals (`store.render_proposal`), new group folders (`label` after `checks.label_problems`; a group whose label is refused isn't created this run, its texts are unsent and the run reports the group id; a draft citing that group id still passes, since the id is in `window.json`), new text-id files for changed groups, `unjudged` markers added for `window["unjudged"]` and removed for `outcome.judged`, the run file at `store.run_file_name(now, nonce)` (refuse if it exists, exit 1), and `INDEX.md`; a new draft whose id already names a file on the branch with different content is refused and reported (`<id>: exists with different content`), and the existing file is left as it is; one `git commit`; then `branchops.push(root, before=<ref before the commit>)`; on success `runfolders.finish(run)`. Print only counts and ids: `added N`, `updated N`, `reopened N`, `held back <ids with counts>`, `refused N (<draft index or id>: <rule>)`, `unjudged N`.
 
 - [ ] **Step 4: run the task's tests and the store's.** `uv run pytest -q tests/scripts/test_proposals_*.py` — Expected: PASS.
 
@@ -1915,6 +1968,25 @@ def test_a_rewritten_history_is_reported(repo: Path) -> None:
     assert "history" in result.stderr and "20261212-bbbbbb" in result.stderr
 
 
+def test_a_merge_that_keeps_both_moves_is_not_a_rewrite(repo: Path) -> None:
+    from retro_support import git
+    base = meta(id="20261212-bbbbbb")
+    git(repo, "branch", "side", BRANCH)
+    left = dict(base, state="deferred", history=base["history"] + [{"date": "2026-12-12T11:00:00Z", "from": "proposed", "to": "deferred", "by": "person", "reason": "l", "items_at": 2}])
+    commit_files(repo, {"proposals/20261212-bbbbbb.md": proposal_text(left)}, "left")
+    right = dict(base, state="rejected", history=base["history"] + [{"date": "2026-12-12T11:30:00Z", "from": "proposed", "to": "rejected", "by": "person", "reason": "r", "items_at": 2}])
+    commit_files(repo, {"proposals/20261212-bbbbbb.md": proposal_text(right)}, "right", ref="side")
+    merged = dict(left, history=left["history"] + [dict(right["history"][-1], superseded=True)])
+    wt = repo.parent / "merge-wt"
+    git(repo, "worktree", "add", "-q", str(wt), BRANCH)
+    git(wt, "merge", "--no-ff", "--no-commit", "side", check=False)
+    (wt / "proposals" / "20261212-bbbbbb.md").write_text(proposal_text(merged))
+    git(wt, "add", "-A")
+    git(wt, "commit", "-qm", "resolve")
+    git(repo, "worktree", "remove", "--force", str(wt))
+    assert "history" not in proposals(repo, "list").stderr
+
+
 def test_a_newer_version_stops_writes_but_list_still_reads(repo: Path) -> None:
     commit_files(repo, {"proposals/20261212-ffffff.md": proposal_text(meta(id="20261212-ffffff", version=2))}, "v2")
     result = proposals(repo, "list")
@@ -1923,7 +1995,7 @@ def test_a_newer_version_stops_writes_but_list_still_reads(repo: Path) -> None:
 
 - [ ] **Step 2: run RED.** `uv run pytest -q tests/scripts/test_proposals_list.py` — Expected: FAIL (`list` is not a command).
 
-- [ ] **Step 3: GREEN.** `proposals.py list [--state <s>]` reads the local branch (`read_branch`), prints one line per proposal `<id> <state> <kind> items=<n> changes=<n> <target>`, and prints each problem to stderr. `store.history_rewrites(root, ref)` walks `git log --format=%H -- proposals/` on the branch and, for each commit, compares each proposal's `history` with its parent's: a commit whose new `history` doesn't start with the parent's whole list is reported by proposal id and commit. A newer `version` prints "proposals: <file> has a newer format; upgrade the plugin before any write" and `record`, `decide`, `resolve` and `sync` exit 2 on it (they call `read_branch` and check `branch.newer`).
+- [ ] **Step 3: GREEN.** `proposals.py list [--state <s>]` reads the local branch (`read_branch`), prints one line per proposal `<id> <state> <kind> items=<n> changes=<n> <target>`, and prints each problem to stderr. `store.history_rewrites(root, ref)` walks `git log --format=%H -- proposals/` on the branch and, for each commit, compares each proposal's `history` with its parent's: a commit whose new `history` doesn't start with the parent's whole list is reported by proposal id and commit. A merge commit is compared with each parent: it is fine when, after removing entries marked `superseded: true`, its `history` starts with either parent's whole list. A newer `version` prints "proposals: <file> has a newer format; upgrade the plugin before any write" and `record`, `decide`, `resolve` and `sync` exit 2 on it (they call `read_branch` and check `branch.newer`).
 
 - [ ] **Step 4: run the task's tests and the plan's.** `uv run pytest -q tests/scripts/test_proposals_*.py` then `uv run pytest -q` — Expected: PASS.
 

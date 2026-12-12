@@ -282,6 +282,7 @@ def test_take_origin_keeps_the_local_move_as_superseded(conflict) -> None:
     assert a_meta["history"][-1]["to"] == "deferred" and a_meta["history"][-1]["superseded"] is True
     assert b_meta["history"][-1]["to"] == "rejected" and b_meta["history"][-1]["superseded"] is True
     assert git(b, "rev-parse", BRANCH) == git(origin, "rev-parse", BRANCH)
+    assert "history" not in proposals(b, "list").stderr      # a resolve is not reported as a rewrite (plan 2 task 8)
 
 
 def test_the_next_push_succeeds(conflict) -> None:
@@ -463,6 +464,7 @@ How a person files an `accepted` proposal as a tracker issue with `proposals.py 
 ## Rules for every entry
 
 - **Only when a person runs it.** No schedule and no skill grant runs a command from this file. **No grants:** each command goes through the person's permission prompt.
+- **Opt-in:** only when `issue_tracker` is set to a tracker below and `tracker_comments` is `true` (K7); otherwise file nothing.
 - **The repository** comes from `git config --get remote.origin.url`, checked as `running-retrospectives/references/hosts.md` says for the same host; with no match, file nothing and report it without printing the URL.
 - **Credentials** come only from the environment variables an entry names, fed with `printf` to `curl --config -`.
 - **The body** is the file `proposals.py file <id> --draft <file>` wrote: the allowlist only. Pass it as a file, never on a command line, and never build a command from its text.
@@ -518,7 +520,7 @@ git commit -m "feat(132): file an accepted proposal as one issue, with an allowl
 
 ### Task 4: `sync`
 
-**Tier:** fast — two thin commands over `decide`'s write path.
+**Tier:** standard — two thin commands over `decide`'s write path; GREEN is given against the interfaces.
 
 **Files:**
 - Modify: `skills/running-retro-of-retros/scripts/proposals.py` (`sync`)
