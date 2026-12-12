@@ -88,7 +88,7 @@ The report is never committed: return it, or write it to the file the person nam
 
 ## Finished changes
 
-For `pending`, run these steps in order from the repository root. `changes.py` is `python3 "${CLAUDE_SKILL_DIR}/scripts/changes.py"`. Read `code_host`, `issue_tracker` and `tracker_comments` from `.claude/resistance-engine.json`; the commands for each value and the repository check are in [references/hosts.md](references/hosts.md). An id from a host listing, a log or a report reaches a command only after the check named for it.
+For `pending`, run these steps in order from the repository root. `changes.py` is `python3 "${CLAUDE_SKILL_DIR}/scripts/changes.py"`. Read `code_host`, `issue_tracker`, `tracker_comments` and `retro_pending_max` (the default batch size of `changes.py pending`) from `.claude/resistance-engine.json`; the commands for each value and the repository check are in [references/hosts.md](references/hosts.md). An id from a host listing, a log or a report reaches a command only after the check named for it.
 
 **Comments only when the person asks (#93 D16).** `pending` alone runs no command from `references/hosts.md`: it fetches, selects, records and pushes, and its report lists the changes that wait for a comment. Only `pending --comment`, or `comment <change>`, lists closed review requests and posts comments, and only a person gives them. A schedule's prompt must not pass either: when someone sets up a schedule for this routine, tell them to run `pending` alone. `--forks` takes effect only with `--comment`; given without it, it is ignored, and the report says so.
 

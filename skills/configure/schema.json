@@ -1,6 +1,6 @@
 {
   "file": ".claude/resistance-engine.json",
-  "about": "Repo defaults for resistance-engine. Write only values that differ from the defaults below. Check a file with scripts/check-defaults.py. Types: string, path (relative, inside the repository), integer (0 or more), boolean (true or false), enum (one of `values`), object (only the keys in `properties`).",
+  "about": "Repo defaults for resistance-engine. Write only values that differ from the defaults below. Check a file with scripts/check-defaults.py. Types: string, path (relative, inside the repository), integer (0 or more, or the key's minimum), boolean (true or false), enum (one of `values`), object (only the keys in `properties`).",
   "keys": {
     "test_command": {
       "type": "string",
@@ -58,6 +58,18 @@
       "type": "integer",
       "default": null,
       "description": "Friction notes in the review log since the last retrospective before one is suggested. No skill reads this yet: the retrospective arrives in #47 step 8."
+    },
+    "retro_catch_up_max": {
+      "type": "integer",
+      "minimum": 1,
+      "default": 25,
+      "description": "The most per-change retrospectives one run of running-retro-of-retros catches up before it stops for the next run. Read by running-retro-of-retros; `--max-catch-up` overrides it for one run."
+    },
+    "retro_pending_max": {
+      "type": "integer",
+      "minimum": 1,
+      "default": 5,
+      "description": "How many finished changes running-retrospectives' `pending` lists in one batch when `--max` isn't given. Read by running-retrospectives (changes.py pending)."
     },
     "run_logs": {
       "type": "enum",

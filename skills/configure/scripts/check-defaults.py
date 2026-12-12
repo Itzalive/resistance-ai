@@ -4,7 +4,7 @@
 Usage: check-defaults.py [PATH]   (default: .claude/resistance-engine.json)
 
 Prints one line per problem and exits 1 if there are any, else prints "OK" and exits 0.
-Errors: the file isn't a JSON object, an unknown key, a wrong type, a path outside the
+Errors: the file isn't a JSON object, an unknown key, a wrong type (an integer below the key's `minimum`, 0 unless set), a path outside the
 repository, and a value equal to its default (the file holds only non-default values).
 Standard library only.
 """
@@ -45,8 +45,9 @@ def check_value(name: str, spec: dict, value: object) -> list[str]:
         if not isinstance(value, bool):
             return [f"{name}: must be true or false, not {value!r}"]
     elif kind == "integer":
-        if isinstance(value, bool) or not isinstance(value, int) or value < 0:
-            return [f"{name}: must be a whole number, 0 or more, not {value!r}"]
+        minimum = spec.get("minimum", 0)
+        if isinstance(value, bool) or not isinstance(value, int) or value < minimum:
+            return [f"{name}: must be a whole number, {minimum} or more, not {value!r}"]
     elif kind == "object":
         if not isinstance(value, dict):
             return [f"{name}: must be an object, not {type(value).__name__}"]

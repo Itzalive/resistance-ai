@@ -16,7 +16,8 @@ CHECK = SKILL / "scripts" / "check-defaults.py"
 SCAN = SKILL / "scripts" / "find-old-names.py"
 
 KEYS = {"test_command", "issue_tracker", "code_host", "tracker_comments", "epics_dir", "specs_dir", "plans_dir", "reviewer_models",
-        "inline_max_tasks", "friction_threshold", "run_logs", "overlays"}
+        "inline_max_tasks", "friction_threshold", "run_logs", "overlays",
+        "retro_catch_up_max", "retro_pending_max"}
 OVERLAY_DEFAULTS = {"risk": "RISK.md", "spec_design": "SPEC_DESIGN.md", "plan_writing": "PLAN_WRITING.md",
                     "architecture_design": "ARCHITECTURE_DESIGN.md"}
 
@@ -140,6 +141,49 @@ def test_values_equal_to_the_default_are_errors(tmp_path: Path, data: dict) -> N
     assert "default" in result.stdout
 
 
+def test_retro_keys_default_and_name_their_reader() -> None:
+    keys = schema()["keys"]
+    assert keys["retro_catch_up_max"]["type"] == "integer" and keys["retro_catch_up_max"]["default"] == 25
+    assert keys["retro_pending_max"]["type"] == "integer" and keys["retro_pending_max"]["default"] == 5
+    assert keys["retro_catch_up_max"]["minimum"] == 1 and keys["retro_pending_max"]["minimum"] == 1
+    assert "running-retro-of-retros" in keys["retro_catch_up_max"]["description"]
+    assert "running-retrospectives" in keys["retro_pending_max"]["description"]
+
+
+@pytest.mark.parametrize("key", ["retro_catch_up_max", "retro_pending_max"])
+@pytest.mark.parametrize("value", [0, -1, "5", True, 2.5])
+def test_retro_keys_must_be_at_least_one(tmp_path: Path, key: str, value: object) -> None:
+    result = check(tmp_path, {key: value})
+    assert result.returncode == 1
+    assert key in result.stdout
+
+
+@pytest.mark.parametrize("data", [{"retro_catch_up_max": 1}, {"retro_catch_up_max": 10}, {"retro_pending_max": 12}])
+def test_retro_keys_accept_one_or_more(tmp_path: Path, data: dict) -> None:
+    assert check(tmp_path, data).returncode == 0
+
+
+@pytest.mark.parametrize("data", [{"retro_catch_up_max": 25}, {"retro_pending_max": 5}])
+def test_retro_keys_at_their_default_are_errors(tmp_path: Path, data: dict) -> None:
+    result = check(tmp_path, data)
+    assert result.returncode == 1 and "default" in result.stdout
+
+
+def test_integer_keys_without_a_minimum_still_take_0(tmp_path: Path) -> None:
+    assert check(tmp_path, {"inline_max_tasks": 0}).returncode == 0
+    assert check(tmp_path, {"friction_threshold": 0}).returncode == 0
+
+
+def test_existing_keys_keep_their_types_and_defaults() -> None:
+    keys = schema()["keys"]
+    assert {k: (v["type"], v["default"]) for k, v in keys.items() if not k.startswith("retro_")} == {
+        "test_command": ("string", None), "issue_tracker": ("enum", None), "code_host": ("enum", None),
+        "tracker_comments": ("boolean", False), "epics_dir": ("path", "docs/epics"),
+        "specs_dir": ("path", "docs/specs"), "plans_dir": ("path", "docs/plans"),
+        "reviewer_models": ("object", {}), "inline_max_tasks": ("integer", 3),
+        "friction_threshold": ("integer", None), "run_logs": ("enum", "committed"), "overlays": ("object", {})}
+
+
 @pytest.mark.parametrize("text", ["{", "[]", '"x"', ""])
 def test_a_file_that_is_not_a_json_object_is_an_error(tmp_path: Path, text: str) -> None:
     result = check(tmp_path, text)
@@ -233,7 +277,7 @@ def _readers() -> list[tuple[str, str]]:
 def test_every_key_with_a_reader_names_one() -> None:
     keyed = {k for k, _ in _readers()}
     assert keyed == {"test_command", "issue_tracker", "code_host", "tracker_comments", "epics_dir", "specs_dir", "plans_dir", "inline_max_tasks",
-                     "run_logs", "overlays.risk", "overlays.spec_design", "overlays.plan_writing",
+                     "retro_pending_max", "run_logs", "overlays.risk", "overlays.spec_design", "overlays.plan_writing",
                      "overlays.architecture_design"}
 
 
