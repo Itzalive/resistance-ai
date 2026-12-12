@@ -1331,7 +1331,7 @@ git commit -m "feat(132): the checks record makes on every string it writes, K1 
 - D7's finish time — mutation: compare dates as strings of different forms — killed by: `::test_a_reopen_needs_a_change_finished_after_the_rejection`.
 - Moves — mutation: allow `accepted` — killed by: `::test_the_routine_may_not_accept`.
 
-- Satisfies Spec AC: AC17, AC18, AC19 (record side), AC38 (High marking), AC42.
+- Satisfies Spec AC: AC14 and AC39 (record side), AC17, AC18, AC19 (record side), AC38 (High marking), AC42.
 - Decisions applied: D7, K13, K14, A15, A18, P2-A5, P2-A6, P2-A9, P2-A10.
 - **Test retention:** **Permanent**.
 
@@ -1496,6 +1496,26 @@ def test_a_first_run_takes_at_most_20_rule_drafts() -> None:
     assert out.added == [] and any("20" in r for r in out.refused)
 
 
+def test_a_draft_needs_two_changes_that_share_no_item() -> None:
+    w = window()
+    w["changes"] = {C1: {"items": ["A", "B"], "finished": "2026-12-10T09:00:00Z"},
+                    C2: {"items": ["B"], "finished": "2026-12-11T09:00:00Z"},
+                    C3: {"items": ["C"], "finished": "2026-12-12T09:00:00Z"}}
+    shared = d(evidence={"items": ["A", "B"], "changes": [C1, C2], "texts": [], "groups": []})
+    out = plan({"drafts": [shared], "matches": [], "judged": []}, w=w)
+    assert out.added == [] and any("share" in r for r in out.refused)
+    apart = d(evidence={"items": ["A", "C"], "changes": [C1, C3], "texts": [], "groups": []})
+    assert len(plan({"drafts": [apart], "matches": [], "judged": []}, w=w).added) == 1
+
+
+def test_changes_with_no_items_each_count_as_their_own_item() -> None:
+    w = window()
+    w["changes"] = {C1: {"items": [], "finished": "2026-12-10T09:00:00Z"},
+                    C2: {"items": [], "finished": "2026-12-11T09:00:00Z"}}
+    draft = d(evidence={"items": [], "changes": [C1, C2], "texts": [], "groups": []})
+    assert len(plan({"drafts": [draft], "matches": [], "judged": []}, w=w).added) == 1
+
+
 def test_a_draft_failing_k1_or_k18_is_refused_and_the_rest_written() -> None:
     bad = d(body="the cache was stale")   # 4 words: allowed by K1's 8-word rule
     bad2 = d(body="ghp_" + "a1" * 18, target="skills/a/SKILL.md")
@@ -1518,7 +1538,7 @@ def plan(window: dict, judges: list[dict], existing: dict[str, Proposal], *, tre
          risk_paths: list[str], overlay: str, now: str) -> Outcome
 ```
 
-Rules: refuse a reply that holds any top-level key besides `drafts`, `matches`, `judged` (so a `moves` key is refused: the routine's only moves are the ones computed here); every cited `items` id must be an item of some change in `window["changes"]` (an empty `items` list counts as its change id, K10), every `changes` id a key of `window["changes"]`, every `texts` id a key of `window["texts"]`, every `groups` id a key of `window["groups"]`; `checks.draft_problems` with `inputs = texts.values() + questions + group labels`; on a first run more than 20 `rule` drafts refuses the reply's rule drafts (P2-A9); `high` from `risk_paths` (`glob_regex`), the overlay path and `.claude/resistance-engine.json`; open proposals (`proposed`, `deferred`) gain the evidence (union of items, changes, texts); every `deferred` proposal moves to `proposed` (K13) with a history entry `by: routine`; a `rejected` match reopens only when the union of items is larger than the last rejection entry's `items_at` and some cited change's `finished` is later than that entry's `date` (both ISO 8601 UTC, compared as parsed datetimes), else it is held back with the new count; `accepted` matches are reported; `archived` matches are reported as "fix didn't hold", and a draft whose `links` name one is kept. Every refusal names the draft index or proposal id and the rule.
+Rules: a draft's evidence must name two or more changes from `window["changes"]` that share no item, where a change with an empty `items` list counts as its own item keyed by its change id (K10, AC14, AC39); `recordplan.distinct_changes(window, changes) -> bool` is the one implementation, which plan 4's `window.py` imports for its candidate list. Refuse a reply that holds any top-level key besides `drafts`, `matches`, `judged` (so a `moves` key is refused: the routine's only moves are the ones computed here); every cited `items` id must be an item of some change in `window["changes"]` (an empty `items` list counts as its change id, K10), every `changes` id a key of `window["changes"]`, every `texts` id a key of `window["texts"]`, every `groups` id a key of `window["groups"]`; `checks.draft_problems` with `inputs = texts.values() + questions + group labels`; on a first run more than 20 `rule` drafts refuses the reply's rule drafts (P2-A9); `high` from `risk_paths` (`glob_regex`), the overlay path and `.claude/resistance-engine.json`; open proposals (`proposed`, `deferred`) gain the evidence (union of items, changes, texts); every `deferred` proposal moves to `proposed` (K13) with a history entry `by: routine`; a `rejected` match reopens only when the union of items is larger than the last rejection entry's `items_at` and some cited change's `finished` is later than that entry's `date` (both ISO 8601 UTC, compared as parsed datetimes), else it is held back with the new count; `accepted` matches are reported; `archived` matches are reported as "fix didn't hold", and a draft whose `links` name one is kept. Every refusal names the draft index or proposal id and the rule.
 
 - [ ] **Step 5: run the task's tests.** `uv run pytest -q tests/scripts/test_proposals_record.py tests/scripts/test_proposals_checks.py` — Expected: PASS.
 
