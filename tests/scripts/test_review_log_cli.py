@@ -319,7 +319,7 @@ def test_survivability_requires_first_slate_unless_lane_skipped(tmp_path: Path) 
 
 
 def test_first_slate_rejects_malformed_or_impossible_counts(tmp_path: Path) -> None:
-    for bad in ("5", "6/5", "a/b"):
+    for bad in ("5", "6/5", "a/b", "3/³", "²/3"):
         result = run(tmp_path, *survivability_args(), "--mutation-lane", "full", "--first-slate", bad)
         assert result.returncode == 2, bad
         assert "first-slate" in result.stderr, bad

@@ -177,7 +177,10 @@ def parse_finding(raw: str) -> dict[str, str]:
 def parse_first_slate(raw: str) -> dict[str, int]:
     killed, _, total = raw.partition("/")
     require(
-        killed.isdigit() and total.isdigit() and int(killed) <= int(total),
+        f"{killed}/{total}".isascii()
+        and killed.isdigit()
+        and total.isdigit()
+        and int(killed) <= int(total),
         f"--first-slate must be K/N with 0 <= K <= N; got {raw!r}",
     )
     return {"killed": int(killed), "total": int(total)}
