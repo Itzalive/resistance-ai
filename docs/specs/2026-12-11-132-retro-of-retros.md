@@ -140,7 +140,7 @@ Three things guard it:
   field patterns, cited ids, and only the routine's own moves with D7's thresholds recomputed. Nothing a person must
   decide is granted (K6, D18).
 - **A secret check in code** (K18). `record` refuses any draft or label holding a secret-shaped token in a free-prose
-  field, whatever its source. The rules are in K18. What remains, a secret retold in plain words or reformatted to dodge the token rules, is part of D29's
+  field, a group label, `target` (per segment) or `owner`, whatever its source. The rules are in K18. What remains, a secret retold in plain words or reformatted to dodge the token rules, is part of D29's
   accepted residual.
 
 The agents' frontmatter is `tools: ""`, which gives a plugin agent zero tools (A27). If the plan's first task finds
@@ -263,7 +263,7 @@ that no longer holds, the plan stops and D14 goes back to the owner; no step run
      present in the default branch's tree, and the structured fields (`target`, ids, counts), which pass their own
      patterns instead;
    - breaks K2's allowlist;
-   - holds a secret-shaped token in a free-prose field or a label (K18);
+   - holds a secret-shaped token in a free-prose field, a group label, `target` (per segment) or `owner` (K18);
    - has a body over 20 KB;
    - is a rule draft missing any of A17's five fields (rule, scope, verified by, provenance, owner);
    - has a `target`, `kind` or `owner` outside its pattern (trust rules);
@@ -561,7 +561,7 @@ issues filed in trackers. The actors are:
   read.
 - **A steered main session reads a file such as `.env` and writes it into a forged reply, which `record` pushes**
   (D29). The main session holds Read, which needs no approval inside the working directory, and K1 checks only
-  against the agents' input texts. K18 refuses secret-shaped tokens in every free-prose field and label, whatever their
+  against the agents' input texts. K18 refuses secret-shaped tokens in every free-prose field, group label, `target` (per segment) and `owner`, whatever their
   source. A secret retold in plain words, or reformatted to dodge the token rules, is part of D29's accepted residual.
 - **Retention:** D16.
 
