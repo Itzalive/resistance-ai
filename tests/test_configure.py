@@ -174,6 +174,15 @@ def test_integer_keys_without_a_minimum_still_take_0(tmp_path: Path) -> None:
     assert check(tmp_path, {"friction_threshold": 0}).returncode == 0
 
 
+def test_the_integer_message_names_the_key_minimum(tmp_path: Path) -> None:
+    assert "retro_pending_max: must be a whole number, 1 or more, not 0" in check(tmp_path, {"retro_pending_max": 0}).stdout
+    assert "inline_max_tasks: must be a whole number, 0 or more, not -1" in check(tmp_path, {"inline_max_tasks": -1}).stdout
+
+
+def test_the_about_line_says_an_integer_key_can_set_a_minimum() -> None:
+    assert "integer (0 or more, or the key's minimum)" in schema()["about"]
+
+
 def test_existing_keys_keep_their_types_and_defaults() -> None:
     keys = schema()["keys"]
     assert {k: (v["type"], v["default"]) for k, v in keys.items() if not k.startswith("retro_")} == {

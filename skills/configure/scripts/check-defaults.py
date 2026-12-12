@@ -4,8 +4,9 @@
 Usage: check-defaults.py [PATH]   (default: .claude/resistance-engine.json)
 
 Prints one line per problem and exits 1 if there are any, else prints "OK" and exits 0.
-Errors: the file isn't a JSON object, an unknown key, a wrong type (an integer below the key's `minimum`, 0 unless set), a path outside the
-repository, and a value equal to its default (the file holds only non-default values).
+Errors: the file isn't a JSON object, an unknown key, a wrong type (an integer below the key's
+`minimum`, 0 unless set), a path outside the repository, and a value equal to its default (the
+file holds only non-default values).
 Standard library only.
 """
 
