@@ -147,7 +147,7 @@ Otherwise it is a reference file of the skill that uses it. Conditional parts of
 | `defining-architecture` | Stage, also run directly | Yes | Person (baseline a repo); `design`; `writing-plans` for a model diff | fork, `auditor` |
 | `planning-features` | Stage | No | `design`, when an epic has several features | fork, `auditor` |
 | `specifying-features` | Stage | No | `design` | fork, `auditor` |
-| `specifying-work-items` | Stage | No | `design` | Explore (grounding), fork, `auditor` |
+| `specifying-work-items` | Stage | No | `design` | Explore (grounding), `risk-assessor` for High, fork, `auditor` |
 | `writing-plans` | Stage | No | `build`, unless Trivial | fork (self-review), `risk-assessor`, plan alignment via `auditor` |
 | `executing-plans` (absorbs `subagent-driven-development`) | Stage | No | `build` | executor subagents, checkpoint reviewers; child sessions for parallel shards (section 8) |
 | `survivability` | Stage | No | `build`, Medium/High | — |
@@ -226,7 +226,7 @@ It is something a person decides to run, so it has `disable-model-invocation: tr
 | Agent | Tools | Used for |
 |---|---|---|
 | `auditor` | Read, Grep, Glob, and the read-only scripts | Independent audit of an epic, architecture run, feature map, feature, spec or plan. The calling skill passes the path to its rubric and manifest, so each rubric stays with its stage. |
-| `risk-assessor` | Read-only | The fresh-context risk register after a plan; replaces `assessor-prompt.md` as a prompt file. |
+| `risk-assessor` | Read-only | The fresh-context risk register for a High spec and after a plan; replaces `assessor-prompt.md` as a prompt file. |
 | `code-reviewer` (exists) | Read-only plus test commands | Code review. Its description, now a long block of examples in the Agent tool's list, is cut to two lines. |
 
 A plugin agent can't start subagents. So an audit that needs lens fan-out runs from the main session, or as a child session (section 8).
@@ -299,6 +299,7 @@ The default is the cheapest context that gives the review what it needs: cached 
 | **Self-review** against the manifest (spec, epic, architecture, features, plan) and self-check before code review | **Conversation fork**, started right after drafting, while the cache is warm. Returns a findings list only; the main session edits. Fallback when forks are off: in context. | Cheap: reuses the prompt cache. Its working stays out of the main context. It shares the author's blind spots, which is why the independent review follows. |
 | **Independent audit** (`APPROVED - INDEPENDENT AUDIT`) | **`auditor` plugin agent**, fresh, read-only | Independence: no stake in the draft, can't edit it |
 | Risk register after the plan | **`risk-assessor` plugin agent** | Fresh context, as #51 decided |
+| Risk register on a High spec | **`risk-assessor` plugin agent** | Fresh context, as for the plan (#142) |
 | Code review | **`code-reviewer` plugin agent on Opus**, every class, after a fork self-check | Final gate; calibrates the earlier skips |
 | High assessment with three or more lenses | Lens subagents from the **main session** | Subagents can't fan out |
 | Execution tasks | **Executor subagents** from the main session (`executing-plans`); inline under the threshold | As today (#9) |
@@ -311,7 +312,7 @@ Which reviews run at which class (this changes `triaging-work`'s gate table from
 |---|---|---|---|
 | Low | No spec | Self-review, if a plan is written | Code review |
 | Medium | Forked self-review, then independent audit on **Opus** for a work-item spec, **Sonnet** for epics, architecture and features | Forked self-review, then alignment and risk register on Opus | Code review |
-| High | Forked self-review, then independent audit on **Opus** | Forked self-review, then alignment and risk register on Opus | Code review |
+| High | `risk-assessor` on Opus, then forked self-review, then independent audit on **Opus** | Forked self-review, then alignment and risk register on Opus | Code review |
 
 **Choosing the model:**
 - One `auditor` agent serves both classes. The calling skill sets the model per call (`sonnet` or `opus`) from the recorded class.
@@ -637,6 +638,7 @@ the reason for the `critical:weak-test` finding.
 | `[EPIC-APPROVED]`, `[ARCH-APPROVED]`, `[FEATURES-APPROVED]`, `[FEATURE-APPROVED]`, `[SPEC-APPROVED]` | each next stage's entry, in text | High (spec); every run (epic, architecture, features) | **Script** `check-approval` that each stage runs at entry | A file check. defining-architecture RED B looked for approval in the wrong file. |
 | Plan Risk line and register fields | `writing-plans`, reviewer | written plans | **Script** for presence and shape; text for content | Shape is mechanical |
 | Fresh risk register after the plan | `writing-plans` step 9 | Medium (Opus), High (Opus) | `risk-assessor` agent | Judgment, independent |
+| Fresh risk register on a High spec | `specifying-work-items` step 11 | High (Opus) | `risk-assessor` agent | Judgment, independent |
 | Plan alignment check | `writing-plans` | Medium (Opus), High (Opus) | `auditor` agent | Judgment, independent |
 | Caller and test sweep | `writing-plans` | plans changing existing shapes | Text | Mostly judgment |
 | Review-log and run-record entries valid | `review-log.py append` | every entry | **Script** (exists; moves to `recording-runs`) | Schema |

@@ -77,6 +77,7 @@ earlier were right. Fill the template in [`code-reviewer.md`](code-reviewer.md).
 - `{DESCRIPTION}` - Brief summary
 - `{ARCH_CHECK_OUTPUT}` - The architecture check's output from step 1b, "no architecture model", or "not run for this review"
 - `{TRIAGED_RISK}` - The class from step 1c, with the lenses already loaded, or "not classified"
+- `{CLOSED_RISKS}` - The spec's and each plan's paths, then each risk their `## Risk` and `## Risk register` record as Closed by a control already in the code, copied with its must-not-change row, entry point and commit, values quoted as written (`resistance-engine:assessing-risk`, closed risks), or "none"
 
 **3. Log the review.** Load `resistance-engine:recording-runs` and append one entry per
 round: `--skill reviewing-code --phase CODE_REVIEW`, the verdict, the reviewer model,
@@ -84,8 +85,8 @@ round: `--skill reviewing-code --phase CODE_REVIEW`, the verdict, the reviewer m
 class when it escalated), and one `--finding` per issue the reviewer raised.
 
 **4. Act on feedback:**
-- A risk escalation (the diff is above its triaged class) stops the merge until the owner
-  has seen it; the higher class's steps (spec, threat model, survivability) run first
+- A risk escalation (the diff is above its triaged class, or a carried Closed risk reopened), or a row under the reviewer's **Closed rows since approval** heading, stops the merge until the owner
+  has seen it, or, for a listed row, confirmed it; for an escalation, the higher class's steps (spec, threat model, survivability) run first
 - Fix Critical issues immediately
 - Fix Important issues before proceeding
 - Note Minor issues for later
