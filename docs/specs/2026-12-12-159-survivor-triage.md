@@ -1,7 +1,7 @@
 # Survivor triage in the survivability gate, no tool (#159, shard 1a of #27; #47 step 10 C3b)
 
 Triage: Work item. Risk: High. Lenses: test-integrity. Starts at: specifying-work-items.
-Status: [SPEC-APPROVED] by the owner, 2026-12-12, after independent audit round 3 (D8). Owner decisions D1–D4 were made in the #140 spec and are carried here with their dates. Risk register from the spec-time risk-assessor; open for the owner: Q1, Q2. For self-review, audit and `[SPEC-APPROVED]`.
+Status: [SPEC-APPROVED] by the owner, 2026-12-12, after independent audit round 3 (D8). Owner decisions D1–D4 were made in the #140 spec and are carried here with their dates. Risk register from the spec-time risk-assessor; Q1 and Q2 decided in D8.
 
 ## 1. Main body
 
