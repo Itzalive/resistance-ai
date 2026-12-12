@@ -1,0 +1,1802 @@
+# Retro of retros, plan 2 of 5: the proposals store Implementation Plan
+
+> **For agentic workers:** load resistance-engine:executing-plans to implement this plan task by task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** Build the `retrospective-proposals` branch store and the routine's writes to it: the file formats, the per-run folders, the checks `record` makes in code (K1, K2, K18, the field patterns, D7), one-commit `record`, and `fetch`, `list` and `push` with K4, K5, K8 and D9.
+
+**Architecture:** No architecture model in this repository. New files under `skills/running-retro-of-retros/scripts/`: `store.py` (formats and patterns), `runfolders.py` (the two per-run folders), `checks.py` (K1, K2, K18, field and rule checks), `branchops.py` (git: the branch, worktrees, fetch, merge, push), and `proposals.py` (the CLI). The skill's `SKILL.md` comes in plan 5; until then the folder holds scripts only, which `check-skill.py` and `tests/test_skill_map.py` ignore (they look at `SKILL.md`; check with `ls skills/*/SKILL.md` in task 1).
+
+**Tech Stack:** Python 3 standard library, git (plumbing: `hash-object`, `mktree`, `commit-tree`, `update-ref`, `worktree`), pytest.
+
+**Spec:** `docs/specs/2026-12-11-132-retro-of-retros.md` — decisions applied: D5, D6, D7, D9, D15, D16, D25, D27, D28, D29; controls K1–K5, K8, K10 (store side), K12, K13, K18; A8, A15, A17, A18, A20, A24.
+
+**Open decisions:** none High — assumptions: P2-A1 to P2-A12 in `## Assumptions` (Medium ones applied unless the owner objects).
+
+**Size:** 8 tasks, 1 entry path (`proposals.py` `fetch`, `record`, `list`, `push`, the commands the routine runs), about 1,400 lines (reported, not a target).
+
+**Trust boundary:** changed — see `## Trust-boundary table`.
+
+**Risk:** High — lenses: data-integrity, security, privacy, agent-actions, external-contracts, correctness, test-integrity.
+
+### Risk & Confidence Assessment
+
+**Confidence:** 80% — the formats and checks are fully specified, but concurrent clones, merges and pushes have many paths.
+
+**Complexity Risk:** High — driving variable: the merge, overlap and rollback rules (K5, D9, D27, D28) interact across two clones.
+
+**Environmental Risk:** Low — local git only; tests use bare repositories as `origin`.
+
+**Main failure modes:** P2-R1, P2-R2, P2-R3, P2-R4 (see `## Risk register`).
+
+**Unknown variables:**
+- Whether every git version the plugin's users run supports `git merge --no-ff` inside a linked worktree of an orphan branch the same way as 2.43 (C9 in the spec's grounding report).
+- How large `INDEX.md` grows; it is regenerated, never merged.
+
+---
+
+## Spec ingestion
+
+Plan 1's `## Spec ingestion` holds the command and output (spec at `4a17b98`, sha256 `e74e3b47…`). This plan was written from the same read.
+
+## Assumptions
+
+| Id | Assumption | Class | Evidence | If it changes |
+|---|---|---|---|---|
+| P2-A1 | Proposal and run files carry their fields as one JSON object between `---` lines at the top (JSON is valid YAML front matter), then a Markdown body. Readers parse it with `json`, so no YAML parser is needed | Medium | Spec: "standard library and git" (supply chain); A8 names fields, not syntax | Tasks 1, 6 and 7. Stored data: changing it later needs a `version: 2` reader |
+| P2-A2 | A proposal's front matter: `version`, `id`, `state`, `kind`, `target`, `items`, `changes`, `texts`, `owner`, `issue`, `high`, `links`, `rule` (an object with `rule`, `scope`, `verified_by`, `provenance`, or `null`), `feedback` (for `skill-feedback`, or `null`), `history`. Its body is the drafted prose and diff | Medium | spec branch section and A17 | Same as P2-A1 |
+| P2-A3 | A proposal id is `<UTC date YYYYMMDD>-<first 6 hex of sha256 over kind, target and body joined by NUL>` | Low | spec: "the UTC date and a hash of the content" | Task 1's `proposal_id` |
+| P2-A4 | A run file's front matter: `version`, `nonce`, `date`, `covered` (`[{change, target, blob}]`), `previous` (the covered list of the run it compared with, by file name), `counts`, `rates`, `trends`, `added`, `updated`, `reopened`, `held_back`, `fix_did_not_hold`, `unchecked_accepted`, `failed_blocks`, `changed_notes`, `unjudged`, `left_out`, `unsent`. The body is a generated summary of the same, ids and counts only | Medium | spec step 9 and A8 | Tasks 1 and 7; plan 4's `select` reads `covered` |
+| P2-A5 | `window.json`, written by plan 4's `window.py select` and plan 5's `group` and `judge` into the run's state folder and read by `record`, has the schema in task 6's step 1 (`WINDOW_SCHEMA_EXAMPLE`). Plan 4 produces exactly that | Medium | spec step 8 (`record` checks the judge's JSON "against `window.json`") | Tasks 6 and 7 here; plan 4's select, group and judge tasks |
+| P2-A6 | The judge's reply (stored by plan 5 as `judge-<n>.json` in the state folder) has the schema in task 6 (`JUDGE_SCHEMA_EXAMPLE`): `drafts`, `matches`, `judged` (group ids). `record` merges all stored judge calls in call order | Medium | spec step 7 | Task 6; plan 5's judge prompt |
+| P2-A7 | A `skill-feedback` draft carries only `feedback: {lens, kind, counts, labels}`; `record` writes its body itself from those four fields, so no model prose reaches it (K2). Labels match `[a-z]+-[0-9]+` | Medium | spec K2 ("the lens, the kind, counts and neutral labels") | Task 5 |
+| P2-A8 | `INDEX.md` lists proposals grouped by state in the order `proposed`, `deferred`, `rejected`, `accepted`, `archived`, one line each: id, kind, target, item count, change count | Low | spec A8 ("generated, listing the proposals grouped by state") | Task 1's `render_index` |
+| P2-A9 | `record`'s first-run cap (K14) counts drafts of kind `rule`; on a first run it refuses a reply with more than 20 and reports the extra ids. Ranking is `window.py`'s job (plan 4) | Medium | spec K14, AC19 | Task 6; plan 4's ranking task |
+| P2-A10 | A High target (A15) is matched with `risk-paths.py`'s `glob_regex` over the paths of every row of the repository's risk overlay (`overlay_path`, then `parse`), plus `RISK.md` itself (or the overlay path) and `.claude/resistance-engine.json`; the module is loaded with `importlib` from `skills/assessing-risk/scripts/risk-paths.py` relative to the plugin, never copied | Low | `risk-paths.py:49,88,109` | Task 6 |
+| P2-A11 | `record` reads the branch through a temporary worktree it creates under the git common directory (K5) and makes one commit there; the commit's author is git's configured user, and with no `user.name` the run stops (R30) | Low | spec K5, R30 | Task 7 |
+| P2-A12 | The time `record` writes (dates, run file name) comes from one `now()` function that reads `RETRO_NOW` (an ISO 8601 UTC time) when the tests set it, else the clock | Low | none | Every date test |
+
+## Risk register
+
+| Id | Risk | Lens | I × L | Class | Mitigation | Test |
+|---|---|---|---|---|---|---|
+| P2-R1 | A move or a run record is lost: `fetch` resets, a rejected push is forced, or an overlap rollback drops a person's `decide` commit | data-integrity | 3 × 2 | High | Never `reset`, never `--force`; rollback with `update-ref <ref> <before> <after>` only | `test_proposals_push.py::test_fetch_keeps_an_unpushed_move`, `::test_overlap_rollback_keeps_a_decide_commit`, `::test_no_command_ever_forces` |
+| P2-R2 | Untrusted text reaches a path, git or the push: an `id` of `../x`, a text-id file name, a symlinked run folder, a forged `target` | security | 3 × 2 | High | Every field checked against its pattern on every read and write; run ids by nonce only; symlink and tracked-folder refusal | the trust-boundary table's tests |
+| P2-R3 | A secret or a copied log text is pushed in a proposal, label or run file | privacy | 3 × 2 | High | K1 and K18 in `record`, on every string it writes from a reply | `test_proposals_checks.py` (K1, K18 cases) |
+| P2-R4 | Two clones' runs both count a change, or neither does | data-integrity, correctness | 3 × 2 | High | The overlap check before every push and after every merge; local unpushed run files count as covering | `test_proposals_push.py::test_two_clones_overlap_drops_the_second_run` |
+| P2-R5 | The push goes to another repository | agent-actions | 3 × 1 | High | K8's normalised fetch/push URL comparison; refuse when either doesn't parse | `test_proposals_push.py::test_push_refuses_another_repository` |
+| P2-R6 | A merge conflict in `groups/` loses a text id or a label | data-integrity | 2 × 2 | Medium | Files are only added; label conflicts keep origin's (D28) | `test_proposals_push.py::test_group_merges_never_conflict_in_text_ids` |
+
+## Caller and test sweep
+
+Searched `skills/`, `tests/`, `evals/`, `hooks/`, `scripts/`, `agents/`:
+`rg -n "retro-of-retros|retrospective-proposals|proposals\.py|window\.py" skills tests evals hooks scripts agents` — no hits outside the spec and plans. Everything here is new; no existing signature, default or fixture changes. `changes.py`'s `run`, `FULL`, `PAIR` and `NETWORK_TIMEOUT`, and `gather.py`'s `git`, `git_utf8` and `read_config` are imported, not changed.
+
+| Changed | Caller, test, fake, mock or assert | Kind | Task | Literal edit |
+|---|---|---|---|---|
+| none (new files only) | — | — | — | — |
+
+## Trust-boundary table
+
+| Producer or reader | Where it is used | Text it receives | Untrusted source | Task | Proving test |
+|---|---|---|---|---|---|
+| `store.read_branch` | file paths, git `cat-file` | proposal, run and group file names and contents on the branch | anyone with push access (D15) | 1 | `test_proposals_store.py::test_bad_ids_reach_no_path`, `::test_a_bad_group_folder_is_skipped_and_reported`, `::test_a_newer_version_stops_every_write` |
+| `store.parse_proposal` | every later command | front matter fields | same | 1 | `::test_every_field_pattern_is_checked_on_read` |
+| `runfolders.open_run` | the state and replies folders' paths | `--run <nonce>` from the main session | a steered main session (D29) | 2 | `test_proposals_runfolders.py::test_a_malformed_nonce_is_refused`, `::test_a_nonce_with_no_run_json_is_refused` |
+| `runfolders.replies` | file reads | reply file names in the replies folder | a steered main session | 2 | `::test_misnamed_and_symlinked_replies_are_refused` |
+| `runfolders.cleanup` | `shutil.rmtree` | entries under `replies/` and `retro-of-retros/` | anyone who can write the checkout | 2 | `::test_cleanup_removes_only_old_nonce_directories`, `::test_an_unsafe_folder_stops_before_any_delete` |
+| `branchops.push_target` | `git push` | `origin`'s fetch and push URLs | repository config | 4 | `test_proposals_push.py::test_push_refuses_another_repository`, `::test_only_owner_and_name_are_printed` |
+| `checks.prose_problems` (K1) | the proposal file written and pushed | draft prose from the judge's reply | the judge (read untrusted text), a steered main session | 5 | `test_proposals_checks.py::test_a_copied_secret_or_path_is_refused`, `::test_eight_shared_words_are_refused` |
+| `checks.secret_problems` (K18) | same | every string `record` writes from a reply | same, and files the main session can read | 5 | `::test_secret_shaped_tokens_are_refused_in_every_field`, `::test_a_forged_target_or_owner_is_refused` |
+| `checks.feedback_problems` (K2) | a `skill-feedback` proposal sent to another repository by hand | the draft's `feedback` | the judge | 5 | `::test_skill_feedback_takes_only_the_allowlist` |
+| `record` (cited ids, moves, D7) | the commit and push | the judge's `drafts`, `matches`, `judged` | the judge | 6 | `test_proposals_record.py::test_unknown_cited_ids_are_refused`, `::test_d7_is_recomputed_whatever_the_judge_claims` |
+| `record` (group labels) | `groups/<id>/label` | grouper labels | the grouper (read untrusted text) | 7 | `test_proposals_record.py::test_a_copied_label_is_refused` |
+| `branchops` merge | branch state | `origin`'s commits | anyone with push access | 3, 4 | `test_proposals_push.py::test_a_proposal_conflict_aborts_and_keeps_the_local_move` |
+
+## Checkpoints
+
+| Checkpoint | After task | Tasks covered | Reviewer looks at |
+|---|---|---|---|
+| C1 | 2 | 1–2 | Task 1 items 1–3; Task 2 items 1–3; trust rows 1–5 |
+| C2 | 4 | 3–4 | Task 3 items 1–3 (strong); Task 4 items 1–4 (strong); trust rows 6, 12 |
+| C3 | 6 | 5–6 | Task 5 items 1–4; Task 6 items 1–4 (strong); trust rows 7–10 |
+| C4 | 8 | 7–8 | Task 7 items 1–4; Task 8 items 1–2; trust row 11; full suite |
+
+---
+
+### Task 1: Formats and field patterns: `store.py`, and the shared test support
+
+**Tier:** standard — interfaces and tests are given; the parsing is plain.
+
+**Files:**
+- Create: `skills/running-retro-of-retros/scripts/store.py`
+- Create: `tests/scripts/retro_support.py`
+- Test: `tests/scripts/test_proposals_store.py`
+
+**Callers that move with this task:** none.
+
+**Reviewer looks at:**
+- `id` pattern on read — mutation: accept any `id` — killed by: `test_proposals_store.py::test_bad_ids_reach_no_path`.
+- Version gate — mutation: treat `version: 2` as readable for writes — killed by: `::test_a_newer_version_stops_every_write`.
+- 20 KB cap — mutation: `>` to `>=` off by one at the cap — killed by: `::test_a_file_over_20_kb_is_skipped_and_reported[20001]` and `[20000]`.
+- Text-id file names — mutation: keep `:` in the file name — killed by: `::test_text_ids_round_trip_through_file_names`.
+
+- Satisfies Spec AC: AC28, AC29, AC43 (read side), AC50 (read side).
+- Decisions applied: K12, D27, D28, P2-A1–P2-A4, P2-A8.
+- **Test retention:** **Permanent**.
+
+- [ ] **Step 1: write `tests/scripts/retro_support.py`** (shared by plans 2–5; complete code):
+
+```python
+"""Shared helpers for the #132 proposals-store and routine tests."""
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[2]
+SCRIPTS = REPO / "skills" / "running-retro-of-retros" / "scripts"
+PROPOSALS = SCRIPTS / "proposals.py"
+WINDOW = SCRIPTS / "window.py"
+BRANCH = "retrospective-proposals"
+NOW = "2026-12-12T10:00:00Z"
+ENV = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com", "GIT_COMMITTER_NAME": "t",
+       "GIT_COMMITTER_EMAIL": "t@example.com", "RETRO_NOW": NOW}
+
+sys.path.insert(0, str(SCRIPTS))
+
+
+def git(cwd: Path, *args: str, check: bool = True) -> str:
+    result = subprocess.run(["git", "-C", str(cwd), *args], capture_output=True, text=True,
+                            env={**os.environ, **ENV})
+    if check:
+        assert result.returncode == 0, result.stderr
+    return result.stdout.strip()
+
+
+def init_repo(path: Path) -> Path:
+    path.mkdir(parents=True, exist_ok=True)
+    git(path, "init", "-q", "-b", "main")
+    for key, value in (("user.name", "t"), ("user.email", "t@example.com"), ("commit.gpgsign", "false"),
+                       ("protocol.file.allow", "always")):
+        git(path, "config", key, value)
+    (path / "app.py").write_text("x = 1\n", encoding="utf-8")
+    (path / "skills" / "a").mkdir(parents=True)
+    (path / "skills" / "a" / "SKILL.md").write_text("# a\n", encoding="utf-8")
+    (path / "RISK.md").write_text("| Area | Paths | Lenses | Why |\n|---|---|---|---|\n"
+                                  "| Hooks | `hooks/**` | agent-actions | x |\n", encoding="utf-8")
+    git(path, "add", "-A")
+    git(path, "commit", "-qm", "init")
+    return path
+
+
+def with_origin(repo: Path, tmp: Path, name: str = "origin.git") -> Path:
+    origin = tmp / name
+    git(tmp, "init", "-q", "--bare", "-b", "main", str(origin))
+    git(repo, "remote", "add", "origin", str(origin))
+    git(repo, "push", "-q", "origin", "main")
+    git(repo, "fetch", "-q", "origin")
+    git(repo, "remote", "set-head", "origin", "main")
+    return origin
+
+
+def clone(origin: Path, path: Path) -> Path:
+    git(origin.parent, "clone", "-q", str(origin), str(path))
+    for key, value in (("user.name", "t"), ("user.email", "t@example.com"), ("commit.gpgsign", "false")):
+        git(path, "config", key, value)
+    return path
+
+
+def run_script(script: Path, cwd: Path, *args: str, rc: int | None = 0,
+               env: dict | None = None) -> subprocess.CompletedProcess[str]:
+    result = subprocess.run([sys.executable, str(script), *args], cwd=cwd, capture_output=True, text=True,
+                            encoding="utf-8", env={**os.environ, **ENV, **(env or {})}, timeout=300)
+    if rc is not None:
+        assert result.returncode == rc, f"rc={result.returncode}\n{result.stdout}\n{result.stderr}"
+    return result
+
+
+def proposals(cwd: Path, *args: str, rc: int | None = 0, env: dict | None = None):
+    return run_script(PROPOSALS, cwd, *args, rc=rc, env=env)
+
+
+def branch_files(repo: Path, ref: str = BRANCH) -> dict[str, str]:
+    names = git(repo, "ls-tree", "-r", "--name-only", ref).splitlines()
+    return {name: git(repo, "show", f"{ref}:{name}") for name in names}
+
+
+def front(text: str) -> dict:
+    assert text.startswith("---\n"), text[:40]
+    return json.loads(text.split("\n---\n", 1)[0][4:])
+
+
+def proposal_text(meta: dict, body: str = "Body.\n") -> str:
+    return "---\n" + json.dumps(meta, indent=1) + "\n---\n" + body
+
+
+def meta(**fields: object) -> dict:
+    base = {"version": 1, "id": "20261212-abcdef", "state": "proposed", "kind": "rule", "target": "skills/a/SKILL.md",
+            "items": ["80", "93"], "changes": ["a" * 40, "b" * 40], "texts": [], "owner": "maintainer",
+            "issue": None, "high": False, "links": [],
+            "rule": {"rule": "x", "scope": "y", "verified_by": "z", "provenance": "80, 93"}, "feedback": None,
+            "history": [{"date": NOW, "from": None, "to": "proposed", "by": "routine", "reason": None,
+                         "items_at": 2}]}
+    base.update(fields)
+    return base
+
+
+def commit_files(repo: Path, files: dict[str, str | None], message: str = "edit", ref: str = BRANCH) -> str:
+    """Commit files onto ref through a temporary worktree (None deletes). Test-only: the store's own writer is
+    proposals.py."""
+    wt = repo.parent / f"wt-{os.getpid()}-{len(files)}"
+    git(repo, "worktree", "add", "-q", str(wt), ref)
+    try:
+        for name, text in files.items():
+            path = wt / name
+            if text is None:
+                git(wt, "rm", "-q", name)
+                continue
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding="utf-8")
+            git(wt, "add", name)
+        git(wt, "commit", "-qm", message)
+        return git(wt, "rev-parse", "HEAD")
+    finally:
+        git(repo, "worktree", "remove", "--force", str(wt))
+```
+
+- [ ] **Step 2: RED tests** in `tests/scripts/test_proposals_store.py`:
+
+```python
+"""#132 store.py: the proposals branch's formats and field patterns (K12, D27, D28, trust rules)."""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+
+from retro_support import NOW, front, meta, proposal_text
+
+import store  # noqa: E402  (retro_support puts the scripts folder on sys.path)
+
+
+def test_a_proposal_round_trips() -> None:
+    text = proposal_text(meta(), "## Change\n\nDo x.\n")
+    parsed, problem = store.parse_proposal("proposals/20261212-abcdef.md", text.encode())
+    assert problem is None and parsed.meta["id"] == "20261212-abcdef" and parsed.body == "## Change\n\nDo x.\n"
+    assert store.parse_proposal("proposals/20261212-abcdef.md", store.render_proposal(parsed))[0].meta == parsed.meta
+
+
+@pytest.mark.parametrize("bad_id", ["../x", "20261212-ABCDEF", "2026121-abcdef", "20261212-abcdef/../y", ""])
+def test_bad_ids_reach_no_path(bad_id: str) -> None:
+    parsed, problem = store.parse_proposal(f"proposals/{bad_id or 'x'}.md", proposal_text(meta(id=bad_id)).encode())
+    assert parsed is None and "id" in problem
+
+
+def test_the_file_name_must_match_the_id() -> None:
+    parsed, problem = store.parse_proposal("proposals/20261212-000000.md", proposal_text(meta()).encode())
+    assert parsed is None and "file name" in problem
+
+
+@pytest.mark.parametrize("field, value", [
+    ("state", "approved"), ("kind", "idea"), ("target", "../etc/passwd"), ("target", "/abs/path"),
+    ("target", "a/../b"), ("target", "x" * 201), ("target", "has space"), ("owner", "me@example.com"),
+    ("owner", "o" * 41), ("changes", ["abc"]), ("items", ["has space"]), ("texts", ["xyz:1"]),
+    ("history", [{"date": "yesterday", "from": None, "to": "proposed", "by": "routine", "reason": None,
+                  "items_at": 1}]),
+])
+def test_every_field_pattern_is_checked_on_read(field: str, value: object) -> None:
+    parsed, problem = store.parse_proposal("proposals/20261212-abcdef.md", proposal_text(meta(**{field: value})).encode())
+    assert parsed is None and field in problem
+
+
+@pytest.mark.parametrize("size, ok", [(20000, True), (20001, False)])
+def test_a_file_over_20_kb_is_skipped_and_reported(size: int, ok: bool) -> None:
+    head = proposal_text(meta(), "")
+    text = head + "x" * (size - len(head.encode()))
+    parsed, problem = store.parse_proposal("proposals/20261212-abcdef.md", text.encode())
+    assert (parsed is not None) is ok
+    if not ok:
+        assert "20 KB" in problem
+
+
+def test_a_newer_version_stops_every_write() -> None:
+    parsed, problem = store.parse_proposal("proposals/20261212-abcdef.md", proposal_text(meta(version=2)).encode())
+    assert parsed is None and problem.startswith(store.NEWER_VERSION)
+
+
+def test_malformed_front_matter_is_reported() -> None:
+    parsed, problem = store.parse_proposal("proposals/20261212-abcdef.md", b"---\n{not json\n---\nx")
+    assert parsed is None and "front matter" in problem
+
+
+@pytest.mark.parametrize("tid, name", [("0123456789ab:3", "0123456789ab-3"), ("0123456789ab:n12", "0123456789ab-n12")])
+def test_text_ids_round_trip_through_file_names(tid: str, name: str) -> None:
+    assert store.text_file(tid) == name and store.text_id(name) == tid
+
+
+@pytest.mark.parametrize("name", ["0123456789ab:3", "0123456789AB-3", "0123456789ab-x", "../0123456789ab-3"])
+def test_bad_text_file_names_are_refused(name: str) -> None:
+    assert store.text_id(name) is None
+
+
+def test_group_ids_come_from_the_lowest_text_id() -> None:
+    import hashlib
+    gid = store.group_id(["0123456789ab:3", "0123456789ab:10"])
+    assert gid == "g-" + hashlib.sha256(b"0123456789ab:10").hexdigest()[:8]  # byte order: "1" < "3"
+
+
+def test_a_bad_group_folder_is_skipped_and_reported() -> None:
+    files = {"groups/g-0000000z/label": "x", "groups/g-00000001/label": "ok label",
+             "groups/g-00000001/0123456789ab-1": "", "groups/g-00000002/label": "bad\x07label",
+             "groups/g-00000003/label": "y" * 81, "groups/g-00000004/label": "fine",
+             "groups/g-00000004/not-a-text": ""}
+    groups, problems = store.parse_groups(files)
+    assert list(groups) == ["g-00000001"]
+    assert len(problems) == 4
+
+
+def test_a_text_in_two_groups_belongs_to_the_lower_group_id() -> None:
+    files = {"groups/g-00000002/label": "b", "groups/g-00000002/0123456789ab-1": "",
+             "groups/g-00000001/label": "a", "groups/g-00000001/0123456789ab-1": ""}
+    groups, _ = store.parse_groups(files)
+    assert groups["g-00000001"].texts == {"0123456789ab:1"} and groups["g-00000002"].texts == set()
+
+
+def test_ids_are_date_and_content_hash() -> None:
+    pid = store.proposal_id(NOW, "rule", "skills/a/SKILL.md", "body")
+    assert pid.startswith("20261212-") and len(pid) == 15
+    assert pid != store.proposal_id(NOW, "rule", "skills/a/SKILL.md", "other body")
+
+
+def test_index_lists_proposals_by_state() -> None:
+    a = store.Proposal(meta(id="20261212-aaaaaa", state="rejected"), "")
+    b = store.Proposal(meta(id="20261212-bbbbbb", state="proposed"), "")
+    index = store.render_index([a, b])
+    assert index.index("20261212-bbbbbb") < index.index("20261212-aaaaaa")
+    assert "Body" not in index and "x" not in index.split("20261212-bbbbbb")[1].split("\n")[0].split("|")[-1]
+
+
+def test_a_run_file_round_trips_and_its_name_is_unique() -> None:
+    name1 = store.run_file_name(NOW, "0123456789abcdef")
+    name2 = store.run_file_name(NOW, "fedcba9876543210")
+    assert name1 != name2 and name1.startswith("runs/20261212T100000Z-") and name1.endswith("-retro-of-retros.md")
+    data = {"version": 1, "nonce": "0123456789abcdef", "date": NOW, "covered": [{"change": "a" * 40, "target": "a" * 40, "blob": "c" * 40}]}
+    text = store.render_run(data)
+    parsed, problem = store.parse_run(name1, text.encode())
+    assert problem is None and parsed["covered"] == data["covered"]
+    assert front(text)["nonce"] == "0123456789abcdef"
+```
+
+- [ ] **Step 3: run RED.** `uv run pytest -q tests/scripts/test_proposals_store.py` — Expected: FAIL with `ModuleNotFoundError: No module named 'store'`.
+
+- [ ] **Step 4: GREEN** — `store.py` against these interfaces (standard-library only; one module docstring naming the spec sections):
+
+```python
+VERSION = 1
+BRANCH = "retrospective-proposals"
+MARKER = ".retrospective-proposals"
+NEWER_VERSION = "newer format"        # prefix of every problem that must stop writes
+MAX_BYTES = 20_000
+STATES = ("proposed", "deferred", "rejected", "accepted", "archived")   # INDEX.md order (P2-A8)
+KINDS = ("lens-gap", "missed", "friction", "rule", "decision-record", "skill-feedback")
+ID = re.compile(r"[0-9]{8}-[0-9a-f]{6}")
+TARGET = re.compile(r"[A-Za-z0-9._/-]{1,200}")       # plus: no leading "/", no ".." segment (checked in code)
+OWNER = re.compile(r"[A-Za-z0-9._-]{1,40}")
+GROUP = re.compile(r"g-[0-9a-f]{8}")
+TEXT_ID = re.compile(r"[0-9a-f]{12}:n?[0-9]+")
+TEXT_FILE = re.compile(r"[0-9a-f]{12}-n?[0-9]+")
+ITEM = re.compile(r"[\w.#/-]{1,80}")                 # summary.py's ITEM, without "--"
+DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z")
+LABEL_MAX = 80
+# changes ids: changes.FULL / changes.PAIR, imported from running-retrospectives/scripts
+
+@dataclass
+class Proposal: meta: dict; body: str
+@dataclass
+class Group: id: str; label: str; texts: set[str]; unjudged: bool
+
+def now() -> str                                     # RETRO_NOW or the UTC clock, ISO 8601 "Z" (P2-A12)
+def target_ok(value) -> bool
+def parse_proposal(name: str, data: bytes) -> tuple[Proposal | None, str | None]
+def render_proposal(p: Proposal) -> bytes
+def proposal_id(date: str, kind: str, target: str, body: str) -> str
+def parse_run(name: str, data: bytes) -> tuple[dict | None, str | None]
+def render_run(data: dict) -> str                    # front matter + a body of ids and counts only
+def run_file_name(date: str, nonce: str) -> str      # runs/<YYYYMMDDTHHMMSSZ>-<sha256(nonce)[:6]>-retro-of-retros.md
+def text_file(tid: str) -> str
+def text_id(name: str) -> str | None
+def group_id(text_ids: list[str]) -> str             # "g-" + sha256(min(text_ids, by bytes))[:8]
+def parse_groups(files: dict[str, str]) -> tuple[dict[str, Group], list[str]]   # applies the lowest-id rule
+def render_index(proposals: list[Proposal]) -> str
+def read_branch(root: Path, ref: str) -> Branch      # Branch: proposals, runs, groups, problems, newer (bool)
+```
+
+`parse_proposal` checks, in order: size (`over 20 KB`), front matter (`---\n<json>\n---\n`), `version` (`> VERSION` → a problem starting `NEWER_VERSION`; `< 1` or not an int → malformed), each field's pattern (the problem names the field), `id` matching the file name, `history` entries' `date` against `DATE` and `from`/`to` against `STATES`. A problem string names the file and the field, never the field's value. `read_branch` lists the tree with `git ls-tree -r -z <ref>`, reads each blob with `git cat-file blob`, skips symlinks and anything outside `proposals/`, `runs/`, `groups/`, `INDEX.md` and the marker, and reports every skipped or malformed file.
+
+- [ ] **Step 5: run the task's tests.** `uv run pytest -q tests/scripts/test_proposals_store.py` — Expected: PASS.
+
+- [ ] **Step 6: REFACTOR.** Look at the pattern checks: `parse_proposal` and `parse_run` share the front-matter split and the size check; keep one `_front(name, data)` helper. Rerun step 5.
+
+- [ ] **Step 7: commit.**
+
+```bash
+git add skills/running-retro-of-retros/scripts/store.py tests/scripts/retro_support.py tests/scripts/test_proposals_store.py
+git commit -m "feat(132): the proposals branch formats and field patterns (#132 K12, D27)"
+```
+
+---
+
+### Task 2: The two per-run folders: `runfolders.py`
+
+**Tier:** strong — it deletes directories and confines the paths a steered session can name.
+
+**Files:**
+- Create: `skills/running-retro-of-retros/scripts/runfolders.py`
+- Test: `tests/scripts/test_proposals_runfolders.py`
+
+**Callers that move with this task:** none.
+
+**Reviewer looks at:**
+- Nonce pattern — mutation: accept 15 hex digits — killed by: `test_proposals_runfolders.py::test_a_malformed_nonce_is_refused[0123456789abcde]`.
+- Age gate — mutation: `> 24h` to `>= 0` — killed by: `::test_cleanup_removes_only_old_nonce_directories`.
+- Symlink refusal — mutation: `os.path.isdir` (follows links) instead of `lstat` — killed by: `::test_an_unsafe_folder_stops_before_any_delete[replies-symlink]`.
+- Exclude line once — mutation: append every run — killed by: `::test_exclude_holds_the_line_once`.
+
+- Satisfies Spec AC: AC55 (run ids, folders, replies, unsafe folder, cleanup, exclude), AC56 is plan 2 task 5.
+- Decisions applied: D29, A24.
+- **Test retention:** **Permanent**.
+
+- [ ] **Step 1: RED tests** in `tests/scripts/test_proposals_runfolders.py`:
+
+```python
+"""#132 runfolders.py: the run's state and replies folders (D29)."""
+from __future__ import annotations
+
+import json
+import os
+import stat
+import time
+from pathlib import Path
+
+import pytest
+
+from retro_support import git, init_repo
+
+import runfolders  # noqa: E402
+
+
+@pytest.fixture
+def repo(tmp_path: Path) -> Path:
+    return init_repo(tmp_path / "repo")
+
+
+def common(repo: Path) -> Path:
+    return Path(git(repo, "rev-parse", "--path-format=absolute", "--git-common-dir"))
+
+
+def test_a_new_run_makes_both_folders_private(repo: Path) -> None:
+    run = runfolders.create(repo)
+    assert len(run.nonce) == 16 and all(c in "0123456789abcdef" for c in run.nonce)
+    assert run.state == common(repo) / "retro-of-retros" / run.nonce
+    assert run.replies == repo / ".retro-of-retros" / "replies" / run.nonce
+    for folder in (run.state, run.replies):
+        assert stat.S_IMODE(folder.stat().st_mode) == 0o700
+    assert json.loads((run.state / "run.json").read_text())["nonce"] == run.nonce
+    assert not (run.replies / "run.json").exists()
+
+
+def test_two_runs_get_different_nonces(repo: Path) -> None:
+    assert runfolders.create(repo).nonce != runfolders.create(repo).nonce
+
+
+@pytest.mark.parametrize("nonce", ["0123456789abcde", "0123456789ABCDEF", "../../etc/passwd0", "0123456789abcdefg", ""])
+def test_a_malformed_nonce_is_refused(repo: Path, nonce: str) -> None:
+    with pytest.raises(runfolders.RunError, match="nonce"):
+        runfolders.open_run(repo, nonce)
+
+
+def test_a_nonce_with_no_run_json_is_refused(repo: Path) -> None:
+    other = "0123456789abcdef"
+    (common(repo) / "retro-of-retros" / other).mkdir(parents=True)
+    with pytest.raises(runfolders.RunError, match="run.json"):
+        runfolders.open_run(repo, other)
+
+
+def test_exclude_holds_the_line_once(repo: Path) -> None:
+    (common(repo) / "info").exists() and (common(repo) / "info" / "exclude").unlink()
+    runfolders.create(repo)
+    runfolders.create(repo)
+    lines = (common(repo) / "info" / "exclude").read_text().splitlines()
+    assert lines.count("/.retro-of-retros/") == 1
+    assert git(repo, "status", "--porcelain") == ""
+
+
+def test_info_is_created_when_missing(repo: Path) -> None:
+    import shutil
+    shutil.rmtree(common(repo) / "info", ignore_errors=True)
+    runfolders.create(repo)
+    assert "/.retro-of-retros/" in (common(repo) / "info" / "exclude").read_text()
+
+
+def test_misnamed_and_symlinked_replies_are_refused(repo: Path, tmp_path: Path) -> None:
+    run = runfolders.create(repo)
+    (run.replies / "grouper-1-1.json").write_text("{}")
+    (run.replies / "notes.json").write_text("{}")
+    outside = tmp_path / "outside.json"
+    outside.write_text("{}")
+    (run.replies / "judge-1-1.json").symlink_to(outside)
+    assert runfolders.read_reply(run, "grouper", 1, 1) == "{}"
+    with pytest.raises(runfolders.RunError, match="symlink"):
+        runfolders.read_reply(run, "judge", 1, 1)
+    assert runfolders.unexpected_replies(run) == ["notes.json"]
+
+
+def test_a_missing_reply_reads_as_none(repo: Path) -> None:
+    assert runfolders.read_reply(runfolders.create(repo), "grouper", 1, 1) is None
+
+
+def age(path: Path, hours: float) -> None:
+    old = time.time() - hours * 3600
+    os.utime(path, (old, old))
+
+
+def test_cleanup_removes_only_old_nonce_directories(repo: Path) -> None:
+    for base in (repo / ".retro-of-retros" / "replies", common(repo) / "retro-of-retros"):
+        base.mkdir(parents=True, exist_ok=True)
+        (base / "aaaaaaaaaaaaaaaa").mkdir()
+        age(base / "aaaaaaaaaaaaaaaa", 25)
+        (base / "bbbbbbbbbbbbbbbb").mkdir()
+        age(base / "bbbbbbbbbbbbbbbb", 1)
+        (base / "not-a-nonce").mkdir()
+        age(base / "not-a-nonce", 48)
+    reported = runfolders.cleanup(repo)
+    for base in (repo / ".retro-of-retros" / "replies", common(repo) / "retro-of-retros"):
+        assert not (base / "aaaaaaaaaaaaaaaa").exists()
+        assert (base / "bbbbbbbbbbbbbbbb").exists() and (base / "not-a-nonce").exists()
+    assert sum("not-a-nonce" in line for line in reported) == 2
+
+
+def test_cleanup_never_follows_a_nonce_named_symlink(repo: Path, tmp_path: Path) -> None:
+    target = tmp_path / "keep"
+    target.mkdir()
+    (target / "file").write_text("x")
+    base = repo / ".retro-of-retros" / "replies"
+    base.mkdir(parents=True)
+    link = base / "cccccccccccccccc"
+    link.symlink_to(target)
+    os.utime(link, (time.time() - 90000,) * 2, follow_symlinks=False)
+    runfolders.cleanup(repo)
+    assert (target / "file").exists()
+
+
+@pytest.mark.parametrize("case", ["dot-symlink", "replies-symlink", "state-symlink", "dot-file", "replies-file", "tracked"])
+def test_an_unsafe_folder_stops_before_any_delete(repo: Path, tmp_path: Path, case: str) -> None:
+    elsewhere = tmp_path / "elsewhere"
+    (elsewhere / "aaaaaaaaaaaaaaaa").mkdir(parents=True)
+    dot = repo / ".retro-of-retros"
+    if case == "dot-symlink":
+        dot.symlink_to(elsewhere)
+    elif case == "replies-symlink":
+        dot.mkdir()
+        (dot / "replies").symlink_to(elsewhere)
+    elif case == "state-symlink":
+        (common(repo) / "retro-of-retros").symlink_to(elsewhere)
+    elif case == "dot-file":
+        dot.write_text("x")
+    elif case == "replies-file":
+        dot.mkdir()
+        (dot / "replies").write_text("x")
+    elif case == "tracked":
+        (dot / "replies").mkdir(parents=True)
+        (dot / "keep").write_text("x")
+        git(repo, "add", "-f", ".retro-of-retros/keep")
+        git(repo, "commit", "-qm", "tracked")
+    age(elsewhere / "aaaaaaaaaaaaaaaa", 30)
+    with pytest.raises(runfolders.RunError, match="unsafe"):
+        runfolders.cleanup(repo)
+    with pytest.raises(runfolders.RunError, match="unsafe"):
+        runfolders.create(repo)
+    assert (elsewhere / "aaaaaaaaaaaaaaaa").exists()
+
+
+def test_finish_removes_only_this_runs_folders(repo: Path) -> None:
+    run, other = runfolders.create(repo), runfolders.create(repo)
+    runfolders.finish(run)
+    assert not run.state.exists() and not run.replies.exists()
+    assert other.state.exists() and other.replies.exists()
+
+
+def test_finish_refuses_when_the_folder_became_unsafe(repo: Path, tmp_path: Path) -> None:
+    run = runfolders.create(repo)
+    keep = tmp_path / "keep"
+    keep.mkdir()
+    import shutil
+    shutil.rmtree(repo / ".retro-of-retros" / "replies")
+    (repo / ".retro-of-retros" / "replies").symlink_to(keep)
+    with pytest.raises(runfolders.RunError, match="unsafe"):
+        runfolders.finish(run)
+    assert keep.exists()
+
+
+def test_run_json_records_calls(repo: Path) -> None:
+    run = runfolders.create(repo)
+    runfolders.record_call(run, "grouper", 1, sent=["0123456789ab:1"], attempt=1)
+    runfolders.record_call(run, "grouper", 1, sent=["0123456789ab:1"], attempt=2)
+    data = json.loads((run.state / "run.json").read_text())
+    assert data["calls"]["grouper"]["1"] == {"sent": ["0123456789ab:1"], "attempts": [1, 2]}
+```
+
+- [ ] **Step 2: run RED.** `uv run pytest -q tests/scripts/test_proposals_runfolders.py` — Expected: FAIL, `No module named 'runfolders'`.
+
+- [ ] **Step 3: GREEN** — `runfolders.py`:
+
+```python
+NONCE = re.compile(r"[0-9a-f]{16}")
+REPLY = re.compile(r"(grouper|judge)-([1-9][0-9]*)-([12])\.json")
+MAX_AGE = 24 * 3600            # A24
+class RunError(Exception): ...
+@dataclass
+class Run: root: Path; nonce: str; state: Path; replies: Path
+def common_dir(root) -> Path                       # git rev-parse --path-format=absolute --git-common-dir
+def check_safe(root) -> None                       # raises RunError("unsafe ...") per the rule in spec section 1
+def create(root) -> Run                            # check_safe, cleanup, exclude once, mkdir 0700 both, run.json
+def open_run(root, nonce) -> Run                   # NONCE.fullmatch, run.json with that nonce, check_safe
+def read_reply(run, kind, n, attempt) -> str|None  # lstat: refuse symlink and non-regular files
+def unexpected_replies(run) -> list[str]
+def record_call(run, kind, n, *, sent, attempt) -> None
+def load_state(run) -> dict / save_state(run, data) -> None   # run.json, written via a temp file + os.replace
+def cleanup(root) -> list[str]                     # reports, never raises for a non-nonce entry; raises when unsafe
+def finish(run) -> None                            # check_safe, then remove this run's two folders
+```
+
+`check_safe` refuses (`RunError("unsafe: <which>")`) when `<root>/.retro-of-retros`, `<root>/.retro-of-retros/replies` or `<common>/retro-of-retros` exists and `os.lstat` shows a symlink or a non-directory, or `git ls-files --error-unmatch -- .retro-of-retros` exits 0 (tracked). Folders are created with `os.mkdir(path, 0o700)` and then `os.chmod(path, 0o700)` (umask). `cleanup` removes an entry only when its name fully matches `NONCE`, `os.lstat` shows a directory (`stat.S_ISDIR`, not a link), and `time.time() - st_mtime > MAX_AGE`; it uses `shutil.rmtree(path)` on that real directory.
+
+- [ ] **Step 4: run the task's tests.** `uv run pytest -q tests/scripts/test_proposals_runfolders.py` — Expected: PASS.
+
+- [ ] **Step 5: REFACTOR.** `create` and `open_run` both call `check_safe` and build the two paths; keep one `_paths(root, nonce)`. Rerun step 4.
+
+- [ ] **Step 6: commit.**
+
+```bash
+git add skills/running-retro-of-retros/scripts/runfolders.py tests/scripts/test_proposals_runfolders.py
+git commit -m "feat(132): the run's state and replies folders, with safe cleanup (#132 D29)"
+```
+
+---
+
+### Task 3: The branch: `fetch` creates, recognises and merges it (`branchops.py`, `proposals.py fetch`)
+
+**Tier:** strong — conditional writes to a ref, merges that must never lose a move.
+
+**Files:**
+- Create: `skills/running-retro-of-retros/scripts/branchops.py`, `skills/running-retro-of-retros/scripts/proposals.py` (CLI with `fetch` only)
+- Test: `tests/scripts/test_proposals_fetch.py`
+
+**Callers that move with this task:** none.
+
+**Reviewer looks at:**
+- Absent vs failed fetch — mutation: treat a failed `ls-remote` as "absent" — killed by: `test_proposals_fetch.py::test_a_failed_ls_remote_stops_and_creates_nothing`.
+- Create-only root — mutation: `update-ref <ref> <new>` without the empty old value — killed by: `::test_the_root_is_created_only_when_absent` (a branch that appears between check and create is not overwritten).
+- Never reset — mutation: `update-ref` to origin's tip on fetch — killed by: `::test_fetch_keeps_an_unpushed_move`.
+- Marker check — mutation: skip it — killed by: `::test_a_branch_without_the_marker_is_refused`.
+
+- Satisfies Spec AC: AC24 (first half), AC25, AC27 (the leftover worktree), AC37 (second half: an unresolved conflict stops the next run's fetch), AC51 (label conflict keeps origin's).
+- Decisions applied: K4, K5, D9, D27, D28, P2-A11.
+- **Test retention:** **Permanent**.
+
+- [ ] **Step 1: RED tests** in `tests/scripts/test_proposals_fetch.py`:
+
+```python
+"""#132 proposals.py fetch: recognise, create and merge the proposals branch (K4, K5, D9, D28)."""
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+from retro_support import BRANCH, branch_files, clone, commit_files, git, init_repo, meta, proposal_text, proposals, with_origin
+
+
+@pytest.fixture
+def pair(tmp_path: Path) -> tuple[Path, Path, Path]:
+    a = init_repo(tmp_path / "a")
+    origin = with_origin(a, tmp_path)
+    b = clone(origin, tmp_path / "b")
+    return origin, a, b
+
+
+def test_no_branch_on_origin_creates_one_orphan_root_with_the_marker(pair) -> None:
+    origin, a, _ = pair
+    out = proposals(a, "fetch").stdout
+    assert "created" in out
+    assert git(a, "rev-list", "--count", BRANCH) == "1"
+    assert git(a, "rev-list", "--max-parents=0", BRANCH) == git(a, "rev-parse", BRANCH)
+    assert set(branch_files(a)) == {".retrospective-proposals", "INDEX.md"}
+    assert git(a, "merge-base", "main", BRANCH, check=False) == ""
+
+
+def test_the_root_is_created_only_when_absent(pair) -> None:
+    _, a, _ = pair
+    proposals(a, "fetch")
+    before = git(a, "rev-parse", BRANCH)
+    proposals(a, "fetch")
+    assert git(a, "rev-parse", BRANCH) == before
+
+
+def test_a_failed_ls_remote_stops_and_creates_nothing(pair, tmp_path: Path) -> None:
+    _, a, _ = pair
+    git(a, "remote", "set-url", "origin", str(tmp_path / "missing.git"))
+    result = proposals(a, "fetch", rc=1)
+    assert "fetch failed" in result.stderr
+    assert git(a, "rev-parse", "--verify", "--quiet", BRANCH, check=False) == ""
+
+
+def test_a_branch_without_the_marker_is_refused(pair) -> None:
+    _, a, _ = pair
+    git(a, "checkout", "-q", "--orphan", BRANCH)
+    git(a, "rm", "-rq", "--cached", ".")
+    (a / "other.txt").write_text("not ours")
+    git(a, "add", "other.txt")
+    git(a, "commit", "-qm", "someone else's branch")
+    git(a, "push", "-q", "origin", BRANCH)
+    git(a, "checkout", "-q", "-f", "main")
+    result = proposals(a, "fetch", rc=2)
+    assert "marker" in result.stderr
+
+
+def test_fetch_keeps_an_unpushed_move(pair) -> None:
+    _, a, b = pair
+    proposals(a, "fetch")
+    commit_files(a, {"proposals/20261212-abcdef.md": proposal_text(meta())}, "add")
+    git(a, "push", "-q", "origin", BRANCH)
+    proposals(b, "fetch")
+    local = commit_files(b, {"proposals/20261212-abcdef.md": proposal_text(meta(state="deferred"))}, "defer")
+    commit_files(a, {"runs/x.md": "---\n{}\n---\n"}, "a moves on")
+    git(a, "push", "-q", "origin", BRANCH)
+    proposals(b, "fetch")
+    assert git(b, "merge-base", "--is-ancestor", local, BRANCH, check=False) == "" or True
+    files = branch_files(b)
+    assert '"state": "deferred"' in files["proposals/20261212-abcdef.md"] and "runs/x.md" in files
+
+
+def test_two_moves_of_one_proposal_conflict_and_nothing_is_resolved(pair) -> None:
+    _, a, b = pair
+    proposals(a, "fetch")
+    commit_files(a, {"proposals/20261212-abcdef.md": proposal_text(meta())}, "add")
+    git(a, "push", "-q", "origin", BRANCH)
+    proposals(b, "fetch")
+    commit_files(a, {"proposals/20261212-abcdef.md": proposal_text(meta(state="rejected"))}, "reject")
+    git(a, "push", "-q", "origin", BRANCH)
+    before = git(b, "rev-parse", BRANCH)
+    commit_files(b, {"proposals/20261212-abcdef.md": proposal_text(meta(state="deferred"))}, "defer")
+    after_local = git(b, "rev-parse", BRANCH)
+    result = proposals(b, "fetch", rc=1)
+    assert "conflict" in result.stderr and "20261212-abcdef" in result.stderr
+    assert git(b, "rev-parse", BRANCH) == after_local != before
+    assert git(b, "worktree", "list").count("\n") == 0
+
+
+def test_a_label_conflict_keeps_origins_label(pair) -> None:
+    _, a, b = pair
+    proposals(a, "fetch")
+    git(a, "push", "-q", "origin", BRANCH)
+    proposals(b, "fetch")
+    commit_files(a, {"groups/g-00000001/label": "origin label", "groups/g-00000001/0123456789ab-1": ""}, "a")
+    git(a, "push", "-q", "origin", BRANCH)
+    commit_files(b, {"groups/g-00000001/label": "local label", "groups/g-00000001/0123456789ab-2": ""}, "b")
+    proposals(b, "fetch")
+    files = branch_files(b)
+    assert files["groups/g-00000001/label"] == "origin label"
+    assert {"groups/g-00000001/0123456789ab-1", "groups/g-00000001/0123456789ab-2"} <= set(files)
+
+
+def test_an_index_conflict_is_regenerated(pair) -> None:
+    _, a, b = pair
+    proposals(a, "fetch")
+    git(a, "push", "-q", "origin", BRANCH)
+    proposals(b, "fetch")
+    commit_files(a, {"proposals/20261212-aaaaaa.md": proposal_text(meta(id="20261212-aaaaaa")), "INDEX.md": "a\n"}, "a")
+    git(a, "push", "-q", "origin", BRANCH)
+    commit_files(b, {"proposals/20261212-bbbbbb.md": proposal_text(meta(id="20261212-bbbbbb")), "INDEX.md": "b\n"}, "b")
+    proposals(b, "fetch")
+    index = branch_files(b)["INDEX.md"]
+    assert "20261212-aaaaaa" in index and "20261212-bbbbbb" in index
+
+
+def test_a_leftover_worktree_is_removed_at_start(pair) -> None:
+    _, a, _ = pair
+    proposals(a, "fetch")
+    common = Path(git(a, "rev-parse", "--path-format=absolute", "--git-common-dir"))
+    left = common / "retro-proposals-wt-deadbeef"
+    git(a, "worktree", "add", "-q", "--detach", str(left), BRANCH)
+    proposals(a, "fetch")
+    assert not left.exists()
+    assert "retro-proposals-wt-" not in git(a, "worktree", "list")
+
+
+def test_with_no_origin_the_branch_is_local_and_the_run_says_so(tmp_path: Path) -> None:
+    a = init_repo(tmp_path / "solo")
+    out = proposals(a, "fetch").stdout
+    assert "no origin" in out and git(a, "rev-parse", "--verify", BRANCH)
+
+
+def test_fetch_never_touches_the_checkout(pair) -> None:
+    _, a, _ = pair
+    (a / "app.py").write_text("x = 2\n")
+    git(a, "add", "app.py")
+    (a / "app.py").write_text("x = 3\n")
+    head, status = git(a, "rev-parse", "HEAD"), git(a, "status", "--porcelain")
+    proposals(a, "fetch")
+    assert git(a, "rev-parse", "HEAD") == head and git(a, "status", "--porcelain") == status
+    assert git(a, "symbolic-ref", "HEAD") == "refs/heads/main"
+```
+
+(`test_fetch_keeps_an_unpushed_move` asserts the merged file content; the `merge-base` line is informational and kept short. Replace it during RED with `assert git(b, "merge-base", "--is-ancestor", local, BRANCH, check=False) == ""` only if `git` returns the empty string for success: it does, since `--is-ancestor` prints nothing.)
+
+- [ ] **Step 2: run RED.** `uv run pytest -q tests/scripts/test_proposals_fetch.py` — Expected: FAIL (`proposals.py` doesn't exist).
+
+- [ ] **Step 3: GREEN** — `branchops.py` interfaces:
+
+```python
+WT_PREFIX = "retro-proposals-wt-"
+class BranchError(Exception): code: int        # 1 git failed, 2 can't go on as asked
+def remove_leftover_worktrees(root) -> None      # every <common>/retro-proposals-wt-* : worktree remove --force; prune
+@contextmanager
+def worktree(root, ref=BRANCH) -> Path           # <common>/retro-proposals-wt-<random>, removed in finally
+def remote_state(root) -> str                    # "none" (no origin) | "absent" | "present"; ls-remote via changes.run(network=True); failure -> BranchError(1, "fetch failed")
+def create_root(root) -> str                     # hash-object the marker and INDEX.md, mktree, commit-tree, update-ref refs/heads/<BRANCH> <new> "" (create-only)
+def fetch(root) -> list[str]                     # messages; see below
+def merge_origin(root, wt) -> list[str]          # git merge --no-ff --no-edit refs/remotes/origin/<BRANCH> in the worktree; on conflict see below
+```
+
+`fetch`: remove leftover worktrees; `remote_state`; "absent" or "none" and no local branch → `create_root`; "present" → `git fetch origin +refs/heads/<BRANCH>:refs/remotes/origin/<BRANCH>` (network); with no local branch, `update-ref refs/heads/<BRANCH> <origin tip> ""`; check the marker on the local branch and on origin's (`git cat-file -e <ref>:.retrospective-proposals`), refusing with exit 2 when either lacks it; then, if local is not an ancestor of origin's or vice versa, merge in a worktree. In the merge: files under `groups/*/label` in conflict take origin's side (`git checkout --theirs -- <path>`, D28); `INDEX.md` in conflict is regenerated from the merged proposals; any conflict in `proposals/` aborts the merge (`git merge --abort`), leaves the local ref unchanged, and exits 1 naming each conflicting proposal id and both sides' `state` (D9); the merge commit's message is `merge origin's proposals`. If local is an ancestor of origin's, fast-forward with `update-ref <ref> <origin> <local>`. Never `reset`, never `--force`.
+
+`proposals.py`: `argparse` with subcommands; only `fetch` in this task; exit codes 0 done, 1 git failed or conflict, 2 can't go on (bad marker, newer format). Every message starts `proposals:`.
+
+- [ ] **Step 4: run the task's tests.** `uv run pytest -q tests/scripts/test_proposals_fetch.py tests/scripts/test_proposals_store.py` — Expected: PASS.
+
+- [ ] **Step 5: REFACTOR.** `fetch` and the later `push` share "fetch origin's branch into the remote-tracking ref"; keep it as `branchops.fetch_ref(root)`. Rerun step 4.
+
+- [ ] **Step 6: commit.**
+
+```bash
+git add skills/running-retro-of-retros/scripts/branchops.py skills/running-retro-of-retros/scripts/proposals.py tests/scripts/test_proposals_fetch.py
+git commit -m "feat(132): proposals.py fetch creates, recognises and merges the branch, never resetting (#132 K4 K5 D9)"
+```
+
+---
+
+### Task 4: Pushing: the target check, the overlap check and rollback, one retry (`proposals.py push`)
+
+**Tier:** strong — conditional ref updates across two clones; a push to the wrong place is a one-way door.
+
+**Files:**
+- Modify: `skills/running-retro-of-retros/scripts/branchops.py`, `skills/running-retro-of-retros/scripts/proposals.py` (`push`)
+- Test: `tests/scripts/test_proposals_push.py`
+
+**Callers that move with this task:** none.
+
+**Reviewer looks at:**
+- URL comparison — mutation: compare hosts only — killed by: `test_proposals_push.py::test_push_refuses_another_repository`.
+- Normalisation — mutation: keep the credential when parsing — killed by: `::test_token_and_ssh_forms_name_the_same_repository`.
+- Overlap rollback — mutation: `update-ref` to origin's tip — killed by: `::test_overlap_rollback_keeps_a_decide_commit`.
+- One retry — mutation: retry in a loop — killed by: `::test_a_second_rejection_stops_after_one_retry`.
+
+- Satisfies Spec AC: AC23, AC24 (second half), AC26, AC27 (timeout), AC37 (first half).
+- Decisions applied: K5, K8, D9, A20, P2-A11.
+- **Test retention:** **Permanent**.
+
+- [ ] **Step 1: RED tests** in `tests/scripts/test_proposals_push.py`:
+
+```python
+"""#132 proposals.py push: K8's target check, K5's overlap check and rollback, D9's conflict stop."""
+from __future__ import annotations
+
+import os
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from retro_support import BRANCH, NOW, branch_files, clone, commit_files, git, init_repo, meta, proposal_text, proposals, with_origin
+
+import branchops  # noqa: E402
+import store  # noqa: E402
+
+
+@pytest.fixture
+def pair(tmp_path: Path) -> tuple[Path, Path, Path]:
+    a = init_repo(tmp_path / "a")
+    origin = with_origin(a, tmp_path)
+    proposals(a, "fetch")
+    git(a, "push", "-q", "origin", BRANCH)
+    b = clone(origin, tmp_path / "b")
+    proposals(b, "fetch")
+    return origin, a, b
+
+
+def run_file(nonce: str, changes: list[str]) -> tuple[str, str]:
+    data = {"version": 1, "nonce": nonce, "date": NOW,
+            "covered": [{"change": c, "target": c, "blob": "c" * 40} for c in changes]}
+    return store.run_file_name(NOW, nonce), store.render_run(data)
+
+
+@pytest.mark.parametrize("fetch_url, push_url, same", [
+    ("https://token@github.com/o/n.git", "git@github.com:o/n", True),
+    ("https://github.com/o/n/", "ssh://git@github.com/o/n.git", True),
+    ("https://github.com/o/n.git", "https://github.com/o/other.git", False),
+    ("https://github.com/o/n.git", "https://GitHub.com/o/n.git", True),
+    ("https://gitlab.com/g/sub/n.git", "git@gitlab.com:g/sub/n.git", True),
+    ("https://gitlab.com/g/sub/n.git", "git@gitlab.com:g/n.git", False),
+])
+def test_token_and_ssh_forms_name_the_same_repository(fetch_url: str, push_url: str, same: bool) -> None:
+    a, b = branchops.normalise(fetch_url), branchops.normalise(push_url)
+    assert a is not None and b is not None and (a == b) is same
+
+
+@pytest.mark.parametrize("url", ["https://github.com:8443/o/n.git", "file:///x/y", "not a url", "git@host"])
+def test_a_url_that_does_not_parse_refuses(url: str) -> None:
+    assert branchops.normalise(url) is None
+
+
+def test_push_refuses_another_repository(pair, tmp_path: Path) -> None:
+    _, a, _ = pair
+    git(a, "remote", "set-url", "origin", "https://github.com/o/n.git")
+    git(a, "remote", "set-url", "--push", "origin", "https://token@github.com/o/other.git")
+    result = proposals(a, "push", rc=2)
+    assert "o/n" in result.stderr and "o/other" in result.stderr and "token" not in result.stderr + result.stdout
+    assert "https://" not in result.stderr + result.stdout
+
+
+def test_only_owner_and_name_are_printed(pair) -> None:
+    _, a, _ = pair
+    out = proposals(a, "push").stdout
+    assert "https://" not in out and "/" not in out.split("target", 1)[-1].split()[0][:0] + ""  # no URL at all
+
+
+def test_a_plain_push_sends_local_commits(pair) -> None:
+    origin, a, _ = pair
+    commit_files(a, {"proposals/20261212-abcdef.md": proposal_text(meta())}, "add")
+    proposals(a, "push")
+    assert git(origin, "rev-parse", BRANCH) == git(a, "rev-parse", BRANCH)
+
+
+def test_a_rejected_push_fetches_merges_and_retries_once(pair) -> None:
+    origin, a, b = pair
+    commit_files(a, {"proposals/20261212-aaaaaa.md": proposal_text(meta(id="20261212-aaaaaa"))}, "a")
+    proposals(a, "push")
+    commit_files(b, {"proposals/20261212-bbbbbb.md": proposal_text(meta(id="20261212-bbbbbb"))}, "b")
+    proposals(b, "push")
+    files = branch_files(origin)
+    assert {"proposals/20261212-aaaaaa.md", "proposals/20261212-bbbbbb.md"} <= set(files)
+
+
+def test_a_second_rejection_stops_after_one_retry(pair, monkeypatch) -> None:
+    calls = []
+    real = branchops.push_once
+
+    def always_rejected(root):
+        calls.append(1)
+        return "rejected"
+    monkeypatch.setattr(branchops, "push_once", always_rejected)
+    _, a, _ = pair
+    with pytest.raises(branchops.BranchError):
+        branchops.push(a, before=None)
+    assert len(calls) == 2
+
+
+def test_two_clones_overlap_drops_the_second_run(pair) -> None:
+    origin, a, b = pair
+    change = "d" * 40
+    name, text = run_file("aaaaaaaaaaaaaaaa", [change])
+    commit_files(a, {name: text}, "run a")
+    proposals(a, "push")
+    before = git(b, "rev-parse", BRANCH)
+    name_b, text_b = run_file("bbbbbbbbbbbbbbbb", [change, "e" * 40])
+    commit_files(b, {name_b: text_b}, "run b")
+    with pytest.raises(branchops.BranchError, match="overlap"):
+        branchops.push(b, before=before)
+    assert git(b, "rev-parse", BRANCH) == before
+    assert proposals(b, "push").returncode == 0
+
+
+def test_overlap_rollback_keeps_a_decide_commit(pair) -> None:
+    origin, a, b = pair
+    change = "d" * 40
+    name, text = run_file("aaaaaaaaaaaaaaaa", [change])
+    commit_files(a, {name: text}, "run a")
+    proposals(a, "push")
+    decide = commit_files(b, {"proposals/20261212-abcdef.md": proposal_text(meta(state="deferred"))}, "decide")
+    name_b, text_b = run_file("bbbbbbbbbbbbbbbb", [change])
+    commit_files(b, {name_b: text_b}, "run b")
+    with pytest.raises(branchops.BranchError, match="overlap"):
+        branchops.push(b, before=decide)
+    assert git(b, "rev-parse", BRANCH) == decide
+
+
+def test_the_overlap_check_runs_after_a_merge_too(pair) -> None:
+    origin, a, b = pair
+    change = "d" * 40
+    before = git(b, "rev-parse", BRANCH)
+    name_b, text_b = run_file("bbbbbbbbbbbbbbbb", [change])
+    commit_files(b, {name_b: text_b}, "run b")
+    name, text = run_file("aaaaaaaaaaaaaaaa", [change])
+    commit_files(a, {name: text}, "run a")
+    proposals(a, "push")
+    with pytest.raises(branchops.BranchError, match="overlap"):
+        branchops.push(b, before=before)
+    assert git(b, "rev-parse", BRANCH) == before
+
+
+def test_a_proposal_conflict_aborts_and_keeps_the_local_move(pair) -> None:
+    origin, a, b = pair
+    commit_files(a, {"proposals/20261212-abcdef.md": proposal_text(meta())}, "add")
+    proposals(a, "push")
+    proposals(b, "fetch")
+    commit_files(a, {"proposals/20261212-abcdef.md": proposal_text(meta(state="rejected"))}, "reject")
+    proposals(a, "push")
+    local = commit_files(b, {"proposals/20261212-abcdef.md": proposal_text(meta(state="deferred"))}, "defer")
+    result = proposals(b, "push", rc=1)
+    assert "conflict" in result.stderr and "rejected" in result.stderr and "deferred" in result.stderr
+    assert git(b, "rev-parse", BRANCH) == local
+    assert '"state": "rejected"' in branch_files(origin)["proposals/20261212-abcdef.md"]
+
+
+def test_no_command_ever_forces() -> None:
+    source = (Path(branchops.__file__).parent / "branchops.py").read_text()
+    source += (Path(branchops.__file__).parent / "proposals.py").read_text()
+    for banned in ("--force", "+refs/heads/" + "retrospective", " reset ", "-X ours", "-X theirs", "--force-with-lease"):
+        assert banned not in source.replace('"--force", str(', "").replace("worktree\", \"remove\", \"--force", ""), banned
+
+
+def test_a_hung_remote_stops_within_the_timeout(pair, monkeypatch) -> None:
+    import changes
+    monkeypatch.setattr(changes, "NETWORK_TIMEOUT", 2)
+    _, a, _ = pair
+    script = a.parent / "hang.sh"
+    script.write_text("#!/bin/sh\nsleep 30\n")
+    script.chmod(0o755)
+    git(a, "config", "core.sshCommand", str(script))
+    git(a, "remote", "set-url", "origin", "ssh://git@github.com/o/n.git")
+    import time
+    start = time.monotonic()
+    with pytest.raises(branchops.BranchError):
+        branchops.fetch(a)
+    assert time.monotonic() - start < 20
+
+
+def test_a_refused_first_push_is_reported_and_not_retried(pair, tmp_path: Path) -> None:
+    origin, a, _ = pair
+    hook = origin / "hooks" / "pre-receive"
+    hook.write_text("#!/bin/sh\necho 'branch creation restricted' >&2\nexit 1\n")
+    hook.chmod(0o755)
+    commit_files(a, {"proposals/20261212-abcdef.md": proposal_text(meta())}, "add")
+    result = proposals(a, "push", rc=1)
+    assert "refused" in result.stderr
+```
+
+`test_no_command_ever_forces` reads the sources for the banned strings after removing the one allowed use, `git worktree remove --force` for leftover worktrees (K5). `test_only_owner_and_name_are_printed` is replaced in GREEN by the precise form: assert `out` contains `target o/n` style text for the configured origin and no `://` and no `@` (write it as `assert "://" not in out and "@" not in out`).
+
+- [ ] **Step 2: run RED.** `uv run pytest -q tests/scripts/test_proposals_push.py` — Expected: FAIL (`push`, `normalise` don't exist).
+
+- [ ] **Step 3: GREEN** — `branchops.py` additions:
+
+```python
+def normalise(url: str) -> tuple[str, str] | None    # (host lowercased, "owner/name[/...]"); https://[cred@]host/path, ssh://[user@]host/path, user@host:path; strip one trailing "/", one ".git"; a port, file://, a bare path or no path segment -> None
+def push_target(root) -> str                          # fetch URL: git config --get remote.origin.url; push URL: git remote get-url --push origin; both must parse and be equal, else BranchError(2, "push target <a> is not <b>") printing only owner/name
+def covered_changes(root, ref) -> dict[str, str]       # change -> run file name, from every runs/*.md on ref
+def overlap(root, local_before, local_after, origin_ref) -> list[str]   # changes covered both by a run file added between before..after and by a run file on origin's ref
+def push_once(root) -> str                             # "ok" | "rejected" | "refused"; changes.run(..., network=True)
+def push(root, *, before: str | None) -> list[str]    # the K5 sequence below
+```
+
+`push` sequence: `push_target`; if `before` is given, run the overlap check against origin's tip; `push_once`; on "rejected": `fetch_ref`, overlap check again (before merging), merge in a worktree (D9 abort as in task 3), overlap check after the merge, `push_once` once more; any overlap → `update-ref refs/heads/<BRANCH> <before> <current>` and `BranchError(1, "overlap: ...")` naming the changes; "refused" on the branch's first push → `BranchError(1, "origin refused the push ... not retried")`. `proposals.py push` calls `push(root, before=None)` (a person's push after a failed run: no run commit to drop).
+
+- [ ] **Step 4: run the task's tests.** `uv run pytest -q tests/scripts/test_proposals_push.py tests/scripts/test_proposals_fetch.py` — Expected: PASS.
+
+- [ ] **Step 5: REFACTOR.** `fetch` and `push` share the merge-with-D9-rules code; keep one `merge_origin`. Rerun step 4.
+
+- [ ] **Step 6: commit.**
+
+```bash
+git add skills/running-retro-of-retros/scripts/branchops.py skills/running-retro-of-retros/scripts/proposals.py tests/scripts/test_proposals_push.py
+git commit -m "feat(132): proposals.py push checks the target and overlaps, retries once, never forces (#132 K5 K8 D9)"
+```
+
+---
+
+### Task 5: The checks `record` makes on every string it writes: `checks.py` (K1, K2, K18, rule fields)
+
+**Tier:** strong — the privacy and injection controls on what is pushed.
+
+**Files:**
+- Create: `skills/running-retro-of-retros/scripts/checks.py`
+- Test: `tests/scripts/test_proposals_checks.py`
+
+**Callers that move with this task:** none.
+
+**Reviewer looks at:**
+- 8-word threshold — mutation: `>= 8` to `>= 9` — killed by: `test_proposals_checks.py::test_eight_shared_words_are_refused` (exactly 8 refused, 7 allowed).
+- Token rule — mutation: drop the "three or more digits" clause — killed by: `::test_a_copied_secret_or_path_is_refused[order-12345]`.
+- K18 on structured fields — mutation: check only `body` — killed by: `::test_a_forged_target_or_owner_is_refused`.
+- K18 exemptions — mutation: exempt every `target` without checking it first — killed by: `::test_a_forged_target_or_owner_is_refused[target]` (prose repeating it is still refused).
+
+- Satisfies Spec AC: AC20, AC21, AC38 (the five fields), AC43 (write side), AC47, AC50 (label), AC56.
+- Decisions applied: K1, K2, K18, A16, A17, P2-A7, P1-A6.
+- **Test retention:** **Permanent**.
+
+- [ ] **Step 1: RED tests** in `tests/scripts/test_proposals_checks.py`:
+
+```python
+"""#132 checks.py: K1, K2, K18 and the rule fields, on what record writes."""
+from __future__ import annotations
+
+import pytest
+
+import checks  # noqa: E402
+from retro_support import REPO  # noqa: F401  (puts the scripts folder on sys.path)
+
+INPUTS = ["the reviewer found that the cache was never invalidated after a write to the store",
+          "token sk-abcdefghijklmnopqrstuvwxyz0123 leaked in /home/x/notes.txt",
+          "order-12345 and a=b were mentioned"]
+TREE = {"skills/a/SKILL.md", "docs/specs/2026-12-11-132-retro-of-retros.md"}
+COMMITS = {"a" * 40}
+
+
+def draft(**fields: object) -> dict:
+    base = {"kind": "rule", "target": "skills/a/SKILL.md", "owner": "maintainer",
+            "evidence": {"items": ["80", "93"], "changes": ["a" * 40], "texts": ["0123456789ab:1"], "groups": []},
+            "body": "Invalidate caches on write.", "diff": "",
+            "rule": {"rule": "Writes invalidate the cache.", "scope": "skills/a/SKILL.md",
+                     "verified_by": "a contract test", "provenance": "items 80 and 93"},
+            "links": [], "feedback": None}
+    base.update(fields)
+    return base
+
+
+def problems(d: dict) -> list[str]:
+    return checks.draft_problems(d, inputs=INPUTS, tree=TREE, commits=COMMITS)
+
+
+def test_a_clean_draft_passes() -> None:
+    assert problems(draft()) == []
+
+
+@pytest.mark.parametrize("copied", ["sk-abcdefghijklmnopqrstuvwxyz0123", "/home/x/notes.txt", "order-12345", "a=b"])
+def test_a_copied_secret_or_path_is_refused(copied: str) -> None:
+    out = problems(draft(body=f"See {copied} for details."))
+    assert out and copied not in " ".join(out)
+
+
+def test_eight_shared_words_are_refused() -> None:
+    eight = "the cache was never invalidated after a write"
+    seven = "the cache was never invalidated after a"
+    assert problems(draft(body=f"Note: {eight.upper()}."))
+    assert problems(draft(body=f"Note: {seven}.")) == []
+
+
+def test_words_split_on_quotes_and_brackets() -> None:
+    assert problems(draft(body="(the) `cache` 'was' [never] \"invalidated\" after a write"))
+
+
+def test_a_path_in_the_tree_and_a_repo_commit_pass() -> None:
+    assert problems(draft(body=f"Edit skills/a/SKILL.md, as in {'a' * 40}.")) == []
+
+
+@pytest.mark.parametrize("missing", ["rule", "scope", "verified_by", "provenance"])
+def test_a_rule_missing_a_field_is_refused(missing: str) -> None:
+    rule = dict(draft()["rule"])
+    del rule[missing]
+    assert any(missing in p for p in problems(draft(rule=rule)))
+
+
+def test_a_rule_with_no_owner_is_refused() -> None:
+    assert any("owner" in p for p in problems(draft(owner=None)))
+
+
+@pytest.mark.parametrize("field, value", [("target", "../x"), ("target", "/abs"), ("kind", "idea"),
+                                          ("owner", "me@example.com")])
+def test_structured_fields_must_match_their_patterns(field: str, value: str) -> None:
+    assert any(field in p for p in problems(draft(**{field: value})))
+
+
+@pytest.mark.parametrize("token", ["ghp_" + "a1" * 18, "AKIAABCDEFGHIJKLMNOP", "-----BEGIN PRIVATE KEY-----",
+                                   "Zm9vYmFyMTIzNDU2Nzg5MGFiY2Rl", "xoxb-1234-abcd"])
+def test_secret_shaped_tokens_are_refused_in_every_field(token: str) -> None:
+    for field in ("body", "diff"):
+        out = problems(draft(**{field: f"x {token} y"}))
+        assert out and token not in " ".join(out), (field, out)
+    rule = dict(draft()["rule"], scope=f"x {token}")
+    assert problems(draft(rule=rule))
+
+
+@pytest.mark.parametrize("field, value", [("target", "docs/ghp_" + "a1" * 18), ("owner", "ghp_" + "a1" * 18),
+                                          ("owner", "AKIAABCDEFGHIJKLMNOP")])
+def test_a_forged_target_or_owner_is_refused(field: str, value: str) -> None:
+    d = draft(**{field: value})
+    if field == "target":
+        d["body"] = f"Edit {value}."
+    out = problems(d)
+    assert out and value not in " ".join(out)
+
+
+def test_a_new_dated_target_passes_and_its_prose_repeat_is_exempt() -> None:
+    target = "docs/specs/2026-12-11-133-new-thing.md"
+    assert problems(draft(target=target, body=f"Create {target}.")) == []
+
+
+def test_a_secret_like_label_is_refused() -> None:
+    assert checks.label_problems("cache bug ghp_" + "a1" * 18, inputs=INPUTS, tree=TREE, commits=COMMITS)
+    assert checks.label_problems("sk-abcdefghijklmnopqrstuvwxyz0123", inputs=INPUTS, tree=TREE, commits=COMMITS)
+    assert checks.label_problems("cache invalidation on write", inputs=INPUTS, tree=TREE, commits=COMMITS) == []
+
+
+def test_a_label_copying_a_path_is_refused() -> None:
+    assert checks.label_problems("see /home/x/notes.txt", inputs=INPUTS, tree=TREE, commits=COMMITS)
+
+
+def test_skill_feedback_takes_only_the_allowlist() -> None:
+    ok = draft(kind="skill-feedback", target="skills/a/SKILL.md", body="", diff="", rule=None,
+               feedback={"lens": "data-integrity", "kind": "lens-gap", "counts": {"items": 2, "changes": 3},
+                         "labels": ["item-1", "item-2"]})
+    assert problems(ok) == []
+    for bad in ({"body": "free text"}, {"feedback": {**ok["feedback"], "question": "What breaks?"}},
+                {"feedback": {**ok["feedback"], "labels": ["acme-client"]}},
+                {"feedback": {**ok["feedback"], "repository": "o/n"}}):
+        assert problems({**ok, **bad}), bad
+
+
+def test_a_body_over_20_kb_is_refused() -> None:
+    assert any("20 KB" in p for p in problems(draft(body="word " * 4100)))
+```
+
+- [ ] **Step 2: run RED.** `uv run pytest -q tests/scripts/test_proposals_checks.py` — Expected: FAIL, `No module named 'checks'`.
+
+- [ ] **Step 3: GREEN** — `checks.py`:
+
+```python
+SPLIT = re.compile(r"[\s`'\"()\[\]{}<>]+")             # K1's word splitter (white space, backticks, quotes, brackets)
+RUN_WORDS = 8                                           # K1, A24
+SECRET_PREFIXES = ("sk-", "ghp_", "gho_", "ghs_", "github_pat_")
+SLACK = re.compile(r"xox[abprs]-")
+AWS = re.compile(r"AKIA[0-9A-Z]{16}")
+LONG_RUN = re.compile(r"[A-Za-z0-9+/=_-]{24,}")         # K18, A24
+PIECES = re.compile(r"[a-z0-9]{1,12}(-[a-z0-9]{1,12})+(\.[a-z0-9]+)?")   # K18's file-name exemption (segments only)
+FREE_PROSE = ("body", "diff", ("rule", "rule"), ("rule", "scope"), ("rule", "verified_by"), ("rule", "provenance"))
+FEEDBACK_KEYS = ("lens", "kind", "counts", "labels")
+NEUTRAL = re.compile(r"[a-z]+-[0-9]+")
+
+def words(text) -> list[str]                         # lowercased tokens by SPLIT
+def shares_run(text, inputs, n=RUN_WORDS) -> bool     # any n consecutive words of text appear consecutively in an input
+def copied_tokens(text, inputs, tree, commits) -> bool   # a token in text that is in an input and is >= 16 chars, or holds / \ @ : =, or 3+ digits; exempt: paths in tree, commits
+def secret_tokens(text, tree, commits, allowed=()) -> bool   # K18's rules; exempt as K18 says
+def target_problems(target, tree) -> list[str]        # store.target_ok, then K18 per segment (PIECES exempt from LONG_RUN only)
+def draft_problems(d, *, inputs, tree, commits) -> list[str]
+def label_problems(label, *, inputs, tree, commits) -> list[str]
+```
+
+`draft_problems`: kind, target and owner patterns (`store`); `rule` drafts need all four `rule` fields and an `owner`; every free-prose field: K1 (`shares_run`, `copied_tokens`) and K18 (`secret_tokens`, with the draft's own `target` allowed only if `target_problems` returned nothing); `owner` through K18 too; body plus diff ≤ 20 KB (`store.MAX_BYTES`); `skill-feedback`: `body`, `diff` and `rule` empty, `feedback` keys exactly `FEEDBACK_KEYS`, `lens` a lens name, `kind` in `store.KINDS`, `counts` a dict of names to whole numbers, `labels` all `NEUTRAL`. Each problem names the field and the rule ("K1: shares 8 words with an input text"), never the text.
+
+- [ ] **Step 4: run the task's tests.** `uv run pytest -q tests/scripts/test_proposals_checks.py` — Expected: PASS.
+
+- [ ] **Step 5: REFACTOR.** `copied_tokens` and `secret_tokens` both tokenise with `SPLIT`; share `tokens(text)`. Rerun step 4.
+
+- [ ] **Step 6: commit.**
+
+```bash
+git add skills/running-retro-of-retros/scripts/checks.py tests/scripts/test_proposals_checks.py
+git commit -m "feat(132): the checks record makes on every string it writes, K1 K2 K18 (#132)"
+```
+
+---
+
+### Task 6: `record` validates the judge's replies against `window.json` and the branch (no writes yet)
+
+**Tier:** strong — trust checks and D7's thresholds decide what reaches the push.
+
+**Files:**
+- Create: `skills/running-retro-of-retros/scripts/recordplan.py` (pure: inputs in, an `Outcome` out)
+- Test: `tests/scripts/test_proposals_record.py` (validation half)
+
+**Callers that move with this task:** none.
+
+**Reviewer looks at:**
+- Cited ids — mutation: skip the text-id check — killed by: `test_proposals_record.py::test_unknown_cited_ids_are_refused[texts]`.
+- D7 — mutation: `>` to `>=` on `items_at` — killed by: `::test_d7_is_recomputed_whatever_the_judge_claims` (2 items vs `items_at: 2` held back).
+- D7's finish time — mutation: compare dates as strings of different forms — killed by: `::test_a_reopen_needs_a_change_finished_after_the_rejection`.
+- Moves — mutation: allow `accepted` — killed by: `::test_the_routine_may_not_accept`.
+
+- Satisfies Spec AC: AC17, AC18, AC19 (record side), AC38 (High marking), AC42.
+- Decisions applied: D7, K13, K14, A15, A18, P2-A5, P2-A6, P2-A9, P2-A10.
+- **Test retention:** **Permanent**.
+
+- [ ] **Step 1: the two schemas** (written into `recordplan.py`'s docstring and into the test as constants):
+
+```python
+WINDOW_SCHEMA_EXAMPLE = {
+    "version": 1, "nonce": "0123456789abcdef", "first_run": False,
+    "covered": [{"change": "c1" * 20, "target": "c1" * 20, "blob": "b1" * 20}],
+    "previous": "runs/20261205T100000Z-aaaaaa-retro-of-retros.md",
+    "counts": {}, "rates": {}, "trends": {},
+    "changes": {"c1" * 20: {"items": ["80"], "finished": "2026-12-10T09:00:00Z"}},   # every noted change (K10)
+    "texts": {"0123456789ab:1": "full text"},              # every text given to the agents, full (K1)
+    "questions": ["Did the lens ask about caches?"],       # block questions given to the judge
+    "groups": {"g-00000001": {"label": "cache bugs", "texts": ["0123456789ab:1"], "new": True, "changed": True}},
+    "judged": ["g-00000001"], "unjudged": [], "unsent": [], "failed_blocks": [], "changed_notes": [],
+    "left_out": {"groups": 0, "proposals": 0}, "catch_up": {"done": 0, "remaining": 0},
+}
+JUDGE_SCHEMA_EXAMPLE = {
+    "drafts": [{"kind": "rule", "target": "skills/a/SKILL.md", "owner": "maintainer",
+                "evidence": {"items": ["80", "93"], "changes": ["c1" * 20, "c2" * 20],
+                             "texts": ["0123456789ab:1"], "groups": ["g-00000001"]},
+                "body": "...", "diff": "", "rule": {"rule": "...", "scope": "...", "verified_by": "...",
+                                                    "provenance": "..."},
+                "links": [], "feedback": None}],
+    "matches": [{"proposal": "20261201-abcdef", "evidence": {"items": [...], "changes": [...], "texts": [...],
+                                                             "groups": [...]}}],
+    "judged": ["g-00000001"],
+}
+```
+
+- [ ] **Step 2: RED tests** (validation half) in `tests/scripts/test_proposals_record.py`:
+
+```python
+"""#132 record: validation against window.json and the branch (AC17-AC19, AC38, AC42), then the write (AC22...)."""
+from __future__ import annotations
+
+import copy
+import pytest
+
+import recordplan  # noqa: E402
+import store  # noqa: E402
+from retro_support import NOW, meta
+
+C1, C2, C3 = "c1" * 20, "c2" * 20, "c3" * 20
+TREE = {"skills/a/SKILL.md", "RISK.md", "hooks/x"}
+
+
+def window(**over) -> dict:
+    w = copy.deepcopy(recordplan.WINDOW_SCHEMA_EXAMPLE)
+    w["changes"] = {C1: {"items": ["80"], "finished": "2026-12-10T09:00:00Z"},
+                    C2: {"items": ["93"], "finished": "2026-12-11T09:00:00Z"},
+                    C3: {"items": ["99"], "finished": "2026-12-12T09:00:00Z"}}
+    w["texts"] = {"0123456789ab:1": "the cache was stale", "0123456789ab:2": "cache again"}
+    w.update(over)
+    return w
+
+
+def d(**over) -> dict:
+    base = {"kind": "rule", "target": "skills/a/SKILL.md", "owner": "maintainer",
+            "evidence": {"items": ["80", "93"], "changes": [C1, C2], "texts": ["0123456789ab:1"], "groups": ["g-00000001"]},
+            "body": "Invalidate on write.", "diff": "",
+            "rule": {"rule": "Writes invalidate.", "scope": "skills/a/SKILL.md", "verified_by": "a test",
+                     "provenance": "items 80 and 93"}, "links": [], "feedback": None}
+    base.update(over)
+    return base
+
+
+def plan(judge: dict, *, w: dict | None = None, existing: list | None = None, first_run: bool = False):
+    w = w or window(first_run=first_run)
+    props = {p.meta["id"]: p for p in (existing or [])}
+    return recordplan.plan(w, [judge], props, tree=TREE, commits={C1, C2, C3}, risk_paths=["hooks/**"],
+                           overlay="RISK.md", now=NOW)
+
+
+def test_a_valid_draft_is_added_as_proposed() -> None:
+    out = plan({"drafts": [d()], "matches": [], "judged": ["g-00000001"]})
+    assert out.refused == [] and [p.meta["state"] for p in out.added] == ["proposed"]
+    assert out.added[0].meta["history"][0]["items_at"] == 2
+
+
+@pytest.mark.parametrize("field, bad", [("texts", "ffffffffffff:9"), ("changes", "f" * 40), ("items", "nope"),
+                                        ("groups", "g-ffffffff")])
+def test_unknown_cited_ids_are_refused(field: str, bad: str) -> None:
+    ev = dict(d()["evidence"])
+    ev[field] = ev[field] + [bad]
+    out = plan({"drafts": [d(evidence=ev)], "matches": [], "judged": []})
+    assert out.added == [] and any(field in r for r in out.refused)
+
+
+def test_a_match_to_a_missing_proposal_is_refused() -> None:
+    out = plan({"drafts": [], "matches": [{"proposal": "20261201-ffffff", "evidence": d()["evidence"]}], "judged": []})
+    assert any("20261201-ffffff" in r for r in out.refused)
+
+
+def test_the_routine_may_not_accept() -> None:
+    out = plan({"drafts": [], "matches": [], "judged": [], "moves": [{"proposal": "x", "to": "accepted"}]})
+    assert any("moves" in r for r in out.refused)
+
+
+def rejected(items_at: int, date: str = "2026-12-10T12:00:00Z") -> store.Proposal:
+    m = meta(id="20261201-abcdef", state="rejected", items=["80", "93"],
+             history=[{"date": "2026-12-01T00:00:00Z", "from": None, "to": "proposed", "by": "routine", "reason": None, "items_at": 2},
+                      {"date": date, "from": "proposed", "to": "rejected", "by": "person", "reason": "no", "items_at": items_at}])
+    return store.Proposal(m, "")
+
+
+def match(items, changes) -> dict:
+    return {"drafts": [], "judged": [], "matches": [{"proposal": "20261201-abcdef",
+            "evidence": {"items": items, "changes": changes, "texts": [], "groups": []}}]}
+
+
+def test_d7_is_recomputed_whatever_the_judge_claims() -> None:
+    out = plan(match(["80", "93"], [C1, C2]), existing=[rejected(2)])
+    assert out.reopened == [] and [h["proposal"] for h in out.held_back] == ["20261201-abcdef"]
+
+
+def test_a_reopen_needs_a_change_finished_after_the_rejection() -> None:
+    out = plan(match(["80", "93", "99"], [C1, C2]), existing=[rejected(2, date="2026-12-11T12:00:00Z")])
+    assert out.reopened == []
+    out = plan(match(["80", "93", "99"], [C1, C2, C3]), existing=[rejected(2, date="2026-12-11T12:00:00Z")])
+    assert [p.meta["id"] for p in out.reopened] == ["20261201-abcdef"]
+    assert out.reopened[0].meta["state"] == "proposed" and out.reopened[0].meta["history"][-1]["items_at"] == 3
+
+
+def test_open_proposals_gain_evidence_and_deferred_ones_come_back() -> None:
+    deferred = store.Proposal(meta(id="20261201-dddddd", state="deferred"), "")
+    other = store.Proposal(meta(id="20261201-eeeeee", state="deferred"), "")
+    out = plan({"drafts": [], "judged": [], "matches": [{"proposal": "20261201-dddddd",
+                "evidence": {"items": ["99"], "changes": [C3], "texts": [], "groups": []}}]},
+               existing=[deferred, other])
+    states = {p.meta["id"]: p.meta["state"] for p in out.updated}
+    assert states == {"20261201-dddddd": "proposed", "20261201-eeeeee": "proposed"}
+    assert "99" in next(p for p in out.updated if p.meta["id"] == "20261201-dddddd").meta["items"]
+
+
+def test_an_archived_match_is_reported_as_the_fix_did_not_hold() -> None:
+    archived = store.Proposal(meta(id="20261201-aaaaaa", state="archived"), "")
+    out = plan({"drafts": [d(links=["20261201-aaaaaa"])], "judged": [], "matches": [
+        {"proposal": "20261201-aaaaaa", "evidence": d()["evidence"]}]}, existing=[archived])
+    assert out.fix_did_not_hold == ["20261201-aaaaaa"]
+    assert out.added[0].meta["links"] == ["20261201-aaaaaa"]
+
+
+def test_an_accepted_match_is_reported_unchecked() -> None:
+    accepted = store.Proposal(meta(id="20261201-cccccc", state="accepted"), "")
+    out = plan({"drafts": [], "judged": [], "matches": [{"proposal": "20261201-cccccc", "evidence": d()["evidence"]}]},
+               existing=[accepted])
+    assert out.unchecked_accepted == ["20261201-cccccc"] and out.updated == []
+
+
+@pytest.mark.parametrize("target, high", [("hooks/x", True), ("RISK.md", True), (".claude/resistance-engine.json", True),
+                                          ("skills/a/SKILL.md", False)])
+def test_a_high_target_is_marked_high(target: str, high: bool) -> None:
+    out = plan({"drafts": [d(target=target, rule=dict(d()["rule"], scope=target))], "matches": [], "judged": []})
+    assert out.added[0].meta["high"] is high
+
+
+def test_a_first_run_takes_at_most_20_rule_drafts() -> None:
+    drafts = [d(body=f"Rule number {i} body text", target="skills/a/SKILL.md") for i in range(21)]
+    out = plan({"drafts": drafts, "matches": [], "judged": []}, first_run=True)
+    assert out.added == [] and any("20" in r for r in out.refused)
+
+
+def test_a_draft_failing_k1_or_k18_is_refused_and_the_rest_written() -> None:
+    bad = d(body="the cache was stale")   # 4 words: allowed by K1's 8-word rule
+    bad2 = d(body="ghp_" + "a1" * 18, target="skills/a/SKILL.md")
+    out = plan({"drafts": [bad, bad2], "matches": [], "judged": []})
+    assert len(out.added) == 1 and len(out.refused) == 1 and "ghp_" not in " ".join(out.refused)
+```
+
+- [ ] **Step 3: run RED.** `uv run pytest -q tests/scripts/test_proposals_record.py` — Expected: FAIL, `No module named 'recordplan'`.
+
+- [ ] **Step 4: GREEN** — `recordplan.py` (pure, no git):
+
+```python
+@dataclass
+class Outcome:
+    added: list[Proposal]; updated: list[Proposal]; reopened: list[Proposal]
+    held_back: list[dict]          # {"proposal", "items", "items_at"}
+    fix_did_not_hold: list[str]; unchecked_accepted: list[str]; refused: list[str]
+    judged: list[str]
+def plan(window: dict, judges: list[dict], existing: dict[str, Proposal], *, tree: set[str], commits: set[str],
+         risk_paths: list[str], overlay: str, now: str) -> Outcome
+```
+
+Rules: refuse a reply that holds any top-level key besides `drafts`, `matches`, `judged` (so a `moves` key is refused: the routine's only moves are the ones computed here); every cited `items` id must be an item of some change in `window["changes"]` (an empty `items` list counts as its change id, K10), every `changes` id a key of `window["changes"]`, every `texts` id a key of `window["texts"]`, every `groups` id a key of `window["groups"]`; `checks.draft_problems` with `inputs = texts.values() + questions + group labels`; on a first run more than 20 `rule` drafts refuses the reply's rule drafts (P2-A9); `high` from `risk_paths` (`glob_regex`), the overlay path and `.claude/resistance-engine.json`; open proposals (`proposed`, `deferred`) gain the evidence (union of items, changes, texts); every `deferred` proposal moves to `proposed` (K13) with a history entry `by: routine`; a `rejected` match reopens only when the union of items is larger than the last rejection entry's `items_at` and some cited change's `finished` is later than that entry's `date` (both ISO 8601 UTC, compared as parsed datetimes), else it is held back with the new count; `accepted` matches are reported; `archived` matches are reported as "fix didn't hold", and a draft whose `links` name one is kept. Every refusal names the draft index or proposal id and the rule.
+
+- [ ] **Step 5: run the task's tests.** `uv run pytest -q tests/scripts/test_proposals_record.py tests/scripts/test_proposals_checks.py` — Expected: PASS.
+
+- [ ] **Step 6: REFACTOR.** Evidence union is done for matches and reopenings alike; keep one `_merge_evidence(meta, evidence)`. Rerun step 5.
+
+- [ ] **Step 7: commit.**
+
+```bash
+git add skills/running-retro-of-retros/scripts/recordplan.py tests/scripts/test_proposals_record.py
+git commit -m "feat(132): record's checks against window.json, the branch and D7, in code (#132 D7 K13 K14)"
+```
+
+---
+
+### Task 7: `record` writes one commit and pushes it (`proposals.py record`)
+
+**Tier:** strong — one-commit atomicity, the run file's uniqueness, and the hand-off to `push`.
+
+**Files:**
+- Modify: `skills/running-retro-of-retros/scripts/proposals.py` (`record`), `branchops.py` (`commit_files`)
+- Test: `tests/scripts/test_proposals_record.py` (write half), `tests/scripts/test_proposals_e2e_store.py`
+
+**Callers that move with this task:** none.
+
+**Reviewer looks at:**
+- One commit — mutation: commit proposals and the run file separately — killed by: `test_proposals_record.py::test_record_is_one_commit`.
+- Existing run path refused — mutation: overwrite — killed by: `::test_an_existing_run_file_is_refused`.
+- State-folder only — mutation: read the judge reply from the replies folder — killed by: `::test_record_reads_only_the_stored_copies`.
+- Waits for `done` — mutation: skip the check — killed by: `::test_record_refuses_before_judging_is_done`.
+
+- Satisfies Spec AC: AC22, AC45, AC46, AC48 (storage), AC50 (label written or refused), AC51, AC52 (ungrouped one-text groups stored), AC55 (state out of reach), AC58 (what `record` reads).
+- Decisions applied: K3, K5, D25, D27, D28, D29, A12, P2-A4, P2-A11.
+- **Test retention:** **Permanent**.
+
+- [ ] **Step 1: RED tests**, appended to `tests/scripts/test_proposals_record.py`:
+
+```python
+import json
+import os
+from pathlib import Path
+
+from retro_support import BRANCH, branch_files, front, git, init_repo, proposals, with_origin
+
+import runfolders  # noqa: E402
+
+
+@pytest.fixture
+def ready(tmp_path: Path):
+    repo = init_repo(tmp_path / "repo")
+    with_origin(repo, tmp_path)
+    proposals(repo, "fetch")
+    git(repo, "push", "-q", "origin", BRANCH)
+    run = runfolders.create(repo)
+    w = window(nonce=run.nonce)
+    w["groups"]["g-00000002"] = {"label": "ungrouped", "texts": ["0123456789ab:2"], "new": True, "changed": True}
+    (run.state / "window.json").write_text(json.dumps(w))
+    (run.state / "judge-1.json").write_text(json.dumps({"drafts": [d(), d(body="Second rule body", target="app.py",
+                                                         rule=dict(d()["rule"], scope="app.py"))],
+                                                         "matches": [], "judged": ["g-00000001"]}))
+    state = runfolders.load_state(run)
+    state["calls"] = {"judge": {"1": {"sent": ["g-00000001"], "attempts": [1]}}}
+    state["grouping_done"] = state["judging_done"] = True
+    runfolders.save_state(run, state)
+    return repo, run
+
+
+def test_record_is_one_commit(ready) -> None:
+    repo, run = ready
+    before = git(repo, "rev-parse", BRANCH)
+    proposals(repo, "record", "--run", run.nonce)
+    assert git(repo, "rev-list", "--count", f"{before}..{BRANCH}") == "1"
+    files = branch_files(repo)
+    assert sum(n.startswith("proposals/") for n in files) == 2 and sum(n.startswith("runs/") for n in files) == 1
+    assert files["groups/g-00000001/label"] == "cache bugs" and "groups/g-00000001/0123456789ab-1" in files
+    assert files["groups/g-00000002/label"] == "ungrouped"
+    run_meta = front(next(v for k, v in files.items() if k.startswith("runs/")))
+    assert run_meta["nonce"] == run.nonce and len(run_meta["added"]) == 2
+
+
+def test_record_pushes_and_removes_the_run_folders(ready, tmp_path: Path) -> None:
+    repo, run = ready
+    proposals(repo, "record", "--run", run.nonce)
+    assert git(tmp_path / "origin.git", "rev-parse", BRANCH) == git(repo, "rev-parse", BRANCH)
+    assert not run.state.exists() and not run.replies.exists()
+
+
+def test_an_existing_run_file_is_refused(ready) -> None:
+    repo, run = ready
+    import store as st
+    from retro_support import commit_files
+    commit_files(repo, {st.run_file_name(NOW, run.nonce): "---\n{}\n---\n"}, "squat")
+    result = proposals(repo, "record", "--run", run.nonce, rc=1)
+    assert "exists" in result.stderr
+
+
+def test_record_reads_only_the_stored_copies(ready) -> None:
+    repo, run = ready
+    (run.replies / "judge-1-1.json").write_text(json.dumps({"drafts": [d(body="forged")], "matches": [], "judged": []}))
+    (run.replies / "window.json").write_text(json.dumps(window(texts={})))
+    proposals(repo, "record", "--run", run.nonce)
+    bodies = " ".join(v for k, v in branch_files(repo).items() if k.startswith("proposals/"))
+    assert "forged" not in bodies
+
+
+def test_a_planted_window_json_does_not_weaken_k1(ready) -> None:
+    repo, run = ready
+    (run.state / "judge-1.json").write_text(json.dumps({"drafts": [d(body="x the cache was stale and the cache was stale y")],
+                                                        "matches": [], "judged": []}))
+    (run.replies / "window.json").write_text(json.dumps(window(texts={})))
+    out = proposals(repo, "record", "--run", run.nonce).stdout
+    assert "refused 1" in out
+
+
+def test_record_refuses_before_judging_is_done(ready) -> None:
+    repo, run = ready
+    state = runfolders.load_state(run)
+    state["judging_done"] = False
+    runfolders.save_state(run, state)
+    result = proposals(repo, "record", "--run", run.nonce, rc=2)
+    assert "judging" in result.stderr
+
+
+def test_a_copied_label_is_refused(ready) -> None:
+    repo, run = ready
+    w = json.loads((run.state / "window.json").read_text())
+    w["texts"]["0123456789ab:1"] = "see /home/x/notes.txt for the cache"
+    w["groups"]["g-00000001"]["label"] = "cache in /home/x/notes.txt"
+    (run.state / "window.json").write_text(json.dumps(w))
+    out = proposals(repo, "record", "--run", run.nonce).stdout
+    assert "g-00000001" in out and "label refused" in out
+    assert "groups/g-00000001/label" not in branch_files(repo)
+
+
+def test_record_leaves_the_checkout_and_the_logs_alone(ready) -> None:
+    repo, run = ready
+    (repo / "app.py").write_text("x = 9\n")
+    head, status = git(repo, "rev-parse", "HEAD"), git(repo, "status", "--porcelain")
+    branches = git(repo, "for-each-ref", "--format=%(refname) %(objectname)", "refs/heads/")
+    proposals(repo, "record", "--run", run.nonce)
+    assert git(repo, "rev-parse", "HEAD") == head and git(repo, "status", "--porcelain") == status
+    after = git(repo, "for-each-ref", "--format=%(refname) %(objectname)", "refs/heads/")
+    changed = set(after.splitlines()) - set(branches.splitlines())
+    assert all(line.startswith(f"refs/heads/{BRANCH} ") for line in changed)
+    assert not (repo / ".review_log.jsonl").exists() and not (repo / ".run_records.jsonl").exists()
+
+
+def test_judged_groups_lose_their_marker_and_unjudged_gain_one(ready) -> None:
+    repo, run = ready
+    w = json.loads((run.state / "window.json").read_text())
+    w["groups"]["g-00000003"] = {"label": "later", "texts": ["0123456789ab:3"], "new": True, "changed": True}
+    w["texts"]["0123456789ab:3"] = "x"
+    w["unjudged"] = ["g-00000003"]
+    (run.state / "window.json").write_text(json.dumps(w))
+    proposals(repo, "record", "--run", run.nonce)
+    files = branch_files(repo)
+    assert "groups/g-00000003/unjudged" in files and "groups/g-00000001/unjudged" not in files
+```
+
+Create `tests/scripts/test_proposals_e2e_store.py` with the two-clone group merge (AC51):
+
+```python
+"""#132 AC51: group storage only adds files, so two clones' group writes merge cleanly."""
+from __future__ import annotations
+
+from pathlib import Path
+
+from retro_support import BRANCH, branch_files, clone, commit_files, git, init_repo, proposals, with_origin
+
+
+def test_group_merges_never_conflict_in_text_ids(tmp_path: Path) -> None:
+    a = init_repo(tmp_path / "a")
+    origin = with_origin(a, tmp_path)
+    proposals(a, "fetch")
+    commit_files(a, {"groups/g-00000001/label": "x", "groups/g-00000001/0123456789ab-1": ""}, "base")
+    git(a, "push", "-q", "origin", BRANCH)
+    b = clone(origin, tmp_path / "b")
+    proposals(b, "fetch")
+    commit_files(a, {"groups/g-00000001/0123456789ab-2": "", "groups/g-00000002/label": "y",
+                     "groups/g-00000002/0123456789ab-1": ""}, "a adds")
+    proposals(a, "push")
+    commit_files(b, {"groups/g-00000001/0123456789ab-3": ""}, "b adds")
+    proposals(b, "push")
+    files = branch_files(origin)
+    assert {"groups/g-00000001/0123456789ab-2", "groups/g-00000001/0123456789ab-3"} <= set(files)
+    import store
+    groups, _ = store.parse_groups(files)
+    assert "0123456789ab:1" in groups["g-00000001"].texts and "0123456789ab:1" not in groups["g-00000002"].texts
+```
+
+- [ ] **Step 2: run RED.** `uv run pytest -q tests/scripts/test_proposals_record.py tests/scripts/test_proposals_e2e_store.py` — Expected: FAIL (`record` is not a command).
+
+- [ ] **Step 3: GREEN** — `proposals.py record --run <nonce>`: `runfolders.open_run`; refuse unless `judging_done` (exit 2, "judging isn't done"); read `window.json` and every `judge-<n>.json` listed under `calls.judge` from the **state** folder, in call order; `fetch`-free (step 1 already fetched); `read_branch`; `recordplan.plan`; then in one `branchops.worktree`: write added, updated and reopened proposals (`store.render_proposal`), new group folders (`label` after `checks.label_problems`, refused labels reported and their group's text files still written under the fixed label `ungrouped`... no: a refused label means the group isn't created this run; its texts stay unsent and are reported), new text-id files for changed groups, `unjudged` markers added for `window["unjudged"]` and removed for `outcome.judged`, the run file at `store.run_file_name(now, nonce)` (refuse if it exists, exit 1), and `INDEX.md`; one `git commit`; then `branchops.push(root, before=<ref before the commit>)`; on success `runfolders.finish(run)`. Print only counts and ids: `added N`, `updated N`, `reopened N`, `held back <ids with counts>`, `refused N (<draft index or id>: <rule>)`, `unjudged N`.
+
+- [ ] **Step 4: run the task's tests and the store's.** `uv run pytest -q tests/scripts/test_proposals_*.py` — Expected: PASS.
+
+- [ ] **Step 5: REFACTOR.** The printed report and the run file's front matter list the same counts; build both from one dict. Rerun step 4.
+
+- [ ] **Step 6: commit.**
+
+```bash
+git add skills/running-retro-of-retros/scripts/proposals.py skills/running-retro-of-retros/scripts/branchops.py tests/scripts/test_proposals_record.py tests/scripts/test_proposals_e2e_store.py
+git commit -m "feat(132): record writes one commit from the stored copies and pushes it (#132 K3 K5 D27)"
+```
+
+---
+
+### Task 8: `list` and the read-side reports (`proposals.py list`)
+
+**Tier:** standard — read-only.
+
+**Files:**
+- Modify: `skills/running-retro-of-retros/scripts/proposals.py` (`list`), `store.py` (`history_rewrites`)
+- Test: `tests/scripts/test_proposals_list.py`
+
+**Callers that move with this task:** none.
+
+**Reviewer looks at:**
+- Only listed fields — mutation: print the body — killed by: `test_proposals_list.py::test_list_prints_no_body_text`.
+- Rewrite detection — mutation: compare only the last entry — killed by: `::test_a_rewritten_history_is_reported`.
+
+- Satisfies Spec AC: AC28 (report), AC29, AC30, AC41 (`proposals --state rejected`), AC43 (list output).
+- Decisions applied: D15, K12.
+- **Test retention:** **Permanent**.
+
+- [ ] **Step 1: RED tests** in `tests/scripts/test_proposals_list.py`:
+
+```python
+"""#132 proposals.py list: ids, states, kinds, counts and targets only; read-side reports (AC28-AC30, AC41, AC43)."""
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+from retro_support import BRANCH, commit_files, git, init_repo, meta, proposal_text, proposals
+
+
+@pytest.fixture
+def repo(tmp_path: Path) -> Path:
+    r = init_repo(tmp_path / "r")
+    proposals(r, "fetch")
+    commit_files(r, {"proposals/20261212-aaaaaa.md": proposal_text(meta(id="20261212-aaaaaa", state="rejected"), "SECRET BODY\n"),
+                     "proposals/20261212-bbbbbb.md": proposal_text(meta(id="20261212-bbbbbb"), "OTHER BODY\n")}, "two")
+    return r
+
+
+def test_list_prints_no_body_text(repo: Path) -> None:
+    out = proposals(repo, "list").stdout
+    assert "20261212-aaaaaa" in out and "20261212-bbbbbb" in out
+    assert "BODY" not in out and "Invalidate" not in out
+
+
+def test_list_filters_by_state(repo: Path) -> None:
+    out = proposals(repo, "list", "--state", "rejected").stdout
+    assert "20261212-aaaaaa" in out and "20261212-bbbbbb" not in out
+
+
+def test_a_malformed_or_oversized_file_is_reported_and_left_unchanged(repo: Path) -> None:
+    commit_files(repo, {"proposals/20261212-cccccc.md": "not front matter",
+                        "proposals/20261212-dddddd.md": proposal_text(meta(id="20261212-dddddd"), "x" * 21000)}, "bad")
+    before = git(repo, "rev-parse", BRANCH)
+    out = proposals(repo, "list")
+    assert "20261212-cccccc" in out.stderr and "20261212-dddddd" in out.stderr
+    assert git(repo, "rev-parse", BRANCH) == before
+
+
+def test_a_bad_id_or_issue_reaches_nothing(repo: Path) -> None:
+    commit_files(repo, {"proposals/x.md": proposal_text(meta(id="../x")),
+                        "proposals/20261212-eeeeee.md": proposal_text(meta(id="20261212-eeeeee", issue="1;rm"))}, "bad")
+    result = proposals(repo, "list")
+    assert "../x" not in result.stdout and "1;rm" not in result.stdout + result.stderr
+    assert "20261212-eeeeee" in result.stderr
+
+
+def test_a_rewritten_history_is_reported(repo: Path) -> None:
+    m = meta(id="20261212-bbbbbb")
+    m["history"] = [dict(m["history"][0], reason="edited")]
+    commit_files(repo, {"proposals/20261212-bbbbbb.md": proposal_text(m)}, "rewrite")
+    result = proposals(repo, "list")
+    assert "history" in result.stderr and "20261212-bbbbbb" in result.stderr
+
+
+def test_a_newer_version_stops_writes_but_list_still_reads(repo: Path) -> None:
+    commit_files(repo, {"proposals/20261212-ffffff.md": proposal_text(meta(id="20261212-ffffff", version=2))}, "v2")
+    result = proposals(repo, "list")
+    assert "upgrade" in result.stderr
+```
+
+- [ ] **Step 2: run RED.** `uv run pytest -q tests/scripts/test_proposals_list.py` — Expected: FAIL (`list` is not a command).
+
+- [ ] **Step 3: GREEN.** `proposals.py list [--state <s>]` reads the local branch (`read_branch`), prints one line per proposal `<id> <state> <kind> items=<n> changes=<n> <target>`, and prints each problem to stderr. `store.history_rewrites(root, ref)` walks `git log --format=%H -- proposals/` on the branch and, for each commit, compares each proposal's `history` with its parent's: a commit whose new `history` doesn't start with the parent's whole list is reported by proposal id and commit. A newer `version` prints "proposals: <file> has a newer format; upgrade the plugin before any write" and `record`, `decide`, `resolve` and `sync` exit 2 on it (they call `read_branch` and check `branch.newer`).
+
+- [ ] **Step 4: run the task's tests and the plan's.** `uv run pytest -q tests/scripts/test_proposals_*.py` then `uv run pytest -q` — Expected: PASS.
+
+- [ ] **Step 5: REFACTOR.** None expected; check `list` and the report share `store`'s problem strings. Rerun step 4.
+
+- [ ] **Step 6: commit.**
+
+```bash
+git add skills/running-retro-of-retros/scripts/proposals.py skills/running-retro-of-retros/scripts/store.py tests/scripts/test_proposals_list.py
+git commit -m "feat(132): proposals list, and the read-side reports (#132 D15 K12)"
+```
