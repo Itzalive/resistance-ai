@@ -458,7 +458,7 @@ def target_ok(value) -> bool
 def parse_proposal(name: str, data: bytes, tracker: str | None = None) -> tuple[Proposal | None, str | None]
 def render_proposal(p: Proposal) -> bytes
 def proposal_id(date: str, kind: str, target: str, body: str) -> str
-def parse_run(name: str, data: bytes) -> tuple[dict | None, str | None]
+def parse_run(name: str, data: bytes) -> tuple[dict | None, str | None]   # name checked against the pattern only, never against `date` or the nonce hash
 def render_run(data: dict) -> str                    # front matter + a body of ids and counts only
 def run_file_name(date: str, nonce: str) -> str      # runs/<YYYYMMDDTHHMMSSZ>-<sha256(nonce)[:6]>-retro-of-retros.md
 def text_file(tid: str) -> str
@@ -1460,7 +1460,7 @@ JUDGE_SCHEMA_EXAMPLE = {
 }
 ```
 
-`recordplan.check_window(obj) -> list[str]` requires every top-level key of `WINDOW_SCHEMA_EXAMPLE` (listed in `WINDOW_KEYS`, with `candidates` among them) with the same JSON type as the example's value, and for every entry of `groups` the keys `label`, `texts`, `new`, `changed`, `items`, `changes`, `unjudged`; it checks `nonce` against `[0-9a-f]{16}`, change ids against `changes.FULL`/`PAIR`, text ids against `store.TEXT_ID` and group ids against `store.GROUP`. Every fixture in plans 2, 4 and 5 that writes a `window.json` starts from `copy.deepcopy(recordplan.WINDOW_SCHEMA_EXAMPLE)` and overrides keys; `record` refuses a `window.json` it rejects, and plan 4's `select` and plan 5's `group` and `judge` tests assert `check_window(window) == []` on what they write, so the contract can't drift between plans (risk-assessor R5).
+`recordplan.check_window(obj) -> list[str]` requires every top-level key of `WINDOW_SCHEMA_EXAMPLE` (listed in `WINDOW_KEYS`, with `candidates` among them) with the same JSON type as the example's value (so `previous` is `""` on a first run, never `null`), and for every entry of `groups` the keys `label`, `texts`, `new`, `changed`, `items`, `changes`, `unjudged`; it checks `nonce` against `[0-9a-f]{16}`, change ids against `changes.FULL`/`PAIR`, text ids against `store.TEXT_ID` and group ids against `store.GROUP`. Every fixture in plans 2, 4 and 5 that writes a `window.json` starts from `copy.deepcopy(recordplan.WINDOW_SCHEMA_EXAMPLE)` and overrides keys; `record` refuses a `window.json` it rejects, and plan 4's `select` and plan 5's `group` and `judge` tests assert `check_window(window) == []` on what they write, so the contract can't drift between plans (risk-assessor R5).
 
 - [ ] **Step 2: RED tests** (validation half) in `tests/scripts/test_proposals_record.py`:
 
@@ -1519,6 +1519,14 @@ def test_the_window_example_passes_its_own_check_and_a_bad_one_fails() -> None:
     group = window()
     del group["groups"]["g-00000001"]["items"]
     assert any("items" in p for p in recordplan.check_window(group))
+
+
+def test_a_first_run_window_has_an_empty_previous_and_null_is_refused() -> None:
+    first = window(first_run=True)
+    first["previous"] = ""
+    assert recordplan.check_window(first) == []
+    first["previous"] = None
+    assert any("previous" in p for p in recordplan.check_window(first))
 
 
 def test_a_valid_draft_is_added_as_proposed() -> None:
