@@ -1,7 +1,7 @@
 # Mutation tools in the survivability lane (#140, shard 1b of #27; #47 step 10 C3b)
 
 Triage: Work item. Risk: High. Lenses: test-integrity, supply-chain, agent-actions. Starts at: specifying-work-items.
-Status: APPROVED - INDEPENDENT AUDIT (round 4, 2026-12-12, after the circuit breaker and the owner's choice to continue). The hand-only triage is #159 (shard 1a, D22), which lands first. Owner decisions D1–D5, D16, D18, D21–D25. For the owner's sign-off with `[SPEC-APPROVED]`: the residuals of R1, R2, R6, R8, R10 and R11; A3's residual; the High defaults D17 (A24), D26 with D35, D27 and D29. Planning waits for that sign-off.
+Status: [SPEC-APPROVED] by the owner, 2026-12-12, after independent audit round 4 (D39). The hand-only triage is #159 (shard 1a, D22), which lands first. Owner decisions D1–D5, D16, D18, D21–D25, D39.
 
 ## 1. Main body
 
@@ -552,3 +552,4 @@ An Explore subagent checked the spec's claims against the code on 2026-12-10. Re
 | D36 | A round-1 `PASS` is rejected with any error status, any `tool-error` finding, or no summary | Leaving PASS open: the gate would pass on a tool that measured nothing | default, Medium, A9 (audit round 2) | The CLI's round-1 verdict | — |
 | D37 | Round 2 applies D29's binding and D36's error rule; a `PASS` needs every entry named in round 1's tool findings to be `ok` in the new run, and no unplaced survivor or changed-line survivor matching a round-1 finding by entry and mutant text, whatever its line. Tool weak-test findings carry the mutant text | D34's location-only match: a skipped, changed, errored or empty rerun, or a shifted line, passed round 2 (audit round 3) | default, Medium, A15 (audit round 3) | Round 2's verdict with a tool | D34 |
 | D38 | The summary gives each survivor an exact `finding` string and a `match_key` (entry and mutant text); the CLI compares strings, never parses finding text | Parsing `<entry> <file>:<line> <mutant>`: paths may hold spaces and mutant text may hold `:<digits>` | default, Medium, A15 (audit round 4 advisory) | The CLI's untriaged and round-2 matches | — |
+| D39 | Owner sign-off: the High defaults D17 (A24), D26 with D35, D27 and D29 are accepted, as are the residuals of R1, R2, R6, R8, R10 and R11 and A3's | Narrowing shard 1b, or dropping it until shard 2 | Owner, 2026-12-12 | Planning may start, after #159 merges | — |

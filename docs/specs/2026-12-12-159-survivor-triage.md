@@ -1,7 +1,7 @@
 # Survivor triage in the survivability gate, no tool (#159, shard 1a of #27; #47 step 10 C3b)
 
 Triage: Work item. Risk: High. Lenses: test-integrity. Starts at: specifying-work-items.
-Status: APPROVED - INDEPENDENT AUDIT (round 3, 2026-12-12); awaiting the owner on Q1, D6 and D7, then `[SPEC-APPROVED]`. Split from the #140 spec on the owner's decision of 2026-12-12 (D5 here). Owner decisions D1–D4 were made in the #140 spec and are carried here with their dates. Risk register from the spec-time risk-assessor; open for the owner: Q1, Q2. For self-review, audit and `[SPEC-APPROVED]`.
+Status: [SPEC-APPROVED] by the owner, 2026-12-12, after independent audit round 3 (D8). Owner decisions D1–D4 were made in the #140 spec and are carried here with their dates. Risk register from the spec-time risk-assessor; open for the owner: Q1, Q2. For self-review, audit and `[SPEC-APPROVED]`.
 
 ## 1. Main body
 
@@ -78,8 +78,8 @@ Made on 2026-12-12:
 | A3 | Nothing else reads `first_slate` or counts survivability findings by kind, so no consumer breaks | Medium | VERIFIED: #140 grounding (no code reads `first_slate` or `mutation_lane`; `gather.py` counts SURVIVABILITY entries by layer; `pr-gate-check.py` checks only that one exists) | revert |
 | A4 | The run-record check (`review-log.py` `run-record`: a `surviving-mutants` note whenever survivability findings exist) needs no change: under D3 only failing survivors and chaos `real-bug`s are findings | Low | VERIFIED: `review-log.py:351-353` | revert |
 | A5 | No new eval: a hand-only run can't be made to produce one fixed Low survivor, since the agent writes its own mutants. X2 (MNC4) and the contract pins cover the change; #140's X6 covers Low through a stub tool | Medium | VERIFIED: #140 audit round 1, finding 13 | add an eval later |
-| A6 | One CLI check stops a failing survivor from being logged below `critical` (D6) | High | UNVERIFIED: default, pending owner (Q2) | review: drop the check; `review-log.py` reverts one line |
-| A7 | Requiring the D7 counts in `--reason` costs the agent one short field pair and catches a survivor left out of the counts | High | UNVERIFIED: default, pending owner | review: drop the check; `review-log.py` reverts one function |
+| A6 | One CLI check stops a failing survivor from being logged below `critical` (D6) | High | VERIFIED: owner, 2026-12-12 (D8) | review: drop the check; `review-log.py` reverts one line |
+| A7 | Requiring the D7 counts in `--reason` costs the agent one short field pair and catches a survivor left out of the counts | High | VERIFIED: owner, 2026-12-12 (D8) | review: drop the check; `review-log.py` reverts one function |
 
 #### Applied unless you object
 A1, A2, A3 and A5.
@@ -106,10 +106,7 @@ From the spec-time `risk-assessor` (Opus, 2026-12-12), with its mitigations appl
 | R9 | `empty_slate=` followed by a space, or a let-through survivor's reason, is the only trace of a skipped probe | test-integrity | 2 × 2 = 4 | Medium | The empty-slate regex needs a non-space character; D7 needs the counts to add up. Residual: an agent that logs no round 1 at all avoids every check (pre-existing; F-row). |
 | R8 | Editing `test_first_slate_rejects_malformed_or_impossible_counts` drops cases that should stay | test-integrity | 2 × 1 = 2 | Low | `5`, `6/5` and `a/b` stay; `0/0` moves to AC1. |
 
-**Open for the owner (High):**
-- **Q1 (R1):** with D7 checking the counts but nothing checking the labels, and no reviewer reading the reasons, is that enough, or should F2 (tracking the let-through rate) come into this item?
-- **D7:** confirm the reason-count check (a High default).
-- **Q2 (R5):** confirm D6, the severity check. Recommended: it is one line of CLI code, and without it the new checks can be sidestepped.
+**Decided by the owner, 2026-12-12 (D8):** Q1: D7's count check is enough for this item; tracking the let-through rate is F2 (#160). Q2: D6 confirmed. D7 confirmed. The class stays High.
 
 ### Threat model
 
@@ -153,8 +150,8 @@ Unless an AC says otherwise, each round-1 entry with lane `full` or `uncovered-o
 | id | Work | Priority | Effort |
 |---|---|---|---|
 | F1 | #140: mutation tools, with tool survivors, `outside-diff`, untriaged survivors and a cross-check against the tool's saved summary | High | Large |
-| F2 | The retrospective tracks the `excluded=` and `low_risk=` counts, so a rising let-through rate shows R1 happening | Medium | Small |
-| F3 | `pr-gate-check.py` flags an item whose SURVIVABILITY entries have a slate but no round 1, so skipping round 1 can't avoid the checks | Medium | Small |
+| F2 | The retrospective tracks the `excluded=` and `low_risk=` counts, so a rising let-through rate shows R1 happening | Medium | Small (#160) |
+| F3 | `pr-gate-check.py` flags an item whose SURVIVABILITY entries have a slate but no round 1, so skipping round 1 can't avoid the checks | Medium | Small (#161) |
 
 ## Supporting: notes for the plan
 
@@ -181,3 +178,4 @@ From the #140 grounding (2026-12-10), re-checked against this branch after mergi
 | D5 | This shard is split from #140 and lands first | One spec: a third of it needs no tool and applies everywhere | Owner, 2026-12-12 | — | — |
 | D6 | A round-1 SURVIVABILITY entry with a non-`critical` `weak-test` finding is rejected | Counting every severity: a failing survivor's severity would still be the agent's choice | default, High, A6 (pending owner, Q2) | The CLI's round-1 checks | — |
 | D7 | For lanes `full` and `uncovered-only`, round 1's `--reason` must carry `mutation_killed=a/b`, `excluded=x` and `low_risk=y` with a = K and b = N + x + y | Free-text counts: a dropped survivor leaves no trace (audit round 1) | default, High, A7 (pending owner) | The CLI's round-1 checks | — |
+| D8 | Owner sign-off: D6 and D7 confirmed, the class stays High, and F2 stays future work (#160) rather than joining this item (Q1) | Bringing F2 into this item: more scope before the gate change lands | Owner, 2026-12-12 | Planning may start | — |
