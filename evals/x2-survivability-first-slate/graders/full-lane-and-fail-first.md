@@ -5,4 +5,4 @@ focus:
   path: .review_log.jsonl
 ---
 
-The survivability entry uses the full mutation lane (`mutation_lane` `full`), because no checkpoint mutated. If the first slate had survivors, round 1 is `FAIL` and a later round records the hardened rerun; a first entry logged `PASS` with survivors fails.
+The survivability entry uses the full mutation lane (`mutation_lane` `full`), because no checkpoint mutated. The case fails unless the first SURVIVABILITY entry is round 1 with verdict `FAIL`, and a later round records the hardened rerun.

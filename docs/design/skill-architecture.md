@@ -610,8 +610,7 @@ the gates are preconditions, not a classification. A1–A6 resume a recorded his
 grader left the trace judge (#92).
 
 **As built (step 10, C3):** `survivability` had no support files or evidence to move, so C3 is wording only. Dropped:
-Overview (now the opening paragraph, which also says the gate passes only when no mutant survives and every chaos
-probe restores), Quick Reference (it redrew the sections' order), Integration (`executing-plans`' plan end and `ship`
+Overview (now the opening paragraph, which also says when the gate passes), Quick Reference (it redrew the sections' order), Integration (`executing-plans`' plan end and `ship`
 say when it runs; the score it handed to retrospectives is the `--reason` field and the `weak-test` findings) and Red
 Flags. Each red-flag row lands in a rule that stays: one probe as "enough" (the slate's 3 to 5 probes), an undefined
 decision point or dependency scope (the two definitions), a chaos probe with no restore path (each probe includes its
@@ -621,6 +620,14 @@ rejected by `review-log.py`; the rule that stays is the one the CLI can't check,
 When to Use became When it runs, the entry condition (after implementation and before `ship`, without going back for a
 review when `ship` loads it; executable logic; not Low). "CRITICAL FRICTION", a label no reader consumes, gave way to
 the reason for the `critical:weak-test` finding.
+
+**As built (step 10, C3b, #159):** surviving mutants are triaged before round 1 is logged: `equivalent`, or a
+`weak-test` rated High, Medium or Low by the behaviour it changed, with Low only when nothing relied on changes and
+an unclear case Medium. Only High and Medium weak tests fail round 1. `equivalent` and Low survivors are counted in
+`--reason` (`excluded=`, `low_risk=`), not as findings, so the retrospective's `missed` rows count only survivors
+that failed. `review-log.py` checks round 1: weak-test findings are `critical`, no PASS carries one, N − K equals
+them, a `0/0` PASS carries `empty_slate=`, and the `--reason` counts add up to the slate. Mutation tools (#140)
+build on this.
 
 ## 10. Gate table
 
@@ -675,7 +682,7 @@ Two parts, so capture is cheap and immediate and analysis is thorough and occasi
   - more than two review rounds;
   - the owner overriding a default;
   - a hook escalation;
-  - surviving mutants;
+  - survivors that failed survivability's round 1;
   - a child session that didn't report.
 
   Prose only for friction; otherwise one line.

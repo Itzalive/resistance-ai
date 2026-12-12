@@ -79,3 +79,21 @@ def test_ship_friction_note_counts_failing_survivors() -> None:
 
     assert "survivor that failed survivability's round 1 or chaos real bug" in flat
     assert "surviving mutant in this run" not in flat
+
+
+def test_design_note_names_the_triage() -> None:
+    text = read("docs/design/skill-architecture.md")
+    c3 = text.split("**As built (step 10, C3):**", 1)[1].split("\n\n", 1)[0]
+
+    assert "no mutant survives" not in c3
+    assert "**As built (step 10, C3b, #159):**" in text
+    assert "  - survivors that failed survivability's round 1;" in text
+    assert "  - surviving mutants;" not in text
+
+
+def test_x2_grader_needs_a_round_one_fail() -> None:
+    grader = read("evals/x2-survivability-first-slate/graders/full-lane-and-fail-first.md")
+
+    assert "The case fails unless the first SURVIVABILITY entry is round 1 with verdict `FAIL`" in grader
+    assert "a later round records the hardened rerun" in grader
+    assert "a first entry logged `PASS` with survivors fails" not in grader
