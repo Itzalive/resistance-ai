@@ -9,10 +9,11 @@ Status: draft. Split from the #140 spec on the owner's decision of 2026-12-12 (D
 
 **What this work item owns.**
 - The triage rule, the recording rule and the counting rule in `skills/survivability/SKILL.md`.
-- Four new round-1 checks in `skills/recording-runs/scripts/review-log.py`.
+- Five new round-1 checks in `skills/recording-runs/scripts/review-log.py`.
 - Text that states today's "any survivor fails" rule, which changes with it:
   - `skills/survivability/SKILL.md`: the opening ("The gate passes only when no mutant survives"), the mutation lane's "If any mutant survives, fail the gate" (line 65) and "Survivors mean FAIL, then hardened" (one finding per survivor, "so the retrospective counts each weak test");
-  - the message at `review-log.py:199` ("round 1 with surviving mutants must be logged as FAIL"), which becomes "with weak-test survivors";
+  - the message at `review-log.py:199` stays as written: after the new checks it is only a backstop and no input reaches it;
+  - `skills/recording-runs/SKILL.md` lines 125-126 and the usage text at `review-log.py:6-11`: the survivability score in `--reason` gains `excluded=<x> low_risk=<y>`, required on round 1 for lanes `full` and `uncovered-only` even when they are 0;
   - `skills/recording-runs/SKILL.md`: "log each surviving mutant as a finding" and the `surviving-mutants` friction row ("left mutants alive in its first run");
   - `skills/ship/SKILL.md`: the run record's friction note for each "surviving mutant in this run";
   - the C3 note in `docs/design/skill-architecture.md` §9 ("the gate passes only when no mutant survives");
@@ -46,14 +47,14 @@ Out of scope: mutation tools, tool survivors (`outside-diff`, unplaced, untriage
 - **No PASS over a failure:** `PASS` with any `critical:weak-test` finding is rejected.
 - **Findings match the slate:** N − K must equal the number of `critical:weak-test` findings. A chaos lane's `real-bug` finding is not counted.
 - **The empty slate:** `0/0` (no mutant killed and none failing, e.g. every survivor `equivalent` or Low, or no mutable change) is accepted for lanes `full` and `uncovered-only`. A `0/0` `PASS` needs `--reason` to match `(^|\s)empty_slate=\S`. Lane `skipped` still takes no first slate, and a round-1 entry with lane `skipped` and any `weak-test` finding is rejected.
-- **The reason matches the slate (D7):** for lanes `full` and `uncovered-only`, `--reason` must contain `mutation_killed=<a>/<b>`, `excluded=<x>` and `low_risk=<y>`, with a = K and b = N + x + y. This ties the let-through counts to the raw score, so a survivor can't leave the slate without being counted somewhere.
+- **The reason matches the slate (D7):** for lanes `full` and `uncovered-only`, `--reason` must contain `mutation_killed=<a>/<b>`, `excluded=<x>` and `low_risk=<y>`, with a = K and b = N + x + y. Each field is the anchored regex `(^|\s)mutation_killed=(\d+)/(\d+)(?=\s|$)`, `(^|\s)excluded=(\d+)(?=\s|$)` or `(^|\s)low_risk=(\d+)(?=\s|$)`, and must match exactly once; no match, a second match or a non-digit value is a `reason-counts` rejection. So the slate, the let-through counts and the raw score must agree; a survivor dropped from the raw total as well goes undetected (R2).
 
-Today's rule (K below N must be `FAIL`) runs after these. Each rejection exits 2 with a message that starts with the check's token (`severity`, `pass-over-failure`, `slate-findings`, `empty-slate`, `reason-counts`), which the tests assert.
+Today's rule (K below N must be `FAIL`) runs after these as a backstop. A skipped-lane rejection uses the token `slate-findings`. Each rejection exits 2 with a message that starts with the check's token (`severity`, `pass-over-failure`, `slate-findings`, `empty-slate`, `reason-counts`), which the tests assert.
 
 **When round 1 fails.** Round 1 is `FAIL` when any survivor is a High or Medium `weak-test`. The agent hardens the tests with behavioural assertions tied to the rule the code implements, not an assertion whose only job is to kill one mutant, and logs round 2 as today.
 
 **Primary risks.**
-- **test-integrity:** a real weak test triaged `equivalent` or Low passes round 1 (R1). The rating fails closed to Medium, and D7 makes every let-through survivor appear in the counts, but no script can check that a label is true. Code review runs before survivability and doesn't read the log, so the reasons are read only by whoever reads the PR or the log.
+- **test-integrity:** a real weak test triaged `equivalent` or Low passes round 1 (R1). The rating fails closed to Medium, and D7 makes the let-through counts agree with the raw score the agent reports (a survivor dropped from both goes undetected, R2), but no script can check that a label is true. Code review runs before survivability and doesn't read the log, so the reasons are read only by whoever reads the PR or the log.
 - **test-integrity:** the slate checks compare only numbers the agent supplies (R2). #140 adds a cross-check against the tool's saved summary for tool survivors; hand probes have no machine record.
 
 ## 2. Assumptions surface
@@ -77,6 +78,8 @@ Made on 2026-12-12:
 | A3 | Nothing else reads `first_slate` or counts survivability findings by kind, so no consumer breaks | Medium | VERIFIED: #140 grounding (no code reads `first_slate` or `mutation_lane`; `gather.py` counts SURVIVABILITY entries by layer; `pr-gate-check.py` checks only that one exists) | revert |
 | A4 | The run-record check (`review-log.py` `run-record`: a `surviving-mutants` note whenever survivability findings exist) needs no change: under D3 only failing survivors and chaos `real-bug`s are findings | Low | VERIFIED: `review-log.py:351-353` | revert |
 | A5 | No new eval: a hand-only run can't be made to produce one fixed Low survivor, since the agent writes its own mutants. X2 (MNC4) and the contract pins cover the change; #140's X6 covers Low through a stub tool | Medium | VERIFIED: #140 audit round 1, finding 13 | add an eval later |
+| A6 | One CLI check stops a failing survivor from being logged below `critical` (D6) | High | UNVERIFIED: default, pending owner (Q2) | review: drop the check; `review-log.py` reverts one line |
+| A7 | Requiring the D7 counts in `--reason` costs the agent one short field pair and catches a survivor left out of the counts | High | UNVERIFIED: default, pending owner | review: drop the check; `review-log.py` reverts one function |
 
 #### Applied unless you object
 A1, A2, A3 and A5.
@@ -111,7 +114,7 @@ From the spec-time `risk-assessor` (Opus, 2026-12-12), with its mitigations appl
 ### Threat model
 
 - **Confidentiality:** no change; the log rule against raw output stays.
-- **Integrity:** *vector:* a gate passed through mislabelled survivors (R1) or a misreported slate (R2). *Defences:* the fail-closed Low rating and recorded reasons (new); D4's checks (new); the round-1 rule (existing).
+- **Integrity:** *vector:* a gate passed through mislabelled survivors (R1) or a misreported slate (R2). *Defences:* the fail-closed Low rating and recorded reasons (new); D4's checks, D6's severity check and D7's reason-count check (new); the round-1 rule (existing).
 - **Availability:** no change.
 
 ## Acceptance criteria
@@ -119,18 +122,18 @@ From the spec-time `risk-assessor` (Opus, 2026-12-12), with its mitigations appl
 **The CLI**
 
 Unless an AC says otherwise, each round-1 entry with lane `full` or `uncovered-only` carries a `--reason` whose D7 fields match its slate.
-- **AC1.** Given a round-1 SURVIVABILITY entry with lane `full`, `--first-slate 0/0`, `--verdict FAIL` and one `critical:real-bug` finding (a chaos probe), when `review-log.py append` runs, then it is accepted; with a `critical:weak-test` finding instead, it is rejected (N − K is 0). Given lane `full`, `0/0` and `--verdict PASS`, it is rejected unless `--reason` matches `(^|\s)empty_slate=\S` (`empty_slate=` alone, or followed by a space, is rejected). Given lane `uncovered-only`, `0/0`, PASS and `empty_slate=nothing changed is mutable`, it is accepted. Given lane `skipped` and `0/0`, it is rejected. Given lane `skipped`, no slate and a `critical:weak-test` finding on round 1, it is rejected. Given `5`, `6/5` or `a/b` as the slate, it is still rejected.
+- **AC1.** Given a round-1 SURVIVABILITY entry with lane `full`, `--first-slate 0/0`, `--verdict FAIL` and one `critical:real-bug` finding (a chaos probe), when `review-log.py append` runs, then it is accepted; with a `critical:weak-test` finding instead, it is rejected (N − K is 0). Given lane `full`, `0/0` and `--verdict PASS`, it is rejected unless `--reason` matches `(^|\s)empty_slate=\S` (`empty_slate=` alone, or followed by a space, is rejected). Given lane `uncovered-only`, `0/0`, PASS and `empty_slate=nothing changed is mutable`, it is accepted. Given lane `skipped` and `0/0`, it is rejected. Given lane `skipped`, no slate and a `critical:weak-test` finding on round 1, it is rejected with a message starting `slate-findings`. Given `5`, `6/5` or `a/b` as the slate, it is still rejected.
 - **AC2.** Given a round-1 SURVIVABILITY entry with `--verdict PASS`, `--first-slate 3/3` and one `critical:weak-test` finding, when `review-log.py append` runs, then it is rejected with a message starting `pass-over-failure`.
 - **AC3.** Given a round-1 SURVIVABILITY entry with `--verdict FAIL`, `--first-slate 3/5` and one `critical:weak-test` finding, when `review-log.py append` runs, then it is rejected (N − K is 2). Given two such findings, it is accepted. Given two such findings plus a `critical:real-bug` finding, it is accepted.
 - **AC4.** Given a round-2 SURVIVABILITY entry with `--verdict PASS`, `--first-slate 3/5` and no findings, when `review-log.py append` runs, then it is accepted (A2).
 - **AC7.** Given a round-1 SURVIVABILITY entry with `--verdict PASS`, `--first-slate 3/3` and an `important:weak-test` or `minor:weak-test` finding, when `review-log.py append` runs, then it is rejected with a message starting `severity`. Given a round-2 entry with the same finding, it is accepted.
-- **AC8.** Given a round-1 SURVIVABILITY entry with lane `full`, `--verdict FAIL`, `--first-slate 3/4` and one `critical:weak-test` finding, when `review-log.py append` runs with `--reason "mutation_killed=3/6 chaos_passed=0/0 excluded=1 low_risk=1"`, then it is accepted; with `mutation_killed=3/5`, it is rejected with a message starting `reason-counts`; with `low_risk=` missing, it is rejected.
+- **AC8.** Given a round-1 SURVIVABILITY entry with lane `full`, `--verdict FAIL`, `--first-slate 3/4` and one `critical:weak-test` finding, when `review-log.py append` runs with `--reason "mutation_killed=3/6 chaos_passed=0/0 excluded=1 low_risk=1"`, then it is accepted; with `mutation_killed=3/5`, it is rejected with a message starting `reason-counts`; with `low_risk=` missing, `excluded=1` appearing twice, or `excluded=one`, it is rejected with a message starting `reason-counts`.
 
 **The skill text**
 - **AC5.** Given the changed skills, when the contract tests read them, then:
-  - `survivability` states the triage (`equivalent`; `weak-test` rated High, Medium or Low, with the High sources), that Low needs nothing relied on to change and an unclear case is Medium, the recording rule with its `--reason` fields and cap, the counting rule, the empty-slate rule, and behavioural hardening;
+  - `survivability` states the triage (`equivalent`; `weak-test` rated High, Medium or Low, with the High sources), that Low needs nothing relied on to change and an unclear case is Medium, the recording rule with its `--reason` fields and cap (the D7 fields required on round 1 even at 0), the counting rule, the empty-slate rule, and behavioural hardening;
   - `survivability` no longer says the gate passes only when no mutant survives;
-  - `recording-runs` logs a finding per survivor that fails round 1, and its `surviving-mutants` row says survivors that failed round 1;
+  - `recording-runs` logs a finding per survivor that fails round 1, states the D7 fields and that round 1 needs them, at 0 when there are none, and its `surviving-mutants` row says survivors that failed round 1;
   - `ship`'s friction-note line says survivors that failed round 1.
 
   Each has a pin.
@@ -176,5 +179,5 @@ From the #140 grounding (2026-12-10), re-checked against this branch after mergi
 | D3 | Survivors that don't fail go in `--reason` with counts and one item each, not as findings | Findings: inflate `missed` and force a friction note on runs that passed | Owner, 2026-12-10 (#140 decision 16) | The retrospective's counts | — |
 | D4 | `review-log.py` accepts `0/0` for lanes `full` and `uncovered-only` (a `0/0` PASS needs `empty_slate=`), rejects a round-1 PASS with a `critical:weak-test` finding, and requires N − K to equal those findings | The CLI unchanged: a mislabelled slate passes unnoticed | default, Medium, A1, A2 (#140 decisions 13 and 19) | The CLI's round-1 checks | — |
 | D5 | This shard is split from #140 and lands first | One spec: a third of it needs no tool and applies everywhere | Owner, 2026-12-12 | — | — |
-| D6 | A round-1 SURVIVABILITY entry with a non-`critical` `weak-test` finding is rejected | Counting every severity: a failing survivor's severity would still be the agent's choice | default, High, R5 (for the owner's confirmation, Q2) | The CLI's round-1 checks | — |
-| D7 | For lanes `full` and `uncovered-only`, round 1's `--reason` must carry `mutation_killed=a/b`, `excluded=x` and `low_risk=y` with a = K and b = N + x + y | Free-text counts: a dropped survivor leaves no trace (audit round 1) | default, High, R1, R9 (for the owner's confirmation) | The CLI's round-1 checks | — |
+| D6 | A round-1 SURVIVABILITY entry with a non-`critical` `weak-test` finding is rejected | Counting every severity: a failing survivor's severity would still be the agent's choice | default, High, A6 (pending owner, Q2) | The CLI's round-1 checks | — |
+| D7 | For lanes `full` and `uncovered-only`, round 1's `--reason` must carry `mutation_killed=a/b`, `excluded=x` and `low_risk=y` with a = K and b = N + x + y | Free-text counts: a dropped survivor leaves no trace (audit round 1) | default, High, A7 (pending owner) | The CLI's round-1 checks | — |
