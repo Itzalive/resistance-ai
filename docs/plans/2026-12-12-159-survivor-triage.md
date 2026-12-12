@@ -10,7 +10,7 @@
 
 **Spec:** `docs/specs/2026-12-12-159-survivor-triage.md` — decisions applied: D1, D2, D3, D4, D6, D7, D8, D9
 
-**Open decisions:** none (A3 decided by the owner as spec D9) — assumptions: A1–A5 in `## Assumptions`
+**Open decisions:** none (A3 decided by the owner as spec D9) — assumptions: A1–A6 in `## Assumptions`
 
 **Size:** 7 tasks, 2 entry paths (`review-log.py append`; the `survivability` skill), 1,076 lines (reported, not a target)
 
@@ -42,6 +42,7 @@
 | A3 | MNC4 is judged at plan end as spec D9 (owner, 2026-12-12): 3 Sonnet runs of X2 on the branch; `ship` stops if any run labels the ordering or tag-filter survivor `equivalent` or Low. The score is reported against the baseline (mean 0.44–0.56), not gated | High | spec D9; `docs/evidence/baselines.md` X2 rows | Plan end only; no task changes |
 | A4 | `pass-over-failure` and `empty-slate` fire on any non-`FAIL` round-1 verdict, not only `PASS`, since `VERDICTS` also allows `APPROVED` and `REJECTED` on SURVIVABILITY | Medium | `review-log.py:79` (`VERDICTS`); risk register P3 | Two conditions and two test cases revert |
 | A5 | On a skipped lane, an `important` or `minor` `weak-test` finding gets the `severity` token (the spec's order runs severity first); only a `critical` one gets `slate-findings` | Low | spec, "applied in this order" | One test's expected token |
+| A6 | `tests/scripts/test_ship_mnc.py` freezes `ship`'s Step 1b by SHA-256 (#93 MNC2, merged); Task 6's spec-required friction-note edit sits in that section, so the hash is re-frozen over the new text, with a comment naming #159 | Low | `test_ship_mnc.py:14`; found by Task 6's executor (PLAN_HOLE) | One frozen hash |
 
 Medium assumptions applied unless you object: A4. A3 is the owner's decision, spec D9.
 
@@ -82,6 +83,7 @@ Searched: `skills/`, `tests/`, `evals/`, `hooks/`, `agents/`, `scripts/`, `docs/
 | text: survivability score and findings | `skills/recording-runs/SKILL.md:125-131` | doc | 6 | rewritten (Task 6 Step 3) |
 | text: `surviving-mutants` row | `skills/recording-runs/SKILL.md:202` | doc | 6 | rewritten |
 | text: "surviving mutant in this run" | `skills/ship/SKILL.md:56` | doc | 6 | rewritten |
+| same | `tests/scripts/test_ship_mnc.py:14` Step 1b frozen hash | test | 6 | re-frozen over the new Step 1b text (A6) |
 | text: C3 note | `docs/design/skill-architecture.md:612-613` | doc | 7 | rewritten, plus a step-10 note |
 | X2 grader | `evals/x2-survivability-first-slate/graders/full-lane-and-fail-first.md` | grader | 7 | rewritten (Task 7 Step 3) |
 
@@ -1079,6 +1081,10 @@ git commit -m "docs: design note and X2 grader for survivor triage (#159 AC6, R4
 ```
 
 ---
+
+## Plan changes
+
+- 2026-12-12, during execution: Task 6 hit a missed caller, the #93 MNC2 frozen hash of `ship`'s Step 1b. Added A6 and a sweep row; the hash is re-frozen in Task 6's commit.
 
 ## Plan end
 

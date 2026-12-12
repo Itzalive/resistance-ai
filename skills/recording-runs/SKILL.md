@@ -123,12 +123,17 @@ and backslashes. Add one `--finding` per finding.
 
 For self-review, pass `--independence self` and your own model as
 `--reviewer-model`. For survivability, use `--phase SURVIVABILITY`, put the
-score (`mutation_killed=k/n chaos_passed=k/n`) in `--reason`, and log each
-surviving mutant as a finding. Survivability entries also need
+score (`mutation_killed=k/n chaos_passed=k/n excluded=x low_risk=y`) in `--reason`,
+and log each survivor that fails round 1 (a High or Medium weak test) as a finding;
+`equivalent` and Low survivors go in `--reason` only. On round 1 of lanes `full` and
+`uncovered-only` the CLI needs `mutation_killed`, `excluded` and `low_risk`, each
+once, at 0 when there are none, adding up to the slate. Survivability entries also need
 `--mutation-lane full|uncovered-only|skipped` and, unless the lane was skipped,
-`--first-slate K/N` (the first mutation run, before hardening). They are stored as
-`mutation_lane` and `first_slate: {killed, total}`. Round 1 with survivors must be
-`FAIL`; the hardened rerun is round 2.
+`--first-slate K/N` (the first mutation run, before hardening; N is K plus the
+survivors that fail round 1, so `0/0` is allowed when none was killed and none fails,
+and a `0/0` PASS needs `empty_slate=<why>`).
+They are stored as `mutation_lane` and `first_slate: {killed, total}`. Round 1 with
+failing survivors must be `FAIL`; the hardened rerun is round 2.
 
 ## Run record (one per run)
 
@@ -199,7 +204,7 @@ through `build`, for example:
 | `review-rounds` | A review phase took more than two rounds. The CLI refuses a record with more than two rounds of a phase and no such note |
 | `owner-override` | The owner overrode a default the skill applied, or a decision it recommended |
 | `hook-escalation` | A hook (the `RISK.md` path hook) flagged an edit |
-| `surviving-mutants` | Survivability left mutants alive in its first run. The CLI refuses survivability findings without it |
+| `surviving-mutants` | Survivability's first run left survivors that failed round 1, or a chaos probe found a real bug. The CLI refuses survivability findings without it |
 | `silent-child-session` | A child session didn't report back |
 
 ## Where the logs live and how they reach the default branch

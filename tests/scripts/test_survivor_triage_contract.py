@@ -55,3 +55,27 @@ def test_survivability_drops_the_any_survivor_rule() -> None:
 
     assert "no mutant survives" not in text
     assert "If any mutant survives, fail the gate" not in text
+
+
+def test_recording_runs_states_the_round_one_fields() -> None:
+    text = read("skills/recording-runs/SKILL.md")
+    flat = " ".join(text.split())
+
+    for phrase in (
+        "excluded=x low_risk=y",
+        "log each survivor that fails round 1 (a High or Medium weak test) as a finding",
+        "at 0 when there are none",
+        "a `0/0` PASS needs `empty_slate=<why>`",
+        "Survivability's first run left survivors that failed round 1",
+    ):
+        assert phrase in flat, phrase
+    assert "log each surviving mutant as a finding" not in flat
+    assert "Round 1 with survivors must be" not in flat
+    assert "left mutants alive in its first run" not in flat
+
+
+def test_ship_friction_note_counts_failing_survivors() -> None:
+    flat = " ".join(read("skills/ship/SKILL.md").split())
+
+    assert "survivor that failed survivability's round 1 or chaos real bug" in flat
+    assert "surviving mutant in this run" not in flat

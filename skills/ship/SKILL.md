@@ -53,7 +53,8 @@ happened is still in context now. Load `resistance-engine:recording-runs` for th
   earlier run, such as the design run that stopped for spec approval, wrote its own.
   `reviews` holds the highest round reached in each phase, not the number of entries.
 - Add a friction note for each rejection, re-triage, phase with more than two rounds,
-  owner override, hook flag or surviving mutant in this run; `[]` when there was none.
+  owner override, hook flag, or survivor that failed survivability's round 1 or chaos
+  real bug in this run; `[]` when there was none.
 - When a plan was executed, add the plan fields from your tallies during execution:
   tasks, executor tiers, escalations, attempts per task, plan changes and slips.
 
