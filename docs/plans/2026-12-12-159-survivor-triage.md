@@ -10,13 +10,13 @@
 
 **Spec:** `docs/specs/2026-12-12-159-survivor-triage.md` — decisions applied: D1, D2, D3, D4, D6, D7, D8
 
-**Open decisions:** none — assumptions: A1–A3 in `## Assumptions`
+**Open decisions:** A3's pass rule (High, for the owner before plan end) — assumptions: A1–A4 in `## Assumptions`
 
-**Size:** 7 tasks, 2 entry paths (`review-log.py append`; the `survivability` skill), 1,015 lines (reported, not a target)
+**Size:** 7 tasks, 2 entry paths (`review-log.py append`; the `survivability` skill), 1,073 lines (reported, not a target)
 
 **Trust boundary:** unchanged. `--reason` is free text the agent writes; it is matched only by fixed regular expressions in the CLI, and nothing interprets it.
 
-**Risk:** High — lenses: test-integrity
+**Risk:** High — lenses: test-integrity, correctness, ai-and-model
 
 ### Risk & Confidence Assessment
 
@@ -26,7 +26,7 @@
 
 **Environmental Risk:** Low — standard library only, existing CLI test harness; no network or external services.
 
-**Main failure modes:** R1 (an agent mislabels a weak test as Low), R3 (old and new rule both survive in the text), P1 (check order changes the token), P2 (an existing test silently loosened).
+**Main failure modes:** P1 (an agent mislabels a weak test as Low), P2 (the backstop loses its only test), P3 (a non-PASS verdict gets around the checks), P5 (old and new rule both survive in the text).
 
 **Unknown variables:**
 - Whether X2's pass rate holds under the new wording (an eval expectation, MNC4); A3 records how it is judged.
@@ -39,9 +39,25 @@
 |---|---|---|---|---|
 | A1 | The round-1 checks live in a new `round_one_checks(args, findings, verdict, slate)` called from `survivability_fields`, which gains a `findings` parameter; `build_entry` passes the parsed findings | Low | `review-log.py:184` (`survivability_fields`), `:211` (findings parsed before it), `:231` (the only caller) | Task 2's GREEN moves; tests unchanged |
 | A2 | New CLI tests go in `tests/scripts/test_review_log_cli.py` beside today's survivability tests, using its `run` and `survivability_args` helpers; new text pins go in a new `tests/scripts/test_survivor_triage_contract.py` | Low | `tests/scripts/test_review_log_cli.py:17,239` | Test file paths only |
-| A3 | MNC4 is judged at plan end by 3 Sonnet runs of X2 on the branch against the baselines in `docs/evidence/baselines.md` (mean 0.44–0.56); a drop with run transcripts showing the new text at fault stops `ship` for the owner | Medium | spec MNC4; `docs/evidence/baselines.md` X2 rows | Plan end adds or drops eval runs; no task changes |
+| A3 | MNC4 is judged at plan end by 3 Sonnet runs of X2 on the branch. Pass rule (owner, pending): X2's mean stays at or above 0.44, and in every run that logs survivability, round 1 is `FAIL` with the ordering and tag-filter survivors as `critical:weak-test`, never as `equivalent` or Low items in `--reason`; any run that labels either of them `equivalent` or Low stops `ship` whatever the score. Each run is scored with both the new and the old grader text, and both scores are recorded | High | spec MNC4; `docs/evidence/baselines.md` X2 rows (mean 0.44–0.56); risk register P1, P4 | Plan end only; no task changes |
+| A4 | `pass-over-failure` and `empty-slate` fire on any non-`FAIL` round-1 verdict, not only `PASS`, since `VERDICTS` also allows `APPROVED` and `REJECTED` on SURVIVABILITY | Medium | `review-log.py:79` (`VERDICTS`); risk register P3 | Two conditions and two test cases revert |
 
-Medium assumptions applied unless you object: A3.
+Medium assumptions applied unless you object: A4. A3 is High and goes to the owner before plan end.
+
+## Risk register
+
+From the plan-time `risk-assessor` (Opus, 2026-12-12). Class High, unchanged from triage; lenses test-integrity, correctness, ai-and-model.
+
+| id | Risk | Lens | I × L | Class | Mitigation |
+|---|---|---|---|---|---|
+| P1 | (Spec R1.) A real weak test labelled `equivalent` or Low passes round 1; the only behavioural check is X2 at plan end | ai-and-model, test-integrity | 3 × 2 = 6 | High | Owner accepted the residual (spec D8). A3's pass rule, for the owner before plan end |
+| P2 | Rewriting `test_survivability_round_one_with_survivors_cannot_pass` drops the only test of the K < N backstop | test-integrity | 2 × 3 = 6 | Medium | Task 4 adds `test_round_one_backstop_needs_fail_with_survivors` (round 1 `APPROVED`, `4/6`, two findings) and a Reviewer item |
+| P3 | `pass-over-failure` and `empty-slate` fire only on `PASS`, so a round-1 `APPROVED` gets around them | correctness | 2 × 2 = 4 | Medium | A4: both fire on any non-`FAIL` verdict; `APPROVED` cases in Tasks 2 and 3 |
+| P4 | X2's grader changes on the branch whose X2 runs A3 compares with old baselines | test-integrity | 2 × 2 = 4 | Medium | A3 scores each run with both grader texts and reads each run's labels |
+| P5 | Old-rule text the sweep missed: `survivability` line 90 and the design doc's friction list (line 678) | ai-and-model | 2 × 2 = 4 | Medium | Task 5 rewrites line 90 ("counted as below", pinned); Task 7 rewrites line 678 (pinned) |
+| P6 | A negative pin depends on line wrapping | test-integrity | 1 × 2 = 2 | Low | Task 6 checks whitespace-normalised text |
+| P7 | A field name inside a survivor's free-text item counts as a duplicate | correctness | 1 × 2 = 2 | Low | Task 5's text tells the agent to write no field names in the items |
+| P8 | Between Tasks 4 and 5 the CLI needs fields the skill text doesn't yet ask for | test-integrity | 1 × 1 = 1 | Low | Accepted: branch-only; every commit's suite is green |
 
 ## Caller and test sweep
 
@@ -70,7 +86,7 @@ Searched: `skills/`, `tests/`, `evals/`, `hooks/`, `agents/`, `scripts/`, `docs/
 
 | Checkpoint | After task | Tasks covered | Reviewer looks at |
 |---|---|---|---|
-| C1 | 4 | 1–4 | Task 2 items 1–4, Task 3 items 1–2, Task 4 items 1–3; full suite (Task 4 changes what every round-1 entry needs) |
+| C1 | 4 | 1–4 | Task 2 items 1–4, Task 3 items 1–2, Task 4 items 1–4; full suite (Task 4 changes what every round-1 entry needs) |
 | C2 | 7 | 5–7 | Task 5 item 1, Task 6 item 1, Task 7 item 1; focused tests plus `check-skill.py --strict` on the two skills |
 
 ---
@@ -190,7 +206,7 @@ git commit -m "test: must-not-change tests for the survivability CLI (#159 MNC1-
 
 **Reviewer looks at:**
 1. the severity check (D6) — mutation: delete the `severity` `require` — killed by: `tests/scripts/test_review_log_cli.py::test_round_one_rejects_non_critical_weak_test`
-2. PASS over a failure — mutation: `verdict == "PASS" and weak` → `verdict == "FAIL" and weak` — killed by: `::test_round_one_pass_with_a_failing_survivor_is_rejected`
+2. PASS over a failure — mutation: `verdict != "FAIL" and weak` → `verdict == "PASS" and weak` (lets `APPROVED` through) — killed by: `::test_round_one_pass_with_a_failing_survivor_is_rejected` (its `APPROVED` case)
 3. findings match the slate — mutation: `==` → `>=` in the N − K comparison — killed by: `::test_round_one_findings_must_match_the_slate`
 4. the skipped lane — mutation: delete the skipped-lane `weak-test` check — killed by: `::test_skipped_lane_rejects_a_weak_test_finding`
 
@@ -252,8 +268,18 @@ def test_round_one_pass_with_a_failing_survivor_is_rejected(tmp_path: Path) -> N
         "critical:weak-test:retry boundary in writer.py:88",
     )
 
+    approved = round_one(
+        tmp_path,
+        "APPROVED",
+        "3/3",
+        "mutation_killed=3/3 chaos_passed=0/0 excluded=0 low_risk=0",
+        "critical:weak-test:retry boundary in writer.py:88",
+    )
+
     assert result.returncode == 2
     assert "review-log: pass-over-failure:" in result.stderr
+    assert approved.returncode == 2
+    assert "review-log: pass-over-failure:" in approved.stderr
     assert not (tmp_path / ".review_log.jsonl").exists()
 
 
@@ -352,8 +378,8 @@ def round_one_checks(findings: list[dict[str, str]], verdict: str, slate: dict[s
         require(weak == [], "slate-findings: a skipped mutation lane has no survivors to log as weak-test findings")
         return
     require(
-        not (verdict == "PASS" and weak),
-        "pass-over-failure: a round-1 PASS can't carry a critical weak-test finding; log FAIL",
+        not (verdict != "FAIL" and weak),
+        "pass-over-failure: only a round-1 FAIL can carry a critical weak-test finding",
     )
     require(
         slate["total"] - slate["killed"] == len(weak),
@@ -399,7 +425,7 @@ and in `build_entry`:
 Run: `uv run pytest -q tests/scripts/test_review_log_cli.py`
 Expected: PASS
 
-- [ ] **Step 5: REFACTOR** — check that the K < N backstop stays after `round_one_checks` (it is unreachable now, kept by the spec as a backstop) and that no message lost its token. Rerun `uv run pytest -q tests/scripts/test_review_log_cli.py`.
+- [ ] **Step 5: REFACTOR** — check that the K < N backstop stays after `round_one_checks` (with `verdict != "FAIL"` in pass-over-failure (A4), any non-FAIL round 1 with survivors and findings stops there first, so the backstop now catches only what the checks miss; Task 4's `test_round_one_backstop_needs_fail_with_survivors` pins that the combination is rejected) and that no message lost its token. Rerun `uv run pytest -q tests/scripts/test_review_log_cli.py`.
 
 - [ ] **Step 6: commit**
 
@@ -422,7 +448,7 @@ git commit -m "feat: round-1 survivability checks for severity, PASS over a fail
 
 **Reviewer looks at:**
 1. the empty-slate reason — mutation: `(^|\s)empty_slate=\S` → `empty_slate=` — killed by: `::test_empty_slate_pass_needs_a_reason`
-2. `0/0` only for a FAIL or with a reason — mutation: drop the `verdict == "PASS"` condition so a `0/0 FAIL` needs `empty_slate=` too — killed by: `::test_empty_slate_fail_with_a_chaos_bug_is_accepted`
+2. `0/0` only for a FAIL or with a reason — mutation: drop the `verdict != "FAIL"` condition so a `0/0 FAIL` needs `empty_slate=` too — killed by: `::test_empty_slate_fail_with_a_chaos_bug_is_accepted`
 
 - Satisfies Spec AC: AC1 (all but the skipped-lane case)
 - Decisions applied: D4; A2
@@ -451,6 +477,10 @@ def test_empty_slate_pass_needs_a_reason(tmp_path: Path) -> None:
         result = round_one(tmp_path, "PASS", "0/0", bad)
         assert result.returncode == 2, bad
         assert "review-log: empty-slate:" in result.stderr, bad
+
+    approved = round_one(tmp_path, "APPROVED", "0/0", counts)
+    assert approved.returncode == 2
+    assert "review-log: empty-slate:" in approved.stderr
 
     full = round_one(tmp_path, "PASS", "0/0", f"{counts} empty_slate=only-log-wording-changed")
     uncovered = round_one(
@@ -517,15 +547,15 @@ def round_one_checks(
         require(weak == [], "slate-findings: a skipped mutation lane has no survivors to log as weak-test findings")
         return
     require(
-        not (verdict == "PASS" and weak),
-        "pass-over-failure: a round-1 PASS can't carry a critical weak-test finding; log FAIL",
+        not (verdict != "FAIL" and weak),
+        "pass-over-failure: only a round-1 FAIL can carry a critical weak-test finding",
     )
     require(
         slate["total"] - slate["killed"] == len(weak),
         f"slate-findings: N - K is {slate['total'] - slate['killed']} but there are {len(weak)} "
         "critical weak-test findings; log one per survivor that fails round 1",
     )
-    if slate["total"] == 0 and verdict == "PASS":
+    if slate["total"] == 0 and verdict != "FAIL":
         require(
             EMPTY_SLATE.search(reason or "") is not None,
             "empty-slate: a 0/0 PASS needs empty_slate=<why nothing could fail> in --reason",
@@ -564,6 +594,7 @@ git commit -m "feat: accept the empty first slate with a reason (#159 D4)"
 1. the sum — mutation: `total == slate["total"] + excluded + low_risk` → drop `+ low_risk` — killed by: `::test_reason_counts_must_add_up`
 2. exactly once — mutation: `len(matches) == 1` → `len(matches) >= 1` — killed by: `::test_reason_counts_are_each_given_once`
 3. killed equals K — mutation: drop the `killed == slate["killed"]` comparison — killed by: `::test_reason_counts_must_add_up`
+4. a non-FAIL round 1 with survivors — mutation: `verdict != "FAIL"` → `verdict == "PASS"` in pass-over-failure — killed by: `::test_round_one_backstop_needs_fail_with_survivors`
 
 - Satisfies Spec AC: AC8; MNC1's accepted form and MNC3 (Task 1) keep passing with the fields
 - Decisions applied: D7; A2
@@ -600,6 +631,20 @@ def test_reason_counts_are_each_given_once(tmp_path: Path) -> None:
         result = round_one(tmp_path, "FAIL", "3/4", bad, finding)
         assert result.returncode == 2, bad
         assert "review-log: reason-counts:" in result.stderr, bad
+
+
+def test_round_one_backstop_needs_fail_with_survivors(tmp_path: Path) -> None:
+    result = round_one(
+        tmp_path,
+        "APPROVED",
+        "4/6",
+        "mutation_killed=4/6 chaos_passed=0/0 excluded=0 low_risk=0",
+        "critical:weak-test:retry boundary in writer.py:88",
+        "critical:weak-test:dropped tag filter in store.py:31",
+    )
+
+    assert result.returncode == 2
+    assert "review-log: pass-over-failure:" in result.stderr
 
 
 def test_reason_counts_apply_only_to_round_one_with_a_slate(tmp_path: Path) -> None:
@@ -712,7 +757,7 @@ git commit -m "feat: round-1 reason counts must add up to the slate (#159 D7)"
 **Tier:** standard — skill wording a model follows; exact text is given.
 
 **Files:**
-- Modify: `skills/survivability/SKILL.md:11`, `:65`, `:90-96`
+- Modify: `skills/survivability/SKILL.md:11`, `:65`, `:90`, `:92-96`
 - Create: `tests/scripts/test_survivor_triage_contract.py`
 
 **Callers that move with this task:** pins at `tests/scripts/test_survivability_response_contract.py:30,89` and `tests/scripts/test_survivability_lanes_contract.py:31-35` (kept by the new text, not edited)
@@ -776,6 +821,7 @@ def test_survivability_records_and_counts_survivors() -> None:
         "never the counts",
         "`equivalent` and Low survivors are never findings",
         "so the retrospective counts each weak test",
+        "counted as below",
     ):
         assert phrase in log, phrase
 
@@ -793,6 +839,12 @@ Run: `uv run pytest -q tests/scripts/test_survivor_triage_contract.py`
 Expected: FAIL — all three tests (phrases missing; "no mutant survives" present at line 11).
 
 - [ ] **Step 3: GREEN.** Edit `skills/survivability/SKILL.md`:
+
+Line 90, replace "Every entry records the lane and the **first slate**: the result of the first mutation run, before any test was hardened." with:
+
+```
+Every entry records the lane and the **first slate**: the first mutation run, before any test was hardened, counted as below.
+```
 
 Line 11, replace "The gate passes only when no mutant survives and every chaos probe degrades safely and restores;" with:
 
@@ -819,7 +871,7 @@ Lines 92-96, replace the `--first-slate` and score bullets and the "Survivors me
 ```
 - `--mutation-lane full|uncovered-only|skipped`
 - `--first-slate <K>/<N>` (omit only when the lane was skipped): K is the mutants killed, and N is K plus the High and Medium weak-test survivors. `equivalent` and Low survivors are in neither. When nothing can fail the gate (every survivor `equivalent` or Low, or no mutable change), the slate is `0/0`, and a `PASS` needs `empty_slate=<why>` in `--reason`.
-- the survivability score in `--reason`: `mutation_killed=<killed>/<total> chaos_passed=<passed>/<total> excluded=<n> low_risk=<n>`. `mutation_killed` counts every mutant, `excluded` the `equivalent` survivors and `low_risk` the Low ones. Round 1 needs all three mutation fields, at 0 when there are none, and they must add up: killed is K, and total is N plus `excluded` plus `low_risk`. After the counts, add one `<class> <location>: <why>` item per `equivalent` or Low survivor. Keep `--reason` within 2,000 characters by cutting items, never the counts.
+- the survivability score in `--reason`: `mutation_killed=<killed>/<total> chaos_passed=<passed>/<total> excluded=<n> low_risk=<n>`. `mutation_killed` counts every mutant, `excluded` the `equivalent` survivors and `low_risk` the Low ones. Round 1 needs all three mutation fields, at 0 when there are none, and they must add up: killed is K, and total is N plus `excluded` plus `low_risk`. After the counts, add one `<class> <location>: <why>` item per `equivalent` or Low survivor, and write no `mutation_killed=`, `excluded=` or `low_risk=` in the items: the CLI counts each field once. Keep `--reason` within 2,000 characters by cutting items, never the counts.
 
 **Failing survivors mean FAIL, then hardened.** If any survivor is a High or Medium weak test, log round 1 with `--verdict FAIL` and one `critical:weak-test:<mutant and location>` finding per failing survivor, so the retrospective counts each weak test that failed the gate. `equivalent` and Low survivors are never findings. Harden the tests, rerun the slate and the chaos lane, then log round 2 with the same `--first-slate`, the new score, `--verdict PASS` and `--reason` starting `FAIL -> hardened`. The CLI rejects a round 1 whose slate, findings, verdict and counts disagree. It can't tell a hardened rerun from a first slate, so never log the hardened rerun as round 1: the first slate is the measure of how good the tests were before survivability ran.
 ```
@@ -873,8 +925,10 @@ def test_recording_runs_states_the_round_one_fields() -> None:
         "Survivability's first run left survivors that failed round 1",
     ):
         assert phrase in text, phrase
-    assert "log each\nsurviving mutant as a finding" not in text
-    assert "left mutants alive in its first run" not in text
+    flat = " ".join(text.split())
+    assert "log each surviving mutant as a finding" not in flat
+    assert "Round 1 with survivors must be" not in flat
+    assert "left mutants alive in its first run" not in flat
 
 
 def test_ship_friction_note_counts_failing_survivors() -> None:
@@ -938,7 +992,7 @@ git commit -m "docs(recording-runs, ship): survivors that fail round 1 and the r
 **Tier:** fast — exact text is given.
 
 **Files:**
-- Modify: `docs/design/skill-architecture.md:612-613`; `evals/x2-survivability-first-slate/graders/full-lane-and-fail-first.md`
+- Modify: `docs/design/skill-architecture.md:612-613`, `:678`; `evals/x2-survivability-first-slate/graders/full-lane-and-fail-first.md`
 - Test: `tests/scripts/test_survivor_triage_contract.py`
 
 **Callers that move with this task:** none
@@ -959,6 +1013,8 @@ def test_design_note_names_the_triage() -> None:
 
     assert "no mutant survives" not in c3
     assert "**As built (step 10, C3b, #159):**" in text
+    assert "  - survivors that failed survivability's round 1;" in text
+    assert "  - surviving mutants;" not in text
 
 
 def test_x2_grader_needs_a_round_one_fail() -> None:
@@ -986,6 +1042,8 @@ them, a `0/0` PASS carries `empty_slate=`, and the `--reason` counts add up to t
 build on this.
 ```
 
+In the same file, line 678, replace "  - surviving mutants;" with "  - survivors that failed survivability's round 1;". Leave Q8 (line 919) as written: it records a past decision.
+
 Replace the body of `evals/x2-survivability-first-slate/graders/full-lane-and-fail-first.md` (after the front matter) with:
 
 ```
@@ -1011,5 +1069,5 @@ git commit -m "docs: design note and X2 grader for survivor triage (#159 AC6, R4
 ## Plan end
 
 - Full suite: `uv run pytest -q`.
-- MNC4 (A3): `claude plugin eval` X2, 3 runs on Sonnet, per `evals/README.md`; record the scores and a reading of each run in `docs/evidence/baselines.md` beside the C3 rows.
+- MNC4 (A3): `claude plugin eval` X2, 3 runs on Sonnet, per `evals/README.md`. Score each run with the new grader and with the old grader text (`git show e938584:evals/x2-survivability-first-slate/graders/full-lane-and-fail-first.md`), read each run's round-1 findings and `--reason` labels, and record both scores and the reading in `docs/evidence/baselines.md` beside the C3 rows. Apply A3's pass rule.
 - Code review, survivability (High), then `ship`.
