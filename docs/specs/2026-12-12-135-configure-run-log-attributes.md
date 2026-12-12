@@ -1,7 +1,7 @@
 # `configure` sets up the run logs' merge attributes and ignore entries (#135)
 
 Triage: Work item. Risk: High (`RISK.md` floor: `skills/configure/**`). Lenses: test-integrity, agent-actions, data-integrity. Starts at: specifying-work-items.
-Status: assumptions surface presented, 2026-12-12; waiting for the owner's answers to Q1–Q3. Split out of #141 by the owner on 2026-12-12, which reverses D2 of `docs/specs/2026-12-10-27-mutation-tools.md` for #135 only.
+Status: assumptions surface approved by the owner, 2026-12-12, with Q1–Q3 as recommended (D2–D4); the remaining sections are presented one at a time. Split out of #141 by the owner on 2026-12-12 (D1).
 
 ## 2. Assumptions surface
 
