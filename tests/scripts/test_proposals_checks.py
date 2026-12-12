@@ -54,10 +54,6 @@ def test_words_split_on_quotes_and_brackets() -> None:
     assert problems(draft(body="(the) `cache` 'was' [never] \"invalidated\" after a write"))
 
 
-def test_a_path_in_the_tree_and_a_repo_commit_pass() -> None:
-    assert problems(draft(body=f"Edit skills/a/SKILL.md, as in {'a' * 40}.")) == []
-
-
 @pytest.mark.parametrize("missing", ["rule", "scope", "verified_by", "provenance"])
 def test_a_rule_missing_a_field_is_refused(missing: str) -> None:
     rule = dict(draft()["rule"])
@@ -125,3 +121,86 @@ def test_skill_feedback_takes_only_the_allowlist() -> None:
 
 def test_a_body_over_20_kb_is_refused() -> None:
     assert any("20 KB" in p for p in problems(draft(body="word " * 4100)))
+
+
+@pytest.mark.parametrize("token", ["sk-abc", "ghp_abc", "gho_abc", "ghs_abc", "github_pat_abc", "xoxa-1", "xoxb-1",
+                                   "xoxp-1", "xoxr-1", "xoxs-1"])
+def test_each_secret_prefix_is_refused_however_short(token: str) -> None:
+    out = problems(draft(body=f"x {token} y"))
+    assert any("K18" in p for p in out) and token not in " ".join(out), out
+
+
+def test_a_near_miss_prefix_passes() -> None:
+    assert problems(draft(body="x xoxc-1 risk-free task-list y")) == []
+
+
+@pytest.mark.parametrize("token, refused", [("abcdefghijklmnop", True), ("abcdefghijklmno", False), ("a/b", True),
+                                            ("a\\b", True), ("a@b", True), ("a:b", True), ("a=b", True),
+                                            ("ab123", True), ("ab12", False)])
+def test_each_k1_token_rule_on_a_copied_token(token: str, refused: bool) -> None:
+    out = checks.draft_problems(draft(body=f"See {token} here."), inputs=[f"we saw {token} in it"], tree=TREE,
+                                commits=COMMITS)
+    assert bool(out) is refused, out
+
+
+def test_a_copied_tree_path_and_repo_commit_pass_but_an_unknown_commit_does_not() -> None:
+    path, commit = "docs/specs/2026-12-11-132-retro-of-retros.md", "0123456789abcdef" * 2 + "01234567"
+    inputs = [f"see {path} and {commit}", "and " + "fedcba9876543210" * 2 + "76543210"]
+    ok = draft(body=f"Edit {path}, as in {commit}.")
+    assert checks.draft_problems(ok, inputs=inputs, tree=TREE, commits={commit}) == []
+    assert checks.draft_problems(ok, inputs=inputs, tree=TREE, commits=set())
+    assert checks.draft_problems(draft(body=f"Edit {path}."), inputs=inputs, tree=set(), commits={commit})
+
+
+@pytest.mark.parametrize("field", ["rule", "scope", "verified_by", "provenance"])
+def test_every_rule_field_is_checked_for_secrets(field: str) -> None:
+    rule = dict(draft()["rule"], **{field: "x ghp_abc y"})
+    assert any(p.startswith(f"rule.{field}: K18") for p in problems(draft(rule=rule)))
+
+
+def test_the_long_run_rule_starts_at_24_and_needs_a_letter_and_a_digit() -> None:
+    assert problems(draft(body="x " + "a1" * 12 + " y"))
+    assert problems(draft(body="x " + "a1" * 11 + "a y")) == []
+    assert problems(draft(body="x " + "1" * 30 + " and " + "a" * 30 + " y")) == []
+
+
+@pytest.mark.parametrize("segment", ["abcdefghijk12-abcdefghij12.md", "Abcdefghij12-abcdefghij12.md"])
+def test_only_short_lowercase_pieces_are_exempt_in_a_target(segment: str) -> None:
+    out = problems(draft(target=f"docs/{segment}", rule=dict(draft()["rule"], scope="the docs")))
+    assert any(p.startswith("target: K18") for p in out), out
+
+
+def test_the_pieces_exemption_is_for_target_segments_only() -> None:
+    out = problems(draft(body="Also edit docs/specs/2026-12-11-134-other-thing.md."))
+    assert any(p.startswith("body: K18") for p in out), out
+
+
+def test_skill_feedback_fields_hold_only_their_values() -> None:
+    ok = draft(kind="skill-feedback", body="", diff="", rule=None,
+               feedback={"lens": "data-integrity", "kind": "lens-gap", "counts": {"items": 2}, "labels": []})
+    assert problems(ok) == []
+    for bad in ({"diff": "+x"}, {"rule": dict(draft()["rule"])},
+                {"feedback": {**ok["feedback"], "kind": "idea"}},
+                {"feedback": {**ok["feedback"], "counts": {"items": -1}}},
+                {"feedback": {**ok["feedback"], "counts": {"items": "2"}}},
+                {"feedback": {**ok["feedback"], "counts": {"items": True}}},
+                {"feedback": {**ok["feedback"], "counts": {"Acme Corp": 2}}}):
+        assert problems({**ok, **bad}), bad
+    assert any(p.startswith("feedback: K2") for p in problems(draft(feedback=ok["feedback"])))
+
+
+@pytest.mark.parametrize("rule", [None, "a rule", {"rule": " ", "scope": "s", "verified_by": "v", "provenance": "p"},
+                                  {"rule": "r", "scope": "s", "verified_by": "v", "provenance": "p", "extra": "x"}])
+def test_a_rule_draft_needs_exactly_four_non_blank_rule_fields(rule: object) -> None:
+    assert any(p.startswith("rule") for p in problems(draft(rule=rule)))
+
+
+def test_the_20_kb_cap_counts_body_and_diff_in_bytes() -> None:
+    assert problems(draft(body="a" * 19_990, diff="b" * 10)) == []
+    assert any("20 KB" in p for p in problems(draft(body="a" * 19_990, diff="b" * 11)))
+    assert any("20 KB" in p for p in problems(draft(body="é" * 10_001)))
+
+
+def test_a_long_label_and_a_non_text_field_are_refused() -> None:
+    assert checks.label_problems("a " * 41, inputs=INPUTS, tree=TREE, commits=COMMITS)
+    assert any(p.startswith("body") for p in problems(draft(body=5)))

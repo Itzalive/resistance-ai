@@ -200,7 +200,9 @@ def parse_proposal(name: str, data: bytes, tracker: str | None = None) -> tuple[
         ("state", obj.get("state") in STATES),
         ("kind", obj.get("kind") in KINDS),
         ("target", target_ok(obj.get("target"))),
-        ("items", _list_of(obj.get("items"), ITEM) and all("--" not in i for i in obj.get("items", []))),
+        ("items", isinstance(obj.get("items"), list) and len(obj["items"]) <= 500     # an item-less change is its
+         and all(isinstance(i, str) and ((ITEM.fullmatch(i) and "--" not in i) or _change_ok(i))  # own item (K10)
+                 for i in obj["items"])),
         ("changes", isinstance(obj.get("changes"), list) and all(_change_ok(c) for c in obj["changes"])),
         ("texts", _list_of(obj.get("texts"), TEXT_ID)),
         ("owner", isinstance(obj.get("owner"), str) and OWNER.fullmatch(obj["owner"]) is not None),

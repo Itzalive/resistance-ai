@@ -207,7 +207,14 @@ def _evidence(window: dict, ev: object) -> tuple[dict | None, list[str]]:
     known = {"items": items, "changes": window["changes"], "texts": window["texts"], "groups": window["groups"]}
     problems = [f"evidence.{k}: cites an id not in window.json" for k in EVIDENCE_KEYS
                 if any(v not in known[k] for v in out[k])]
-    return (None, problems) if problems else ({k: list(dict.fromkeys(v)) for k, v in out.items()}, [])
+    if problems:
+        return None, problems
+    # D7 and K14 count items from window.json, never from the judge's list (K13): the cited changes' items, a
+    # change with none counting as its own item (K10). A cited item outside those is refused.
+    reached = list(dict.fromkeys(i for c in dict.fromkeys(out["changes"]) for i in sorted(_item_keys(window, c))))
+    if any(i not in reached for i in out["items"]):
+        return None, ["evidence.items: K10: cites an item of none of the cited changes"]
+    return {**{k: list(dict.fromkeys(v)) for k, v in out.items()}, "items": reached}, []
 
 
 def _merge_evidence(meta: dict, evidence: dict) -> dict:
@@ -335,6 +342,7 @@ def plan(window: dict, judges: list[dict], existing: dict[str, Proposal], *, tre
     inputs = [*window["texts"].values(), *window["questions"], *(g["label"] for g in window["groups"].values())]
     kw = {"inputs": inputs, "tree": tree, "commits": commits, "risk_paths": risk_paths, "overlay": overlay,
           "now": now}
+    sent = set(window["judged"]) - set(window["unjudged"])   # a group past D25's cap keeps its unjudged marker
     drafted: list[tuple[int, Proposal, dict]] = []
     matched: dict[str, dict] = {}
     k = m = 0
@@ -344,10 +352,10 @@ def plan(window: dict, judges: list[dict], existing: dict[str, Proposal], *, tre
             out.refused += problems
             continue
         for gid in reply.get("judged", []):
-            if isinstance(gid, str) and gid in window["groups"]:
+            if isinstance(gid, str) and gid in sent:
                 out.judged.append(gid)
             else:
-                out.refused.append(f"judge {n}: judged: names a group not in window.json")
+                out.refused.append(f"judge {n}: judged: names a group window.json doesn't list as judged")
         for draft in reply.get("drafts", []):
             taken = {p.meta["id"] for _, p, _ in drafted}
             proposal, evidence, problems = _draft(draft, window, existing, taken, **kw)
