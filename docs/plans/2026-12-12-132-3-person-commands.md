@@ -45,7 +45,7 @@ Plan 1's `## Spec ingestion` holds the command and output (spec at `4a17b98`).
 | P3-A2 | Filing is two person-run calls around one tracker command: `file <id> --draft <out file>` writes the issue body (the allowlist: id, target, item and change counts, the proposal file's path on the branch) and prints the title; the person runs `issues.md`'s create command, which prints only the new issue id; then `file <id> --issue <new id>` records it and pushes. Both calls refuse when `issue_tracker` is unset or `none`, when `tracker_comments` isn't `true` (K7's opt-in), when the proposal isn't `accepted`, or when `issue` is already set | Medium | spec K6, K7, AC32 | Task 3; `issues.md` |
 | P3-A3 | `sync` is likewise two calls: `sync --list` prints each `accepted` proposal with an `issue` as `<proposal id> <issue id>`; the person runs `issues.md`'s state command for each, which prints only `open` or `closed`; `sync --closed <proposal id> ...` archives those, with reason `issue closed` | Medium | spec A18, AC34 | Task 4 |
 | P3-A4 | A link to the proposal file is the branch path `retrospective-proposals:proposals/<id>.md`, not a host URL, so no host is assumed | Low | spec K6 ("a link to the proposal file") | Task 3 |
-| P3-A6 | Every command here commits through `branchops.commit_checked` (plan 2's P2-A14), so a file a later read would skip is never committed. `decide` reads the reason file as UTF-8, turns CRLF and lone CR into LF, then cuts it at 2,000 characters (`store.REASON_LIMIT`), so the reader accepts what is written (checkpoint C1 of plan 2) | Low | plan 2 P2-A14, P2-A15 | Tasks 1, 2 and 4 |
+| P3-A6 | Every command here commits through `branchops.commit_checked` (plan 2's P2-A14), so a file a later read would skip is never committed; it reads only the files the commit changes (for `resolve`'s merge, those differing from both parents), so a malformed file someone else pushed never blocks a command (`test_a_skipped_file_from_origin_does_not_block_resolve`). `decide` reads the reason file as UTF-8, turns CRLF and lone CR into LF, then cuts it at 2,000 characters (`store.REASON_LIMIT`), so the reader accepts what is written (checkpoint C1 of plan 2) | Low | plan 2 P2-A14, P2-A15 | Tasks 1, 2 and 4 |
 | P3-A5 | `resolve` fetches, redoes the merge in a fresh worktree and, for each named proposal, takes the chosen side's file and appends the other side's last `history` entry with its own `to` kept and a field `superseded: true`, so the entry still names the move that lost. States stay one of the five | Medium | spec A26, D24 ("appends the other side's move to `history` as `superseded`") | Task 2's history entry shape |
 
 ## Risk register
@@ -293,6 +293,29 @@ def test_take_origin_keeps_the_local_move_as_superseded(conflict) -> None:
     assert b_meta["history"][-1]["to"] == "rejected" and b_meta["history"][-1]["superseded"] is True
     assert git(b, "rev-parse", BRANCH) == git(origin, "rev-parse", BRANCH)
     assert "history" not in proposals(b, "list").stderr      # a resolve is not reported as a rewrite (plan 2 task 8)
+
+
+def test_a_skipped_file_from_origin_does_not_block_resolve(tmp_path: Path) -> None:
+    # P3-A6: commit_checked reads only what the merge changes against both parents, so a malformed file that
+    # someone else pushed is skipped and reported by reads, never a reason the resolve can't finish.
+    a = init_repo(tmp_path / "a")
+    origin = with_origin(a, tmp_path)
+    proposals(a, "fetch")
+    commit_files(a, {f"proposals/{A}.md": proposal_text(meta(id=A))}, "one")
+    git(a, "push", "-q", "origin", BRANCH)
+    b = clone(origin, tmp_path / "b")
+    proposals(b, "fetch")
+    m = meta(id=A, state="rejected")
+    m["history"].append({"date": "2026-12-12T11:00:00Z", "from": "proposed", "to": "rejected", "by": "person", "reason": "o", "items_at": 2})
+    commit_files(a, {f"proposals/{A}.md": proposal_text(m), "proposals/20261212-bad000.md": "not a proposal"}, "origin")
+    git(a, "push", "-q", "origin", BRANCH)
+    m = meta(id=A, state="deferred")
+    m["history"].append({"date": "2026-12-12T11:30:00Z", "from": "proposed", "to": "deferred", "by": "person", "reason": "l", "items_at": 2})
+    commit_files(b, {f"proposals/{A}.md": proposal_text(m)}, "local")
+    proposals(b, "push", rc=1)
+    proposals(b, "resolve", A, "--take", "origin")
+    assert git(b, "rev-parse", BRANCH) == git(origin, "rev-parse", BRANCH)
+    assert "20261212-bad000" in proposals(b, "list").stderr
 
 
 def test_the_next_push_succeeds(conflict) -> None:

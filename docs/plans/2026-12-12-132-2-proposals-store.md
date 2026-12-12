@@ -54,7 +54,7 @@ Plan 1's `## Spec ingestion` holds the command and output (spec at `4a17b98`, sh
 | P2-A10 | A High target (A15) is matched with `risk-paths.py`'s `glob_regex` over the paths of every row of the repository's risk overlay (`overlay_path`, then `parse`), plus `RISK.md` itself (or the overlay path) and `.claude/resistance-engine.json`; the module is loaded with `importlib` from `skills/assessing-risk/scripts/risk-paths.py` relative to the plugin, never copied | Low | `risk-paths.py:49,88,109` | Task 6 |
 | P2-A11 | `record` reads the branch through a temporary worktree it creates under the git common directory (K5) and makes one commit there; the commit's author is git's configured user, and with no `user.name` the run stops (R30) | Low | spec K5, R30 | Task 7 |
 | P2-A12 | The time `record` writes (dates, run file name) comes from one `now()` function that reads `RETRO_NOW` (an ISO 8601 UTC time) when the tests set it, else the clock | Low | none | Every date test |
-| P2-A14 | Every writer of the branch (`record`, `fetch`'s root commit, and plan 3's `decide`, `resolve` and `sync`) stages its files in a `branchops.worktree` and commits with `branchops.commit_checked(wt, message)`. It re-reads every staged `proposals/` and `runs/` file with `store.parse_proposal`/`parse_run`, and every staged `groups/` folder with `store.parse_groups` (UTF-8 only). On any problem it raises `BranchError(1, "<file>: <problem>")` without committing, so nothing a later read would skip reaches the branch (checkpoint C1: the write side must apply the read side's checks) | Low | P2-R1; store's read checks | Task 7 defines it; task 3's root commit and plan 3's commands use it |
+| P2-A14 | Every writer of the branch that commits content (`record`, and plan 3's `decide`, `resolve` and `sync`) stages its files in a `branchops.worktree` and commits with `branchops.commit_checked(wt, message)`. It re-reads only the files this commit changes: those that differ from `HEAD`, or for a merge commit (`MERGE_HEAD` present) those that differ from both parents, with `store.parse_proposal`/`parse_run`, and every `groups/` folder such a file is in with `store.parse_groups` (UTF-8 only). A malformed file already on the branch is skipped and reported by reads and never overwritten (spec), so it must not block an unrelated commit. `fetch`'s `create_root` writes only the marker and `INDEX.md` and doesn't use it. On any problem it raises `BranchError(1, "<file>: <problem>")` without committing, so nothing a later read would skip reaches the branch (checkpoint C1: the write side must apply the read side's checks) | Low | P2-R1; store's read checks | Task 7 defines it; task 3's root commit and plan 3's commands use it |
 | P2-A15 | `store` accepts a history `reason` of up to 2,000 characters (`REASON_LIMIT`, matching plan 3's cut, P3-A1). A history entry holds exactly `date`, `from`, `to`, `by`, `reason`, `items_at`, plus an optional `superseded: true` (plan 3's `resolve`). Links are proposal ids (`LINK = ID`). `Branch` also carries `marker` and `ok`; `store.safe(name)` is the public name cleaner. Run nonces are exactly 16 hex (D29) | Low | checkpoint C1 findings; spec D29, step 7 | Tasks 1 and 2 (applied at C1) |
 | P2-A13 | Between plan 2 task 1 and plan 5, `SKILL.md` holds its final frontmatter and a body of three lines: what the skill is, that its routine is being built under #132 and must not be run yet, and that the scripts are not to be called by hand. The branch isn't released in between | Low | `tests/test_check_skill_all.py`, `tests/test_skill_map.py:49-51` | Plan 5 task replaces the body; nothing else depends on it |
 
@@ -1706,6 +1706,7 @@ git commit -m "feat(132): record's checks against window.json, the branch and D7
 - State-folder only — mutation: read the judge reply from the replies folder — killed by: `::test_record_reads_only_the_stored_copies`.
 - Waits for `done` — mutation: skip the check — killed by: `::test_record_refuses_before_judging_is_done`.
 - Write side re-reads (P2-A14) — mutation: `commit_checked` commits without parsing — killed by: `test_proposals_commit_checked.py::test_a_file_the_reader_would_skip_is_never_committed`.
+- Only this commit's files — mutation: re-read the whole tree — killed by: `::test_a_bad_file_already_on_the_branch_does_not_block_a_good_commit`.
 
 - Satisfies Spec AC: AC22, AC45, AC46, AC48 (storage), AC50 (label written or refused), AC51, AC52 (ungrouped one-text groups stored), AC55 (state out of reach), AC58 (what `record` reads).
 - Decisions applied: K3, K5, D25, D27, D28, D29, A12, P2-A4, P2-A11.
@@ -1896,7 +1897,7 @@ from pathlib import Path
 
 import pytest
 
-from retro_support import BRANCH, NOW, git, init_repo, meta, proposal_text, proposals
+from retro_support import BRANCH, NOW, commit_files, git, init_repo, meta, proposal_text, proposals
 
 import branchops  # noqa: E402
 
@@ -1922,6 +1923,19 @@ def test_a_file_the_reader_would_skip_is_never_committed(tmp_path: Path, name: s
             branchops.commit_checked(wt, "bad")
     assert err.value.code == 1 and name.split("/")[1][:10] in str(err.value)
     assert git(repo, "rev-parse", BRANCH) == before
+
+
+def test_a_bad_file_already_on_the_branch_does_not_block_a_good_commit(tmp_path: Path) -> None:
+    repo = init_repo(tmp_path / "repo")
+    proposals(repo, "fetch")
+    commit_files(repo, {"proposals/20261212-bad000.md": "not a proposal"}, "someone pushed junk")
+    before = git(repo, "rev-parse", BRANCH)
+    with branchops.worktree(repo) as wt:
+        (wt / "proposals" / "20261212-abcdef.md").write_text(proposal_text(meta()), encoding="utf-8")
+        git(wt, "add", "-A")
+        branchops.commit_checked(wt, "good")
+    assert git(repo, "rev-list", "--count", f"{before}..{BRANCH}") == "1"
+    assert git(repo, "show", f"{BRANCH}:proposals/20261212-bad000.md") == "not a proposal"
 
 
 def test_a_good_file_is_committed(tmp_path: Path) -> None:
