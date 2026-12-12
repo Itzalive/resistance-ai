@@ -14,7 +14,8 @@
   --change   the log lines one finished change added, read from git (#80): for <rev>, its diff against its
              first parent (the empty tree for a root commit); for <base>...<head>, head against their merge
              base. A line both added and removed counts as neither. Prints the item scope's shape plus
-             `change`, `items`, `log_lines` and `removed`, with no `since` or `cutoff`. Needs run_logs
+             `change`, `items` (which leaves out the across-items marker id `all`), `log_lines` and `removed`,
+             with no `since` or `cutoff`. Needs run_logs
              "committed", and takes no --runs, --log, --item or --all. Exits 2 in a shallow clone that lacks
              <rev>'s first parent.
 
@@ -483,7 +484,8 @@ def gather_change(spec: str) -> tuple[dict | None, str | None]:
     return {
         "scope": f"change:{spec}",
         "change": change,
-        "items": list(dict.fromkeys(first_seen(runs) + first_seen(reviews))),
+        # The across-items marker's id is not a work item (K9); summary.py still accepts it in stored notes.
+        "items": [item for item in dict.fromkeys(first_seen(runs) + first_seen(reviews)) if item != "all"],
         "log_lines": len(run_texts) + len(review_texts),
         "removed": removed_runs + removed_reviews,
         "counts": summarise(runs, reviews),

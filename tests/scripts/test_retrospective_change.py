@@ -297,3 +297,25 @@ def test_outside_git_exits_2(tmp_path: Path) -> None:
     (tmp_path / "plain").mkdir()
     text = gather(tmp_path / "plain", "--change", "HEAD", rc=2)
     assert "needs a git repository" in text
+
+
+def marker_line() -> str:
+    return json.dumps({"ts": "2026-01-02T00:00:00Z", "item_id": "all", "skill": "running-retrospectives",
+                       "triage": None, "reviews": {}, "findings": {}, "tokens": {}, "friction": [],
+                       "cutoff": {"runs": 0, "reviews": 0}})
+
+
+def test_change_items_leave_out_the_marker_id(main_repo: Path) -> None:
+    git(main_repo, "checkout", "-q", "-b", "mk")
+    add(main_repo, ".run_records.jsonl", marker_line(), run_line("132"))
+    out = gather(main_repo, "--change", merge(main_repo, "mk"))
+    assert out["items"] == ["132"]
+    assert out["counts"]["runs"] == 1
+    assert [r["item_id"] for r in out["runs"]] == ["all", "132"]
+
+
+def test_a_review_for_an_item_named_all_is_left_out_too(main_repo: Path) -> None:
+    git(main_repo, "checkout", "-q", "-b", "rv")
+    add(main_repo, ".review_log.jsonl", review_line("all"), review_line("80"))
+    out = gather(main_repo, "--change", merge(main_repo, "rv"))
+    assert out["items"] == ["80"]
