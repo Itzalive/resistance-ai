@@ -141,16 +141,23 @@ def create(root: Path | str) -> Run:
 def _read_regular(path: Path, what: str) -> str | None:
     """A regular file's UTF-8 text, None when missing; refuses a symlink or anything else (no following)."""
     try:
-        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+        # O_NONBLOCK: a FIFO planted under a reply's name must not block the open (fstat then refuses it)
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
     except FileNotFoundError:
         return None
     except OSError as error:
         if os.path.islink(path):
             raise RunError(f"{what} is a symlink") from error
         raise RunError(f"{what} can't be read") from error
+    try:
+        regular = stat.S_ISREG(os.fstat(fd).st_mode)
+    except OSError:
+        os.close(fd)
+        raise
+    if not regular:     # checked on the raw fd: os.fdopen raises IsADirectoryError before any check of ours
+        os.close(fd)
+        raise RunError(f"{what} is not a regular file")
     with os.fdopen(fd, "rb") as handle:
-        if not stat.S_ISREG(os.fstat(handle.fileno()).st_mode):
-            raise RunError(f"{what} is not a regular file")
         data = handle.read()
     try:
         return data.decode("utf-8")

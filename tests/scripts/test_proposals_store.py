@@ -119,3 +119,188 @@ def test_a_run_file_round_trips_and_its_name_is_unique() -> None:
     parsed, problem = store.parse_run(name1, text.encode())
     assert problem is None and parsed["covered"] == data["covered"]
     assert front(text)["nonce"] == "0123456789abcdef"
+
+
+# --- checkpoint C1 additions: every field and every read_branch skip, proven by mutation ---
+
+import os
+import subprocess
+
+from retro_support import BRANCH, ENV, git, init_repo
+
+
+def hist(**fields: object) -> dict:
+    return {"date": NOW, "from": None, "to": "proposed", "by": "routine", "reason": None, "items_at": 2, **fields}
+
+
+RULE = {"rule": "x", "scope": "y", "verified_by": "z", "provenance": "p"}
+FEEDBACK = {"lens": "data-integrity", "kind": "lens-gap", "counts": {"items": 2}, "labels": ["item-1"]}
+
+
+@pytest.mark.parametrize("field, value", [
+    ("links", ["../x"]), ("links", "20261201-aaaaaa"), ("high", "yes"), ("items", ["a--b"]),
+    ("rule", {k: v for k, v in RULE.items() if k != "provenance"}), ("rule", {**RULE, "extra": "x"}),
+    ("rule", {**RULE, "scope": "y\x1b[2J"}), ("rule", "x"),
+    ("feedback", {**FEEDBACK, "counts": {"items": -1}}), ("feedback", {**FEEDBACK, "labels": ["acme-client"]}),
+    ("feedback", {**FEEDBACK, "lens": "Data Integrity"}), ("feedback", {**FEEDBACK, "question": "What breaks?"}),
+    ("history", [hist(by="me@example.com")]), ("history", [hist(reason="no\x07")]),
+    ("history", [hist(items_at=-1)]), ("history", [hist(items_at=True)]), ("history", [hist(to="superseded")]),
+    ("history", [hist(**{"from": "maybe"})]), ("history", "proposed"),
+])
+def test_every_other_field_is_checked_on_read(field: str, value: object) -> None:
+    parsed, problem = store.parse_proposal("proposals/20261212-abcdef.md",
+                                           proposal_text(meta(**{field: value})).encode())
+    assert parsed is None and field in problem
+
+
+def test_the_other_field_shapes_are_accepted() -> None:
+    good = meta(kind="skill-feedback", rule=None, feedback=FEEDBACK, links=["20261201-aaaaaa"], high=True,
+                history=[hist(), hist(**{"from": "proposed", "to": "rejected", "by": "person", "reason": "no\nreally"})])
+    parsed, problem = store.parse_proposal("proposals/20261212-abcdef.md", proposal_text(good).encode())
+    assert problem is None and parsed.meta == good
+
+
+@pytest.mark.parametrize("field", store.PROPOSAL_FIELDS[1:])
+def test_a_missing_field_is_reported(field: str) -> None:
+    fields = meta()
+    del fields[field]
+    parsed, problem = store.parse_proposal("proposals/20261212-abcdef.md", proposal_text(fields).encode())
+    assert parsed is None and field in problem
+
+
+@pytest.mark.parametrize("version", [True, 0, "1", 1.0, None])
+def test_a_malformed_version_is_reported(version: object) -> None:
+    parsed, problem = store.parse_proposal("proposals/20261212-abcdef.md", proposal_text(meta(version=version)).encode())
+    assert parsed is None and "version" in problem and not problem.startswith(store.NEWER_VERSION)
+
+
+@pytest.mark.parametrize("tracker, issue, ok", [
+    ("github", "123", True), ("github", "1;rm", False), ("github", 123, False), ("jira", "ABC-12", True),
+    ("jira", "abc-12", False), (None, "123", False), ("unknown", "123", False), (None, None, True),
+])
+def test_issue_follows_the_trackers_pattern(tracker: str | None, issue: object, ok: bool) -> None:
+    parsed, problem = store.parse_proposal("proposals/20261212-abcdef.md", proposal_text(meta(issue=issue)).encode(),
+                                           tracker)
+    assert (parsed is not None) is ok
+    if not ok:
+        assert "issue" in problem
+
+
+RUN = {"version": 1, "nonce": "0123456789abcdef", "date": NOW,
+       "covered": [{"change": "a" * 40, "target": "a" * 40, "blob": "c" * 40}]}
+
+
+@pytest.mark.parametrize("field, value", [
+    ("nonce", "0123456789abcde"), ("nonce", "0123456789abcdef0"), ("nonce", "0123456789ABCDEF"), ("nonce", 7),
+    ("date", "yesterday"), ("covered", "all"), ("covered", [{"change": "x", "target": "a" * 40, "blob": "c" * 40}]),
+    ("covered", [{"change": "a" * 40, "target": "../x", "blob": "c" * 40}]),
+    ("covered", [{"change": "a" * 40, "target": "a" * 40, "blob": "zz"}]),
+])
+def test_every_run_field_is_checked_on_read(field: str, value: object) -> None:
+    name = store.run_file_name(NOW, "0123456789abcdef")
+    parsed, problem = store.parse_run(name, store.render_run({**RUN, field: value}).encode())
+    assert parsed is None and field in problem
+
+
+def test_a_pair_change_is_a_covered_change() -> None:
+    covered = [{"change": "a" * 40 + "..." + "b" * 40, "target": "b" * 40, "blob": "c" * 40}]
+    parsed, problem = store.parse_run(store.run_file_name(NOW, RUN["nonce"]),
+                                      store.render_run({**RUN, "covered": covered}).encode())
+    assert problem is None and parsed["covered"] == covered
+
+
+@pytest.mark.parametrize("name", ["runs/x.md", "runs/../proposals/20261212-abcdef.md", "proposals/x.md",
+                                  "runs/20261212T100000Z-abcdef-retro-of-retros.md.bak"])
+def test_a_misnamed_run_file_is_reported(name: str) -> None:
+    parsed, problem = store.parse_run(name, store.render_run(RUN).encode())
+    assert parsed is None and "run file name" in problem
+
+
+def test_a_group_folder_without_a_label_is_skipped() -> None:
+    groups, problems = store.parse_groups({"groups/g-00000001/0123456789ab-1": ""})
+    assert groups == {} and len(problems) == 1 and "label" in problems[0]
+
+
+@pytest.mark.parametrize("stray", ["groups/stray", "groups/g-00000002/sub/0123456789ab-1"])
+def test_a_stray_group_path_is_reported_and_the_rest_kept(stray: str) -> None:
+    groups, problems = store.parse_groups({stray: "", "groups/g-00000001/label": "a",
+                                           "groups/g-00000001/0123456789ab-1": ""})
+    assert list(groups) == ["g-00000001"] and groups["g-00000001"].texts == {"0123456789ab:1"}
+    assert len(problems) == 1 and "not a group file" in problems[0]
+
+
+def branch_with(repo: Path, files: dict[str, tuple[str, bytes]]) -> None:
+    """Point the proposals branch at one commit holding exactly these (mode, bytes) files."""
+    env = {**os.environ, **ENV, "GIT_INDEX_FILE": str(repo.parent / "branch-index")}
+    lines = []
+    for name, (mode, data) in files.items():
+        blob = subprocess.run(["git", "-C", str(repo), "hash-object", "-w", "--stdin"], input=data,
+                              capture_output=True, check=True).stdout.decode().strip()
+        lines.append(f"{mode} {blob}\t{name}")
+    subprocess.run(["git", "-C", str(repo), "read-tree", "--empty"], env=env, check=True)
+    subprocess.run(["git", "-C", str(repo), "update-index", "--index-info"], input="\n".join(lines) + "\n",
+                   text=True, env=env, check=True)
+    tree = subprocess.run(["git", "-C", str(repo), "write-tree"], env=env, capture_output=True, text=True,
+                          check=True).stdout.strip()
+    git(repo, "update-ref", f"refs/heads/{BRANCH}", git(repo, "commit-tree", tree, "-m", "branch"))
+
+
+@pytest.fixture
+def repo(tmp_path: Path) -> Path:
+    return init_repo(tmp_path / "repo")
+
+
+GOOD = proposal_text(meta()).encode()
+RUN_NAME = store.run_file_name(NOW, RUN["nonce"])
+
+
+def test_read_branch_reads_every_kind_of_file(repo: Path) -> None:
+    branch_with(repo, {store.MARKER: ("100644", b""), "INDEX.md": ("100644", b"# Proposals\n"),
+                       "proposals/20261212-abcdef.md": ("100644", GOOD),
+                       RUN_NAME: ("100644", store.render_run(RUN).encode()),
+                       "groups/g-00000001/label": ("100644", b"a label\n"),
+                       "groups/g-00000001/0123456789ab-1": ("100644", b"")})
+    branch = store.read_branch(repo, BRANCH)
+    assert branch.ok and branch.marker and not branch.newer and branch.problems == []
+    assert list(branch.proposals) == ["20261212-abcdef"] and list(branch.runs) == [RUN_NAME]
+    assert branch.groups["g-00000001"].label == "a label"
+
+
+@pytest.mark.parametrize("name, mode, data, problem", [
+    ("proposals/20261212-abcdef.md", "120000", GOOD, "not a regular file"),
+    ("groups/g-00000001/label", "120000", b"a", "not a regular file"),
+    ("notes/20261212-abcdef.md", "100644", GOOD, "outside the branch's layout"),
+    ("README.md", "100644", b"x", "outside the branch's layout"),
+    ("proposals/20261212-abcdef.md", "100644", GOOD + b"x" * 20_001, "over 20 KB"),
+    ("groups/g-00000001/label", "100644", b"a" * 20_001, "over 20 KB"),
+])
+def test_read_branch_skips_and_reports_a_bad_entry(repo: Path, name: str, mode: str, data: bytes,
+                                                   problem: str) -> None:
+    branch_with(repo, {store.MARKER: ("100644", b""), name: (mode, data)})
+    branch = store.read_branch(repo, BRANCH)
+    assert not branch.proposals and not branch.runs and not branch.groups
+    assert len(branch.problems) == 1 and problem in branch.problems[0]
+
+
+@pytest.mark.parametrize("name, text", [
+    ("proposals/20261212-abcdef.md", proposal_text(meta(version=2))),
+    (RUN_NAME, store.render_run({**RUN, "version": 2})),
+])
+def test_read_branch_marks_a_newer_file(repo: Path, name: str, text: str) -> None:
+    branch_with(repo, {store.MARKER: ("100644", b""), name: ("100644", text.encode())})
+    branch = store.read_branch(repo, BRANCH)
+    assert branch.newer and branch.problems[0].startswith(store.NEWER_VERSION)
+
+
+def test_read_branch_checks_issue_against_the_given_tracker(repo: Path) -> None:
+    branch_with(repo, {"proposals/20261212-abcdef.md": ("100644", proposal_text(meta(issue="123")).encode())})
+    assert list(store.read_branch(repo, BRANCH, "github").proposals) == ["20261212-abcdef"]
+    assert not store.read_branch(repo, BRANCH).proposals
+    assert not store.read_branch(repo, BRANCH, "jira").proposals
+
+
+def test_read_branch_without_the_marker_or_the_ref(repo: Path) -> None:
+    branch_with(repo, {"proposals/20261212-abcdef.md": ("100644", GOOD)})
+    assert store.read_branch(repo, BRANCH).marker is False
+    missing = store.read_branch(repo, "refs/heads/no-such-branch")
+    assert missing.ok is False and missing.problems

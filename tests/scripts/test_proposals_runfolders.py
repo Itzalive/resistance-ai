@@ -40,7 +40,7 @@ def test_two_runs_get_different_nonces(repo: Path) -> None:
 
 @pytest.mark.parametrize("nonce", ["0123456789abcde", "0123456789ABCDEF", "../../etc/passwd0", "0123456789abcdefg", ""])
 def test_a_malformed_nonce_is_refused(repo: Path, nonce: str) -> None:
-    with pytest.raises(runfolders.RunError, match="nonce"):
+    with pytest.raises(runfolders.RunError, match="malformed nonce"):
         runfolders.open_run(repo, nonce)
 
 
@@ -113,9 +113,11 @@ def test_cleanup_never_follows_a_nonce_named_symlink(repo: Path, tmp_path: Path)
     base.mkdir(parents=True)
     link = base / "cccccccccccccccc"
     link.symlink_to(target)
+    os.utime(target, (time.time() - 90000,) * 2)
     os.utime(link, (time.time() - 90000,) * 2, follow_symlinks=False)
-    runfolders.cleanup(repo)
+    reported = runfolders.cleanup(repo)
     assert (target / "file").exists()
+    assert any("cccccccccccccccc" in line and "not a real directory" in line for line in reported)
 
 
 @pytest.mark.parametrize("case", ["dot-symlink", "replies-symlink", "state-symlink", "dot-file", "replies-file", "tracked"])
@@ -145,6 +147,8 @@ def test_an_unsafe_folder_stops_before_any_delete(repo: Path, tmp_path: Path, ca
         runfolders.cleanup(repo)
     with pytest.raises(runfolders.RunError, match="unsafe"):
         runfolders.create(repo)
+    with pytest.raises(runfolders.RunError, match="unsafe"):
+        runfolders.open_run(repo, "aaaaaaaaaaaaaaaa")
     assert (elsewhere / "aaaaaaaaaaaaaaaa").exists()
 
 
@@ -173,3 +177,40 @@ def test_run_json_records_calls(repo: Path) -> None:
     runfolders.record_call(run, "grouper", 1, sent=["0123456789ab:1"], attempt=2)
     data = json.loads((run.state / "run.json").read_text())
     assert data["calls"]["grouper"]["1"] == {"sent": ["0123456789ab:1"], "attempts": [1, 2]}
+
+
+# --- checkpoint C1 additions, proven by mutation ---
+
+def test_a_run_json_naming_another_nonce_is_refused(repo: Path) -> None:
+    run = runfolders.create(repo)
+    other = "e" * 16 if run.nonce != "e" * 16 else "f" * 16
+    (common(repo) / "retro-of-retros" / other).mkdir()
+    (common(repo) / "retro-of-retros" / other / "run.json").write_text(json.dumps({"nonce": run.nonce}))
+    with pytest.raises(runfolders.RunError, match="run.json"):
+        runfolders.open_run(repo, other)
+    assert runfolders.open_run(repo, run.nonce).state == run.state
+
+
+@pytest.mark.parametrize("make", [Path.mkdir, os.mkfifo], ids=["directory", "fifo"])
+def test_a_reply_that_is_not_a_regular_file_is_refused(repo: Path, make) -> None:
+    run = runfolders.create(repo)
+    make(run.replies / "judge-1-1.json")
+    with pytest.raises(runfolders.RunError, match="regular"):
+        runfolders.read_reply(run, "judge", 1, 1)
+
+
+@pytest.mark.parametrize("kind, n, attempt", [("judge", 1, 3), ("judge", 0, 1), ("other", 1, 1), ("judge", "1", 1),
+                                              ("judge", 1, "1"), ("judge", "1/../../x", 1)])
+def test_a_malformed_reply_name_is_refused(repo: Path, kind: str, n: object, attempt: object) -> None:
+    run = runfolders.create(repo)
+    with pytest.raises(runfolders.RunError, match="malformed"):
+        runfolders.read_reply(run, kind, n, attempt)
+
+
+def test_finish_refuses_a_run_whose_paths_are_not_its_nonces(repo: Path, tmp_path: Path) -> None:
+    run = runfolders.create(repo)
+    keep = tmp_path / "keep"
+    keep.mkdir()
+    with pytest.raises(runfolders.RunError, match="malformed"):
+        runfolders.finish(runfolders.Run(repo, run.nonce, keep, run.replies))
+    assert keep.exists() and run.state.exists()
