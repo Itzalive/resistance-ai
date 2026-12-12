@@ -49,7 +49,7 @@ Plan 1's `## Spec ingestion` holds the command and output (spec at `4a17b98`, sh
 | P2-A5 | `window.json`, written by plan 4's `window.py select` and plan 5's `group` and `judge` into the run's state folder and read by `record`, has the schema in task 6's step 1 (`WINDOW_SCHEMA_EXAMPLE`). Plan 4 produces exactly that | Medium | spec step 8 (`record` checks the judge's JSON "against `window.json`") | Tasks 6 and 7 here; plan 4's select, group and judge tasks |
 | P2-A6 | The judge's reply (stored by plan 5 as `judge-<n>.json` in the state folder) has the schema in task 6 (`JUDGE_SCHEMA_EXAMPLE`): `drafts`, `matches`, `judged` (group ids). `record` merges all stored judge calls in call order | Medium | spec step 7 | Task 6; plan 5's judge prompt |
 | P2-A7 | A `skill-feedback` draft carries only `feedback: {lens, kind, counts, labels}`; `record` writes its body itself from those four fields, so no model prose reaches it (K2). Labels match `[a-z]+-[0-9]+` | Medium | spec K2 ("the lens, the kind, counts and neutral labels") | Task 5 |
-| P2-A8 | `INDEX.md` lists proposals grouped by state in the order `proposed`, `deferred`, `rejected`, `accepted`, `archived`, one line each: id, kind, target, item count, change count | Low | spec A8 ("generated, listing the proposals grouped by state") | Task 1's `render_index` |
+| P2-A8 | `INDEX.md` lists proposals under a `## <state>` heading per state in the order `proposed`, `deferred`, `rejected`, `accepted`, `archived`, one line each, exactly ``- `<id>` <kind> `<target>` items=<n> changes=<n>`` | Low | spec A8 ("generated, listing the proposals grouped by state") | Task 1's `render_index` |
 | P2-A9 | `record`'s first-run cap (K14) counts drafts of kind `rule`; on a first run it refuses a reply with more than 20 and reports the extra ids. Ranking is `window.py`'s job (plan 4) | Medium | spec K14, AC19 | Task 6; plan 4's ranking task |
 | P2-A10 | A High target (A15) is matched with `risk-paths.py`'s `glob_regex` over the paths of every row of the repository's risk overlay (`overlay_path`, then `parse`), plus `RISK.md` itself (or the overlay path) and `.claude/resistance-engine.json`; the module is loaded with `importlib` from `skills/assessing-risk/scripts/risk-paths.py` relative to the plugin, never copied | Low | `risk-paths.py:49,88,109` | Task 6 |
 | P2-A11 | `record` reads the branch through a temporary worktree it creates under the git common directory (K5) and makes one commit there; the commit's author is git's configured user, and with no `user.name` the run stops (R30) | Low | spec K5, R30 | Task 7 |
@@ -60,12 +60,12 @@ Plan 1's `## Spec ingestion` holds the command and output (spec at `4a17b98`, sh
 
 | Id | Risk | Lens | I × L | Class | Mitigation | Test |
 |---|---|---|---|---|---|---|
-| P2-R1 | A move or a run record is lost: `fetch` resets, a rejected push is forced, or an overlap rollback drops a person's `decide` commit | data-integrity | 3 × 2 | High | Never `reset`, never `--force`; rollback with `update-ref <ref> <before> <after>` only | `test_proposals_push.py::test_fetch_keeps_an_unpushed_move`, `::test_overlap_rollback_keeps_a_decide_commit`, `::test_no_command_ever_forces` |
+| P2-R1 | A move or a run record is lost: `fetch` resets, a rejected push is forced, or an overlap rollback drops a person's `decide` commit | data-integrity | 3 × 2 | High | Never `reset`, never `--force`; rollback with `update-ref <ref> <before> <after>` only | `test_proposals_fetch.py::test_fetch_keeps_an_unpushed_move`, `::test_overlap_rollback_keeps_a_decide_commit`, `::test_no_command_ever_forces` |
 | P2-R2 | Untrusted text reaches a path, git or the push: an `id` of `../x`, a text-id file name, a symlinked run folder, a forged `target` | security | 3 × 2 | High | Every field checked against its pattern on every read and write; run ids by nonce only; symlink and tracked-folder refusal | the trust-boundary table's tests |
 | P2-R3 | A secret or a copied log text is pushed in a proposal, label or run file | privacy | 3 × 2 | High | K1 and K18 in `record`, on every string it writes from a reply | `test_proposals_checks.py` (K1, K18 cases) |
 | P2-R4 | Two clones' runs both count a change, or neither does | data-integrity, correctness | 3 × 2 | High | The overlap check before every push and after every merge; local unpushed run files count as covering | `test_proposals_push.py::test_two_clones_overlap_drops_the_second_run` |
 | P2-R5 | The push goes to another repository | agent-actions | 3 × 1 | High | K8's normalised fetch/push URL comparison; refuse when either doesn't parse | `test_proposals_push.py::test_push_refuses_another_repository` |
-| P2-R6 | A merge conflict in `groups/` loses a text id or a label | data-integrity | 2 × 2 | Medium | Files are only added; label conflicts keep origin's (D28) | `test_proposals_push.py::test_group_merges_never_conflict_in_text_ids` |
+| P2-R6 | A merge conflict in `groups/` loses a text id or a label | data-integrity | 2 × 2 | Medium | Files are only added; label conflicts keep origin's (D28) | `test_proposals_e2e_store.py::test_group_merges_never_conflict_in_text_ids` |
 
 ## Caller and test sweep
 
@@ -329,7 +329,7 @@ def test_the_file_name_must_match_the_id() -> None:
 @pytest.mark.parametrize("field, value", [
     ("state", "approved"), ("kind", "idea"), ("target", "../etc/passwd"), ("target", "/abs/path"),
     ("target", "a/../b"), ("target", "x" * 201), ("target", "has space"), ("owner", "me@example.com"),
-    ("owner", "o" * 41), ("changes", ["abc"]), ("items", ["has space"]), ("texts", ["xyz:1"]),
+    ("owner", "o" * 41), ("changes", ["abc"]), ("items", ["has space"]), ("texts", ["xyz:1"]), ("issue", "1;rm"),
     ("history", [{"date": "yesterday", "from": None, "to": "proposed", "by": "routine", "reason": None,
                   "items_at": 1}]),
 ])
@@ -402,7 +402,9 @@ def test_index_lists_proposals_by_state() -> None:
     b = store.Proposal(meta(id="20261212-bbbbbb", state="proposed"), "")
     index = store.render_index([a, b])
     assert index.index("20261212-bbbbbb") < index.index("20261212-aaaaaa")
-    assert "Body" not in index and "x" not in index.split("20261212-bbbbbb")[1].split("\n")[0].split("|")[-1]
+    line = next(l for l in index.splitlines() if "20261212-bbbbbb" in l)
+    assert line == "- `20261212-bbbbbb` rule `skills/a/SKILL.md` items=2 changes=2"
+    assert "Body." not in index
 
 
 def test_a_run_file_round_trips_and_its_name_is_unique() -> None:
@@ -436,6 +438,10 @@ TEXT_ID = re.compile(r"[0-9a-f]{12}:n?[0-9]+")
 TEXT_FILE = re.compile(r"[0-9a-f]{12}-n?[0-9]+")
 ITEM = re.compile(r"[\w.#/-]{1,80}")                 # summary.py's ITEM, without "--"
 DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z")
+ISSUE = {"github": r"[0-9]+", "gitlab": r"[0-9]+", "jira": r"[A-Z][A-Z0-9]+-[0-9]+",
+         "linear": r"[A-Z][A-Z0-9]*-[0-9]+", "beads": r"[a-z][a-z0-9]*-[a-z0-9]+(\.[0-9]+)*"}   # hosts.md's table
+# an `issue` is null, or fully matches ISSUE[issue_tracker] from .claude/resistance-engine.json (parse_proposal takes
+# the tracker as an argument; with none set, any non-null issue is a problem)
 LABEL_MAX = 80
 # changes ids: changes.FULL / changes.PAIR, imported from running-retrospectives/scripts
 
@@ -446,7 +452,7 @@ class Group: id: str; label: str; texts: set[str]; unjudged: bool
 
 def now() -> str                                     # RETRO_NOW or the UTC clock, ISO 8601 "Z" (P2-A12)
 def target_ok(value) -> bool
-def parse_proposal(name: str, data: bytes) -> tuple[Proposal | None, str | None]
+def parse_proposal(name: str, data: bytes, tracker: str | None = None) -> tuple[Proposal | None, str | None]
 def render_proposal(p: Proposal) -> bytes
 def proposal_id(date: str, kind: str, target: str, body: str) -> str
 def parse_run(name: str, data: bytes) -> tuple[dict | None, str | None]
@@ -803,7 +809,7 @@ def test_fetch_keeps_an_unpushed_move(pair) -> None:
     commit_files(a, {"runs/x.md": "---\n{}\n---\n"}, "a moves on")
     git(a, "push", "-q", "origin", BRANCH)
     proposals(b, "fetch")
-    assert git(b, "merge-base", "--is-ancestor", local, BRANCH, check=False) == "" or True
+    assert git(b, "merge-base", "--is-ancestor", local, BRANCH, check=False) == ""
     files = branch_files(b)
     assert '"state": "deferred"' in files["proposals/20261212-abcdef.md"] and "runs/x.md" in files
 
@@ -880,7 +886,7 @@ def test_fetch_never_touches_the_checkout(pair) -> None:
     assert git(a, "symbolic-ref", "HEAD") == "refs/heads/main"
 ```
 
-(`test_fetch_keeps_an_unpushed_move` asserts the merged file content; the `merge-base` line is informational and kept short. Replace it during RED with `assert git(b, "merge-base", "--is-ancestor", local, BRANCH, check=False) == ""` only if `git` returns the empty string for success: it does, since `--is-ancestor` prints nothing.)
+(`git merge-base --is-ancestor` prints nothing and exits 0 when `local` is an ancestor; `git()` asserts the exit code, so the line fails when the local move was dropped.)
 
 - [ ] **Step 2: run RED.** `uv run pytest -q tests/scripts/test_proposals_fetch.py` — Expected: FAIL (`proposals.py` doesn't exist).
 
@@ -1144,7 +1150,14 @@ def test_a_hung_remote_stops_within_the_timeout(pair, monkeypatch) -> None:
     assert time.monotonic() - start < 20
 
 
-def test_a_refused_first_push_is_reported_and_not_retried(pair, tmp_path: Path) -> None:
+def test_with_no_origin_push_keeps_the_branch_local(tmp_path: Path) -> None:
+    solo = init_repo(tmp_path / "solo")
+    proposals(solo, "fetch")
+    commit_files(solo, {"proposals/20261212-abcdef.md": proposal_text(meta())}, "add")
+    assert "no origin; the branch stays local" in proposals(solo, "push").stdout
+
+
+def test_a_push_the_origin_declines_is_reported_and_not_retried(pair, tmp_path: Path) -> None:
     origin, a, _ = pair
     hook = origin / "hooks" / "pre-receive"
     hook.write_text("#!/bin/sh\necho 'branch creation restricted' >&2\nexit 1\n")
@@ -1166,6 +1179,8 @@ def push_target(root) -> str                          # fetch URL: git config --
 def covered_changes(root, ref) -> dict[str, str]       # change -> run file name, from every runs/*.md on ref
 def overlap(root, local_before, local_after, origin_ref) -> list[str]   # changes covered both by a run file added between before..after and by a run file on origin's ref
 def push_once(root) -> str                             # "ok" | "rejected" | "refused"; changes.run(..., network=True)
+# push prints `target <owner>/<name>` (from push_target) before it pushes; with no origin it prints
+# "proposals: no origin; the branch stays local" and returns without pushing (A20)
 def push(root, *, before: str | None) -> list[str]    # the K5 sequence below
 def git_argv(root, *args, network=False) -> subprocess.CompletedProcess   # the only way branchops and proposals run git
 ```
@@ -1257,6 +1272,10 @@ def test_eight_shared_words_are_refused() -> None:
     assert problems(draft(body=f"Note: {seven}.")) == []
 
 
+def test_a_copied_run_ending_in_a_full_stop_is_refused() -> None:
+    assert problems(draft(body="Note that the cache was never invalidated after a write."))
+
+
 def test_words_split_on_quotes_and_brackets() -> None:
     assert problems(draft(body="(the) `cache` 'was' [never] \"invalidated\" after a write"))
 
@@ -1338,6 +1357,7 @@ def test_a_body_over_20_kb_is_refused() -> None:
 
 ```python
 SPLIT = re.compile(r"[\s`'\"()\[\]{}<>]+")             # K1's word splitter (white space, backticks, quotes, brackets)
+EDGE = ".,;:!?"                                         # stripped from both ends of every word and token before comparing
 RUN_WORDS = 8                                           # K1, A24
 SECRET_PREFIXES = ("sk-", "ghp_", "gho_", "ghs_", "github_pat_")
 SLACK = re.compile(r"xox[abprs]-")
@@ -1348,7 +1368,7 @@ FREE_PROSE = ("body", "diff", ("rule", "rule"), ("rule", "scope"), ("rule", "ver
 FEEDBACK_KEYS = ("lens", "kind", "counts", "labels")
 NEUTRAL = re.compile(r"[a-z]+-[0-9]+")
 
-def words(text) -> list[str]                         # lowercased tokens by SPLIT
+def words(text) -> list[str]                         # lowercased tokens by SPLIT, each stripped of EDGE at both ends
 def shares_run(text, inputs, n=RUN_WORDS) -> bool     # any n consecutive words of text appear consecutively in an input
 def copied_tokens(text, inputs, tree, commits) -> bool   # a token in text that is in an input and is >= 16 chars, or holds / \ @ : =, or 3+ digits; exempt: paths in tree, commits
 def secret_tokens(text, tree, commits, allowed=()) -> bool   # K18's rules; exempt as K18 says
@@ -1403,7 +1423,11 @@ WINDOW_SCHEMA_EXAMPLE = {
     "changes": {"c1" * 20: {"items": ["80"], "finished": "2026-12-10T09:00:00Z"}},   # every noted change (K10)
     "texts": {"0123456789ab:1": "full text"},              # every text given to the agents, full (K1)
     "questions": ["Did the lens ask about caches?"],       # block questions given to the judge
-    "groups": {"g-00000001": {"label": "cache bugs", "texts": ["0123456789ab:1"], "new": True, "changed": True}},
+    "text_changes": {"0123456789ab:1": ["c1" * 20]},       # which changes each text came from
+    "groups": {"g-00000001": {"label": "cache bugs", "texts": ["0123456789ab:1"], "new": True, "changed": True,
+                              "items": ["80"], "changes": ["c1" * 20], "unjudged": False}},
+    "proposals": [{"id": "20261201-abcdef", "state": "rejected", "kind": "rule", "target": "skills/a/SKILL.md",
+                   "items": 2, "changes": 2, "excerpt": "first 300 characters of the body"}],
     "judged": ["g-00000001"], "unjudged": [], "unsent": [], "failed_blocks": [], "changed_notes": [],
     "left_out": {"groups": 0, "proposals": 0}, "catch_up": {"done": 0, "remaining": 0},
 }
@@ -1712,8 +1736,11 @@ def test_record_reads_only_the_stored_copies(ready) -> None:
 
 def test_a_planted_window_json_does_not_weaken_k1(ready) -> None:
     repo, run = ready
-    (run.state / "judge-1.json").write_text(json.dumps({"drafts": [d(body="x the cache was stale and the cache was stale y")],
-                                                        "matches": [], "judged": []}))
+    w = json.loads((run.state / "window.json").read_text())
+    w["texts"]["0123456789ab:1"] = "every write path must clear the cached value before it returns to the caller"
+    (run.state / "window.json").write_text(json.dumps(w))
+    copied = "x: every write path must clear the cached value before it returns"   # 11 words of the input
+    (run.state / "judge-1.json").write_text(json.dumps({"drafts": [d(body=copied)], "matches": [], "judged": []}))
     (run.replies / "window.json").write_text(json.dumps(window(texts={})))
     out = proposals(repo, "record", "--run", run.nonce).stdout
     assert "refused 1" in out
@@ -1797,7 +1824,7 @@ def test_group_merges_never_conflict_in_text_ids(tmp_path: Path) -> None:
 
 - [ ] **Step 2: run RED.** `uv run pytest -q tests/scripts/test_proposals_record.py tests/scripts/test_proposals_e2e_store.py` — Expected: FAIL (`record` is not a command).
 
-- [ ] **Step 3: GREEN** — `proposals.py record --run <nonce>`: `runfolders.open_run`; refuse unless `judging_done` (exit 2, "judging isn't done"); read `window.json` and every `judge-<n>.json` listed under `calls.judge` from the **state** folder, in call order; `fetch`-free (step 1 already fetched); `read_branch`; `recordplan.plan`; then in one `branchops.worktree`: write added, updated and reopened proposals (`store.render_proposal`), new group folders (`label` after `checks.label_problems`, refused labels reported and their group's text files still written under the fixed label `ungrouped`... no: a refused label means the group isn't created this run; its texts stay unsent and are reported), new text-id files for changed groups, `unjudged` markers added for `window["unjudged"]` and removed for `outcome.judged`, the run file at `store.run_file_name(now, nonce)` (refuse if it exists, exit 1), and `INDEX.md`; one `git commit`; then `branchops.push(root, before=<ref before the commit>)`; on success `runfolders.finish(run)`. Print only counts and ids: `added N`, `updated N`, `reopened N`, `held back <ids with counts>`, `refused N (<draft index or id>: <rule>)`, `unjudged N`.
+- [ ] **Step 3: GREEN** — `proposals.py record --run <nonce>`: `runfolders.open_run`; refuse unless `judging_done` (exit 2, "judging isn't done"); read `window.json` and every `judge-<n>.json` listed under `calls.judge` from the **state** folder, in call order; `fetch`-free (step 1 already fetched); `read_branch`; `recordplan.plan`; then in one `branchops.worktree`: write added, updated and reopened proposals (`store.render_proposal`), new group folders (`label` after `checks.label_problems`; a group whose label is refused isn't created this run, its texts are unsent and the run reports the group id; a draft citing that group id still passes, since the id is in `window.json`), new text-id files for changed groups, `unjudged` markers added for `window["unjudged"]` and removed for `outcome.judged`, the run file at `store.run_file_name(now, nonce)` (refuse if it exists, exit 1), and `INDEX.md`; one `git commit`; then `branchops.push(root, before=<ref before the commit>)`; on success `runfolders.finish(run)`. Print only counts and ids: `added N`, `updated N`, `reopened N`, `held back <ids with counts>`, `refused N (<draft index or id>: <rule>)`, `unjudged N`.
 
 - [ ] **Step 4: run the task's tests and the store's.** `uv run pytest -q tests/scripts/test_proposals_*.py` — Expected: PASS.
 

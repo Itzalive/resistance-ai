@@ -320,7 +320,7 @@ git commit -m "feat(132): resolve completes a D9 merge and keeps both moves (#13
 
 **Files:**
 - Create: `skills/running-retro-of-retros/references/issues.md`
-- Modify: `skills/running-retro-of-retros/scripts/proposals.py` (`file`)
+- Modify: `skills/running-retro-of-retros/scripts/proposals.py` (`file`); it uses plan 2's `store.ISSUE`
 - Test: `tests/scripts/test_proposals_file.py`, `tests/scripts/test_issues_contract.py`
 
 **Callers that move with this task:** the `parser_for` row.
@@ -364,7 +364,8 @@ def test_the_draft_holds_only_the_allowlist(repo: Path, tmp_path: Path) -> None:
     out_file = tmp_path / "issue.md"
     out = proposals(repo, "file", PID, "--draft", str(out_file)).stdout
     body = out_file.read_text()
-    assert PID in body and "skills/a/SKILL.md" in body and "items: 2" in body and "changes: 2" in body
+    assert body.splitlines() == [f"id: {PID}", "kind: rule", "target: skills/a/SKILL.md", "items: 2", "changes: 2",
+                                 f"proposal: retrospective-proposals:proposals/{PID}.md"]
     assert "retrospective-proposals:proposals/20261212-abcdef.md" in body
     assert "PRIVATE" not in body + out and "maintainer" not in body
 
@@ -452,7 +453,7 @@ def test_every_tracker_has_an_entry() -> None:
 
 - [ ] **Step 2: run RED.** `uv run pytest -q tests/scripts/test_proposals_file.py tests/scripts/test_issues_contract.py` — Expected: FAIL (`file` missing; `issues.md` missing).
 
-- [ ] **Step 3: GREEN.** `proposals.py file <id> (--draft <out> | --issue <id>)` per P3-A2: reads `issue_tracker` and `tracker_comments` with `gather.read_config`; the id pattern per tracker is the table in `hosts.md` (`github`, `gitlab`: `^[0-9]+$`; `jira`: `^[A-Z][A-Z0-9]+-[0-9]+$`; `linear`: `^[A-Z][A-Z0-9]*-[0-9]+$`), kept in `store.ISSUE` and used by `parse_proposal` too (an `issue` field must match the configured tracker's pattern, or be `null`). The draft's title is `retro proposal <id>: <kind> for <target>`. Write `references/issues.md`:
+- [ ] **Step 3: GREEN.** `proposals.py file <id> (--draft <out> | --issue <id>)` per P3-A2: reads `issue_tracker` and `tracker_comments` with `gather.read_config`; the id pattern per tracker is plan 2's `store.ISSUE` (the table in `hosts.md`). The draft's title is `retro proposal <id>: <kind> for <target>`, and its body is exactly these lines: `id: <id>`, `kind: <kind>`, `target: <target>`, `items: <n>`, `changes: <n>`, `proposal: retrospective-proposals:proposals/<id>.md`. Write `references/issues.md`:
 
 ```markdown
 # Filing an accepted proposal
@@ -509,7 +510,7 @@ No issue is filed.
 - [ ] **Step 6: commit.**
 
 ```bash
-git add skills/running-retro-of-retros/references/issues.md skills/running-retro-of-retros/scripts/proposals.py skills/running-retro-of-retros/scripts/store.py tests/scripts/test_proposals_file.py tests/scripts/test_issues_contract.py
+git add skills/running-retro-of-retros/references/issues.md skills/running-retro-of-retros/scripts/proposals.py tests/scripts/test_proposals_file.py tests/scripts/test_issues_contract.py
 git commit -m "feat(132): file an accepted proposal as one issue, with an allowlist body (#132 K6 K7)"
 ```
 
