@@ -2,17 +2,17 @@
 
 > **For agentic workers:** load resistance-engine:executing-plans to implement this plan task by task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Give a person the commands that move proposals and file them: `decide`, `resolve`, `file` (with `references/issues.md`) and `sync`. None is ever granted (K6, D18).
+**Goal:** Give a person the commands that move proposals and file them: `decide`, `resolve`, `file` (with `references/issues.md`) and `sync`, and `drop-run`, which clears a D30 stop. None is ever granted (K6, D18).
 
 **Architecture:** No architecture model. Adds subcommands to `skills/running-retro-of-retros/scripts/proposals.py`, a pure state table in `store.py`, and `skills/running-retro-of-retros/references/issues.md`. Builds on plan 2's `store.py`, `branchops.py` and `checks.py`.
 
 **Tech Stack:** Python 3 standard library, git, pytest.
 
-**Spec:** `docs/specs/2026-12-11-132-retro-of-retros.md` — decisions applied: D9, D15, D16, D18, D24, K6, K7, K13, A18, A19, A26.
+**Spec:** `docs/specs/2026-12-11-132-retro-of-retros.md` — decisions applied: D9, D15, D16, D18, D24, D30, K6, K7, K13, A18, A19 (as amended by D30), A26.
 
-**Open decisions:** none High — assumptions: P3-A1 to P3-A5 in `## Assumptions`.
+**Open decisions:** none High — assumptions: P3-A1 to P3-A7 in `## Assumptions`.
 
-**Size:** 4 tasks, 1 entry path (the person-run `proposals.py` commands), about 600 lines (reported, not a target).
+**Size:** 5 tasks, 1 entry path (the person-run `proposals.py` commands, `drop-run` among them), about 800 lines (reported, not a target).
 
 **Trust boundary:** changed — see `## Trust-boundary table`.
 
@@ -26,7 +26,7 @@
 
 **Environmental Risk:** Medium — driving variable: tracker CLIs and credentials are absent in tests; the tracker commands in `issues.md` are checked by a contract test, not run.
 
-**Main failure modes:** P3-R1, P3-R2, P3-R3.
+**Main failure modes:** P3-R1, P3-R2, P3-R3, P3-R4.
 
 **Unknown variables:**
 - The exact output of each tracker's create command when its CLI version differs (each `issues.md` command prints only the new id through its own filter, so the format is fixed there).
@@ -46,6 +46,7 @@ Plan 1's `## Spec ingestion` holds the command and output (spec at `4a17b98`).
 | P3-A3 | `sync` is likewise two calls: `sync --list` prints each `accepted` proposal with an `issue` as `<proposal id> <issue id>`; the person runs `issues.md`'s state command for each, which prints only `open` or `closed`; `sync --closed <proposal id> ...` archives those, with reason `issue closed` | Medium | spec A18, AC34 | Task 4 |
 | P3-A4 | A link to the proposal file is the branch path `retrospective-proposals:proposals/<id>.md`, not a host URL, so no host is assumed | Low | spec K6 ("a link to the proposal file") | Task 3 |
 | P3-A6 | Every command here commits through `branchops.commit_checked` (plan 2's P2-A14), so a file a later read would skip is never committed; it reads only the files the commit changes (for `resolve`'s merge, those differing from both parents), so a malformed file someone else pushed never blocks a command (`test_a_skipped_file_from_origin_does_not_block_resolve`). `decide` reads the reason file as UTF-8, turns CRLF and lone CR into LF, then cuts it at 2,000 characters (`store.REASON_LIMIT`), so the reader accepts what is written (checkpoint C1 of plan 2) | Low | plan 2 P2-A14, P2-A15 | Tasks 1, 2 and 4 |
+| P3-A7 | `drop-run <run file>` checks its argument against `store.RUN_FILE` as an argparse `type`, so a bad name exits 2 before `proposals.py` finds the checkout or runs any git command. It then fetches origin's branch into the remote-tracking ref (`branchops.fetch_ref`, with an origin), refuses with exit 2 a run file origin's tip holds or the local branch lacks, reverts a local-only run's commit with plan 2's `branchops.revert_run` whoever ran it, and for a run file origin once held but no longer holds commits only that file's removal. It moves the local ref with a conditional `update-ref` and doesn't push: the next `push` sends it (P2-A23) | Low | spec D30, `drop-run` trust row, AC59 "A stop has a way out" | Task 5 |
 | P3-A5 | `resolve` fetches, redoes the merge in a fresh worktree and, for each named proposal, takes the chosen side's file and appends the other side's last `history` entry with its own `to` kept and a field `superseded: true`, so the entry still names the move that lost. States stay one of the five | Medium | spec A26, D24 ("appends the other side's move to `history` as `superseded`") | Task 2's history entry shape |
 
 ## Risk register
@@ -55,6 +56,7 @@ Plan 1's `## Spec ingestion` holds the command and output (spec at `4a17b98`).
 | P3-R1 | A person's move is lost or rewritten by `resolve` | data-integrity | 3 × 2 | High | Both sides' moves stay in `history`; `resolve` aborts unless every conflict has a choice | `test_proposals_resolve.py::test_resolve_needs_a_choice_for_every_conflict` |
 | P3-R2 | An issue is filed twice, to the wrong tracker, or with proposal text | external-contracts, privacy | 3 × 2 | High | `file` refuses a second filing; the body is the allowlist; `issues.md` checks the repository and takes the body from a file | `test_proposals_file.py::test_a_second_file_is_refused`, `test_issues_contract.py` |
 | P3-R3 | A tracker reply steers the session or reaches a command | security | 3 × 1 | High | Only the id or `open`/`closed` is read, each checked against a pattern | `test_proposals_file.py::test_a_bad_issue_id_is_refused`, `test_proposals_sync.py::test_only_listed_accepted_ids_are_archived` |
+| P3-R4 | `drop-run` removes what `origin` holds, reverts a run origin still has, or a crafted name reaches git | data-integrity, security | 3 × 2 | High | Pattern check before any git call; refuse a run file origin's tip holds; a once-pushed run file loses only its own file; the revert follows plan 2's path-safe rule | `test_proposals_drop_run.py::test_a_bad_name_exits_2_before_any_git_call`, `::test_a_run_file_on_origin_is_refused`, `::test_a_pushed_once_run_file_loses_only_itself` |
 
 ## Caller and test sweep
 
@@ -62,7 +64,7 @@ Searched `skills/`, `tests/`, `evals/` with `rg -n "decide|resolve|sync|issues\.
 
 | Changed | Caller, test, fake, mock or assert | Kind | Task | Literal edit |
 |---|---|---|---|---|
-| `proposals.py` gains subcommands | `proposals.py` `parser_for()` | caller | 1–4 | one `commands.add_parser(...)` per task |
+| `proposals.py` gains subcommands | `proposals.py` `parser_for()` | caller | 1–5 | one `commands.add_parser(...)` per task |
 
 ## Trust-boundary table
 
@@ -73,6 +75,7 @@ Searched `skills/`, `tests/`, `evals/` with `rg -n "decide|resolve|sync|issues\.
 | `file <id> --issue <n>` | the proposal's `issue`, later commands | the tracker's new id | the tracker | 3 | `test_proposals_file.py::test_a_bad_issue_id_is_refused` |
 | `issues.md` create and state commands | the tracker CLI and `curl` | the body file, the repository from `origin` | the proposal (allowlist only), repository config | 3, 4 | `test_issues_contract.py` |
 | `sync --closed <ids>` | archive moves | proposal ids | the person's reading of tracker state | 4 | `test_proposals_sync.py::test_only_listed_accepted_ids_are_archived` |
+| `drop-run <run file>` | `git log`/`git rm` paths, the branch | the run file name a person passes | the person or a steered session | 5 | `test_proposals_drop_run.py::test_a_bad_name_exits_2_before_any_git_call`, `::test_a_run_file_on_origin_is_refused` |
 
 ## Checkpoints
 
@@ -80,6 +83,7 @@ Searched `skills/`, `tests/`, `evals/` with `rg -n "decide|resolve|sync|issues\.
 |---|---|---|---|
 | C1 | 2 | 1–2 | Task 1 items 1–3; Task 2 items 1–3 (strong); trust rows 1–2 |
 | C2 | 4 | 3–4 | Task 3 items 1–3; Task 4 items 1–2; trust rows 3–5; full suite |
+| C3 | 5 | 5 | Task 5 items 1–5 (strong); trust row 6; focused tests (`test_proposals_drop_run.py`, `test_proposals_stale.py`, `test_proposals_revert.py`) |
 
 ---
 
@@ -629,4 +633,196 @@ def test_with_no_tracker_sync_says_to_archive_by_hand(repo: Path) -> None:
 ```bash
 git add skills/running-retro-of-retros/scripts/proposals.py tests/scripts/test_proposals_sync.py
 git commit -m "feat(132): sync archives accepted proposals whose issue is closed (#132 A18)"
+```
+
+---
+
+### Task 5: `drop-run <run file>`, the way out of a D30 stop
+
+**Tier:** strong — it removes branch content on a person's word, and its argument reaches git.
+
+**Files:**
+- Modify: `skills/running-retro-of-retros/scripts/proposals.py` (`drop-run`, `run_file_arg`), `skills/running-retro-of-retros/scripts/branchops.py` (`drop_run`)
+- Test: `tests/scripts/test_proposals_drop_run.py`
+
+**Callers that move with this task:** the `parser_for` row.
+
+**Reviewer looks at:**
+- The pattern first — mutation: check the name after finding the checkout — killed by: `test_proposals_drop_run.py::test_a_bad_name_exits_2_before_any_git_call`.
+- Origin's tip holds it — mutation: skip that refusal — killed by: `::test_a_run_file_on_origin_is_refused`.
+- Pushed once — mutation: revert the run commit of a once-pushed run file — killed by: `::test_a_pushed_once_run_file_loses_only_itself` (its proposal stays).
+- The revert rule is plan 2's — mutation: `git revert` the run commit whole — killed by: `::test_a_revert_that_cant_be_made_names_the_paths`.
+- No push — mutation: push after the commit — killed by: `::test_a_stop_has_a_way_out` (origin unchanged after `drop-run`).
+
+- Satisfies Spec AC: AC59 "A stop has a way out", "A way out after an append", "Pushed once counts as pushed", "Paths are checked first" (the `drop-run` half); AC3's never-granted `drop-run` is plan 5 task 4.
+- Decisions applied: D30, K6, D18, A19 (as amended), P2-A21, P2-A22, P2-A23, P3-A7.
+- **Test retention:** **Permanent**.
+
+- [ ] **Step 1: RED tests** in `tests/scripts/test_proposals_drop_run.py`:
+
+```python
+"""#132 drop-run <run file>: the person's way out of a D30 stop (AC59)."""
+from __future__ import annotations
+
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from retro_support import hermetic_git  # noqa: F401  (autouse)
+from retro_support import (BRANCH, NOW, branch_files, clone, commit_files, git, init_repo, meta, proposal_text, proposals,
+                           with_origin)
+
+import branchops  # noqa: E402
+import store  # noqa: E402
+
+D, E = "d" * 40, "e" * 40
+Y = "20261212-bbbbbb"
+
+
+@pytest.fixture
+def pair(tmp_path: Path):
+    a = init_repo(tmp_path / "a")
+    origin = with_origin(a, tmp_path)
+    proposals(a, "fetch")
+    git(a, "push", "-q", "origin", BRANCH)
+    b = clone(origin, tmp_path / "b")
+    proposals(b, "fetch")
+    return origin, a, b
+
+
+def run_file(nonce: str, covered: list[str], ran_by: str = "schedule") -> tuple[str, str]:
+    data = {"version": 1, "nonce": nonce, "date": NOW, "ran_by": ran_by,
+            "covered": [{"change": c, "target": c, "blob": "f" * 40} for c in covered]}
+    return store.run_file_name(NOW, nonce), store.render_run(data)
+
+
+R_NAME, R = run_file("1" * 16, [D, E])
+P_NAME, P = run_file("2" * 16, [D, E], "person")
+S_NAME, S = run_file("3" * 16, [D])
+Q_NAME, Q = run_file("4" * 16, [D], "person")
+QE_NAME, QE = run_file("5" * 16, [E], "person")
+
+
+def origin_gets(a: Path, name: str, text: str) -> None:
+    commit_files(a, {name: text}, "origin's run")
+    git(a, "push", "-q", "origin", BRANCH)
+
+
+def covering(repo: Path, change: str) -> list[str]:
+    runs = store.read_branch(repo, BRANCH).runs
+    return sorted(n for n, entries in store.effective_covered(runs).items() if change in [e["change"] for e in entries])
+
+
+@pytest.mark.parametrize("bad", ["../x", "runs/x.md", "runs/../proposals/20261212-abcdef.md", ""])
+def test_a_bad_name_exits_2_before_any_git_call(bad: str, monkeypatch, tmp_path: Path) -> None:
+    import proposals as cli
+    calls: list = []
+    real = subprocess.run
+    monkeypatch.setattr(subprocess, "run", lambda *a, **k: calls.append(a) or real(*a, **k))
+    monkeypatch.chdir(tmp_path)
+    with pytest.raises(SystemExit) as stop:
+        cli.main(["drop-run", bad])
+    assert stop.value.code == 2 and calls == []
+
+
+def test_a_stop_has_a_way_out(pair) -> None:
+    origin, a, b = pair
+    commit_files(b, {P_NAME: P}, "a person's record")
+    origin_gets(a, Q_NAME, Q)
+    proposals(b, "push", rc=1)
+    before_origin = git(origin, "rev-parse", BRANCH)
+    out = proposals(b, "drop-run", P_NAME).stdout
+    assert P_NAME not in branch_files(b) and "push" in out
+    assert git(origin, "rev-parse", BRANCH) == before_origin             # drop-run pushes nothing
+    proposals(b, "push")
+    assert covering(origin, D) == [Q_NAME] and branchops.d30_stops(b) == []
+
+
+def test_a_way_out_after_an_append(pair) -> None:
+    origin, a, b = pair
+    commit_files(b, {P_NAME: P, f"proposals/{Y}.md": proposal_text(meta(id=Y))}, "a person's record")
+    origin_gets(a, S_NAME, S)
+    proposals(b, "fetch")                                                # merges S and appends P's supersedes
+    assert store.read_branch(b, BRANCH).runs[P_NAME]["supersedes"] == [{"run": S_NAME, "changes": [D]}]
+    origin_gets(a, QE_NAME, QE)
+    proposals(b, "push", rc=1)                                           # P against a person run on E
+    proposals(b, "drop-run", P_NAME)
+    files = branch_files(b)
+    assert P_NAME not in files and f"proposals/{Y}.md" not in files and S_NAME in files
+    proposals(b, "push")
+    assert covering(origin, D) == [S_NAME] and covering(origin, E) == [QE_NAME]
+
+
+def test_a_pushed_once_run_file_loses_only_itself(pair) -> None:
+    origin, a, b = pair
+    commit_files(b, {P_NAME: P, f"proposals/{Y}.md": proposal_text(meta(id=Y))}, "a person's record")
+    proposals(b, "push")
+    proposals(a, "fetch")
+    commit_files(a, {P_NAME: None}, "someone deletes the run file on origin")
+    git(a, "push", "-q", "origin", BRANCH)
+    tip = git(b, "rev-parse", BRANCH)
+    proposals(b, "drop-run", P_NAME)
+    assert git(b, "rev-parse", f"{BRANCH}^") == tip
+    changed = git(b, "diff-tree", "--no-commit-id", "--name-only", "-r", BRANCH).splitlines()
+    assert changed == [P_NAME]
+    proposals(b, "push")
+    files = branch_files(origin)
+    assert P_NAME not in files and f"proposals/{Y}.md" in files
+
+
+def test_a_run_file_on_origin_is_refused(pair) -> None:
+    origin, a, b = pair
+    commit_files(b, {P_NAME: P}, "a person's record")
+    proposals(b, "push")
+    before = git(b, "rev-parse", BRANCH)
+    result = proposals(b, "drop-run", P_NAME, rc=2)
+    assert "origin" in result.stderr and git(b, "rev-parse", BRANCH) == before
+
+
+def test_a_run_file_the_branch_lacks_is_refused(pair) -> None:
+    _, _, b = pair
+    assert "no run file" in proposals(b, "drop-run", P_NAME, rc=2).stderr
+
+
+def test_a_revert_that_cant_be_made_names_the_paths(pair) -> None:
+    origin, a, b = pair
+    commit_files(b, {P_NAME: P, f"proposals/{Y}.md": proposal_text(meta(id=Y))}, "a person's record")
+    commit_files(b, {f"proposals/{Y}.md": proposal_text(meta(id=Y, state="deferred"))}, "decide Y deferred")
+    before = git(b, "rev-parse", BRANCH)
+    result = proposals(b, "drop-run", P_NAME, rc=1)
+    assert Y in result.stderr and ("decide" in result.stderr or "resolve" in result.stderr)
+    assert git(b, "rev-parse", BRANCH) == before
+
+
+def test_a_schedule_run_is_dropped_too(pair) -> None:
+    _, _, b = pair
+    commit_files(b, {R_NAME: R}, "a schedule record, unpushed")
+    proposals(b, "drop-run", R_NAME)
+    assert R_NAME not in branch_files(b)
+```
+
+- [ ] **Step 2: run RED.** `uv run pytest -q tests/scripts/test_proposals_drop_run.py` — Expected: FAIL (`drop-run` is not a command).
+
+- [ ] **Step 3: GREEN.**
+
+```python
+# proposals.py
+def run_file_arg(value: str) -> str        # argparse type: store.RUN_FILE.fullmatch, else ArgumentTypeError (exit 2)
+def cmd_drop_run(root: Path, run_file: str) -> int
+# branchops.py
+def drop_run(root, run_file: str) -> list[str]   # the messages; BranchError(2) refusals, BranchError(1) stops
+```
+
+`drop-run`'s subparser declares `run_file` with `type=run_file_arg`, so argparse refuses a bad name (exit 2, `proposals: drop-run takes a run file name runs/<YYYYMMDDTHHMMSSZ>-<6 hex>-retro-of-retros.md`, never echoing the value) before `main` finds the checkout. `branchops.drop_run`: `remove_leftover_worktrees`; the local branch must exist and hold the marker (else `BranchError(2)`); `read_branch(REF)` must list `run_file` under `runs` or as a skipped run file (`git cat-file -e <REF>:<run_file>`), else `BranchError(2, "no run file <name> on the local branch")`; with an origin, `fetch_ref`; if `ORIGIN_REF` holds the file, `BranchError(2, "origin's branch holds <name>; drop-run takes only a run file origin lacks (D30)")`. If `local_only(root, run_file)`: `new = revert_run(root, local, run_file, origin_ref=<ORIGIN_REF if it resolves, else None>, message=f"drop-run {run_file} (D30)")`, so its stops name the paths and say to run `decide` or `resolve` on them first. Else (pushed once, origin no longer holds it): in a `worktree(root, local)`, `git rm -q -- <run_file>`, regenerate nothing else, `commit_checked(wt, f"drop-run {run_file}: origin once held it (D30)")`. Move the ref with `update-ref -m "proposals: drop-run" REF new local` (conditional), and return `dropped <name>; run proposals.py push to send it`. It never pushes and never runs from the routine (never granted, plan 5 task 4).
+
+- [ ] **Step 4: run the task's tests and plan 2's D30 tests.** `uv run pytest -q tests/scripts/test_proposals_drop_run.py tests/scripts/test_proposals_stale.py tests/scripts/test_proposals_revert.py` then `uv run pytest -q` — Expected: PASS.
+
+- [ ] **Step 5: REFACTOR.** `drop_run`'s once-pushed removal and `revert_run` both end with "commit in a worktree, return the id"; keep one `_commit_in(root, base, edit, message)`. Rerun step 4.
+
+- [ ] **Step 6: commit.**
+
+```bash
+git add skills/running-retro-of-retros/scripts/proposals.py skills/running-retro-of-retros/scripts/branchops.py tests/scripts/test_proposals_drop_run.py
+git commit -m "feat(132): drop-run, a person's way out of a D30 stop (#132 D30)"
 ```
