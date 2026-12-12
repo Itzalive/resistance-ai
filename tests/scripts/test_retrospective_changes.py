@@ -362,6 +362,41 @@ def test_max_below_one_exits_2(main_repo: Path, value: str) -> None:
                                                                    f"--max={value}", rc=2)
 
 
+def set_key(repo: Path, **values: object) -> None:
+    (repo / ".claude").mkdir(exist_ok=True)
+    (repo / ".claude" / "resistance-engine.json").write_text(json.dumps(values), encoding="utf-8")
+
+
+def test_retro_pending_max_sets_the_default_batch(main_repo: Path) -> None:
+    revs = [branch_merge(main_repo, name) for name in "abcdefghijklmn"]
+    set_key(main_repo, retro_pending_max=12)
+    out = changes(main_repo, "pending", "--since", revs[0])
+    assert len(out["changes"]) == 12 and out["remaining"] == 2
+
+
+def test_max_overrides_retro_pending_max(main_repo: Path) -> None:
+    revs = [branch_merge(main_repo, name) for name in "abcdef"]
+    set_key(main_repo, retro_pending_max=2)
+    out = changes(main_repo, "pending", "--since", revs[0], "--max", "4")
+    assert len(out["changes"]) == 4 and out["remaining"] == 2
+
+
+@pytest.mark.parametrize("value", [0, -1, "5", True])
+def test_a_bad_retro_pending_max_exits_2(main_repo: Path, value: object) -> None:
+    rev = branch_merge(main_repo, "a")
+    set_key(main_repo, retro_pending_max=value)
+    text = changes(main_repo, "pending", "--since", rev, rc=2)
+    assert "retro_pending_max in .claude/resistance-engine.json must be a whole number of at least 1" in text
+
+
+def test_an_unreadable_config_keeps_the_default_of_five(main_repo: Path) -> None:
+    revs = [branch_merge(main_repo, name) for name in "abcdef"]
+    (main_repo / ".claude").mkdir(exist_ok=True)
+    (main_repo / ".claude" / "resistance-engine.json").write_text("{not json", encoding="utf-8")
+    out = changes(main_repo, "pending", "--since", revs[0])
+    assert len(out["changes"]) == 5 and out["remaining"] == 1
+
+
 def test_a_docs_only_merge_is_listed_with_no_log_lines(main_repo: Path) -> None:
     rev = branch_merge(main_repo, "docs", logs=False)
     out = changes(main_repo, "pending", "--since", rev)

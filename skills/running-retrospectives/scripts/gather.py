@@ -62,13 +62,30 @@ def checkout_root(cwd: Path | str, timeout: float | None = None) -> Path | None:
     return Path(top) if top else None
 
 
-def run_logs_mode(root: Path) -> tuple[str, str | None]:
-    """The run_logs mode set at root, and a warning when the value is not a known mode."""
+def read_config(root: Path) -> dict:
+    """The repository's .claude/resistance-engine.json as an object; {} when missing, unreadable or not an object."""
     try:
         config = json.loads((root / CONFIG).read_text(encoding="utf-8"))
     except (OSError, ValueError):
-        return "committed", None
-    if not isinstance(config, dict) or "run_logs" not in config:
+        return {}
+    return config if isinstance(config, dict) else {}
+
+
+def positive_int_setting(root: Path, key: str, default: int) -> tuple[int | None, str | None]:
+    """A whole-number setting of at least 1: (value, None), the default when unset, or (None, the refusal)."""
+    config = read_config(root)
+    if key not in config:
+        return default, None
+    value = config[key]
+    if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+        return None, f"{key} in .claude/resistance-engine.json must be a whole number of at least 1"
+    return value, None
+
+
+def run_logs_mode(root: Path) -> tuple[str, str | None]:
+    """The run_logs mode set at root, and a warning when the value is not a known mode."""
+    config = read_config(root)
+    if "run_logs" not in config:
         return "committed", None
     value = config["run_logs"]
     if value in MODES:

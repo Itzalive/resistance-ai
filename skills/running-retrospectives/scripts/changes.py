@@ -2,7 +2,7 @@
 """Find finished changes with no retrospective, and record a change's report as a git note (#93).
 
   changes.py fetch
-  changes.py pending [--since <rev>] [--max N] [--extra <base>...<head>]...
+  changes.py pending [--since <rev>] [--max N] [--extra <base>...<head>]...   (--max default: `retro_pending_max`, else 5)
   changes.py record <change> --report FILE
   changes.py show <change>
   changes.py push
@@ -301,13 +301,18 @@ def is_marker_line(text: str) -> bool:
     return isinstance(value, dict) and gather.is_marker(value)
 
 
-def pending(root: Path, since: str | None, max_text: str, extras: list[str]) -> int:
-    try:
-        cap = int(max_text)
-    except ValueError:
-        cap = 0
-    if cap < 1:
-        return fail(2, "changes: --max must be a whole number of at least 1")
+def pending(root: Path, since: str | None, max_text: str | None, extras: list[str]) -> int:
+    if max_text is None:
+        cap, problem = gather.positive_int_setting(root, "retro_pending_max", 5)
+        if problem:
+            return fail(2, f"changes: {problem}")
+    else:
+        try:
+            cap = int(max_text)
+        except ValueError:
+            cap = 0
+        if cap < 1:
+            return fail(2, "changes: --max must be a whole number of at least 1")
     for extra in extras:
         if not PAIR.fullmatch(extra):
             return fail(2, f"changes: {extra} is not a full commit id or a <base>...<head> pair of them")
@@ -403,7 +408,7 @@ def parser_for() -> argparse.ArgumentParser:
     commands.add_parser("fetch", allow_abbrev=False, help="fetch origin's default branch and retrospective notes")
     pending = commands.add_parser("pending", allow_abbrev=False, help="list finished changes with no note")
     pending.add_argument("--since", help="the first commit to list (needed on the first run)")
-    pending.add_argument("--max", default="5", help="the most changes to list (default 5)")
+    pending.add_argument("--max", default=None, help="the most changes to list (default: retro_pending_max, else 5)")
     pending.add_argument("--extra", action="append", default=[], help="a <base>...<head> pair to list too")
     recorder = commands.add_parser("record", allow_abbrev=False, help="add a checked report as a change's note")
     recorder.add_argument("change", nargs="?", help="a full commit id or a <base>...<head> pair of them")
