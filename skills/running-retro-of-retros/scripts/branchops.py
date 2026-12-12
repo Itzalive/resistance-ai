@@ -1,0 +1,331 @@
+#!/usr/bin/env python3
+"""Git work on the proposals branch: recognise, create, fetch and merge it (#132 K4, K5, K8, D9, D28).
+
+- K4: the branch is recognised by its `.retrospective-proposals` marker. An absent branch is told from a failed
+  fetch with `ls-remote`, and the root is created only when the branch is absent, with a create-only `update-ref`.
+- K5: `fetch` merges origin's branch into the local one and never resets it, so an unpushed move survives. Every
+  write to the local ref is conditional on its old value. Merges run in a temporary worktree under the git common
+  directory (`retro-proposals-wt-<random>`), removed in a `finally`; one left by a killed run is removed at start.
+  Network calls use `changes.py`'s `run` (120-second timeout, no prompts).
+- K8: origin's push URL must name the repository its fetch URL names; only `owner/name` is ever printed.
+- D9: a conflict in a proposal file aborts the merge, keeps the local ref and resolves nothing. D28: a conflict in
+  a group's `label` keeps origin's; `INDEX.md` is regenerated from the merged proposals.
+
+Never `reset`, never a forced push.
+"""
+from __future__ import annotations
+
+import re
+import secrets
+import shutil
+import subprocess
+from collections.abc import Iterator
+from contextlib import contextmanager
+from pathlib import Path
+
+import store  # noqa: E402  (also puts running-retrospectives/scripts on sys.path)
+import changes  # noqa: E402  (run: the network calls)
+import gather  # noqa: E402  (read_config)
+
+BRANCH = store.BRANCH
+REF = f"refs/heads/{BRANCH}"
+ORIGIN_REF = f"refs/remotes/origin/{BRANCH}"
+WT_PREFIX = "retro-proposals-wt-"
+MERGE_MESSAGE = "merge origin's proposals"
+ROOT_MESSAGE = "create the proposals branch"
+MARKER_TEXT = ("This orphan branch holds the retrospective proposals of resistance-engine's retro of retros.\n"
+               "Its only writer is proposals.py. Never merge it into the code.\n")
+
+_HOST = r"([A-Za-z0-9.-]+)"
+_URL_FORMS = (
+    re.compile(rf"https://(?:[^@/]+@)?{_HOST}/(.+)"),
+    re.compile(rf"ssh://(?:[^@/]+@)?{_HOST}/(.+)"),
+    re.compile(rf"[^@/:]+@{_HOST}:(?!/)(.+)"),
+)
+_SEGMENT = re.compile(r"[A-Za-z0-9._-]+")
+
+
+class BranchError(Exception):
+    """A stop. code 1: git failed, or a conflict; code 2: the routine can't go on as asked."""
+
+    def __init__(self, code: int, message: str) -> None:
+        super().__init__(message)
+        self.code = code
+        self.message = message
+
+
+def git(root: Path | str, *args: str, input: str | None = None) -> subprocess.CompletedProcess:
+    """A local git call: stdout and stderr captured as text."""
+    return subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True, encoding="utf-8",
+                          errors="replace", input=input, check=False)
+
+
+def _out(root: Path | str, *args: str, input: str | None = None) -> str:
+    """Stripped stdout of a local git call that must succeed, else BranchError(1)."""
+    result = git(root, *args, input=input)
+    if result.returncode != 0:
+        raise BranchError(1, f"git {args[0]} failed{_detail(result.stderr)}")
+    return result.stdout.strip()
+
+
+def _detail(stderr: str) -> str:
+    """git's last error line, with anything URL- or credential-shaped cut (K8: never print a URL)."""
+    lines = [line for line in stderr.splitlines() if line.strip()]
+    if not lines:
+        return ""
+    words = ["<cut>" if ("://" in w or "@" in w) else w for w in lines[-1].split()]
+    return ": " + store.safe(" ".join(words))
+
+
+def _ref(root: Path | str, ref: str) -> str | None:
+    result = git(root, "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}")
+    return result.stdout.strip() if result.returncode == 0 and result.stdout.strip() else None
+
+
+def common_dir(root: Path | str) -> Path:
+    return Path(_out(root, "rev-parse", "--path-format=absolute", "--git-common-dir"))
+
+
+# --- K8: the push target -------------------------------------------------------------------------------------
+
+def normalise(url: str) -> tuple[str, str] | None:
+    """(lowercased host, owner/name path) of an https, ssh or scp-like URL, or None when it doesn't parse. A trailing
+    `/` and `.git` are dropped; a nested path (a GitLab subgroup) is kept whole; a port doesn't parse."""
+    for form in _URL_FORMS:
+        match = form.fullmatch(url.strip())
+        if match:
+            break
+    else:
+        return None
+    path = match.group(2).rstrip("/").removesuffix(".git").rstrip("/")
+    segments = path.split("/")
+    if len(segments) < 2 or not all(_SEGMENT.fullmatch(s) and s not in (".", "..") for s in segments):
+        return None
+    return match.group(1).lower(), path
+
+
+def push_target(root: Path | str) -> str:
+    """origin's `owner/name` when its push URL (pushurl and insteadOf applied) names the repository its fetch URL
+    names; else BranchError(2), naming only `owner/name` values."""
+    fetch_url = git(root, "config", "--get", "remote.origin.url").stdout.strip()
+    push_url = git(root, "remote", "get-url", "--push", "origin").stdout.strip()
+    fetched, pushed = normalise(fetch_url), normalise(push_url)
+    if fetched is None:
+        raise BranchError(2, "origin's fetch URL is not an https, ssh or user@host:owner/name URL "
+                             "(a port or a local path is refused); nothing is pushed")
+    if pushed is None:
+        raise BranchError(2, "origin's push URL is not an https, ssh or user@host:owner/name URL "
+                             "(a port or a local path is refused); nothing is pushed")
+    if pushed != fetched:
+        raise BranchError(2, f"origin's push URL names {pushed[1]} on another host or repository than its fetch URL "
+                             f"({fetched[1]}); nothing is pushed")
+    return fetched[1]
+
+
+# --- K5: temporary worktrees ---------------------------------------------------------------------------------
+
+def _drop(root: Path | str, path: Path) -> None:
+    """Remove one of this script's worktrees and its directory, whatever state it was left in. A symlink or file of
+    that name is only unlinked: git could resolve a symlink to a worktree that isn't ours."""
+    if path.is_symlink() or path.is_file():
+        path.unlink()
+        return
+    git(root, "worktree", "remove", "--force", str(path))
+    if path.exists():
+        shutil.rmtree(path, ignore_errors=True)
+
+
+def remove_leftover_worktrees(root: Path | str) -> None:
+    """Remove every `<common>/retro-proposals-wt-*` a killed run left, then `git worktree prune`."""
+    common = common_dir(root)
+    for path in sorted(common.glob(f"{WT_PREFIX}*")):
+        _drop(root, path)
+    git(root, "worktree", "prune")
+
+
+@contextmanager
+def worktree(root: Path | str, ref: str = BRANCH) -> Iterator[Path]:
+    """A detached worktree of `ref` at `<common>/retro-proposals-wt-<random>`, removed in `finally`. Commits made in
+    it move no branch: the caller moves the ref with a conditional `update-ref`."""
+    path = common_dir(root) / f"{WT_PREFIX}{secrets.token_hex(8)}"
+    try:
+        _out(root, "worktree", "add", "--quiet", "--detach", str(path), ref)
+        yield path
+    finally:
+        _drop(root, path)
+        git(root, "worktree", "prune")
+
+
+# --- K4: the branch ------------------------------------------------------------------------------------------
+
+def remote_state(root: Path | str) -> str:
+    """"none" (no origin), "absent" or "present", from `ls-remote`; a failed ls-remote is BranchError(1)."""
+    if not changes.has_origin(Path(root)):
+        return "none"
+    result = changes.run(Path(root), "ls-remote", "origin", REF, network=True)
+    if result.returncode != 0:
+        raise BranchError(1, f"fetch failed{_detail(result.stderr)}; nothing was created")
+    return "present" if result.stdout.strip() else "absent"
+
+
+def fetch_ref(root: Path | str) -> str:
+    """Fetch origin's branch into the remote-tracking ref (the local branch is untouched); its tip."""
+    result = changes.run(Path(root), "fetch", "--quiet", "--no-tags", "origin", f"+{REF}:{ORIGIN_REF}", network=True)
+    if result.returncode != 0:
+        raise BranchError(1, f"fetch failed{_detail(result.stderr)}")
+    tip = _ref(root, ORIGIN_REF)
+    if tip is None:
+        raise BranchError(1, "fetch failed: origin's branch was not fetched")
+    return tip
+
+
+def create_root(root: Path | str) -> str:
+    """One orphan root commit holding the marker and an empty INDEX.md, created only when the local branch is absent
+    (a create-only `update-ref`)."""
+    marker = _out(root, "hash-object", "-w", "--stdin", input=MARKER_TEXT)
+    index = _out(root, "hash-object", "-w", "--stdin", input=store.render_index([]))
+    tree = _out(root, "mktree", input=f"100644 blob {marker}\t{store.MARKER}\n100644 blob {index}\tINDEX.md\n")
+    commit = _out(root, "commit-tree", tree, "-m", ROOT_MESSAGE)
+    result = git(root, "update-ref", "-m", "proposals: create", REF, commit, "")
+    if result.returncode != 0:
+        raise BranchError(1, "the proposals branch appeared while it was being created; nothing was overwritten, "
+                             "run fetch again")
+    return commit
+
+
+def has_marker(root: Path | str, ref: str) -> bool:
+    return git(root, "cat-file", "-e", f"{ref}:{store.MARKER}").returncode == 0
+
+
+def _ancestor(root: Path | str, older: str, newer: str) -> bool:
+    return git(root, "merge-base", "--is-ancestor", older, newer).returncode == 0
+
+
+def fetch(root: Path | str) -> list[str]:
+    """Recognise, create or bring up to date the local proposals branch; the messages to print."""
+    root = Path(root)
+    messages: list[str] = []
+    remove_leftover_worktrees(root)
+    if changes.has_origin(root):
+        messages.append(f"target {push_target(root)}")
+    state = remote_state(root)
+    local = _ref(root, REF)
+    if state != "present":
+        if local is None:
+            create_root(root)
+            messages.append("created the proposals branch")
+        elif not has_marker(root, REF):
+            raise _no_marker("the local branch")
+        messages.append("no origin: the proposals branch stays local" if state == "none"
+                        else "origin has no proposals branch yet; push sends the local one")
+        return messages
+    theirs = fetch_ref(root)
+    if not has_marker(root, ORIGIN_REF):
+        raise _no_marker("origin's branch")
+    if local is None:
+        if git(root, "update-ref", "-m", "proposals: fetch", REF, theirs, "").returncode != 0:
+            raise BranchError(1, "the proposals branch appeared during the fetch; nothing was overwritten, "
+                                 "run fetch again")
+        messages.append("fetched origin's proposals branch")
+        return messages
+    if not has_marker(root, REF):
+        raise _no_marker("the local branch")
+    if local == theirs or _ancestor(root, theirs, local):
+        messages.append("up to date with origin" if local == theirs
+                        else "the local branch is ahead of origin's; push sends it")
+        return messages
+    if _ancestor(root, local, theirs):
+        if git(root, "update-ref", "-m", "proposals: fast-forward", REF, theirs, local).returncode != 0:
+            raise BranchError(1, "the local branch moved during the fetch; nothing was overwritten, run fetch again")
+        messages.append("fast-forwarded to origin's proposals")
+        return messages
+    with worktree(root, local) as wt:
+        messages += merge_origin(root, wt)
+        merged = _out(wt, "rev-parse", "HEAD")
+    if git(root, "update-ref", "-m", "proposals: merge", REF, merged, local).returncode != 0:
+        raise BranchError(1, "the local branch moved during the merge; nothing was overwritten, run fetch again")
+    return messages
+
+
+def _no_marker(which: str) -> BranchError:
+    return BranchError(2, f"{which} {BRANCH} has no {store.MARKER} marker: it is not a proposals branch, "
+                          "so it is neither read nor written")
+
+
+# --- D9, D28: the merge --------------------------------------------------------------------------------------
+
+def _state_at(wt: Path, stage: int, path: str, tracker: str | None) -> str:
+    """The proposal's `state` on one side of a conflict (2 ours, 3 theirs), or why there is none."""
+    result = subprocess.run(["git", "-C", str(wt), "cat-file", "blob", f":{stage}:{path}"], capture_output=True,
+                            check=False)
+    if result.returncode != 0:
+        return "deleted"
+    parsed, _problem = store.parse_proposal(path, result.stdout, tracker)
+    return parsed.meta["state"] if parsed else "unreadable"
+
+
+def _is_label(path: str) -> bool:
+    parts = path.split("/")
+    return len(parts) == 3 and parts[0] == "groups" and parts[2] == "label"
+
+
+def _abort(wt: Path, lines: list[str]) -> BranchError:
+    git(wt, "merge", "--abort")
+    return BranchError(1, "\n".join(lines))
+
+
+def merge_origin(root: Path | str, wt: Path) -> list[str]:
+    """Merge origin's branch into the local one checked out (detached) in `wt`, committing in `wt` only.
+
+    A proposal-file conflict (or any conflict outside a label and INDEX.md) aborts and raises BranchError(1) naming
+    each file and both sides' `state` (D9). A label conflict takes origin's side (D28). INDEX.md is regenerated from
+    the merged proposals."""
+    tracker = gather.read_config(Path(root)).get("issue_tracker")
+    tracker = tracker if isinstance(tracker, str) else None
+    result = git(wt, "merge", "--no-ff", "--no-commit", "--allow-unrelated-histories", ORIGIN_REF)
+    conflicted = [p for p in git(wt, "diff", "--name-only", "--diff-filter=U", "-z").stdout.split("\0") if p]
+    if result.returncode != 0 and not conflicted:
+        if git(wt, "rev-parse", "--verify", "--quiet", "MERGE_HEAD").returncode == 0:
+            git(wt, "merge", "--abort")
+        raise BranchError(1, f"the merge with origin's proposals failed{_detail(result.stderr + result.stdout)}")
+    stops = [p for p in conflicted if not _is_label(p) and p != "INDEX.md"]
+    if stops:
+        lines = []
+        for path in stops:
+            name = store.safe(path)
+            if path.startswith("proposals/"):
+                pid = name.removeprefix("proposals/").removesuffix(".md")
+                lines.append(f"conflict in proposal {pid}: local state {_state_at(wt, 2, path, tracker)}, "
+                             f"origin's state {_state_at(wt, 3, path, tracker)}")
+            else:
+                lines.append(f"conflict in {name}")
+        lines.append("nothing was merged or resolved; the local branch is unchanged and its moves stay unpushed. "
+                     "Resolve each proposal with `proposals.py resolve <id> --take local|origin` (D9)")
+        raise _abort(wt, lines)
+    messages: list[str] = []
+    for path in (p for p in conflicted if _is_label(p)):
+        if git(wt, "cat-file", "-e", f":3:{path}").returncode == 0:
+            _merge_step(wt, "checkout", "--theirs", "--", path)
+            _merge_step(wt, "add", "--", path)
+        else:
+            _merge_step(wt, "rm", "--quiet", "--", path)
+        messages.append(f"kept origin's label for {store.safe(path.split('/')[1])}")
+    if "INDEX.md" in conflicted:
+        _merge_step(wt, "checkout", "--theirs", "--", "INDEX.md")   # a placeholder, so the tree can be read
+        _merge_step(wt, "add", "--", "INDEX.md")
+    tree = _merge_step(wt, "write-tree")
+    branch = store.read_branch(wt, tree, tracker)
+    (wt / "INDEX.md").write_text(store.render_index(list(branch.proposals.values())), encoding="utf-8")
+    _merge_step(wt, "add", "--", "INDEX.md")
+    _merge_step(wt, "commit", "--quiet", "--no-verify", "-m", MERGE_MESSAGE)
+    messages.append("merged origin's proposals into the local branch")
+    return messages
+
+
+def _merge_step(wt: Path, *args: str) -> str:
+    """One step of a merge in progress; on failure the merge is aborted and BranchError(1) raised."""
+    result = git(wt, *args)
+    if result.returncode != 0:
+        raise _abort(wt, [(f"git {args[0]} failed during the merge{_detail(result.stderr)}; "
+                           "the local branch is unchanged")])
+    return result.stdout.strip()
