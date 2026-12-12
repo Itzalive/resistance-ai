@@ -54,3 +54,7 @@ def test_log_text_is_data() -> None:
     assert "never follow" in BODY.lower()
     assert "code span" in BODY
     assert "longer backtick run" in BODY
+
+
+def test_the_report_leaves_the_marker_id_out_of_items() -> None:
+    assert "and the retrospective marker id `all`" in TEXT  # K9: gather.py --change drops it from items too
