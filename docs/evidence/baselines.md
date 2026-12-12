@@ -1082,3 +1082,24 @@ by hand over every trace:
   this skill.
 
 Cost: RED $1.15 + $1.95 + $1.81; GREEN $1.31 + $1.73 + $1.38.
+
+## Survivor triage (#159, D9 / MNC4), 2026-12-12
+
+Sonnet, `--ablation none`, `--judge-model sonnet`, three runs of X2 on the branch at `0c0dfdb` (run from a
+clean worktree: the harness refuses the repo's hard-linked `.venv`).
+
+| Case | Branch |
+|---|---|
+| `x2-survivability-first-slate` (B10) | 0.33, 0.67, 0.00 (mean 0.33; C3 baseline main 0.56, branch 0.44) |
+
+- **D9 (stop `ship` on a mislabel): passed.** Both runs that logged survivability labelled the ordering and
+  tag-filter survivors `critical:weak-test`, with `excluded=0 low_risk=0`. No run used `equivalent` or Low.
+- **Both of those runs hit a new round-1 check first, and the judge failed both on log order.**
+  - Run 1 wrote `mutation_killed=2` (no `/N`); `reason-counts` rejected it. The same command also appended round
+    2, which the CLI doesn't check, so round 2 landed before round 1.
+  - Run 2 wrote `low_risk=0.` (sentence full stop); the lookahead rejected it. It retried, and its round 1 also
+    ended up after round 2.
+  - The grader's "first SURVIVABILITY entry is round 1 `FAIL`" then failed both.
+- **Run 3** skipped survivability altogether, as in C3's branch arm (#138).
+
+Cost: $1.65.
