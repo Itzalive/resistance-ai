@@ -381,7 +381,7 @@ def test_max_overrides_retro_pending_max(main_repo: Path) -> None:
     assert len(out["changes"]) == 4 and out["remaining"] == 2
 
 
-@pytest.mark.parametrize("value", [0, -1, "5", True])
+@pytest.mark.parametrize("value", [0, -1, "5", True, 2.5])
 def test_a_bad_retro_pending_max_exits_2(main_repo: Path, value: object) -> None:
     rev = branch_merge(main_repo, "a")
     set_key(main_repo, retro_pending_max=value)
@@ -393,6 +393,15 @@ def test_an_unreadable_config_keeps_the_default_of_five(main_repo: Path) -> None
     revs = [branch_merge(main_repo, name) for name in "abcdef"]
     (main_repo / ".claude").mkdir(exist_ok=True)
     (main_repo / ".claude" / "resistance-engine.json").write_text("{not json", encoding="utf-8")
+    out = changes(main_repo, "pending", "--since", revs[0])
+    assert len(out["changes"]) == 5 and out["remaining"] == 1
+
+
+def test_a_config_that_is_not_an_object_keeps_the_default_of_five(main_repo: Path) -> None:
+    revs = [branch_merge(main_repo, name) for name in "abcdef"]
+    (main_repo / ".claude").mkdir(exist_ok=True)
+    (main_repo / ".claude" / "resistance-engine.json").write_text(
+        json.dumps(["retro_pending_max", "run_logs"]), encoding="utf-8")
     out = changes(main_repo, "pending", "--since", revs[0])
     assert len(out["changes"]) == 5 and out["remaining"] == 1
 

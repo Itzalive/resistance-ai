@@ -319,3 +319,10 @@ def test_a_review_for_an_item_named_all_is_left_out_too(main_repo: Path) -> None
     add(main_repo, ".review_log.jsonl", review_line("all"), review_line("80"))
     out = gather(main_repo, "--change", merge(main_repo, "rv"))
     assert out["items"] == ["80"]
+
+
+def test_an_id_that_only_contains_all_stays_in_items(main_repo: Path) -> None:
+    git(main_repo, "checkout", "-q", "-b", "ia")
+    add(main_repo, ".run_records.jsonl", marker_line(), run_line("install-80"), run_line("All"))
+    out = gather(main_repo, "--change", merge(main_repo, "ia"))
+    assert out["items"] == ["install-80", "All"]
