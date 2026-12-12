@@ -4,13 +4,13 @@
 
 **Goal:** Build the `retrospective-proposals` branch store and the routine's writes to it: the file formats, the per-run folders, the checks `record` makes in code (K1, K2, K18, the field patterns, D7), one-commit `record`, and `fetch`, `list` and `push` with K4, K5, K8 and D9.
 
-**Architecture:** No architecture model in this repository. New files under `skills/running-retro-of-retros/scripts/`: `store.py` (formats and patterns), `runfolders.py` (the two per-run folders), `checks.py` (K1, K2, K18, field and rule checks), `branchops.py` (git: the branch, worktrees, fetch, merge, push), and `proposals.py` (the CLI). The skill's `SKILL.md` comes in plan 5; until then the folder holds scripts only, which `check-skill.py` and `tests/test_skill_map.py` ignore (they look at `SKILL.md`; check with `ls skills/*/SKILL.md` in task 1).
+**Architecture:** No architecture model in this repository. New files under `skills/running-retro-of-retros/scripts/`: `store.py` (formats and patterns), `runfolders.py` (the two per-run folders), `checks.py` (K1, K2, K18, field and rule checks), `branchops.py` (git: the branch, worktrees, fetch, merge, push), and `proposals.py` (the CLI). A skill folder needs a `SKILL.md` from its first commit: `tests/test_check_skill_all.py` fails on a folder without one, and `tests/test_skill_map.py::test_the_skill_folders_are_exactly_the_map` fails on a folder outside the map. So task 1 also creates `SKILL.md` with its final frontmatter (user-only, D11) and a short body that says the routine isn't complete and must not be run, and adds the skill to `USER_ONLY`; plan 5 writes the body (P2-A13).
 
 **Tech Stack:** Python 3 standard library, git (plumbing: `hash-object`, `mktree`, `commit-tree`, `update-ref`, `worktree`), pytest.
 
 **Spec:** `docs/specs/2026-12-11-132-retro-of-retros.md` — decisions applied: D5, D6, D7, D9, D15, D16, D25, D27, D28, D29; controls K1–K5, K8, K10 (store side), K12, K13, K18; A8, A15, A17, A18, A20, A24.
 
-**Open decisions:** none High — assumptions: P2-A1 to P2-A12 in `## Assumptions` (Medium ones applied unless the owner objects).
+**Open decisions:** none High — assumptions: P2-A1 to P2-A13 in `## Assumptions` (Medium ones applied unless the owner objects).
 
 **Size:** 8 tasks, 1 entry path (`proposals.py` `fetch`, `record`, `list`, `push`, the commands the routine runs), about 1,400 lines (reported, not a target).
 
@@ -54,6 +54,7 @@ Plan 1's `## Spec ingestion` holds the command and output (spec at `4a17b98`, sh
 | P2-A10 | A High target (A15) is matched with `risk-paths.py`'s `glob_regex` over the paths of every row of the repository's risk overlay (`overlay_path`, then `parse`), plus `RISK.md` itself (or the overlay path) and `.claude/resistance-engine.json`; the module is loaded with `importlib` from `skills/assessing-risk/scripts/risk-paths.py` relative to the plugin, never copied | Low | `risk-paths.py:49,88,109` | Task 6 |
 | P2-A11 | `record` reads the branch through a temporary worktree it creates under the git common directory (K5) and makes one commit there; the commit's author is git's configured user, and with no `user.name` the run stops (R30) | Low | spec K5, R30 | Task 7 |
 | P2-A12 | The time `record` writes (dates, run file name) comes from one `now()` function that reads `RETRO_NOW` (an ISO 8601 UTC time) when the tests set it, else the clock | Low | none | Every date test |
+| P2-A13 | Between plan 2 task 1 and plan 5, `SKILL.md` holds its final frontmatter and a body of three lines: what the skill is, that its routine is being built under #132 and must not be run yet, and that the scripts are not to be called by hand. The branch isn't released in between | Low | `tests/test_check_skill_all.py`, `tests/test_skill_map.py:49-51` | Plan 5 task replaces the body; nothing else depends on it |
 
 ## Risk register
 
@@ -73,7 +74,7 @@ Searched `skills/`, `tests/`, `evals/`, `hooks/`, `scripts/`, `agents/`:
 
 | Changed | Caller, test, fake, mock or assert | Kind | Task | Literal edit |
 |---|---|---|---|---|
-| none (new files only) | — | — | — | — |
+| the skill map gains a folder | `tests/test_skill_map.py:22` `USER_ONLY = ("configure",)` | fixture | 1 | `USER_ONLY = ("configure", "running-retro-of-retros")  # in the / menu only: a person decides to run it` |
 
 ## Trust-boundary table
 
@@ -108,11 +109,13 @@ Searched `skills/`, `tests/`, `evals/`, `hooks/`, `scripts/`, `agents/`:
 **Tier:** standard — interfaces and tests are given; the parsing is plain.
 
 **Files:**
+- Create: `skills/running-retro-of-retros/SKILL.md` (frontmatter and a three-line body, P2-A13)
 - Create: `skills/running-retro-of-retros/scripts/store.py`
 - Create: `tests/scripts/retro_support.py`
+- Modify: `tests/test_skill_map.py:22`
 - Test: `tests/scripts/test_proposals_store.py`
 
-**Callers that move with this task:** none.
+**Callers that move with this task:** the `USER_ONLY` sweep row.
 
 **Reviewer looks at:**
 - `id` pattern on read — mutation: accept any `id` — killed by: `test_proposals_store.py::test_bad_ids_reach_no_path`.
@@ -123,6 +126,24 @@ Searched `skills/`, `tests/`, `evals/`, `hooks/`, `scripts/`, `agents/`:
 - Satisfies Spec AC: AC28, AC29, AC43 (read side), AC50 (read side).
 - Decisions applied: K12, D27, D28, P2-A1–P2-A4, P2-A8.
 - **Test retention:** **Permanent**.
+
+- [ ] **Step 0: the skill folder.** Write `skills/running-retro-of-retros/SKILL.md`:
+
+```markdown
+---
+name: running-retro-of-retros
+description: Finds repeats and trends across finished changes' retrospectives and keeps proposals on a branch. Run by a person or a schedule's prompt.
+disable-model-invocation: true
+argument-hint: "[nothing to run the routine; proposals [--state <s>]; decide <id> <state>; file <id>; sync; resolve <id> --take local|origin]"
+---
+
+# Running Retro of Retros
+
+The retrospective of the retrospectives (#132). Its routine is being built under #132 and is not complete: don't run it yet.
+Its scripts in `scripts/` are run only by the steps this skill will give; don't call them by hand.
+```
+
+In `tests/test_skill_map.py`, change line 22 as the sweep row says. Run `uv run pytest -q tests/test_skill_map.py tests/test_check_skill_all.py tests/test_evals_layout.py::test_e8_description_budget` — Expected: PASS.
 
 - [ ] **Step 1: write `tests/scripts/retro_support.py`** (shared by plans 2–5; complete code):
 
@@ -424,7 +445,7 @@ def read_branch(root: Path, ref: str) -> Branch      # Branch: proposals, runs, 
 - [ ] **Step 7: commit.**
 
 ```bash
-git add skills/running-retro-of-retros/scripts/store.py tests/scripts/retro_support.py tests/scripts/test_proposals_store.py
+git add skills/running-retro-of-retros/SKILL.md tests/test_skill_map.py skills/running-retro-of-retros/scripts/store.py tests/scripts/retro_support.py tests/scripts/test_proposals_store.py
 git commit -m "feat(132): the proposals branch formats and field patterns (#132 K12, D27)"
 ```
 
