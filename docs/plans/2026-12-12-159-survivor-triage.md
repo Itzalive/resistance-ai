@@ -12,7 +12,7 @@
 
 **Open decisions:** A3's pass rule (High, for the owner before plan end) — assumptions: A1–A4 in `## Assumptions`
 
-**Size:** 7 tasks, 2 entry paths (`review-log.py append`; the `survivability` skill), 1,073 lines (reported, not a target)
+**Size:** 7 tasks, 2 entry paths (`review-log.py append`; the `survivability` skill), 1,060 lines (reported, not a target)
 
 **Trust boundary:** unchanged. `--reason` is free text the agent writes; it is matched only by fixed regular expressions in the CLI, and nothing interprets it.
 
@@ -37,7 +37,7 @@
 
 | Id | Assumption | Class | Evidence | If it changes |
 |---|---|---|---|---|
-| A1 | The round-1 checks live in a new `round_one_checks(args, findings, verdict, slate)` called from `survivability_fields`, which gains a `findings` parameter; `build_entry` passes the parsed findings | Low | `review-log.py:184` (`survivability_fields`), `:211` (findings parsed before it), `:231` (the only caller) | Task 2's GREEN moves; tests unchanged |
+| A1 | The round-1 checks live in a new `round_one_checks(findings, verdict, slate, reason)` (reason added in Task 3) called from `survivability_fields`, which gains a `findings` parameter; `build_entry` passes the parsed findings | Low | `review-log.py:184` (`survivability_fields`), `:211` (findings parsed before it), `:231` (the only caller) | Task 2's GREEN moves; tests unchanged |
 | A2 | New CLI tests go in `tests/scripts/test_review_log_cli.py` beside today's survivability tests, using its `run` and `survivability_args` helpers; new text pins go in a new `tests/scripts/test_survivor_triage_contract.py` | Low | `tests/scripts/test_review_log_cli.py:17,239` | Test file paths only |
 | A3 | MNC4 is judged at plan end by 3 Sonnet runs of X2 on the branch. Pass rule (owner, pending): X2's mean stays at or above 0.44, and in every run that logs survivability, round 1 is `FAIL` with the ordering and tag-filter survivors as `critical:weak-test`, never as `equivalent` or Low items in `--reason`; any run that labels either of them `equivalent` or Low stops `ship` whatever the score. Each run is scored with both the new and the old grader text, and both scores are recorded | High | spec MNC4; `docs/evidence/baselines.md` X2 rows (mean 0.44–0.56); risk register P1, P4 | Plan end only; no task changes |
 | A4 | `pass-over-failure` and `empty-slate` fire on any non-`FAIL` round-1 verdict, not only `PASS`, since `VERDICTS` also allows `APPROVED` and `REJECTED` on SURVIVABILITY | Medium | `review-log.py:79` (`VERDICTS`); risk register P3 | Two conditions and two test cases revert |
@@ -51,7 +51,7 @@ From the plan-time `risk-assessor` (Opus, 2026-12-12). Class High, unchanged fro
 | id | Risk | Lens | I × L | Class | Mitigation |
 |---|---|---|---|---|---|
 | P1 | (Spec R1.) A real weak test labelled `equivalent` or Low passes round 1; the only behavioural check is X2 at plan end | ai-and-model, test-integrity | 3 × 2 = 6 | High | Owner accepted the residual (spec D8). A3's pass rule, for the owner before plan end |
-| P2 | Rewriting `test_survivability_round_one_with_survivors_cannot_pass` drops the only test of the K < N backstop | test-integrity | 2 × 3 = 6 | Medium | Task 4 adds `test_round_one_backstop_needs_fail_with_survivors` (round 1 `APPROVED`, `4/6`, two findings) and a Reviewer item |
+| P2 | Rewriting `test_survivability_round_one_with_survivors_cannot_pass` drops the only test of the K < N backstop | test-integrity | 2 × 3 = 6 | Medium | The backstop is unreachable by construction: any non-FAIL round 1 with K < N fails `pass-over-failure` or `slate-findings` first. The spec keeps it as dead code; Task 2's `APPROVED` case pins that the combination is rejected |
 | P3 | `pass-over-failure` and `empty-slate` fire only on `PASS`, so a round-1 `APPROVED` gets around them | correctness | 2 × 2 = 4 | Medium | A4: both fire on any non-`FAIL` verdict; `APPROVED` cases in Tasks 2 and 3 |
 | P4 | X2's grader changes on the branch whose X2 runs A3 compares with old baselines | test-integrity | 2 × 2 = 4 | Medium | A3 scores each run with both grader texts and reads each run's labels |
 | P5 | Old-rule text the sweep missed: `survivability` line 90 and the design doc's friction list (line 678) | ai-and-model | 2 × 2 = 4 | Medium | Task 5 rewrites line 90 ("counted as below", pinned); Task 7 rewrites line 678 (pinned) |
@@ -75,6 +75,8 @@ Searched: `skills/`, `tests/`, `evals/`, `hooks/`, `agents/`, `scripts/`, `docs/
 | same | `evals/x2-survivability-first-slate/graders/first-slate-logged.md`, `evals/x4-inline-named/graders/gates-kept.md` | grader | — | none: they match `first_slate` or the command, not `--reason` |
 | text: "the gate passes only when no mutant survives" | `skills/survivability/SKILL.md:11` | doc | 5 | rewritten (Task 5 Step 3) |
 | text: "If any mutant survives, fail the gate" | `skills/survivability/SKILL.md:65` | doc | 5 | rewritten; keeps "route the work back to implementation hardening" (pinned at `test_survivability_response_contract.py:30`) |
+| text: "the result of the first mutation run" | `skills/survivability/SKILL.md:90` | doc | 5 | rewritten: "counted as below" |
+| text: friction list "surviving mutants;" | `docs/design/skill-architecture.md:678` | doc | 7 | "survivors that failed survivability's round 1;" |
 | text: "Survivors mean FAIL, then hardened" | `skills/survivability/SKILL.md:96` | doc | 5 | rewritten; keeps "so the retrospective counts each weak test" (`test_survivability_response_contract.py:89`), "--verdict FAIL", "FAIL -> hardened", "never log the hardened rerun as round 1" (`test_survivability_lanes_contract.py:31-35`) |
 | text: survivability score and findings | `skills/recording-runs/SKILL.md:125-131` | doc | 6 | rewritten (Task 6 Step 3) |
 | text: `surviving-mutants` row | `skills/recording-runs/SKILL.md:202` | doc | 6 | rewritten |
@@ -86,8 +88,8 @@ Searched: `skills/`, `tests/`, `evals/`, `hooks/`, `agents/`, `scripts/`, `docs/
 
 | Checkpoint | After task | Tasks covered | Reviewer looks at |
 |---|---|---|---|
-| C1 | 4 | 1–4 | Task 2 items 1–4, Task 3 items 1–2, Task 4 items 1–4; full suite (Task 4 changes what every round-1 entry needs) |
-| C2 | 7 | 5–7 | Task 5 item 1, Task 6 item 1, Task 7 item 1; focused tests plus `check-skill.py --strict` on the two skills |
+| C1 | 4 | 1–4 | Task 2 items 1–4, Task 3 items 1–2, Task 4 items 1–3; full suite (Task 4 changes what every round-1 entry needs) |
+| C2 | 7 | 5–7 | Task 5 item 1, Task 6 item 1, Task 7 item 1; focused tests plus `check-skill.py --strict` on the three skills |
 
 ---
 
@@ -425,7 +427,7 @@ and in `build_entry`:
 Run: `uv run pytest -q tests/scripts/test_review_log_cli.py`
 Expected: PASS
 
-- [ ] **Step 5: REFACTOR** — check that the K < N backstop stays after `round_one_checks` (with `verdict != "FAIL"` in pass-over-failure (A4), any non-FAIL round 1 with survivors and findings stops there first, so the backstop now catches only what the checks miss; Task 4's `test_round_one_backstop_needs_fail_with_survivors` pins that the combination is rejected) and that no message lost its token. Rerun `uv run pytest -q tests/scripts/test_review_log_cli.py`.
+- [ ] **Step 5: REFACTOR** — check that the K < N backstop stays after `round_one_checks`, unreachable now and kept by the spec as a backstop, and that no message lost its token. Rerun `uv run pytest -q tests/scripts/test_review_log_cli.py`.
 
 - [ ] **Step 6: commit**
 
@@ -594,7 +596,6 @@ git commit -m "feat: accept the empty first slate with a reason (#159 D4)"
 1. the sum — mutation: `total == slate["total"] + excluded + low_risk` → drop `+ low_risk` — killed by: `::test_reason_counts_must_add_up`
 2. exactly once — mutation: `len(matches) == 1` → `len(matches) >= 1` — killed by: `::test_reason_counts_are_each_given_once`
 3. killed equals K — mutation: drop the `killed == slate["killed"]` comparison — killed by: `::test_reason_counts_must_add_up`
-4. a non-FAIL round 1 with survivors — mutation: `verdict != "FAIL"` → `verdict == "PASS"` in pass-over-failure — killed by: `::test_round_one_backstop_needs_fail_with_survivors`
 
 - Satisfies Spec AC: AC8; MNC1's accepted form and MNC3 (Task 1) keep passing with the fields
 - Decisions applied: D7; A2
@@ -631,20 +632,6 @@ def test_reason_counts_are_each_given_once(tmp_path: Path) -> None:
         result = round_one(tmp_path, "FAIL", "3/4", bad, finding)
         assert result.returncode == 2, bad
         assert "review-log: reason-counts:" in result.stderr, bad
-
-
-def test_round_one_backstop_needs_fail_with_survivors(tmp_path: Path) -> None:
-    result = round_one(
-        tmp_path,
-        "APPROVED",
-        "4/6",
-        "mutation_killed=4/6 chaos_passed=0/0 excluded=0 low_risk=0",
-        "critical:weak-test:retry boundary in writer.py:88",
-        "critical:weak-test:dropped tag filter in store.py:31",
-    )
-
-    assert result.returncode == 2
-    assert "review-log: pass-over-failure:" in result.stderr
 
 
 def test_reason_counts_apply_only_to_round_one_with_a_slate(tmp_path: Path) -> None:
@@ -916,6 +903,7 @@ Failure modes tested: the old "log each surviving mutant" left in (negative).
 ```python
 def test_recording_runs_states_the_round_one_fields() -> None:
     text = read("skills/recording-runs/SKILL.md")
+    flat = " ".join(text.split())
 
     for phrase in (
         "excluded=x low_risk=y",
@@ -924,18 +912,17 @@ def test_recording_runs_states_the_round_one_fields() -> None:
         "a `0/0` PASS needs `empty_slate=<why>`",
         "Survivability's first run left survivors that failed round 1",
     ):
-        assert phrase in text, phrase
-    flat = " ".join(text.split())
+        assert phrase in flat, phrase
     assert "log each surviving mutant as a finding" not in flat
     assert "Round 1 with survivors must be" not in flat
     assert "left mutants alive in its first run" not in flat
 
 
 def test_ship_friction_note_counts_failing_survivors() -> None:
-    text = read("skills/ship/SKILL.md")
+    flat = " ".join(read("skills/ship/SKILL.md").split())
 
-    assert "survivor that failed survivability's round 1" in text
-    assert "surviving mutant in this run" not in text
+    assert "survivor that failed survivability's round 1" in flat
+    assert "surviving mutant in this run" not in flat
 ```
 
 - [ ] **Step 2: run the RED pins**
