@@ -9,6 +9,8 @@ The schema is documented in ../SKILL.md (the recording-runs skill). Standard lib
       [--reason TEXT] [--log PATH]
       INDEPENDENT_AUDIT, PLAN_REVIEW and CODE_REVIEW need --risk-class
       SURVIVABILITY also takes --mutation-lane LANE [--first-slate K/N]
+      round 1 of lanes full and uncovered-only: --reason needs mutation_killed=K/T excluded=X low_risk=Y (T = N + X + Y)
+      SURVIVABILITY round 2+ needs the item's round 1 already in the log
 
   review-log.py run-record --from FILE|- [--log PATH]
       one record per run, written by the skill that ends it; plan fields only when a plan ran
@@ -24,6 +26,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import subprocess
 import sys
 from datetime import datetime, timezone
@@ -175,13 +178,72 @@ def parse_finding(raw: str) -> dict[str, str]:
 def parse_first_slate(raw: str) -> dict[str, int]:
     killed, _, total = raw.partition("/")
     require(
-        killed.isdigit() and total.isdigit() and 0 < int(total) and int(killed) <= int(total),
-        f"--first-slate must be K/N with 0 <= K <= N and N > 0; got {raw!r}",
+        f"{killed}/{total}".isascii()
+        and killed.isdigit()
+        and total.isdigit()
+        and int(killed) <= int(total),
+        f"--first-slate must be K/N with 0 <= K <= N; got {raw!r}",
     )
     return {"killed": int(killed), "total": int(total)}
 
 
-def survivability_fields(args: argparse.Namespace, phase: str, verdict: str) -> dict[str, object]:
+EMPTY_SLATE = re.compile(r"(^|\s)empty_slate=\S")
+REASON_FIELDS = {
+    "mutation_killed": re.compile(r"(?:^|\s)mutation_killed=(\d+)/(\d+)(?=\s|$)"),
+    "excluded": re.compile(r"(?:^|\s)excluded=(\d+)(?=\s|$)"),
+    "low_risk": re.compile(r"(?:^|\s)low_risk=(\d+)(?=\s|$)"),
+}
+
+
+def reason_field(reason: str, name: str) -> tuple[int, ...]:
+    matches = REASON_FIELDS[name].findall(reason)
+    require(
+        len(matches) == 1,
+        f"reason-counts: --reason needs {name}= exactly once with digits; found {len(matches)}",
+    )
+    found = matches[0]
+    return tuple(int(value) for value in (found if isinstance(found, tuple) else (found,)))
+
+
+def round_one_checks(
+    findings: list[dict[str, str]], verdict: str, slate: dict[str, int] | None, reason: str | None
+) -> None:
+    """The round-1 checks, in the spec's order; each message starts with its check's token."""
+    weak = [finding for finding in findings if finding["kind"] == "weak-test"]
+    require(
+        all(finding["severity"] == "critical" for finding in weak),
+        "severity: a round-1 weak-test finding must be critical; log a Low survivor in --reason, not as a finding",
+    )
+    if slate is None:
+        require(weak == [], "slate-findings: a skipped mutation lane has no survivors to log as weak-test findings")
+        return
+    require(
+        not (verdict != "FAIL" and weak),
+        "pass-over-failure: only a round-1 FAIL can carry a critical weak-test finding",
+    )
+    require(
+        slate["total"] - slate["killed"] == len(weak),
+        f"slate-findings: N - K is {slate['total'] - slate['killed']} but there are {len(weak)} "
+        "critical weak-test findings; log one per survivor that fails round 1",
+    )
+    if slate["total"] == 0 and verdict != "FAIL":
+        require(
+            EMPTY_SLATE.search(reason or "") is not None,
+            "empty-slate: a 0/0 PASS needs empty_slate=<why nothing could fail> in --reason",
+        )
+    killed, total = reason_field(reason or "", "mutation_killed")
+    (excluded,) = reason_field(reason or "", "excluded")
+    (low_risk,) = reason_field(reason or "", "low_risk")
+    require(
+        killed == slate["killed"] and total == slate["total"] + excluded + low_risk,
+        f"reason-counts: mutation_killed={killed}/{total} must be K/(N + excluded + low_risk) = "
+        f"{slate['killed']}/{slate['total'] + excluded + low_risk}",
+    )
+
+
+def survivability_fields(
+    args: argparse.Namespace, phase: str, verdict: str, findings: list[dict[str, str]]
+) -> dict[str, object]:
     if phase != "SURVIVABILITY":
         require(
             args.mutation_lane is None and args.first_slate is None,
@@ -192,11 +254,15 @@ def survivability_fields(args: argparse.Namespace, phase: str, verdict: str) -> 
     fields: dict[str, object] = {"mutation_lane": one_of("--mutation-lane", args.mutation_lane, MUTATION_LANES)}
     if args.mutation_lane == "skipped":
         require(args.first_slate is None, "--first-slate is not allowed when the mutation lane was skipped")
+        if args.round == 1:
+            round_one_checks(findings, verdict, None, args.reason)
         return fields
     require(args.first_slate is not None, "SURVIVABILITY needs --first-slate unless the mutation lane was skipped")
     slate = parse_first_slate(args.first_slate)
-    if args.round == 1 and slate["killed"] < slate["total"]:
-        require(verdict == "FAIL", "round 1 with surviving mutants must be logged as FAIL; log the hardened rerun as round 2")
+    if args.round == 1:
+        round_one_checks(findings, verdict, slate, args.reason)
+        if slate["killed"] < slate["total"]:
+            require(verdict == "FAIL", "round 1 with surviving mutants must be logged as FAIL; log the hardened rerun as round 2")
     fields["first_slate"] = slate
     return fields
 
@@ -228,7 +294,7 @@ def build_entry(args: argparse.Namespace) -> dict[str, object]:
         require(args.risk_class is not None, f"{phase} needs --risk-class ({'|'.join(RISK_CLASSES)})")
     if args.risk_class is not None:
         entry["risk_class"] = one_of("risk_class", args.risk_class, RISK_CLASSES)
-    entry.update(survivability_fields(args, phase, verdict))
+    entry.update(survivability_fields(args, phase, verdict, findings))
     if args.tokens is not None:
         entry["tokens"] = count("tokens", args.tokens)
     if args.reason is not None:
@@ -364,6 +430,30 @@ def append_line(path: Path, entry: dict[str, object]) -> None:
         log.write(line + "\n")
 
 
+def has_round_one(path: Path, entry: dict[str, object]) -> bool:
+    """A later SURVIVABILITY round needs this item's round 1 already in the log, so a rejected round 1 can't leave
+    the hardened rerun as the first entry (#159 D10)."""
+    if entry.get("phase") != "SURVIVABILITY" or entry.get("round") == 1:
+        return True
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except (OSError, ValueError):
+        return False
+    for line in lines:
+        try:
+            record = json.loads(line)
+        except ValueError:
+            continue
+        if (
+            isinstance(record, dict)
+            and record.get("item_id") == entry["item_id"]
+            and record.get("phase") == "SURVIVABILITY"
+            and record.get("round") == 1
+        ):
+            return True
+    return False
+
+
 def read_json(source: str) -> object:
     text = sys.stdin.read() if source == "-" else Path(source).read_text(encoding="utf-8")
     try:
@@ -416,18 +506,35 @@ def log_path(command: str, given: str | None) -> Path:
     return folder / name
 
 
+def other_log(command: str, written: Path) -> Path | None:
+    """In a linked worktree, the log in the folder not written to: the main checkout's or the worktree's own (#82)."""
+    root = checkout_root(Path.cwd())
+    if root is None:
+        return None
+    main = main_checkout_root(root)
+    if main is None or main == root:
+        return None
+    return (root if written.resolve().parent == main.resolve() else main) / LOG_NAMES[command]
+
+
+def round_order_message(entry: dict[str, object], path: Path, elsewhere: Path | None) -> str:
+    lead = (f"review-log: round-order: SURVIVABILITY round {entry['round']} for {entry['item_id']} needs its"
+            f" round 1 in {path} first")
+    if elsewhere is not None:
+        return (f"{lead}; round 1 is in {elsewhere}: run from that checkout, or merge the logs (#82). Don't log"
+                " round 1 again")
+    return (f"{lead}; if round 1 was logged on another branch, merge that branch in. Otherwise log the first slate"
+            " as round 1, then the hardened rerun")
+
+
 def split_warning(command: str, entry: dict[str, object], written: Path) -> str | None:
     """Rule 1: in a linked worktree, name the log in the folder not written to (the main checkout's under committed,
     the worktree's own under main-checkout) when it holds lines of this item that the written log lacks: a branch
     made before run_logs changed can split an item's log, in either direction."""
     item_id = entry.get("item_id")
-    root = checkout_root(Path.cwd())
-    if root is None or not isinstance(item_id, str):
+    other = other_log(command, written)
+    if other is None or not isinstance(item_id, str):
         return None
-    main = main_checkout_root(root)
-    if main is None or main == root:
-        return None
-    other = (root if written.resolve().parent == main.resolve() else main) / LOG_NAMES[command]
     try:
         mine = {line.rstrip() for line in written.read_text(encoding="utf-8").splitlines()}
         theirs = other.read_text(encoding="utf-8").splitlines()
@@ -558,6 +665,11 @@ def main(argv: list[str] | None = None) -> int:
         print(f"review-log: {error}", file=sys.stderr)
         return 2
     path = log_path(args.command, args.log)
+    if args.command == "append" and not has_round_one(path, entry):
+        other = other_log(args.command, path) if args.log is None else None
+        elsewhere = other if other is not None and has_round_one(other, entry) else None
+        print(round_order_message(entry, path, elsewhere), file=sys.stderr)
+        return 2
     append_line(path, entry)
     if args.log is None and (warning := split_warning(args.command, entry, path)):
         print(warning, file=sys.stderr)
