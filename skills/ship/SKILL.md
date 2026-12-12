@@ -137,6 +137,10 @@ Don't force-push unless the owner asks for it: it rewrites history others may ha
 
 #### Option 1: Merge Locally
 
+**Where the merge runs.** `<base-checkout>` is the working tree that has `<base-branch>` checked out. Git refuses to check out a branch another worktree has, so when `git worktree list` shows `<base-branch>` checked out in another worktree (the main checkout or a linked one), that worktree is `<base-checkout>` and the `git checkout` line below is skipped. Otherwise, including when no worktree has `<base-branch>`, `<base-checkout>` is this working tree.
+
+**Before the pull,** when `<base-checkout>` is another worktree, run `git -C <base-checkout> status --porcelain --untracked-files=no`. If it lists anything other than `.review_log.jsonl` and `.run_records.jsonl`, stop the option and tell the owner that worktree has uncommitted work the merge would land on.
+
 If `git checkout`, `git pull` or `git merge` below refuses because it would overwrite
 `.review_log.jsonl` or `.run_records.jsonl` (logs left uncommitted on the base branch),
 stop the option. Tell the owner the two ways out: commit them on the default branch, or
@@ -144,23 +148,20 @@ move them aside and append their lines after the merge. Never run
 `git checkout -- <logs>`, `git stash drop` or `git clean` on them: each discards records.
 
 ```bash
-# Switch to base branch
+# Switch to base branch (skipped when <base-checkout> is another worktree)
 git checkout <base-branch>
 
 # Pull latest
-git pull
+git -C <base-checkout> pull
 
 # Merge feature branch
-git merge <feature-branch>
+git -C <base-checkout> merge --no-ff --no-edit <feature-branch>
 
-# Verify tests on merged result
-<test command>
-
-# If tests pass
-git branch -d <feature-branch>
+# Verify tests on merged result, in <base-checkout>
+(cd <base-checkout> && <test command>)
 ```
 
-Then: Retrospective (Step 5) and cleanup (Step 6)
+If the tests pass: Retrospective (Step 5), then cleanup (Step 6), which deletes the feature branch.
 
 #### Option 2: Push and Create PR
 
@@ -207,36 +208,42 @@ Type 'discard' to confirm.
 
 Wait for exact confirmation.
 
-If confirmed:
+If confirmed, and `<base-checkout>` (as Option 1 defines it) is this working tree:
 ```bash
 git checkout <base-branch>
-git branch -D <feature-branch>
 ```
 
-Then: Retrospective (Step 5) and cleanup (Step 6)
+Then: cleanup (Step 6), which deletes the feature branch. A discarded change gets no retrospective (Step 5).
 
 ### Step 5: Retrospective
 
-Before any cleanup (Step 1b committed the logs with the work), load
-`resistance-engine:running-retrospectives` with this item's id as its argument.
-It runs in a fork, reads this item's records and returns what went wrong and what it proposes; show that to the owner. It applies nothing.
+A change's retrospective runs once the change is finished: merged into the default branch the routine walks (`origin`'s, or the local one when there is no `origin`), or its review request closed. So for Options 1, 2 and 3, run nothing now: no retrospective and no `changes.py`. Say that `running-retrospectives pending` covers the change once it is there. Option 1 records nothing itself, even after a local merge: a note on a merge `origin` doesn't have would be published by the next push of the notes, which is pushed whole (#93 D14).
 
-Skip it when the run record from Step 1b has no friction and no findings beyond self-review:
-there is nothing to analyse. Say so in one line.
+Under `run_logs: main-checkout` the change's commits hold no logs, so `pending` won't cover it: say so, and that the owner can run `running-retrospectives <item id>` for this item's records.
 
 ### Step 6: Cleanup Worktree
 
 **For Options 1, 2, 4:**
 
-Check if in worktree:
+Check if this directory is a linked worktree (after Option 1 or 4 it may have the base branch checked out, so don't look for the feature branch's name):
 ```bash
-git worktree list | grep $(git branch --show-current)
+git rev-parse --path-format=absolute --git-dir --git-common-dir   # two different paths: a linked worktree
 ```
 
-If yes:
+If yes, `<worktree-path>` is `git rev-parse --show-toplevel`, and `<base-checkout>` is as Option 1 defines it. When `<base-checkout>` is this worktree itself (no other worktree had `<base-branch>`), use the main working tree, the first path `git worktree list` prints, as `<base-checkout>` in the commands below, since this directory is about to go. Remove the worktree from `<base-checkout>`, since this directory goes with it:
 ```bash
-git worktree remove <worktree-path>
+git -C <base-checkout> worktree remove <worktree-path>
 ```
+
+If it refuses (the worktree has uncommitted or untracked files), stop and ask the owner. Never add `--force`: it deletes them.
+
+**For Options 1 and 4,** delete the feature branch once no worktree has it checked out (git refuses before):
+```bash
+git -C <base-checkout> branch -d <feature-branch>   # Option 1
+git -C <base-checkout> branch -D <feature-branch>   # Option 4
+```
+
+If `branch -d` refuses (not fully merged as seen from that checkout, or still checked out elsewhere), report it to the owner. Never fall back to `-D`.
 
 **For Option 3:** Keep worktree.
 
@@ -245,6 +252,6 @@ git worktree remove <worktree-path>
 | Option | Merge | Push | Keep Worktree | Cleanup Branch |
 |--------|-------|------|---------------|----------------|
 | 1. Merge locally | ✓ | - | - | ✓ |
-| 2. Create PR | - | ✓ | ✓ | - |
+| 2. Create PR | - | ✓ | - | - |
 | 3. Keep as-is | - | - | ✓ | - |
 | 4. Discard | - | - | - | ✓ (force) |

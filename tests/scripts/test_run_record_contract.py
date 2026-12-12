@@ -40,10 +40,13 @@ def test_ship_writes_run_record_before_presenting_options() -> None:
     assert text.index("### Step 1b: Write the Run Record") < text.index("### Step 3: Present Options")
 
 
-def test_ship_starts_the_retrospective_for_the_item_after_integrating() -> None:
+def test_ship_leaves_the_retrospective_to_the_pending_routine_after_integrating() -> None:
+    """#93 D14: Step 5 runs no retrospective; `pending` covers the change once it is finished."""
     text = body("ship")
-    start = text.index("resistance-engine:running-retrospectives")
-    assert start > text.index("### Step 4: Execute Choice")
+    step5 = text.split("### Step 5: Retrospective", 1)[1].split("### Step 6", 1)[0]
+    assert text.index("### Step 4: Execute Choice") < text.index("### Step 5: Retrospective")
+    assert "`running-retrospectives pending` covers the change" in step5
+    assert "resistance-engine:running-retrospectives" not in step5
 
 
 def test_the_retrospective_runs_in_a_fork_and_waits_for_its_result() -> None:
@@ -62,10 +65,10 @@ def test_the_retrospective_reads_through_its_script_and_applies_nothing() -> Non
         assert kind in text
 
 
-def test_ship_runs_the_retrospective_before_the_worktree_and_its_logs_are_removed() -> None:
+def test_ship_names_the_pending_routine_before_the_worktree_is_removed() -> None:
     text = body("ship")
-    retro = text.index("resistance-engine:running-retrospectives")
-    assert text.index("### Step 4: Execute Choice") < retro < text.index("git worktree remove")
+    pending = text.index("`running-retrospectives pending` covers the change")
+    assert text.index("### Step 4: Execute Choice") < pending < text.index("worktree remove <worktree-path>")
 
 
 def test_ship_writes_a_record_when_it_stops_before_step_1b() -> None:
@@ -82,7 +85,9 @@ def test_ship_counts_only_this_runs_reviews_as_the_highest_round() -> None:
 
 def test_every_option_goes_on_to_the_retrospective() -> None:
     options = body("ship").split("### Step 4: Execute Choice", 1)[1].split("### Step 5", 1)[0]
-    assert options.count("Retrospective (Step 5)") == 4
+    assert options.count("Retrospective (Step 5)") == 3
+    option4 = options.split("#### Option 4: Discard", 1)[1]
+    assert "Then: cleanup (Step 6)" in option4 and "Retrospective (Step 5)" not in option4
 
 
 def test_configure_records_its_run_after_the_commit_and_before_the_report() -> None:
