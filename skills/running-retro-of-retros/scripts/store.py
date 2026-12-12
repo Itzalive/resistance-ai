@@ -1,0 +1,403 @@
+#!/usr/bin/env python3
+"""The proposals branch's file formats and field patterns (#132 A8, K12, D27, D28; trust rules of section 3).
+
+The branch `retrospective-proposals` holds `proposals/<id>.md`, `runs/<time>-<hash>-retro-of-retros.md`,
+`groups/<group id>/...` folders, a generated `INDEX.md` and a `.retrospective-proposals` marker. Every file
+carries its fields as one JSON object between `---` lines (JSON is valid YAML front matter) and then a Markdown
+body, so no YAML parser is needed.
+
+Anyone with push access can write the branch (D15), so every field is checked against its pattern on every read,
+and a bad file is skipped and reported, never trusted. A problem string names the file and the field, never the
+field's value. A file of a newer `version` stops every write (a problem starting `NEWER_VERSION`).
+
+This module only reads, parses and renders. It writes nothing and runs git only to read a ref.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "running-retrospectives" / "scripts"))
+import changes  # noqa: E402  (FULL and PAIR, the 40- or 64-hex change ids)
+
+VERSION = 1
+BRANCH = "retrospective-proposals"
+MARKER = ".retrospective-proposals"
+NEWER_VERSION = "newer format"        # prefix of every problem that must stop writes
+MAX_BYTES = 20_000
+STATES = ("proposed", "deferred", "rejected", "accepted", "archived")   # INDEX.md order (P2-A8)
+KINDS = ("lens-gap", "missed", "friction", "rule", "decision-record", "skill-feedback")
+ID = re.compile(r"[0-9]{8}-[0-9a-f]{6}")
+TARGET = re.compile(r"[A-Za-z0-9._/-]{1,200}")       # plus: no leading "/", no ".." segment (target_ok)
+OWNER = re.compile(r"[A-Za-z0-9._-]{1,40}")
+GROUP = re.compile(r"g-[0-9a-f]{8}")
+TEXT_ID = re.compile(r"[0-9a-f]{12}:n?[0-9]+")
+TEXT_FILE = re.compile(r"[0-9a-f]{12}-n?[0-9]+")
+ITEM = re.compile(r"[\w.#/-]{1,80}")                 # summary.py's ITEM, without "--"
+DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z")
+RUN_FILE = re.compile(r"runs/[0-9]{8}T[0-9]{6}Z-[0-9a-f]{6}-retro-of-retros\.md")
+NONCE = re.compile(r"[0-9a-f]{8,64}")
+LINK = re.compile(r"[A-Za-z0-9._#:/-]{1,200}")
+LABEL = re.compile(r"[a-z]+-[0-9]+")                 # a skill-feedback label (P2-A7)
+WORD = re.compile(r"[a-z0-9_-]{1,40}")
+ISSUE = {"github": r"[0-9]+", "gitlab": r"[0-9]+", "jira": r"[A-Z][A-Z0-9]+-[0-9]+",
+         "linear": r"[A-Z][A-Z0-9]*-[0-9]+", "beads": r"[a-z][a-z0-9]*-[a-z0-9]+(\.[0-9]+)*"}   # hosts.md's table
+# an `issue` is null, or fully matches ISSUE[issue_tracker] from .claude/resistance-engine.json (parse_proposal takes
+# the tracker as an argument; with none set, any non-null issue is a problem)
+LABEL_MAX = 80
+RULE_KEYS = ("rule", "scope", "verified_by", "provenance")
+FEEDBACK_KEYS = ("lens", "kind", "counts", "labels")
+PROPOSAL_FIELDS = ("version", "id", "state", "kind", "target", "items", "changes", "texts", "owner", "issue", "high",
+                   "links", "rule", "feedback", "history")
+TEXT_LIMIT = 1000
+LISTED = ("added", "updated", "reopened", "held_back")   # run-file keys whose ids the body lists
+
+
+@dataclass
+class Proposal:
+    meta: dict
+    body: str
+
+
+@dataclass
+class Group:
+    id: str
+    label: str
+    texts: set[str]
+    unjudged: bool
+
+
+@dataclass
+class Branch:
+    proposals: dict[str, Proposal] = field(default_factory=dict)
+    runs: dict[str, dict] = field(default_factory=dict)
+    groups: dict[str, Group] = field(default_factory=dict)
+    problems: list[str] = field(default_factory=list)
+    newer: bool = False
+    marker: bool = False
+    ok: bool = True
+
+
+def now() -> str:
+    """RETRO_NOW (set by the tests) or the UTC clock, as ISO 8601 with a trailing Z (P2-A12)."""
+    value = os.environ.get("RETRO_NOW")
+    if value is None:
+        return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    if not DATE.fullmatch(value):
+        raise ValueError("RETRO_NOW is not an ISO 8601 UTC time")
+    return value
+
+
+def _safe(name: str) -> str:
+    """A file name fit to print: control characters and overlong names are cut."""
+    return "".join(c if c.isprintable() else "?" for c in name[:200])
+
+
+def _clean(value: object, limit: int = TEXT_LIMIT) -> bool:
+    """A string of at most `limit` characters with no control character but newline and tab."""
+    return (isinstance(value, str) and len(value) <= limit
+            and all(c in "\n\t" or (c.isprintable() and c != "\x7f") for c in value))
+
+
+def _int(value: object) -> bool:
+    return type(value) is int and value >= 0
+
+
+def _list_of(value: object, pattern: re.Pattern[str], limit: int = 500) -> bool:
+    return (isinstance(value, list) and len(value) <= limit
+            and all(isinstance(v, str) and pattern.fullmatch(v) for v in value))
+
+
+def target_ok(value: object) -> bool:
+    """A repository-relative path: its pattern, no leading "/", no ".." segment."""
+    return (isinstance(value, str) and TARGET.fullmatch(value) is not None and not value.startswith("/")
+            and ".." not in value.split("/"))
+
+
+def _change_ok(value: object) -> bool:
+    return isinstance(value, str) and (changes.FULL.fullmatch(value) is not None
+                                       or changes.PAIR.fullmatch(value) is not None)
+
+
+def _front(name: str, data: bytes) -> tuple[dict | None, str, str | None]:
+    """Split a file into (front matter object, body, problem), checking size, shape and version."""
+    where = _safe(name)
+    if len(data) > MAX_BYTES:
+        return None, "", f"{where}: over 20 KB"
+    try:
+        text = data.decode("utf-8")
+    except UnicodeDecodeError:
+        return None, "", f"{where}: not UTF-8"
+    head, sep, body = text[4:].partition("\n---\n") if text.startswith("---\n") else ("", "", "")
+    try:
+        obj = json.loads(head) if sep else None
+    except ValueError:
+        obj = None
+    if not isinstance(obj, dict):
+        return None, "", f"{where}: malformed front matter"
+    version = obj.get("version")
+    if type(version) is not int or version < 1:
+        return None, "", f"{where}: version is malformed"
+    if version > VERSION:
+        return None, "", f"{NEWER_VERSION}: {where} is written by a newer version"
+    return obj, body, None
+
+
+def _front_text(obj: dict) -> str:
+    return "---\n" + json.dumps(obj, indent=1) + "\n---\n"
+
+
+def _bad_history(entry: object) -> bool:
+    return not (isinstance(entry, dict) and isinstance(entry.get("date"), str) and DATE.fullmatch(entry["date"])
+                and (entry.get("from") is None or entry.get("from") in STATES) and entry.get("to") in STATES
+                and isinstance(entry.get("by"), str) and OWNER.fullmatch(entry["by"])
+                and (entry.get("reason") is None or _clean(entry["reason"], 500))
+                and _int(entry.get("items_at")))
+
+
+def _bad_rule(value: object) -> bool:
+    return value is not None and not (isinstance(value, dict) and set(value) == set(RULE_KEYS)
+                                      and all(_clean(v) for v in value.values()))
+
+
+def _bad_feedback(value: object) -> bool:
+    if value is None:
+        return False
+    if not (isinstance(value, dict) and set(value) == set(FEEDBACK_KEYS)):
+        return True
+    counts = value["counts"]
+    return not (isinstance(value["lens"], str) and WORD.fullmatch(value["lens"])
+                and isinstance(value["kind"], str) and WORD.fullmatch(value["kind"])
+                and isinstance(counts, dict) and all(isinstance(k, str) and WORD.fullmatch(k) and _int(v)
+                                                     for k, v in counts.items())
+                and _list_of(value["labels"], LABEL))
+
+
+def parse_proposal(name: str, data: bytes, tracker: str | None = None) -> tuple[Proposal | None, str | None]:
+    """A proposal file, or (None, problem). Checks size, front matter, version, then every field's pattern."""
+    obj, body, problem = _front(name, data)
+    if problem:
+        return None, problem
+    where = _safe(name)
+    pid = obj.get("id")
+    issue = obj.get("issue")
+    tracker_pattern = ISSUE.get(tracker or "")
+    checks = (
+        ("id", isinstance(pid, str) and ID.fullmatch(pid) is not None),
+        ("state", obj.get("state") in STATES),
+        ("kind", obj.get("kind") in KINDS),
+        ("target", target_ok(obj.get("target"))),
+        ("items", _list_of(obj.get("items"), ITEM) and all("--" not in i for i in obj.get("items", []))),
+        ("changes", isinstance(obj.get("changes"), list) and all(_change_ok(c) for c in obj["changes"])),
+        ("texts", _list_of(obj.get("texts"), TEXT_ID)),
+        ("owner", isinstance(obj.get("owner"), str) and OWNER.fullmatch(obj["owner"]) is not None),
+        ("issue", issue is None or (tracker_pattern is not None and isinstance(issue, str)
+                                    and re.fullmatch(tracker_pattern, issue) is not None)),
+        ("high", isinstance(obj.get("high"), bool)),
+        ("links", _list_of(obj.get("links"), LINK)),
+        ("rule", not _bad_rule(obj.get("rule"))),
+        ("feedback", not _bad_feedback(obj.get("feedback"))),
+        ("history", isinstance(obj.get("history"), list) and not any(_bad_history(h) for h in obj["history"])),
+    )
+    missing = [f for f in PROPOSAL_FIELDS if f not in obj]
+    if missing:
+        return None, f"{where}: field {missing[0]} is missing"
+    for field_name, good in checks:
+        if not good:
+            return None, f"{where}: field {field_name} is malformed"
+    if name != f"proposals/{pid}.md":
+        return None, f"{where}: file name does not match id"
+    return Proposal(obj, body), None
+
+
+def render_proposal(p: Proposal) -> bytes:
+    return (_front_text(p.meta) + p.body).encode("utf-8")
+
+
+def proposal_id(date: str, kind: str, target: str, body: str) -> str:
+    """The UTC date and six hex digits of a hash of the content (P2-A3)."""
+    digest = hashlib.sha256("\0".join((kind, target, body)).encode("utf-8")).hexdigest()
+    return f"{date[:10].replace('-', '')}-{digest[:6]}"
+
+
+def _bad_run(obj: dict) -> str | None:
+    if not (isinstance(obj.get("nonce"), str) and NONCE.fullmatch(obj["nonce"])):
+        return "nonce"
+    if not (isinstance(obj.get("date"), str) and DATE.fullmatch(obj["date"])):
+        return "date"
+    covered = obj.get("covered")
+    if not (isinstance(covered, list) and all(
+            isinstance(c, dict) and _change_ok(c.get("change")) and isinstance(c.get("target"), str)
+            and changes.FULL.fullmatch(c["target"]) and isinstance(c.get("blob"), str)
+            and changes.FULL.fullmatch(c["blob"]) for c in covered)):
+        return "covered"
+    return None
+
+
+def parse_run(name: str, data: bytes) -> tuple[dict | None, str | None]:
+    """A run file, or (None, problem). The name is checked against the pattern only, never against `date` or the
+    nonce's hash."""
+    if not RUN_FILE.fullmatch(name):
+        return None, f"{_safe(name)}: file name is not a run file name"
+    obj, _body, problem = _front(name, data)
+    if problem:
+        return None, problem
+    bad = _bad_run(obj)
+    if bad:
+        return None, f"{_safe(name)}: field {bad} is malformed"
+    return obj, None
+
+
+def render_run(data: dict) -> str:
+    """Front matter, then a body of ids and counts only."""
+    lines = [f"# Run {data['date']}", "", f"- covered: {len(data['covered'])}"]
+    for key, value in data.items():
+        if key != "covered" and isinstance(value, list):
+            ids = [v for v in value if isinstance(v, str) and ID.fullmatch(v)] if key in LISTED else []
+            lines.append(f"- {key}: {len(value)}" + (f" ({', '.join(ids)})" if ids else ""))
+    return _front_text(data) + "\n".join(lines) + "\n"
+
+
+def run_file_name(date: str, nonce: str) -> str:
+    """runs/<YYYYMMDDTHHMMSSZ>-<sha256(nonce)[:6]>-retro-of-retros.md"""
+    stamp = re.sub(r"[-:]", "", date)
+    return f"runs/{stamp}-{hashlib.sha256(nonce.encode('utf-8')).hexdigest()[:6]}-retro-of-retros.md"
+
+
+def text_file(tid: str) -> str:
+    if not TEXT_ID.fullmatch(tid):
+        raise ValueError("not a text id")
+    return tid.replace(":", "-", 1)
+
+
+def text_id(name: str) -> str | None:
+    if not TEXT_FILE.fullmatch(name):
+        return None
+    return name[:12] + ":" + name[13:]
+
+
+def group_id(text_ids: list[str]) -> str:
+    """"g-" plus the first 8 hex of the sha256 of the lowest text id in byte order (D27)."""
+    return "g-" + hashlib.sha256(min(text_ids, key=lambda t: t.encode("utf-8")).encode("utf-8")).hexdigest()[:8]
+
+
+def _label_ok(label: str) -> bool:
+    return 1 <= len(label) <= LABEL_MAX and all(c.isprintable() and c != "\x7f" for c in label)
+
+
+def parse_groups(files: dict[str, str]) -> tuple[dict[str, Group], list[str]]:
+    """The groups in {path: text} for `groups/<id>/<file>` paths. A bad folder (id, label or file name) is skipped
+    and reported. A text id in two groups belongs to the lower group id (D27)."""
+    folders: dict[str, dict[str, str]] = {}
+    problems: list[str] = []
+    for path, text in files.items():
+        parts = path.split("/")
+        if len(parts) != 3 or parts[0] != "groups":
+            problems.append(f"{_safe(path)}: not a group file")
+            continue
+        folders.setdefault(parts[1], {})[parts[2]] = text
+    groups: dict[str, Group] = {}
+    for gid in sorted(folders):
+        entries = folders[gid]
+        label = entries.get("label", "").removesuffix("\n")
+        bad = next((n for n in entries if n not in ("label", "unjudged") and text_id(n) is None), None)
+        if not GROUP.fullmatch(gid):
+            problems.append(f"groups/{_safe(gid)}: group id is malformed")
+        elif "label" not in entries or not _label_ok(label):
+            problems.append(f"groups/{gid}: label is missing or malformed")
+        elif bad is not None:
+            problems.append(f"groups/{gid}: file name is malformed")
+        else:
+            texts = {text_id(n) for n in entries if text_id(n)}
+            groups[gid] = Group(gid, label, texts, "unjudged" in entries)
+    taken: set[str] = set()
+    for gid in sorted(groups):
+        groups[gid].texts -= taken
+        taken |= groups[gid].texts
+    return groups, problems
+
+
+def render_index(proposals: list[Proposal]) -> str:
+    lines = ["# Proposals", ""]
+    for state in STATES:
+        rows = sorted((p for p in proposals if p.meta["state"] == state), key=lambda p: p.meta["id"])
+        if not rows:
+            continue
+        lines += [f"## {state}", ""]
+        lines += [f"- `{p.meta['id']}` {p.meta['kind']} `{p.meta['target']}` items={len(p.meta['items'])} "
+                  f"changes={len(p.meta['changes'])}" for p in rows]
+        lines.append("")
+    return "\n".join(lines)
+
+
+def _git_bytes(root: Path, *args: str) -> bytes | None:
+    try:
+        result = subprocess.run(["git", "-C", str(root), *args], capture_output=True)
+    except OSError:
+        return None
+    return result.stdout if result.returncode == 0 else None
+
+
+def read_branch(root: Path, ref: str, tracker: str | None = None) -> Branch:
+    """Everything on `ref`: proposals, runs, groups and the problems found. Reads the tree with `git ls-tree -r -z`
+    and each blob with `git cat-file blob`; skips symlinks and anything outside the branch's layout."""
+    branch = Branch()
+    listing = _git_bytes(root, "ls-tree", "-r", "-l", "-z", ref)
+    if listing is None:
+        branch.ok = False
+        branch.problems.append(f"{_safe(ref)}: cannot be read")
+        return branch
+    group_files: dict[str, str] = {}
+    for entry in listing.split(b"\0"):
+        if not entry:
+            continue
+        meta_part, _, raw = entry.partition(b"\t")
+        fields = meta_part.split()
+        try:
+            name = raw.decode("utf-8")
+        except UnicodeDecodeError:
+            branch.problems.append("a file name that is not UTF-8: skipped")
+            continue
+        if len(fields) != 4 or fields[1] != b"blob" or fields[0] not in (b"100644", b"100755"):
+            branch.problems.append(f"{_safe(name)}: not a regular file")
+            continue
+        if name == MARKER:
+            branch.marker = True
+            continue
+        if name == "INDEX.md":
+            continue
+        top = name.split("/", 1)[0]
+        if top not in ("proposals", "runs", "groups"):
+            branch.problems.append(f"{_safe(name)}: outside the branch's layout")
+            continue
+        if not fields[3].isdigit() or int(fields[3]) > MAX_BYTES:
+            branch.problems.append(f"{_safe(name)}: over 20 KB")
+            continue
+        data = _git_bytes(root, "cat-file", "blob", fields[2].decode("ascii"))
+        if data is None:
+            branch.problems.append(f"{_safe(name)}: cannot be read")
+        elif top == "groups":
+            group_files[name] = data.decode("utf-8", errors="replace")
+        elif top == "proposals":
+            parsed, problem = parse_proposal(name, data, tracker)
+            if parsed:
+                branch.proposals[parsed.meta["id"]] = parsed
+            else:
+                branch.problems.append(problem)
+        else:
+            parsed_run, problem = parse_run(name, data)
+            if parsed_run:
+                branch.runs[name] = parsed_run
+            else:
+                branch.problems.append(problem)
+    branch.groups, group_problems = parse_groups(group_files)
+    branch.problems += group_problems
+    branch.newer = any(p.startswith(NEWER_VERSION) for p in branch.problems)
+    return branch

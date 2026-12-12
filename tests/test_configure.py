@@ -286,7 +286,7 @@ def _readers() -> list[tuple[str, str]]:
 def test_every_key_with_a_reader_names_one() -> None:
     keyed = {k for k, _ in _readers()}
     assert keyed == {"test_command", "issue_tracker", "code_host", "tracker_comments", "epics_dir", "specs_dir", "plans_dir", "inline_max_tasks",
-                     "retro_pending_max", "run_logs", "overlays.risk", "overlays.spec_design", "overlays.plan_writing",
+                     "retro_catch_up_max", "retro_pending_max", "run_logs", "overlays.risk", "overlays.spec_design", "overlays.plan_writing",
                      "overlays.architecture_design"}
 
 

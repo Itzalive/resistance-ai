@@ -19,7 +19,7 @@ STAGES = ("specifying-epics", "planning-features", "specifying-features", "speci
           "writing-plans", "executing-plans", "survivability")
 SHARED = ("triaging-work", "assessing-risk", "reviewing-code", "recording-runs")
 RUN_DIRECTLY = ("debugging", "defining-architecture", "writing-skills", "running-retrospectives")
-USER_ONLY = ("configure",)  # in the / menu only: a person decides to run it
+USER_ONLY = ("configure", "running-retro-of-retros")  # in the / menu only: a person decides to run it
 ROUTER = "using-resistance-engine"
 GONE = ("subagent-driven-development", "requesting-code-review", "receiving-code-review",
         "finishing-a-development-branch", "systematic-debugging", "test-driven-development",
