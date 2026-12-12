@@ -304,3 +304,26 @@ def test_read_branch_without_the_marker_or_the_ref(repo: Path) -> None:
     assert store.read_branch(repo, BRANCH).marker is False
     missing = store.read_branch(repo, "refs/heads/no-such-branch")
     assert missing.ok is False and missing.problems
+
+
+@pytest.mark.parametrize("length, ok", [(2000, True), (2001, False)])
+def test_a_reason_holds_up_to_2000_characters(length: int, ok: bool) -> None:
+    # plan 3's decide cuts a person's reason at 2,000 characters (P3-A1); the reader must take what it writes
+    good = meta(history=[hist(), hist(**{"from": "proposed", "to": "rejected", "by": "person", "reason": "r" * length})])
+    parsed, problem = store.parse_proposal("proposals/20261212-abcdef.md", proposal_text(good).encode())
+    assert (problem is None) is ok
+
+
+@pytest.mark.parametrize("extra, ok", [({"superseded": True}, True), ({"superseded": False}, False),
+                                       ({"note": "x"}, False)])
+def test_a_history_entry_takes_only_its_keys_and_superseded(extra: dict, ok: bool) -> None:
+    good = meta(history=[hist(**extra)])
+    parsed, problem = store.parse_proposal("proposals/20261212-abcdef.md", proposal_text(good).encode())
+    assert (problem is None) is ok, problem
+
+
+def test_a_group_file_that_is_not_utf8_is_skipped(repo: Path) -> None:
+    branch_with(repo, {store.MARKER: ("100644", b""), "groups/g-00000001/label": ("100644", b"caf\xff"),
+                       "groups/g-00000001/0123456789ab-1": ("100644", b"")})
+    branch = store.read_branch(repo, f"refs/heads/{BRANCH}")
+    assert branch.groups == {} and any("g-00000001" in p for p in branch.problems)

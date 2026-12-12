@@ -22,10 +22,10 @@ import shutil
 import stat
 import subprocess
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
-import store  # noqa: E402  (now() and _safe(); the scripts folder is on sys.path when run or imported)
+import store  # noqa: E402  (now() and safe(); the scripts folder is on sys.path when run or imported)
 
 NONCE = re.compile(r"[0-9a-f]{16}")
 REPLY = re.compile(r"(grouper|judge)-([1-9][0-9]*)-([12])\.json")
@@ -47,6 +47,7 @@ class Run:
     nonce: str
     state: Path
     replies: Path
+    left_alone: list[str] = field(default_factory=list)   # what cleanup left alone, to report (AC55)
 
 
 def common_dir(root: Path | str) -> Path:
@@ -90,6 +91,8 @@ def check_safe(root: Path | str) -> None:
                              capture_output=True, text=True)
     if tracked.returncode == 0:
         raise RunError(f"unsafe: {DOT} is tracked by git")
+    if tracked.returncode != 1:   # 1 is "not tracked"; anything else means git couldn't answer
+        raise RunError(f"unsafe: git could not say whether {DOT} is tracked")
 
 
 def _mkdir_private(path: Path) -> None:
@@ -121,7 +124,7 @@ def create(root: Path | str) -> Run:
     """Start a run: check the folders, clean up old runs, ignore the replies tree, make both folders 0700."""
     root = Path(root)
     check_safe(root)
-    cleanup(root)
+    left_alone = cleanup(root)
     _exclude(root)
     dot, replies_base, state_base = _bases(root)
     for base in (dot, replies_base, state_base):
@@ -133,7 +136,7 @@ def create(root: Path | str) -> Run:
             break
     _mkdir_private(state)
     _mkdir_private(replies)
-    run = Run(root, nonce, state, replies)
+    run = Run(root, nonce, state, replies, left_alone)
     save_state(run, {"nonce": nonce, "started": store.now(), "calls": {}})
     return run
 
@@ -209,7 +212,7 @@ def unexpected_replies(run: Run) -> list[str]:
     _check_run(run)
     if _real_dir(run.replies) is None:
         return []
-    return sorted(store._safe(name) for name in os.listdir(run.replies) if not REPLY.fullmatch(name))
+    return sorted(store.safe(name) for name in os.listdir(run.replies) if not REPLY.fullmatch(name))
 
 
 def load_state(run: Run) -> dict:
@@ -264,7 +267,7 @@ def cleanup(root: Path | str) -> list[str]:
         for name in sorted(os.listdir(base)):
             path = base / name
             if not NONCE.fullmatch(name):
-                reported.append(f"left alone: {label}/{store._safe(name)} is not a run folder")
+                reported.append(f"left alone: {label}/{store.safe(name)} is not a run folder")
                 continue
             st = os.lstat(path)
             if not stat.S_ISDIR(st.st_mode):

@@ -95,7 +95,7 @@ def now() -> str:
     return value
 
 
-def _safe(name: str) -> str:
+def safe(name: str) -> str:
     """A file name fit to print: control characters and overlong names are cut."""
     return "".join(c if c.isprintable() else "?" for c in name[:200])
 
@@ -128,7 +128,7 @@ def _change_ok(value: object) -> bool:
 
 def _front(name: str, data: bytes) -> tuple[dict | None, str, str | None]:
     """Split a file into (front matter object, body, problem), checking size, shape and version."""
-    where = _safe(name)
+    where = safe(name)
     if len(data) > MAX_BYTES:
         return None, "", f"{where}: over 20 KB"
     try:
@@ -154,11 +154,17 @@ def _front_text(obj: dict) -> str:
     return "---\n" + json.dumps(obj, indent=1) + "\n---\n"
 
 
+HISTORY_KEYS = frozenset({"date", "from", "to", "by", "reason", "items_at"})
+REASON_LIMIT = 2000   # plan 3's decide cuts a person's reason here (P3-A1)
+
+
 def _bad_history(entry: object) -> bool:
-    return not (isinstance(entry, dict) and isinstance(entry.get("date"), str) and DATE.fullmatch(entry["date"])
+    return not (isinstance(entry, dict) and set(entry) - {"superseded"} == HISTORY_KEYS
+                and entry.get("superseded", True) is True
+                and isinstance(entry.get("date"), str) and DATE.fullmatch(entry["date"])
                 and (entry.get("from") is None or entry.get("from") in STATES) and entry.get("to") in STATES
                 and isinstance(entry.get("by"), str) and OWNER.fullmatch(entry["by"])
-                and (entry.get("reason") is None or _clean(entry["reason"], 500))
+                and (entry.get("reason") is None or _clean(entry["reason"], REASON_LIMIT))
                 and _int(entry.get("items_at")))
 
 
@@ -185,7 +191,7 @@ def parse_proposal(name: str, data: bytes, tracker: str | None = None) -> tuple[
     obj, body, problem = _front(name, data)
     if problem:
         return None, problem
-    where = _safe(name)
+    where = safe(name)
     pid = obj.get("id")
     issue = obj.get("issue")
     tracker_pattern = ISSUE.get(tracker or "")
@@ -245,13 +251,13 @@ def parse_run(name: str, data: bytes) -> tuple[dict | None, str | None]:
     """A run file, or (None, problem). The name is checked against the pattern only, never against `date` or the
     nonce's hash."""
     if not RUN_FILE.fullmatch(name):
-        return None, f"{_safe(name)}: file name is not a run file name"
+        return None, f"{safe(name)}: file name is not a run file name"
     obj, _body, problem = _front(name, data)
     if problem:
         return None, problem
     bad = _bad_run(obj)
     if bad:
-        return None, f"{_safe(name)}: field {bad} is malformed"
+        return None, f"{safe(name)}: field {bad} is malformed"
     return obj, None
 
 
@@ -300,7 +306,7 @@ def parse_groups(files: dict[str, str]) -> tuple[dict[str, Group], list[str]]:
     for path, text in files.items():
         parts = path.split("/")
         if len(parts) != 3 or parts[0] != "groups":
-            problems.append(f"{_safe(path)}: not a group file")
+            problems.append(f"{safe(path)}: not a group file")
             continue
         folders.setdefault(parts[1], {})[parts[2]] = text
     groups: dict[str, Group] = {}
@@ -309,7 +315,7 @@ def parse_groups(files: dict[str, str]) -> tuple[dict[str, Group], list[str]]:
         label = entries.get("label", "").removesuffix("\n")
         bad = next((n for n in entries if n not in ("label", "unjudged") and text_id(n) is None), None)
         if not GROUP.fullmatch(gid):
-            problems.append(f"groups/{_safe(gid)}: group id is malformed")
+            problems.append(f"groups/{safe(gid)}: group id is malformed")
         elif "label" not in entries or not _label_ok(label):
             problems.append(f"groups/{gid}: label is missing or malformed")
         elif bad is not None:
@@ -352,9 +358,10 @@ def read_branch(root: Path, ref: str, tracker: str | None = None) -> Branch:
     listing = _git_bytes(root, "ls-tree", "-r", "-l", "-z", ref)
     if listing is None:
         branch.ok = False
-        branch.problems.append(f"{_safe(ref)}: cannot be read")
+        branch.problems.append(f"{safe(ref)}: cannot be read")
         return branch
     group_files: dict[str, str] = {}
+    bad_groups: set[str] = set()   # a group folder with a file that isn't UTF-8 is skipped whole
     for entry in listing.split(b"\0"):
         if not entry:
             continue
@@ -366,7 +373,7 @@ def read_branch(root: Path, ref: str, tracker: str | None = None) -> Branch:
             branch.problems.append("a file name that is not UTF-8: skipped")
             continue
         if len(fields) != 4 or fields[1] != b"blob" or fields[0] not in (b"100644", b"100755"):
-            branch.problems.append(f"{_safe(name)}: not a regular file")
+            branch.problems.append(f"{safe(name)}: not a regular file")
             continue
         if name == MARKER:
             branch.marker = True
@@ -375,16 +382,20 @@ def read_branch(root: Path, ref: str, tracker: str | None = None) -> Branch:
             continue
         top = name.split("/", 1)[0]
         if top not in ("proposals", "runs", "groups"):
-            branch.problems.append(f"{_safe(name)}: outside the branch's layout")
+            branch.problems.append(f"{safe(name)}: outside the branch's layout")
             continue
         if not fields[3].isdigit() or int(fields[3]) > MAX_BYTES:
-            branch.problems.append(f"{_safe(name)}: over 20 KB")
+            branch.problems.append(f"{safe(name)}: over 20 KB")
             continue
         data = _git_bytes(root, "cat-file", "blob", fields[2].decode("ascii"))
         if data is None:
-            branch.problems.append(f"{_safe(name)}: cannot be read")
+            branch.problems.append(f"{safe(name)}: cannot be read")
         elif top == "groups":
-            group_files[name] = data.decode("utf-8", errors="replace")
+            try:
+                group_files[name] = data.decode("utf-8")
+            except UnicodeDecodeError:
+                bad_groups.add(name.split("/")[1] if name.count("/") >= 2 else name)
+                branch.problems.append(f"{safe(name)}: not UTF-8")
         elif top == "proposals":
             parsed, problem = parse_proposal(name, data, tracker)
             if parsed:
@@ -397,6 +408,7 @@ def read_branch(root: Path, ref: str, tracker: str | None = None) -> Branch:
                 branch.runs[name] = parsed_run
             else:
                 branch.problems.append(problem)
+    group_files = {n: t for n, t in group_files.items() if n.split("/")[1] not in bad_groups}
     branch.groups, group_problems = parse_groups(group_files)
     branch.problems += group_problems
     branch.newer = any(p.startswith(NEWER_VERSION) for p in branch.problems)

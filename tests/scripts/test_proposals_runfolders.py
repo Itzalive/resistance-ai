@@ -214,3 +214,26 @@ def test_finish_refuses_a_run_whose_paths_are_not_its_nonces(repo: Path, tmp_pat
     with pytest.raises(runfolders.RunError, match="malformed"):
         runfolders.finish(runfolders.Run(repo, run.nonce, keep, run.replies))
     assert keep.exists() and run.state.exists()
+
+
+def test_create_reports_what_cleanup_left_alone(repo: Path) -> None:
+    base = repo / ".retro-of-retros" / "replies"
+    base.mkdir(parents=True)
+    (base / "not-a-nonce").mkdir()
+    age(base / "not-a-nonce", 48)
+    run = runfolders.create(repo)
+    assert any("not-a-nonce" in line for line in run.left_alone)
+    assert (base / "not-a-nonce").exists()
+
+
+def test_check_safe_refuses_when_git_cannot_answer(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    real = runfolders.subprocess.run
+
+    def broken(argv, *args, **kwargs):
+        if "ls-files" in argv:
+            return runfolders.subprocess.CompletedProcess(argv, 128, "", "fatal: broken")
+        return real(argv, *args, **kwargs)
+
+    monkeypatch.setattr(runfolders.subprocess, "run", broken)
+    with pytest.raises(runfolders.RunError, match="unsafe"):
+        runfolders.check_safe(repo)
