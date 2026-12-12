@@ -327,3 +327,31 @@ def test_a_group_file_that_is_not_utf8_is_skipped(repo: Path) -> None:
                        "groups/g-00000001/0123456789ab-1": ("100644", b"")})
     branch = store.read_branch(repo, f"refs/heads/{BRANCH}")
     assert branch.groups == {} and any("g-00000001" in p for p in branch.problems)
+
+
+# --- checkpoint C1 round 2 additions ---
+
+@pytest.mark.parametrize("value", [1, "yes", "true", None, {}])
+def test_superseded_is_only_ever_true(value: object) -> None:
+    parsed, problem = store.parse_proposal("proposals/20261212-abcdef.md",
+                                           proposal_text(meta(history=[hist(superseded=value)])).encode())
+    assert parsed is None and "history" in problem
+
+
+def test_a_group_with_a_non_utf8_text_file_is_skipped_whole(repo: Path) -> None:
+    branch_with(repo, {"groups/g-00000001/label": ("100644", b"a label"),
+                       "groups/g-00000001/0123456789ab-1": ("100644", b""),
+                       "groups/g-00000001/0123456789ab-2": ("100644", b"\xff"),
+                       "groups/g-00000002/label": ("100644", b"other"),
+                       "groups/g-00000002/0123456789ab-3": ("100644", b"")})
+    branch = store.read_branch(repo, BRANCH)
+    assert list(branch.groups) == ["g-00000002"]
+    assert len(branch.problems) == 1 and "0123456789ab-2" in branch.problems[0] and "UTF-8" in branch.problems[0]
+
+
+@pytest.mark.parametrize("name, data", [("groups", b"x"), ("groups", b"\xff")])
+def test_a_bare_groups_file_is_reported_not_a_crash(repo: Path, name: str, data: bytes) -> None:
+    # git can't hold a file "groups" beside a "groups/" folder, so the bare file stands alone
+    branch_with(repo, {name: ("100644", data), "proposals/20261212-abcdef.md": ("100644", GOOD)})
+    branch = store.read_branch(repo, BRANCH)
+    assert list(branch.proposals) == ["20261212-abcdef"] and branch.groups == {} and len(branch.problems) == 1

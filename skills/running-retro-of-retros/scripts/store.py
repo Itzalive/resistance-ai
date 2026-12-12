@@ -351,6 +351,13 @@ def _git_bytes(root: Path, *args: str) -> bytes | None:
     return result.stdout if result.returncode == 0 else None
 
 
+def _folder(name: str) -> str:
+    """The group folder a `groups/...` path belongs to; a path of any other depth is its own key (parse_groups
+    reports it)."""
+    parts = name.split("/")
+    return parts[1] if len(parts) >= 3 else name
+
+
 def read_branch(root: Path, ref: str, tracker: str | None = None) -> Branch:
     """Everything on `ref`: proposals, runs, groups and the problems found. Reads the tree with `git ls-tree -r -z`
     and each blob with `git cat-file blob`; skips symlinks and anything outside the branch's layout."""
@@ -394,7 +401,7 @@ def read_branch(root: Path, ref: str, tracker: str | None = None) -> Branch:
             try:
                 group_files[name] = data.decode("utf-8")
             except UnicodeDecodeError:
-                bad_groups.add(name.split("/")[1] if name.count("/") >= 2 else name)
+                bad_groups.add(_folder(name))
                 branch.problems.append(f"{safe(name)}: not UTF-8")
         elif top == "proposals":
             parsed, problem = parse_proposal(name, data, tracker)
@@ -408,7 +415,7 @@ def read_branch(root: Path, ref: str, tracker: str | None = None) -> Branch:
                 branch.runs[name] = parsed_run
             else:
                 branch.problems.append(problem)
-    group_files = {n: t for n, t in group_files.items() if n.split("/")[1] not in bad_groups}
+    group_files = {n: t for n, t in group_files.items() if _folder(n) not in bad_groups}
     branch.groups, group_problems = parse_groups(group_files)
     branch.problems += group_problems
     branch.newer = any(p.startswith(NEWER_VERSION) for p in branch.problems)
