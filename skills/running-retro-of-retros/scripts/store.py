@@ -59,6 +59,8 @@ PROPOSAL_FIELDS = ("version", "id", "state", "kind", "target", "items", "changes
 TEXT_LIMIT = 1000
 LISTED = ("added", "updated", "reopened", "held_back")   # run-file keys whose ids the body lists
 RAN_BY = ("schedule", "person")       # a run file's `ran_by`, copied by record from run.json (D30, P2-A16)
+COUNT_NAMES = ("items", "changes", "texts", "groups")   # K2: the only names a skill-feedback count has (P2-A18)
+SUPERSEDES_MAX = 500
 
 
 @dataclass
@@ -182,8 +184,7 @@ def _bad_feedback(value: object) -> bool:
     counts = value["counts"]
     return not (isinstance(value["lens"], str) and WORD.fullmatch(value["lens"])
                 and isinstance(value["kind"], str) and WORD.fullmatch(value["kind"])
-                and isinstance(counts, dict) and all(isinstance(k, str) and WORD.fullmatch(k) and whole(v)
-                                                     for k, v in counts.items())
+                and isinstance(counts, dict) and all(k in COUNT_NAMES and whole(v) for k, v in counts.items())
                 and _list_of(value["labels"], LABEL))
 
 
@@ -236,7 +237,30 @@ def proposal_id(date: str, kind: str, target: str, body: str) -> str:
     return f"{date[:10].replace('-', '')}-{digest[:6]}"
 
 
-def _bad_run(obj: dict) -> str | None:
+def ran_by(run: dict) -> str:
+    """Who ran it; a run file with no `ran_by` reads as a schedule run (A28)."""
+    return run.get("ran_by", "schedule")
+
+
+def supersedes(run: dict) -> list[dict]:
+    return run.get("supersedes", [])
+
+
+def _bad_supersedes(name: str, obj: dict) -> bool:
+    """D30: entries `{run, changes}` naming a run file and changes of this file's own `covered`; only a person's run."""
+    if "supersedes" not in obj:
+        return False
+    value = obj["supersedes"]
+    own = {c["change"] for c in obj["covered"]}
+    return not (isinstance(value, list) and len(value) <= SUPERSEDES_MAX
+                and (not value or ran_by(obj) == "person")
+                and all(isinstance(e, dict) and set(e) == {"run", "changes"}
+                        and isinstance(e["run"], str) and RUN_FILE.fullmatch(e["run"]) and e["run"] != name
+                        and isinstance(e["changes"], list) and e["changes"]
+                        and all(change_ok(c) and c in own for c in e["changes"]) for e in value))
+
+
+def _bad_run(name: str, obj: dict) -> str | None:
     if not (isinstance(obj.get("nonce"), str) and NONCE.fullmatch(obj["nonce"])):
         return "nonce"
     if not (isinstance(obj.get("date"), str) and DATE.fullmatch(obj["date"])):
@@ -247,7 +271,34 @@ def _bad_run(obj: dict) -> str | None:
             and changes.FULL.fullmatch(c["target"]) and isinstance(c.get("blob"), str)
             and changes.FULL.fullmatch(c["blob"]) for c in covered)):
         return "covered"
+    if obj.get("ran_by", "schedule") not in RAN_BY:
+        return "ran_by"
+    if _bad_supersedes(name, obj):
+        return "supersedes"
     return None
+
+
+def check_supersedes(runs: dict[str, dict]) -> tuple[dict[str, dict], list[str]]:
+    """Cross-file D30 check: each entry names a run file that is here, is a schedule run and covers the change.
+    A run file breaking it is dropped (and covers nothing); the problem never names a value."""
+    kept, problems = {}, []
+    for name, obj in runs.items():
+        for entry in supersedes(obj):
+            target = runs.get(entry["run"])
+            if target is None or ran_by(target) != "schedule" or not {e["change"] for e in target["covered"]} >= set(
+                    entry["changes"]):
+                problems.append(f"{safe(name)}: field supersedes names a run file that is missing, not a schedule "
+                                "run, or doesn't cover the change")
+                break
+        else:
+            kept[name] = obj
+    return kept, problems
+
+
+def effective_covered(runs: dict[str, dict]) -> dict[str, list[dict]]:
+    """Each run's covered entries, minus the (run, change) pairs any run's supersedes takes from it."""
+    taken = {(e["run"], c) for obj in runs.values() for e in supersedes(obj) for c in e["changes"]}
+    return {name: [c for c in obj["covered"] if (name, c["change"]) not in taken] for name, obj in runs.items()}
 
 
 def parse_run(name: str, data: bytes) -> tuple[dict | None, str | None]:
@@ -258,7 +309,7 @@ def parse_run(name: str, data: bytes) -> tuple[dict | None, str | None]:
     obj, _body, problem = _front(name, data)
     if problem:
         return None, problem
-    bad = _bad_run(obj)
+    bad = _bad_run(name, obj)
     if bad:
         return None, f"{safe(name)}: field {bad} is malformed"
     return obj, None
@@ -421,6 +472,8 @@ def read_branch(root: Path, ref: str, tracker: str | None = None) -> Branch:
     group_files = {n: t for n, t in group_files.items() if _folder(n) not in bad_groups}
     branch.groups, group_problems = parse_groups(group_files)
     branch.problems += group_problems
+    branch.runs, run_problems = check_supersedes(branch.runs)
+    branch.problems += run_problems
     branch.newer = any(p.startswith(NEWER_VERSION) for p in branch.problems)
     return branch
 

@@ -151,9 +151,8 @@ def _feedback_problems(d: dict) -> list[str]:
         out.append("feedback.lens: K2: not a lens name")
     if fb["kind"] not in store.KINDS:
         out.append("feedback.kind: K2: not a proposal kind")
-    if not (isinstance(counts, dict) and all(isinstance(k, str) and store.WORD.fullmatch(k)
-                                             and store.whole(v) for k, v in counts.items())):
-        out.append("feedback.counts: K2: names to whole numbers only")
+    if not (isinstance(counts, dict) and all(k in store.COUNT_NAMES and store.whole(v) for k, v in counts.items())):
+        out.append("feedback.counts: K2: names only items, changes, texts and groups")
     if not (isinstance(labels, list) and all(isinstance(x, str) and NEUTRAL.fullmatch(x) for x in labels)):
         out.append("feedback.labels: K2: neutral labels only")
     return out
