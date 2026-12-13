@@ -141,7 +141,7 @@ def create(root: Path | str) -> Run:
     return run
 
 
-def _read_regular(path: Path, what: str) -> str | None:
+def read_regular(path: Path, what: str) -> str | None:
     """A regular file's UTF-8 text, None when missing; refuses a symlink or anything else (no following)."""
     try:
         # O_NONBLOCK: a FIFO planted under a reply's name must not block the open (fstat then refuses it)
@@ -177,7 +177,7 @@ def open_run(root: Path | str, nonce: object) -> Run:
     state, replies = _paths(root, nonce)
     if _real_dir(state) is False:
         raise RunError("unsafe: the run's state folder is a symlink or not a directory")
-    text = _read_regular(state / RUN_JSON, RUN_JSON) if _real_dir(state) else None
+    text = read_regular(state / RUN_JSON, RUN_JSON) if _real_dir(state) else None
     try:
         data = json.loads(text) if text is not None else None
     except ValueError:
@@ -204,7 +204,7 @@ def read_reply(run: Run, kind: str, n: int, attempt: int) -> str | None:
     if not (type(n) is int and type(attempt) is int and REPLY.fullmatch(name)):
         raise RunError("malformed reply name")
     _check_run(run)
-    return _read_regular(run.replies / name, f"reply {name}")
+    return read_regular(run.replies / name, f"reply {name}")
 
 
 def unexpected_replies(run: Run) -> list[str]:
@@ -217,7 +217,7 @@ def unexpected_replies(run: Run) -> list[str]:
 
 def load_state(run: Run) -> dict:
     _check_run(run)
-    text = _read_regular(run.state / RUN_JSON, RUN_JSON)
+    text = read_regular(run.state / RUN_JSON, RUN_JSON)
     try:
         data = json.loads(text) if text is not None else None
     except ValueError:

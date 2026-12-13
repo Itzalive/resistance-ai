@@ -71,7 +71,7 @@ _MISSING = object()
 def _stored(run: runfolders.Run, name: str) -> object:
     """A JSON file of the run's state folder (never the replies folder): its value, _MISSING, or None when it isn't
     JSON. A symlink or a non-regular file is a RunError."""
-    text = runfolders._read_regular(run.state / name, name)
+    text = runfolders.read_regular(run.state / name, name)
     if text is None:
         return _MISSING
     try:
@@ -121,7 +121,7 @@ def _commits(root: Path, texts: list[str]) -> set[str]:
 def _risk(root: Path) -> tuple[list[str], str]:
     """(every path glob of the risk overlay's rows, the overlay's path) with risk-paths.py's own reader (P2-A10). A
     missing or malformed overlay has no rows; the overlay itself and the defaults file stay High."""
-    module = recordplan._risk_paths()
+    module = recordplan.risk_paths()
     overlay, _note = module.overlay_path(root)
     try:
         rows = module.parse((root / overlay).read_text(encoding="utf-8"))
@@ -220,13 +220,6 @@ def _report(summary: dict, refused: list[str], labels: list[tuple[str, list[str]
     return lines + notes
 
 
-def _regenerate_index(wt: Path, tracker: str | None) -> None:
-    tree = branchops._out(wt, "write-tree")
-    branch = store.read_branch(wt, tree, tracker)
-    _write(wt, "INDEX.md", store.render_index(list(branch.proposals.values())))
-    branchops._out(wt, "add", "--", "INDEX.md")
-
-
 # ---- record ------------------------------------------------------------------------------------------------------
 
 def cmd_record(root: Path, nonce: str) -> int:
@@ -245,11 +238,11 @@ def cmd_record(root: Path, nonce: str) -> int:
                                                            else "not JSON"))
     judges, notes = _judges(run, state)
     tracker = branchops.tracker(root)
-    before = branchops._ref(root, branchops.REF)
+    before = branchops.ref(root, branchops.REF)
     if before is None:
         raise branchops.BranchError(2, "there is no local proposals branch; run fetch first")
     if not branchops.has_marker(root, before):
-        raise branchops._no_marker("the local branch")
+        raise branchops.no_marker("the local branch")
     branch = store.read_branch(root, before, tracker)
     if not branch.ok:
         raise branchops.BranchError(1, "the local proposals branch cannot be read; nothing was written")
@@ -295,8 +288,8 @@ def cmd_record(root: Path, nonce: str) -> int:
                                            f"({len(window['covered'])} covered changes); cover fewer changes per run; "
                                            "nothing was written")
         _write(wt, run_name, run_text)
-        branchops._out(wt, "add", "-A")
-        _regenerate_index(wt, tracker)
+        branchops.out(wt, "add", "-A")
+        branchops.regenerate_index(root, wt)
         branchops.commit_checked(wt, f"record {run_name}", tracker=tracker)
     say(*_report(summary, refused, label_refusals, notes), *(f"skipped {p}" for p in branch.problems))
     branchops.push(root, before=before, report=say)
@@ -310,11 +303,11 @@ def cmd_list(root: Path, state: str | None) -> int:
     """Read-only (D15, K12): one line per proposal with its id, state, kind, counts and target, never a body; every
     problem and every rewritten history to stderr. A newer format is reported (every write stops on it, AC28) and
     the rest is still listed."""
-    ref = branchops._ref(root, branchops.REF)
+    ref = branchops.ref(root, branchops.REF)
     if ref is None:
         raise branchops.BranchError(2, "there is no local proposals branch; run fetch first")
     if not branchops.has_marker(root, ref):
-        raise branchops._no_marker("the local branch")
+        raise branchops.no_marker("the local branch")
     tracker = branchops.tracker(root)
     branch = store.read_branch(root, ref, tracker)
     for pid, proposal in sorted(branch.proposals.items()):

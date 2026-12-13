@@ -21,12 +21,16 @@ Never `reset`, never a forced push.
 """
 from __future__ import annotations
 
+import os
 import re
 import secrets
 import shutil
+import stat
 import subprocess
+import tempfile
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
+from dataclasses import dataclass
 from pathlib import Path
 
 import store  # noqa: E402  (also puts running-retrospectives/scripts on sys.path)
@@ -77,7 +81,7 @@ def git(root: Path | str, *args: str, input: str | None = None) -> subprocess.Co
     return git_argv(root, *args, input=input)
 
 
-def _out(root: Path | str, *args: str, input: str | None = None) -> str:
+def out(root: Path | str, *args: str, input: str | None = None) -> str:
     """Stripped stdout of a local git call that must succeed, else BranchError(1)."""
     result = git(root, *args, input=input)
     if result.returncode != 0:
@@ -94,13 +98,14 @@ def _detail(stderr: str) -> str:
     return ": " + store.safe(" ".join(words))
 
 
-def _ref(root: Path | str, ref: str) -> str | None:
-    result = git(root, "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}")
+def ref(root: Path | str, name: str) -> str | None:
+    """The commit `name` resolves to, or None."""
+    result = git(root, "rev-parse", "--verify", "--quiet", f"{name}^{{commit}}")
     return result.stdout.strip() if result.returncode == 0 and result.stdout.strip() else None
 
 
 def common_dir(root: Path | str) -> Path:
-    return Path(_out(root, "rev-parse", "--path-format=absolute", "--git-common-dir"))
+    return Path(out(root, "rev-parse", "--path-format=absolute", "--git-common-dir"))
 
 
 def tracker(root: Path | str) -> str | None:
@@ -177,7 +182,7 @@ def worktree(root: Path | str, ref: str = BRANCH) -> Iterator[Path]:
     it move no branch: the caller moves the ref with a conditional `update-ref`."""
     path = common_dir(root) / f"{WT_PREFIX}{secrets.token_hex(8)}"
     try:
-        _out(root, "worktree", "add", "--quiet", "--detach", str(path), ref)
+        out(root, "worktree", "add", "--quiet", "--detach", str(path), ref)
         yield path
     finally:
         _drop(root, path)
@@ -196,12 +201,12 @@ def remote_state(root: Path | str) -> str:
     return "present" if result.stdout.strip() else "absent"
 
 
-def fetch_ref(root: Path | str) -> str:
+def fetchref(root: Path | str) -> str:
     """Fetch origin's branch into the remote-tracking ref (the local branch is untouched); its tip."""
     result = git_argv(root, "fetch", "--quiet", "--no-tags", "origin", f"+{REF}:{ORIGIN_REF}", network=True)
     if result.returncode != 0:
         raise BranchError(1, f"fetch failed{_detail(result.stderr)}")
-    tip = _ref(root, ORIGIN_REF)
+    tip = ref(root, ORIGIN_REF)
     if tip is None:
         raise BranchError(1, "fetch failed: origin's branch was not fetched")
     return tip
@@ -210,10 +215,10 @@ def fetch_ref(root: Path | str) -> str:
 def create_root(root: Path | str) -> str:
     """One orphan root commit holding the marker and an empty INDEX.md, created only when the local branch is absent
     (a create-only `update-ref`)."""
-    marker = _out(root, "hash-object", "-w", "--stdin", input=MARKER_TEXT)
-    index = _out(root, "hash-object", "-w", "--stdin", input=store.render_index([]))
-    tree = _out(root, "mktree", input=f"100644 blob {marker}\t{store.MARKER}\n100644 blob {index}\tINDEX.md\n")
-    commit = _out(root, "commit-tree", tree, "-m", ROOT_MESSAGE)
+    marker = out(root, "hash-object", "-w", "--stdin", input=MARKER_TEXT)
+    index = out(root, "hash-object", "-w", "--stdin", input=store.render_index([]))
+    tree = out(root, "mktree", input=f"100644 blob {marker}\t{store.MARKER}\n100644 blob {index}\tINDEX.md\n")
+    commit = out(root, "commit-tree", tree, "-m", ROOT_MESSAGE)
     result = git(root, "update-ref", "-m", "proposals: create", REF, commit, "")
     if result.returncode != 0:
         raise BranchError(1, "the proposals branch appeared while it was being created; nothing was overwritten, "
@@ -237,19 +242,19 @@ def fetch(root: Path | str) -> list[str]:
     if changes.has_origin(root):
         messages.append(f"target {push_target(root)}")
     state = remote_state(root)
-    local = _ref(root, REF)
+    local = ref(root, REF)
     if state != "present":
         if local is None:
             create_root(root)
             messages.append("created the proposals branch")
         elif not has_marker(root, REF):
-            raise _no_marker("the local branch")
+            raise no_marker("the local branch")
         messages.append("no origin: the proposals branch stays local" if state == "none"
                         else "origin has no proposals branch yet; push sends the local one")
         return messages
-    theirs = fetch_ref(root)
+    theirs = fetchref(root)
     if not has_marker(root, ORIGIN_REF):
-        raise _no_marker("origin's branch")
+        raise no_marker("origin's branch")
     if local is None:
         if git(root, "update-ref", "-m", "proposals: fetch", REF, theirs, "").returncode != 0:
             raise BranchError(1, "the proposals branch appeared during the fetch; nothing was overwritten, "
@@ -257,7 +262,7 @@ def fetch(root: Path | str) -> list[str]:
         messages.append("fetched origin's proposals branch")
         return messages
     if not has_marker(root, REF):
-        raise _no_marker("the local branch")
+        raise no_marker("the local branch")
     if local == theirs or _ancestor(root, theirs, local):
         messages.append("up to date with origin" if local == theirs
                         else "the local branch is ahead of origin's; push sends it")
@@ -275,7 +280,7 @@ def _merge_into_local(root: Path, local: str, check: Callable[[str], None] | Non
     local ref from `local` to it, conditionally."""
     with worktree(root, local) as wt:
         messages = merge_origin(root, wt)
-        merged = _out(wt, "rev-parse", "HEAD")
+        merged = out(wt, "rev-parse", "HEAD")
     if check is not None:
         check(merged)
     if git(root, "update-ref", "-m", "proposals: merge", REF, merged, local).returncode != 0:
@@ -284,7 +289,7 @@ def _merge_into_local(root: Path, local: str, check: Callable[[str], None] | Non
     return messages
 
 
-def _no_marker(which: str) -> BranchError:
+def no_marker(which: str) -> BranchError:
     return BranchError(2, f"{which} {BRANCH} has no {store.MARKER} marker: it is not a proposals branch, "
                           "so it is neither read nor written")
 
@@ -348,10 +353,7 @@ def merge_origin(root: Path | str, wt: Path) -> list[str]:
     if "INDEX.md" in conflicted:
         _merge_step(wt, "checkout", "--theirs", "--", "INDEX.md")   # a placeholder, so the tree can be read
         _merge_step(wt, "add", "--", "INDEX.md")
-    tree = _merge_step(wt, "write-tree")
-    branch = store.read_branch(wt, tree, tracker_name)
-    (wt / "INDEX.md").write_text(store.render_index(list(branch.proposals.values())), encoding="utf-8")
-    _merge_step(wt, "add", "--", "INDEX.md")
+    regenerate_index(root, wt)
     _merge_step(wt, "commit", "--quiet", "--no-verify", "-m", MERGE_MESSAGE)
     messages.append("merged origin's proposals into the local branch")
     return messages
@@ -368,7 +370,7 @@ def _merge_step(wt: Path, *args: str) -> str:
 
 # --- P2-A14: the checked commit ------------------------------------------------------------------------------
 
-LAYOUT = ("proposals", "runs", "groups")
+TOPS = ("proposals", "runs", "groups")      # the folders a read looks in (store.read_branch)
 UNCHECKED = (store.MARKER, "INDEX.md")
 REGULAR = ("100644", "100755")
 
@@ -435,7 +437,7 @@ def commit_problems(wt: Path, tracker_name: str | None) -> list[str]:
         top = path.split("/", 1)[0]
         if path in UNCHECKED:
             continue
-        if top not in LAYOUT:
+        if top not in TOPS:
             problems.append(f"{store.safe(path)}: outside the branch's layout")
         elif top == "groups":
             folders.add(_group_folder(path))
@@ -462,25 +464,223 @@ def commit_problems(wt: Path, tracker_name: str | None) -> list[str]:
     return problems
 
 
-def commit_checked(wt: Path | str, message: str, *, tracker: str | None) -> str:
-    """Commit what is staged in `wt` (a `worktree` of the local branch) and move the local branch to it,
-    conditionally on its old value; the new commit. First every file the commit changes is re-read with the store's
-    read checks, `tracker` (from `tracker(root)`, the main checkout's config) applied to proposals: on any problem
-    BranchError(1, "<file>: <problem>") and nothing is committed (P2-A14). The author is git's configured user, never
-    a guessed one (R30)."""
+def commit_checked(wt: Path | str, message: str, *, tracker: str | None, move: bool = True) -> str:
+    """Commit what is staged in `wt` (a `worktree` of the local branch) and, unless `move` is False, move the local
+    branch to it, conditionally on its old value; the new commit. First every file the commit changes is re-read with
+    the store's read checks, `tracker` (from `tracker(root)`, the main checkout's config) applied to proposals: on any
+    problem BranchError(1, "<file>: <problem>") and nothing is committed (P2-A14). The author is git's configured
+    user, never a guessed one (R30). With `move=False` (D30's `revert_run`) the commit stays in the worktree only and
+    the caller moves the ref."""
     wt = Path(wt)
     problems = commit_problems(wt, tracker)
     if problems:
         raise BranchError(1, "\n".join([*problems, "nothing was committed"]))
-    old = _out(wt, "rev-parse", "HEAD")
+    old = out(wt, "rev-parse", "HEAD")
     result = git(wt, "-c", "user.useConfigOnly=true", "commit", "--quiet", "--no-verify", "-m", message)
     if result.returncode != 0:
         raise BranchError(1, f"git commit failed{_detail(result.stderr)} (is user.name set?); nothing was committed")
-    new = _out(wt, "rev-parse", "HEAD")
-    if git(wt, "update-ref", "-m", "proposals: commit", REF, new, old).returncode != 0:
+    new = out(wt, "rev-parse", "HEAD")
+    if move and git(wt, "update-ref", "-m", "proposals: commit", REF, new, old).returncode != 0:
         raise BranchError(1, "the local branch moved while this commit was made; nothing was overwritten, run the "
                              "command again")
     return new
+
+
+def _real_file(wt: Path, rel: str, *, may_be_missing: bool) -> Path:
+    """wt/rel, once every folder on its way is a real directory and it is a regular file (or absent, when that is
+    allowed): a symlink there (a branch anyone can push to may hold one) stops before anything outside the worktree
+    is written."""
+    here = wt
+    for part in rel.split("/")[:-1]:
+        here = here / part
+        try:
+            mode = os.lstat(here).st_mode
+        except FileNotFoundError:
+            break
+        if not stat.S_ISDIR(mode):
+            raise BranchError(1, f"{store.safe(rel)}: a folder on its path is a symlink or a file; nothing was written")
+    path = wt / rel
+    try:
+        regular = stat.S_ISREG(os.lstat(path).st_mode)
+    except FileNotFoundError:
+        regular = may_be_missing
+    if not regular:
+        raise BranchError(1, f"{store.safe(rel)}: a symlink or not a regular file; nothing was written")
+    return path
+
+
+def regenerate_index(root: Path | str, wt: Path | str) -> None:
+    """Write INDEX.md in `wt` from the proposals staged there and stage it. The proposals are read with the main
+    checkout's tracker (`tracker(root)`, P2-A14), so a filed proposal (an `issue`) is never dropped from INDEX.md.
+    Used by `merge_origin`, `record` and `revert_run`."""
+    wt = Path(wt)
+    tree = out(wt, "write-tree")
+    branch = store.read_branch(wt, tree, tracker(root))
+    _real_file(wt, "INDEX.md", may_be_missing=True).write_text(
+        store.render_index(list(branch.proposals.values())), encoding="utf-8")
+    out(wt, "add", "--", "INDEX.md")
+
+
+# --- D30: undoing one stale run commit -----------------------------------------------------------------------
+
+LAYOUT = (store.RUN_FILE,                                # what a record commit may touch (K5), matched whole
+          re.compile(r"proposals/[0-9]{8}-[0-9a-f]{6}\.md"),                                  # proposals/<ID>.md
+          re.compile(r"groups/g-[0-9a-f]{8}/(label|unjudged|[0-9a-f]{12}-n?[0-9]+)"),         # <GROUP>/<file>
+          re.compile(r"INDEX\.md"))
+
+
+def in_layout(path: str) -> bool:
+    """Whether `path` is one a record commit may touch (P2-A22). Checked before a path reaches any git command."""
+    return any(pattern.fullmatch(path) for pattern in LAYOUT)
+
+
+@dataclass
+class RunCommit:
+    sha: str
+    added: list[str]      # paths the commit added (A)
+    changed: list[str]    # paths it modified (M), INDEX.md left out
+    deleted: list[str]    # paths it deleted (D): unjudged markers
+
+
+def _run_file_ok(run_file: str) -> None:
+    if not (isinstance(run_file, str) and store.RUN_FILE.fullmatch(run_file)):
+        raise BranchError(1, "a run file name outside the branch's layout; nothing was changed")
+
+
+def _not(root: Path | str, origin_ref: str | None) -> list[str]:
+    """`--not <origin's tip>` when origin_ref resolves, else nothing."""
+    theirs = ref(root, origin_ref) if origin_ref else None
+    return ["--not", theirs] if theirs else []
+
+
+def _paths(root: Path | str, sha: str, *, combined: bool = False) -> list[tuple[str, str]]:
+    """(status, path) of every path commit `sha` changes against its parent; with `combined` (a merge), the paths
+    that differ from every parent (`--cc`), whose status has a letter per parent. NUL-separated (`-z`): no quoting."""
+    args = ["diff-tree", "-z", "-r", "--no-commit-id", "--no-renames", "--name-status", *(["--cc"] if combined else [])]
+    fields = _paths_z(git_argv(root, *args, sha, binary=True))
+    return list(zip(fields[0::2], fields[1::2]))
+
+
+def local_only(root: Path | str, run_file: str, origin_ref: str = ORIGIN_REF) -> bool:
+    """Whether `run_file` never reached origin (D30): True when origin_ref doesn't resolve; else origin's tip lacks
+    it and no commit on origin's history added it (a run file pushed once and deleted since is not local-only)."""
+    _run_file_ok(run_file)
+    theirs = ref(root, origin_ref)
+    if theirs is None:
+        return True
+    if git(root, "cat-file", "-e", f"{theirs}:{run_file}").returncode == 0:
+        return False
+    return not out(root, "log", "--format=%H", "--full-history", "--diff-filter=A", theirs, "--", run_file)
+
+
+def _not_found(run_file: str, rule: str) -> BranchError:
+    return BranchError(1, f"{run_file}: the run commit can't be found (D30): {rule}; nothing was changed")
+
+
+def run_commit(root: Path | str, tip: str, run_file: str, origin_ref: str | None) -> RunCommit:
+    """The one first-parent commit in `<tip> --not <origin_ref>` that added `run_file`: a non-merge that adds exactly
+    one run file (this one) and touches only paths in the branch's layout (P2-A22); else BranchError(1). A path
+    outside the layout is never passed to git."""
+    _run_file_ok(run_file)
+    log = _paths_z(git_argv(root, "log", "-z", "--first-parent", "-m", "--diff-filter=A", "--format=%H%x09%P", tip,
+                            *_not(root, origin_ref), "--", run_file, binary=True))
+    commits = [entry.strip() for entry in log if entry.strip()]
+    if len(commits) != 1:
+        raise _not_found(run_file, "no local commit adds it" if not commits else "more than one local commit adds it")
+    sha, _, parents = commits[0].partition("\t")
+    if len(parents.split()) != 1:
+        raise _not_found(run_file, "a merge adds it")
+    rc = RunCommit(sha, [], [], [])
+    for status, path in _paths(root, sha):
+        if not in_layout(path):
+            raise _not_found(run_file, "its commit touches a path outside the branch's layout")
+        if status == "A":
+            rc.added.append(path)
+        elif status == "M":
+            if path != "INDEX.md":
+                rc.changed.append(path)
+        elif status == "D":
+            rc.deleted.append(path)
+        else:
+            raise _not_found(run_file, "its commit changes a path's type")
+    if [p for p in rc.added if store.RUN_FILE.fullmatch(p)] != [run_file]:
+        raise _not_found(run_file, "its commit adds more than one run file")
+    return rc
+
+
+def later_changes(root: Path | str, rc: RunCommit, tip: str, run_file: str, origin_ref: str | None) -> list[str]:
+    """The paths the run commit added (and the group folders whose label it added) that a later local commit
+    touched: a commit in `<rc>..<tip> --not <origin_ref>`, a non-merge by its paths against its parent, a merge by
+    the paths that differ from every parent (a clean merge of origin's files doesn't count). The run file is not
+    watched: the revert removes it whole, so D30's own `supersedes` appends to it never count (P2-A22)."""
+    watched = {p for p in rc.added if p not in (run_file, "INDEX.md")}
+    folders = {p.rsplit("/", 1)[0] for p in rc.added if _is_label(p)}
+    hits: set[str] = set()
+    for line in out(root, "rev-list", "--parents", f"{rc.sha}..{tip}", *_not(root, origin_ref)).splitlines():
+        sha, *parents = line.split()
+        for _status, path in _paths(root, sha, combined=len(parents) > 1):
+            if path in watched:
+                hits.add(path)
+            folder = path.rsplit("/", 1)[0]
+            if folder in folders:
+                hits.add(folder)
+    return sorted(hits)
+
+
+def _shown(path: str) -> str:
+    """A proposal path as its id; any other (layout-checked) path as it is."""
+    match = store.PROPOSAL_PATH.fullmatch(path)
+    return match.group(1) if match else store.safe(path)
+
+
+def revert_run(root: Path | str, tip: str, run_file: str, *, origin_ref: str | None, message: str) -> str:
+    """Undo the stale run's one record commit with a new commit on top of `tip`, made in a worktree (no ref moves:
+    the caller moves the ref); its id. Added paths origin holds take origin's content, the others are removed;
+    changed paths are undone three-way (`git merge-file`), so a later move stays; deleted paths come back. A later
+    local commit under an added path, or a three-way conflict, stops before anything is written. The commit is made
+    with `commit_checked`'s read checks (P2-A14). Every stop is BranchError(1)."""
+    root = Path(root)
+    rc = run_commit(root, tip, run_file, origin_ref)
+    later = later_changes(root, rc, tip, run_file, origin_ref)
+    if later:
+        raise BranchError(1, f"can't revert {run_file}: later local commits changed {', '.join(map(_shown, later))}; "
+                             "run decide or resolve on them first, or drop-run (D30). Nothing was changed")
+    theirs = ref(root, origin_ref) if origin_ref else None
+    with worktree(root, tip) as wt:
+        for path in rc.added:
+            if path == "INDEX.md":
+                continue
+            if theirs and git(wt, "cat-file", "-e", f"{theirs}:{path}").returncode == 0:
+                out(wt, "checkout", theirs, "--", path)
+            else:
+                out(wt, "rm", "-q", "--ignore-unmatch", "--", path)
+        conflicts: list[str] = []
+        with tempfile.TemporaryDirectory() as tmp:
+            for n, path in enumerate(rc.changed):
+                sides: list[str] = []
+                for side, rev in (("ours", tip), ("base", rc.sha), ("theirs", f"{rc.sha}^")):
+                    blob = git_argv(wt, "cat-file", "blob", f"{rev}:{path}", binary=True)
+                    if blob.returncode != 0:
+                        break
+                    sides.append(str(Path(tmp) / f"{n}-{side}"))
+                    Path(sides[-1]).write_bytes(blob.stdout)
+                merged = git_argv(wt, "merge-file", "-p", *sides, binary=True) if len(sides) == 3 else None
+                if merged is None or merged.returncode != 0:
+                    conflicts.append(path)
+                    continue
+                _real_file(wt, path, may_be_missing=False).write_bytes(merged.stdout)
+                out(wt, "add", "--", path)
+        if conflicts:
+            shown = ", ".join(map(_shown, conflicts))
+            raise BranchError(1, f"can't revert {run_file}: proposal{'s' if len(conflicts) > 1 else ''} {shown} "
+                                 f"{'were' if len(conflicts) > 1 else 'was'} moved since in the lines the run changed "
+                                 "(D30); run decide or resolve on it first. Nothing was changed")
+        for path in rc.deleted:
+            if path != "INDEX.md" and git(wt, "cat-file", "-e", f"{tip}:{path}").returncode != 0:
+                out(wt, "checkout", f"{rc.sha}^", "--", path)
+        regenerate_index(root, wt)
+        commit_checked(wt, message, tracker=tracker(root), move=False)
+        return out(wt, "rev-parse", "HEAD")
 
 
 # --- K5: the overlap check and its rollback ------------------------------------------------------------------
@@ -564,18 +764,18 @@ def push(root: Path | str, *, before: str | None,
         return messages
     note(f"target {push_target(root)}")
     remove_leftover_worktrees(root)
-    local = _ref(root, REF)
+    local = ref(root, REF)
     if local is None:
         raise BranchError(2, "there is no local proposals branch to push; run fetch first")
     if not has_marker(root, REF):
-        raise _no_marker("the local branch")
-    if before is not None and _ref(root, ORIGIN_REF) is not None:
+        raise no_marker("the local branch")
+    if before is not None and ref(root, ORIGIN_REF) is not None:
         _check_overlap(root, before, local, local)
     outcome = push_once(root)
     if outcome == "rejected":
-        theirs = fetch_ref(root)
+        theirs = fetchref(root)
         if not has_marker(root, ORIGIN_REF):
-            raise _no_marker("origin's branch")
+            raise no_marker("origin's branch")
         if before is not None:
             _check_overlap(root, before, local, local)
         if local != theirs and _ancestor(root, local, theirs):

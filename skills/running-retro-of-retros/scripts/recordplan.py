@@ -237,7 +237,7 @@ def _entry(now: str, old: str | None, new: str, items_at: int) -> dict:
 # ---- High targets (A15) -------------------------------------------------------------------------------------------
 
 @lru_cache(maxsize=1)
-def _risk_paths():
+def risk_paths():
     """risk-paths.py loaded from the plugin, never copied (P2-A10)."""
     spec = importlib.util.spec_from_file_location("risk_paths", RISK_PATHS)
     module = importlib.util.module_from_spec(spec)
@@ -245,10 +245,10 @@ def _risk_paths():
     return module
 
 
-def is_high(target: str, risk_paths: list[str], overlay: str) -> bool:
+def is_high(target: str, globs: list[str], overlay: str) -> bool:
     if target in (overlay, DEFAULTS):
         return True
-    return any(_risk_paths().glob_regex(g).match(target) for g in risk_paths)
+    return any(risk_paths().glob_regex(g).match(target) for g in globs)
 
 
 # ---- drafts -------------------------------------------------------------------------------------------------------
