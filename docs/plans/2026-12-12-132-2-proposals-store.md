@@ -2,7 +2,7 @@
 
 > **For agentic workers:** load resistance-engine:executing-plans to implement this plan task by task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Build the `retrospective-proposals` branch store and the routine's writes to it: the file formats, the per-run folders, the checks `record` makes in code (K1, K2, K18, the field patterns, D7), one-commit `record`, and `fetch`, `list` and `push` with K4, K5, K8 and D9, and D30's handling of a run left unpushed by a failed push (tasks 9–11).
+**Goal:** Build the `retrospective-proposals` branch store and the routine's writes to it: the file formats, the per-run folders, the checks `record` makes in code (K1, K2, K18, the field patterns, D7), one-commit `record`, and `fetch`, `list` and `push` with K4, K5, K8 and D9, and D30's handling of a run left unpushed by a failed push (tasks 10–12).
 
 **Architecture:** No architecture model in this repository. New files under `skills/running-retro-of-retros/scripts/`: `store.py` (formats and patterns), `runfolders.py` (the two per-run folders), `checks.py` (K1, K2, K18, field and rule checks), `branchops.py` (git: the branch, worktrees, fetch, merge, push), and `proposals.py` (the CLI). A skill folder needs a `SKILL.md` from its first commit: `tests/test_check_skill_all.py` fails on a folder without one, and `tests/test_skill_map.py::test_the_skill_folders_are_exactly_the_map` fails on a folder outside the map. So task 1 also creates `SKILL.md` with its final frontmatter (user-only, D11) and a short body that says the routine isn't complete and must not be run, and adds the skill to `USER_ONLY`; plan 5 writes the body (P2-A13).
 
@@ -12,7 +12,9 @@
 
 **Open decisions:** none High — assumptions: P2-A1 to P2-A23 in `## Assumptions` (Medium ones applied unless the owner objects). D30's spec gaps found while planning are listed for the owner in the hand-off; the plan applies P2-A19 to P2-A23 meanwhile.
 
-**Size:** 11 tasks, 1 entry path (`proposals.py` `fetch`, `record`, `list`, `push`, the commands the routine runs), about 2,700 lines (reported, not a target). Past the usual eight tasks: tasks 1–6 are built, and D30's three tasks (9–11) change the same entry path and `branchops.py`, so splitting them into a plan of their own would move no entry path and add a hand-off.
+**Size:** 12 tasks, 1 entry path (`proposals.py` `fetch`, `record`, `list`, `push`, the commands the routine runs), 3,027 lines (reported, not a target). Past the usual eight tasks: tasks 1–6 are built, task 8 is a rename, and D30's three tasks (10–12) change the same entry path and `branchops.py`, so splitting them into a plan of their own would move no entry path and add a hand-off.
+
+**Code detail by tier:** tasks 11 and 12 here (strong), plan 3 task 5 and plan 4 task 5 describe GREEN against interfaces (signatures, return shapes and the rules in prose) rather than full code; their RED tests are written in full. Judge them at checkpoint C5 (and plan 3's C3, plan 4's C3) on executor-attributable findings, as `writing-plans` asks.
 
 **Trust boundary:** changed — see `## Trust-boundary table`.
 
@@ -31,12 +33,13 @@
 **Unknown variables:**
 - Whether every git version the plugin's users run supports `git merge --no-ff` inside a linked worktree of an orphan branch the same way as 2.43 (C9 in the spec's grounding report).
 - How large `INDEX.md` grows; it is regenerated, never merged.
+- How the git commands D30 relies on behave across the git versions users run (verified here on 2.43 only): `git log --first-parent -m --diff-filter=A` (whether `-m` reports a merge's additions against its first parent alone), `git diff-tree -r --cc --name-only` on a merge (which paths it lists for a clean and a resolved merge), and `git merge-file`'s exit codes (the number of conflicts, or a negative value on error). Tasks 11 and 12's tests pin the behaviour this plan needs on the version CI runs.
 
 ---
 
 ## Spec ingestion
 
-Plan 1's `## Spec ingestion` holds the command and output (spec at `4a17b98`, sha256 `e74e3b47…`). This plan was written from the same read.
+Plan 1's `## Spec ingestion` holds the command and output (spec at `4a17b98`, sha256 `e74e3b47…`). This plan was written from the same read. Its D30 and checkpoint C3 changes (tasks 6, 7, 8 and 10–12) were written from the re-ingestion recorded there for amendment D30 (spec at `e1f12b5`, 1,147 lines, sha256 `bbc14c3b…`).
 
 ## Assumptions
 
@@ -54,17 +57,17 @@ Plan 1's `## Spec ingestion` holds the command and output (spec at `4a17b98`, sh
 | P2-A10 | A High target (A15) is matched with `risk-paths.py`'s `glob_regex` over the paths of every row of the repository's risk overlay (`overlay_path`, then `parse`), plus `RISK.md` itself (or the overlay path) and `.claude/resistance-engine.json`; the module is loaded with `importlib` from `skills/assessing-risk/scripts/risk-paths.py` relative to the plugin, never copied | Low | `risk-paths.py:49,88,109` | Task 6 |
 | P2-A11 | `record` reads the branch through a temporary worktree it creates under the git common directory (K5) and makes one commit there; the commit's author is git's configured user, and with no `user.name` the run stops (R30) | Low | spec K5, R30 | Task 7 |
 | P2-A12 | The time `record` writes (dates, run file name) comes from one `now()` function that reads `RETRO_NOW` (an ISO 8601 UTC time) when the tests set it, else the clock | Low | none | Every date test |
-| P2-A14 | Every writer of the branch that commits content (`record`, and plan 3's `decide`, `resolve` and `sync`) stages its files in a `branchops.worktree` and commits with `branchops.commit_checked(wt, message)`. It re-reads only the files this commit changes: those that differ from `HEAD`, or for a merge commit (`MERGE_HEAD` present) those that differ from both parents, with `store.parse_proposal`/`parse_run`, and every `groups/` folder such a file is in with `store.parse_groups` (UTF-8 only). A malformed file already on the branch is skipped and reported by reads and never overwritten (spec), so it must not block an unrelated commit. `fetch`'s `create_root` writes only the marker and `INDEX.md` and doesn't use it. On any problem it raises `BranchError(1, "<file>: <problem>")` without committing, so nothing a later read would skip reaches the branch (checkpoint C1: the write side must apply the read side's checks) | Low | P2-R1; store's read checks | Task 7 defines it; task 3's root commit and plan 3's commands use it |
+| P2-A14 | Every writer of the branch that commits content (`record`, and plan 3's `decide`, `resolve` and `sync`) stages its files in a `branchops.worktree` and commits with `branchops.commit_checked(wt, message, *, tracker)`. `tracker` is `issue_tracker` from the **main checkout's** `.claude/resistance-engine.json` (`branchops.tracker(root)`: `gather.read_config(Path(root)).get("issue_tracker")` when it is a string, else `None`), never the worktree's, which holds the proposals branch and no config; every caller passes it (`record`, `decide`, `resolve`, `file`, `sync`, `revert_run`, `drop_run` and the `supersedes` append), so a proposal with an `issue` is checked against its tracker's pattern as reads check it. It re-reads only the files this commit changes: those that differ from `HEAD`, or for a merge commit (`MERGE_HEAD` present) those that differ from both parents, with `store.parse_proposal(name, data, tracker)`/`parse_run`, and every `groups/` folder such a file is in with `store.parse_groups` (UTF-8 only). A malformed file already on the branch is skipped and reported by reads and never overwritten (spec), so it must not block an unrelated commit. `fetch`'s `create_root` writes only the marker and `INDEX.md` and doesn't use it. On any problem it raises `BranchError(1, "<file>: <problem>")` without committing, so nothing a later read would skip reaches the branch (checkpoint C1: the write side must apply the read side's checks) | Low | P2-R1; store's read checks | Task 7 defines it; task 3's root commit and plan 3's commands use it |
 | P2-A15 | `store` accepts a history `reason` of up to 2,000 characters (`REASON_LIMIT`, matching plan 3's cut, P3-A1). A history entry holds exactly `date`, `from`, `to`, `by`, `reason`, `items_at`, plus an optional `superseded: true` (plan 3's `resolve`). Links are proposal ids (`LINK = ID`). `Branch` also carries `marker` and `ok`; `store.safe(name)` is the public name cleaner. Run nonces are exactly 16 hex (D29) | Low | checkpoint C1 findings; spec D29, step 7 | Tasks 1 and 2 (applied at C1) |
 | P2-A13 | Between plan 2 task 1 and plan 5, `SKILL.md` holds its final frontmatter and a body of three lines: what the skill is, that its routine is being built under #132 and must not be run yet, and that the scripts are not to be called by hand. The branch isn't released in between | Low | `tests/test_check_skill_all.py`, `tests/test_skill_map.py:49-51` | Plan 5 task replaces the body; nothing else depends on it |
 | P2-A16 | `ran_by` lives in the run's `run.json` (the state folder), written once by plan 4's `window.py select` (`"schedule"` with `--scheduled`, else `"person"`), beside the nonce and start time it already holds. `record` copies it into the run file and refuses (exit 2) a `run.json` without one of the two values; it takes no argument for it (D30). `window.json` doesn't carry it, so `recordplan.WINDOW_SCHEMA_EXAMPLE` and `check_window` stay as they are | Low | spec D30 ("`record` writes `ran_by` from the run's state folder, set by `window.py select --scheduled`, never from an argument"); `runfolders.load_state`/`save_state` | Task 7 and plan 4 task 5; moving it into `window.json` would change `check_window` and every fixture built from the example |
-| P2-A17 | A D30 stop is not stored anywhere: `branchops.d30_stops(root)` derives it each time from the local branch and `refs/remotes/origin/retrospective-proposals` (no network): any local run file origin's tip lacks whose changes still overlap a run file on origin's tip, after `supersedes` is applied, is an unresolved stop. `fetch` reports it and exits 1; plan 4's `select` calls `d30_stops` and refuses while it is non-empty. A marker file would need a writer and a remover, could be left behind by a killed run or outlive a `drop-run`, and lives outside the branch the stop is about; the derived check clears itself when `drop-run`, `decide` or `resolve` fixes the branch. Its cost is three `read_branch` calls per `select` | Medium | spec step 1 ("until a stop is resolved, the routine writes nothing"), step 3 (`select` refuses after an unresolved D30 stop), AC59 "A fetch stop holds" | Task 11 and plan 4 task 5; a stored marker would add a file under `<git common dir>/retro-of-retros/` and its own cleanup rule |
-| P2-A18 | K2's count names are an allowlist: a `skill-feedback` draft's `feedback.counts` keys are a subset of `items`, `changes`, `texts` and `groups` (`store.COUNT_NAMES`), checked by `checks._feedback_problems` on write and `store._bad_feedback` on read. Today any `[a-z0-9_-]{1,40}` name passes, which lets a model put a client or repository name in a key (checkpoint C3) | Low | spec K2 ("the lens, the kind, counts and neutral labels"); `checks.py:154`, `store.py:184` | Task 9; it only tightens, and no proposal file exists yet |
-| P2-A19 | D30's run-file fields on every read: `ran_by` absent or one of `schedule`, `person` (absent reads as `schedule`, A28); `supersedes` absent (read as `[]`) or a list of at most 500 objects with exactly the keys `run` and `changes`, where `run` matches `store.RUN_FILE` and isn't the file's own name, and `changes` is a non-empty list of full-hex change ids each in the same file's `covered`. A `schedule` run file with a non-empty `supersedes` is malformed (only a person's run supersedes, D30 (b)). The cross-file rule (the named run file is on the same tree, is `ran_by: schedule` and covers each named change) runs in `store.read_branch` after every run file is parsed (`store.check_supersedes`), and before any `supersedes` append is committed (task 11). A skipped run file covers nothing | Low | spec D30, AC59 "Fields" and "Paths are checked first" | Task 9; the schedule-with-`supersedes` rule only tightens |
-| P2-A20 | D30's order inside `push` and `fetch`. Stale run files are the run files on the local tip that origin's tip lacks (tip against tip; "from their merge base" is read as the local commits not reachable from origin's ref, where the run commit is searched). K5's rollback check of the run just recorded runs first. Then, **before** a merge, stops are found and `schedule` runs are reverted against origin's tip, so an added path origin also wrote is restored to origin's content and the merge doesn't meet an add/add conflict; a run file pushed once and deleted on origin is seen only here, before the merge deletes it (AC59 "A pushed person run stops"). **After** the merge (or at once, when the local tip already holds origin's tip), a `person` run's `supersedes` is appended, because the read check needs the named `schedule` run file on the same tree. `fetch` uses the same two stages; the spec's "after its merge" is applied as "around its merge" | Medium | spec D30, AC59; the read check of P2-A19 | Tasks 10 and 11. A post-merge-only order would let the merge delete a pushed-then-deleted run file silently and turn some reverts into D9 conflicts |
-| P2-A21 | A stale run file that isn't local-only stops whoever ran it, as (c) does: D30 names only the `person` case, and a `schedule` run origin once held may have been read by others. `drop-run` is the way out for both | Medium | spec D30 ("A run file that isn't local-only is never edited") | Task 11; reverting it instead would remove paths `origin` once held |
-| P2-A22 | "A later local commit" is a commit reachable from the local tip, not from the run commit and not from origin's ref. A non-merge commit's paths are those it changes against its parent; a merge commit's are those that differ from every parent (`git diff-tree -r --cc --name-only`), so a clean merge of origin's files doesn't count and a conflict resolution does. A commit that changes only the run's own run file is D30's own `supersedes` append and doesn't count. The run commit is the one first-parent commit in `<tip> --not <origin ref>` that added the run file (`git log --first-parent -m --diff-filter=A`); several, none, or a merge is "the run commit can't be found". If K5's rollback fires after a D30 commit was made in the same push, the rollback moves the ref back to `before` and that D30 commit goes too; the next push makes it again | Low | spec D30's "later local commit" and "single `record` commit"; `branchops._check_overlap` | Tasks 10 and 11 |
-| P2-A23 | `drop-run` (plan 3 task 5) reuses task 10's `revert_run` and task 11's `local_only`; it doesn't push, and the next `push` sends its commit | Low | spec AC59 "A stop has a way out" ("the next push succeeds") | Plan 3 task 5 |
+| P2-A17 | A D30 stop is not stored anywhere: `branchops.d30_stops(root)` derives it each time from the local branch and `refs/remotes/origin/retrospective-proposals` (no network): any local run file origin's tip lacks whose changes still overlap a run file on origin's tip, after `supersedes` is applied, is an unresolved stop. `fetch` reports it and exits 1; plan 4's `select` calls `d30_stops` and refuses while it is non-empty. A marker file would need a writer and a remover, could be left behind by a killed run or outlive a `drop-run`, and lives outside the branch the stop is about; the derived check clears itself when `drop-run`, `decide` or `resolve` fixes the branch. Its cost is three `read_branch` calls per `select` | Medium | spec step 1 ("until a stop is resolved, the routine writes nothing"), step 3 (`select` refuses after an unresolved D30 stop), AC59 "A fetch stop holds" | Task 12 and plan 4 task 5; a stored marker would add a file under `<git common dir>/retro-of-retros/` and its own cleanup rule |
+| P2-A18 | K2's count names are an allowlist: a `skill-feedback` draft's `feedback.counts` keys are a subset of `items`, `changes`, `texts` and `groups` (`store.COUNT_NAMES`), checked by `checks._feedback_problems` on write and `store._bad_feedback` on read. Today any `[a-z0-9_-]{1,40}` name passes, which lets a model put a client or repository name in a key (checkpoint C3) | Low | spec K2 ("the lens, the kind, counts and neutral labels"); `checks.py:154`, `store.py:184` | Task 10 (and plan 5 task 3's judge prompt, which names the four count names); it only tightens, and no proposal file exists yet |
+| P2-A19 | D30's run-file fields on every read: `ran_by` absent or one of `schedule`, `person` (absent reads as `schedule`, A28); `supersedes` absent (read as `[]`) or a list of at most 500 objects with exactly the keys `run` and `changes`, where `run` matches `store.RUN_FILE` and isn't the file's own name, and `changes` is a non-empty list of change ids, each passing `store.change_ok` (so a 40- or 64-hex id or a PAIR `<base>...<head>` id, since `covered` admits pairs) and each in the same file's `covered`. A `schedule` run file with a non-empty `supersedes` is malformed (only a person's run supersedes, D30 (b)). The cross-file rule (the named run file is on the same tree, is `ran_by: schedule` and covers each named change) runs in `store.read_branch` after every run file is parsed (`store.check_supersedes`), and before any `supersedes` append is committed (task 12). A skipped run file covers nothing | Low | spec D30, AC59 "Fields" and "Paths are checked first"; `store.py:245` (`covered`'s `change` passes `_change_ok`, which takes `changes.FULL` or `changes.PAIR`) | Task 10; the schedule-with-`supersedes` rule only tightens |
+| P2-A20 | D30's order inside `push` and `fetch`. Stale run files are the run files on the local tip that origin's tip lacks (tip against tip; "from their merge base" is read as the local commits not reachable from origin's ref, where the run commit is searched). K5's rollback check of the run just recorded runs first. Then, **before** a merge, stops are found and `schedule` runs are reverted against origin's tip, so an added path origin also wrote is restored to origin's content and the merge doesn't meet an add/add conflict; a run file pushed once and deleted on origin is seen only here, before the merge deletes it (AC59 "A pushed person run stops"). **After** the merge (or at once, when the local tip already holds origin's tip), a `person` run's `supersedes` is appended, because the read check needs the named `schedule` run file on the same tree. `fetch` uses the same two stages; the spec's "after its merge" is applied as "around its merge". **Spec erratum, for the owner:** D30's "from their merge base" and "`fetch` applies (a)–(c) after its merge" contradict AC59 "A pushed person run stops": after a merge, a run file origin deleted is deleted locally too, and from the merge base it isn't a local addition, so neither reading ever sees it. Only comparing the local tip with origin's tip, before the merge, satisfies that AC. **Side effect:** a clone with unpushed commits that fetched a run file which origin later deleted keeps it; if it overlaps origin's runs, that clone stops on its next `fetch` (and its `select` refuses) until a person runs `drop-run` there | Medium | spec D30, AC59; the read check of P2-A19 | Tasks 11 and 12. A post-merge-only order would let the merge delete a pushed-then-deleted run file silently and turn some reverts into D9 conflicts |
+| P2-A21 | A stale run file that isn't local-only stops whoever ran it, as (c) does: D30 names only the `person` case, and a `schedule` run origin once held may have been read by others. `drop-run` is the way out for both. **Side effect:** as in P2-A20, a clone that still holds a run file origin deleted, and that overlaps origin's runs, stops on every `fetch` and `push` until a person runs `drop-run` in that clone | Medium | spec D30 ("A run file that isn't local-only is never edited") | Task 12; reverting it instead would remove paths `origin` once held |
+| P2-A22 | "A later local commit" is a commit reachable from the local tip, not from the run commit and not from origin's ref. A non-merge commit's paths are those it changes against its parent; a merge commit's are those that differ from every parent (`git diff-tree -r --cc --name-only`), so a clean merge of origin's files doesn't count and a conflict resolution does. The run's own run file is not a watched path: the revert removes it whole, so D30's own `supersedes` appends to it never count, and no separate skip is needed. The run commit is the one first-parent commit in `<tip> --not <origin ref>` that added the run file (`git log --first-parent -m --diff-filter=A`); several, none, or a merge is "the run commit can't be found". If K5's rollback fires after a D30 commit was made in the same push, the rollback moves the ref back to `before` and that D30 commit goes too; the next push makes it again. Paths come from `git diff-tree -z` and `git log -z` (NUL-separated, so no quoting), and each must match the branch's layout patterns (`store.RUN_FILE`, `proposals/<ID>.md`, `groups/<GROUP>/label`, `groups/<GROUP>/unjudged`, `groups/<GROUP>/<TEXT_FILE>`, or `INDEX.md`) before it reaches any git command | Low | spec D30's "later local commit" and "single `record` commit"; `branchops._check_overlap` | Tasks 11 and 12 |
+| P2-A23 | `drop-run` (plan 3 task 5) reuses task 11's `revert_run` and `local_only`; it doesn't push, and the next `push` sends its commit | Low | spec AC59 "A stop has a way out" ("the next push succeeds") | Plan 3 task 5 |
 
 ## Risk register
 
@@ -89,17 +92,22 @@ Searched `skills/`, `tests/`, `evals/`, `hooks/`, `scripts/`, `agents/`:
 | the skill map gains a folder | `tests/test_skill_map.py:22` `USER_ONLY = ("configure",)` | fixture | 1 | `USER_ONLY = ("configure", "running-retro-of-retros")  # in the / menu only: a person decides to run it` |
 | same: `retro_catch_up_max`'s reader now exists | `tests/test_configure.py:232-235` `test_every_key_with_a_reader_names_one` | assert | 1 | add `"retro_catch_up_max"` to the expected set |
 | same | `tests/test_configure.py:240-243` `test_each_named_reader_reads_the_key_from_the_defaults_file` | assert | 1 | the stub body names `.claude/resistance-engine.json` and `` `retro_catch_up_max` ``; plan 5's body keeps both |
-| `store._clean` → `store.clean` (task 7 REFACTOR, checkpoint C3) | `checks.py:170` `store._clean(rule[k])` | caller | 7 | `store.clean(rule[k])` |
-| `store._int` → `store.whole` | `checks.py:155` `store._int(v)` | caller | 7 | `store.whole(v)` |
-| `store._label_ok` → `store.label_ok` | `checks.py:213` `store._label_ok(label)` | caller | 7 | `store.label_ok(label)` |
-| `store._change_ok` → `store.change_ok` | `recordplan.py:108` `_change_id = store._change_ok` | caller | 7 | `_change_id = store.change_ok` |
-| same four | `store.py:167,168,173,184,204,206,245,321` (the module's own uses) | caller | 7 | each `_clean(`/`_int(`/`_label_ok(`/`_change_ok(` becomes `clean(`/`whole(`/`label_ok(`/`change_ok(` |
-| `store.parse_run` checks `ran_by` and `supersedes` (task 9) | `tests/scripts/test_proposals_store.py:188` `RUN` and every `render_run` fixture in `test_proposals_push.py:28-31` | fixture | 9 | none: they carry neither field, which reads as `ran_by: schedule` and `supersedes: []` (A28) |
-| `store._bad_feedback` and `checks._feedback_problems` take only `COUNT_NAMES` (task 9) | `test_proposals_store.py:137` `FEEDBACK`, `test_proposals_checks.py:113,180`, `test_proposals_record.py:337` | fixture | 9 | none: each uses `items` or `changes` only |
-| same | `test_proposals_checks.py:187` `{"Acme Corp": 2}` (refused today by the word pattern) | assert | 9 | none: still refused, now by the allowlist too |
-| `branchops._merge_into_local(root, local, check=None)` gains `then=None` (task 11) | `branchops.py:260` (`fetch`), `branchops.py:461` (`push`) | caller | 11 | `fetch`: `_merge_into_local(root, local, then=lambda merged: _d30_after(root, merged, frozenset(), note))`; `push`: `_merge_into_local(root, local, check, then=lambda merged: _d30_after(root, merged, recorded, note))` |
-| `branchops.push` and `fetch` now resolve stale runs (task 11) | `proposals.py` `cmd_push`, `cmd_fetch` (print the messages) | caller | 11 | none: the D30 lines are more messages in the same list |
-| same | `test_proposals_push.py` tests whose clones hold run files | assert | 11 | none: in each, the second clone's run is the one just recorded (`before` given) and K5's rollback still runs first, or the runs cover different changes |
+| `store._clean` → `store.clean` (task 8, checkpoint C3) | `checks.py:170` `store._clean(rule[k])` | caller | 8 | `store.clean(rule[k])` |
+| `store._int` → `store.whole` | `checks.py:155` `store._int(v)` | caller | 8 | `store.whole(v)` |
+| `store._label_ok` → `store.label_ok` | `checks.py:213` `store._label_ok(label)` | caller | 8 | `store.label_ok(label)` |
+| `store._change_ok` → `store.change_ok` | `recordplan.py:108` `_change_id = store._change_ok` | caller | 8 | `_change_id = store.change_ok` |
+| same four | `store.py:167,168,173,184,204,206,245,321` (the module's own uses) | caller | 8 | each `_clean(`/`_int(`/`_label_ok(`/`_change_ok(` becomes `clean(`/`whole(`/`label_ok(`/`change_ok(` |
+| `branchops.commit_checked(wt, message, *, tracker)` (task 7; P2-A14) | task 7's `test_proposals_commit_checked.py` calls | caller | 7 | `branchops.commit_checked(wt, "bad", tracker=None)`, `branchops.commit_checked(wt, "good", tracker=None)` |
+| same | `record` (task 7), `revert_run` (task 11), the `supersedes` append (task 12) | caller | 7, 11, 12 | `branchops.commit_checked(wt, message, tracker=branchops.tracker(root))` |
+| same | plan 3's `decide`, `resolve`, `file`, `sync` (tasks 1–4) and `drop_run` (task 5) | caller | plan 3 | `branchops.commit_checked(wt, <message>, tracker=branchops.tracker(root))` |
+| `store.parse_run` checks `ran_by` and `supersedes` (task 10) | `tests/scripts/test_proposals_store.py:188` `RUN` and every `render_run` fixture in `test_proposals_push.py:28-31` | fixture | 10 | none: they carry neither field, which reads as `ran_by: schedule` and `supersedes: []` (A28) |
+| `store._bad_feedback` and `checks._feedback_problems` take only `COUNT_NAMES` (task 10) | `test_proposals_store.py:137` `FEEDBACK`, `test_proposals_checks.py:113,180`, `test_proposals_record.py:337` | fixture | 10 | none: each uses `items` or `changes` only |
+| same | `test_proposals_checks.py:187` `{"Acme Corp": 2}` (refused today by the word pattern) | assert | 10 | none: still refused, now by the allowlist too |
+| same (P2-A18): the judge must be told the four names | plan 5 task 3's `agents/retro-judge.md` prompt (`feedback` shape) | caller | plan 5 task 3 | the prompt gives `"feedback": {"lens": "...", "kind": "...", "counts": {"items": n, "changes": n, "texts": n, "groups": n}, "labels": ["<neutral label>"]}`; `test_retro_agents.py::test_the_judge_names_the_feedback_count_names` |
+| `merge_origin`'s INDEX.md regeneration moves into `branchops._regenerate_index(root, wt)` (task 11) | `branchops.py:342-344` (`merge_origin`, which already reads the tracker this way) | caller | 11 | `_regenerate_index(root, wt)` in place of the `write-tree`, `read_branch` and `render_index` lines (the `git add -- INDEX.md` after them stays); pinned by `test_proposals_fetch.py::test_an_index_conflict_is_regenerated` |
+| `branchops._merge_into_local(root, local, check=None)` gains `then=None` (task 12) | `branchops.py:260` (`fetch`), `branchops.py:461` (`push`) | caller | 12 | `fetch`: `_merge_into_local(root, local, then=lambda merged: _d30_after(root, merged, frozenset(), note))`; `push`: `_merge_into_local(root, local, check, then=lambda merged: _d30_after(root, merged, recorded, note))` |
+| `branchops.push` and `fetch` now resolve stale runs (task 12) | `proposals.py` `cmd_push`, `cmd_fetch` (print the messages) | caller | 12 | none: the D30 lines are more messages in the same list |
+| same | `test_proposals_push.py` tests whose clones hold run files | assert | 12 | none: in each, the second clone's run is the one just recorded (`before` given) and K5's rollback still runs first, or the runs cover different changes |
 | `record` writes `ran_by`, refuses a `run.json` without it (task 7) | task 7's own `ready` fixture | fixture | 7 | `state["ran_by"] = "person"` before `runfolders.save_state(run, state)` |
 
 ## Trust-boundary table
@@ -118,10 +126,10 @@ Searched `skills/`, `tests/`, `evals/`, `hooks/`, `scripts/`, `agents/`:
 | `record` (cited ids, moves, D7) | the commit and push | the judge's `drafts`, `matches`, `judged` | the judge | 6 | `test_proposals_record.py::test_unknown_cited_ids_are_refused`, `::test_d7_is_recomputed_whatever_the_judge_claims` |
 | `record` (group labels) | `groups/<id>/label` | grouper labels | the grouper (read untrusted text) | 7 | `test_proposals_record.py::test_a_copied_label_is_refused` |
 | `branchops` merge | branch state | `origin`'s commits | anyone with push access | 3, 4 | `test_proposals_push.py::test_a_proposal_conflict_aborts_and_keeps_the_local_move` |
-| `store.parse_run`, `store.check_supersedes` | the covered set, the overlap check, `select` | `ran_by`, `supersedes[].run`, `supersedes[].changes` of every run file | anyone with push access (D15) | 9 | `test_proposals_runfields.py::test_supersedes_entries_are_checked_in_their_own_file`, `::test_supersedes_naming_a_missing_or_person_run_is_skipped`, `::test_a_bad_supersedes_reaches_no_git_call` |
-| `branchops.run_commit`, `revert_run` | `git rm`, `git checkout <origin> --`, `git merge-file`, after `--` | paths the run commit touched, from `git diff-tree` | anyone who pushed or committed to the branch | 10 | `test_proposals_revert.py::test_no_single_record_commit_stops` (a path outside `proposals/`, `groups/`, `runs/`, `INDEX.md` stops before any path reaches git) |
-| `branchops.resolve_stale` report | stdout of `push` and `fetch` | the superseded run file's `added` ids | anyone with push access | 11 | `test_proposals_stale.py::test_a_person_run_supersedes_a_schedule_run` (an `added` entry of `../x` is not printed) |
-| `skill-feedback` `counts` keys | a proposal sent to another repository by hand | the judge's `feedback.counts` | the judge | 9 | `test_proposals_runfields.py::test_feedback_counts_name_only_items_changes_texts_groups` |
+| `store.parse_run`, `store.check_supersedes` | the covered set, the overlap check, `select` | `ran_by`, `supersedes[].run`, `supersedes[].changes` of every run file | anyone with push access (D15) | 10 | `test_proposals_runfields.py::test_supersedes_entries_are_checked_in_their_own_file[entries1]` (a `supersedes[].run` of `../x` is refused by the read check, and the problem never names it), `::test_supersedes_naming_a_missing_or_person_run_is_skipped` |
+| `branchops.run_commit`, `revert_run` | `git rm`, `git checkout <origin> --`, `git merge-file`, after `--` | paths the run commit touched, from `git diff-tree -z` | anyone who pushed or committed to the branch | 11 | `test_proposals_revert.py::test_no_single_record_commit_stops[outside]` (a `git_argv` spy shows the path outside the layout never reaches a git argument), `::test_a_path_outside_the_layout_patterns_stops[...]` |
+| `branchops.resolve_stale` report | stdout of `push` and `fetch` | the superseded run file's `added` ids | anyone with push access | 12 | `test_proposals_stale.py::test_a_person_run_supersedes_a_schedule_run` (an `added` entry of `../x` is not printed) |
+| `skill-feedback` `counts` keys | a proposal sent to another repository by hand | the judge's `feedback.counts` | the judge | 10 | `test_proposals_runfields.py::test_feedback_counts_name_only_items_changes_texts_groups` |
 
 ## Checkpoints
 
@@ -130,8 +138,8 @@ Searched `skills/`, `tests/`, `evals/`, `hooks/`, `scripts/`, `agents/`:
 | C1 | 2 | 1–2 | Task 1 items 1–3; Task 2 items 1–3; trust rows 1–5 |
 | C2 | 4 | 3–4 | Task 3 items 1–3 (strong); Task 4 items 1–4 (strong); trust rows 6, 12 |
 | C3 | 6 | 5–6 | Task 5 items 1–4; Task 6 items 1–4 (strong; item 3 is equivalent, see task 6); trust rows 7–10 |
-| C4 | 8 | 7–8 | Task 7 items 1–10; Task 8 items 1–2; trust row 11; full suite |
-| C5 | 11 | 9–11 | Task 9 items 1–5; Task 10 items 1–8 (strong); Task 11 items 1–7 (strong); trust rows 13–16; full suite (tasks 10–11 change `push` and `fetch`, which every later plan calls) |
+| C4 | 9 | 7–9 | Task 7 items 1–11; Task 8 item 1; Task 9 items 1–2; trust row 11; full suite (task 8 renames helpers across three modules) |
+| C5 | 12 | 10–12 | Task 10 items 1–5; Task 11 items 1–10 (strong; item 4 is equivalent, see task 11); Task 12 items 1–7 (strong; item 5 notes an equivalent ordering mutation); trust rows 13–16; full suite (tasks 11–12 change `push` and `fetch`, which every later plan calls) |
 
 ---
 
@@ -1722,10 +1730,10 @@ git commit -m "feat(132): record's checks against window.json, the branch and D7
 **Tier:** strong — one-commit atomicity, the run file's uniqueness, and the hand-off to `push`.
 
 **Files:**
-- Modify: `skills/running-retro-of-retros/scripts/proposals.py` (`record`), `branchops.py` (`commit_checked`); in the REFACTOR step only, the public helper names in `store.py`, `checks.py` and `recordplan.py` (a rename that moves every caller, so it is one atomic edit)
+- Modify: `skills/running-retro-of-retros/scripts/proposals.py` (`record`), `branchops.py` (`commit_checked`, `tracker`)
 - Test: `tests/scripts/test_proposals_record.py` (write half), `tests/scripts/test_proposals_e2e_store.py`, `tests/scripts/test_proposals_commit_checked.py`
 
-**Callers that move with this task:** the `ready` fixture row (`ran_by`); in the REFACTOR step, the four store-helper rename rows (`checks.py:155,170,213`, `recordplan.py:108`, `store.py`'s own uses).
+**Callers that move with this task:** the `ready` fixture row (`ran_by`); the `commit_checked(wt, message, *, tracker)` rows for task 7's own tests and `record`.
 
 **Reviewer looks at:**
 - `ran_by` from the state folder — mutation: write `"person"` always — killed by: `test_proposals_record.py::test_record_writes_ran_by_from_run_json[schedule]`.
@@ -1738,6 +1746,7 @@ git commit -m "feat(132): record's checks against window.json, the branch and D7
 - Waits for `done` — mutation: skip the check — killed by: `::test_record_refuses_before_judging_is_done`.
 - Write side re-reads (P2-A14) — mutation: `commit_checked` commits without parsing — killed by: `test_proposals_commit_checked.py::test_a_file_the_reader_would_skip_is_never_committed`.
 - Only this commit's files — mutation: re-read the whole tree — killed by: `::test_a_bad_file_already_on_the_branch_does_not_block_a_good_commit`.
+- The tracker reaches the re-read — mutation: `commit_checked` ignores `tracker` and parses with `None` — killed by: `test_proposals_commit_checked.py::test_a_proposal_with_an_issue_is_committed_with_its_tracker`.
 
 - Satisfies Spec AC: AC22, AC45, AC46, AC48 (storage), AC50 (label written or refused), AC51, AC52 (ungrouped one-text groups stored), AC55 (state out of reach), AC58 (what `record` reads), AC59 "Recorded by" (the `record` half; plan 4 task 5 writes `run.json`).
 - Decisions applied: K3, K5, D25, D27, D28, D29, D30, A12, A28, P2-A4, P2-A11, P2-A16.
@@ -2019,7 +2028,7 @@ def test_a_file_the_reader_would_skip_is_never_committed(tmp_path: Path, name: s
         (wt / name).write_text(text, encoding="utf-8")
         git(wt, "add", "-A")
         with pytest.raises(branchops.BranchError) as err:
-            branchops.commit_checked(wt, "bad")
+            branchops.commit_checked(wt, "bad", tracker=None)
     assert err.value.code == 1 and name.split("/")[1][:10] in str(err.value)
     assert git(repo, "rev-parse", BRANCH) == before
 
@@ -2032,7 +2041,7 @@ def test_a_bad_file_already_on_the_branch_does_not_block_a_good_commit(tmp_path:
     with branchops.worktree(repo) as wt:
         (wt / "proposals" / "20261212-abcdef.md").write_text(proposal_text(meta()), encoding="utf-8")
         git(wt, "add", "-A")
-        branchops.commit_checked(wt, "good")
+        branchops.commit_checked(wt, "good", tracker=None)
     assert git(repo, "rev-list", "--count", f"{before}..{BRANCH}") == "1"
     assert git(repo, "show", f"{BRANCH}:proposals/20261212-bad000.md") == "not a proposal"
 
@@ -2045,28 +2054,81 @@ def test_a_good_file_is_committed(tmp_path: Path) -> None:
         (wt / "proposals").mkdir(exist_ok=True)
         (wt / "proposals" / "20261212-abcdef.md").write_text(proposal_text(meta()), encoding="utf-8")
         git(wt, "add", "-A")
-        branchops.commit_checked(wt, "good")
+        branchops.commit_checked(wt, "good", tracker=None)
+    assert git(repo, "rev-list", "--count", f"{before}..{BRANCH}") == "1"
+
+
+def test_a_proposal_with_an_issue_is_committed_with_its_tracker(tmp_path: Path) -> None:
+    repo = init_repo(tmp_path / "repo")
+    (repo / ".claude").mkdir()
+    (repo / ".claude" / "resistance-engine.json").write_text('{"issue_tracker": "github"}', encoding="utf-8")
+    proposals(repo, "fetch")
+    before = git(repo, "rev-parse", BRANCH)
+    assert branchops.tracker(repo) == "github"
+    with branchops.worktree(repo) as wt:
+        (wt / "proposals").mkdir(exist_ok=True)
+        (wt / "proposals" / "20261212-abcdef.md").write_text(
+            proposal_text(meta(state="accepted", issue="12")), encoding="utf-8")
+        git(wt, "add", "-A")
+        with pytest.raises(branchops.BranchError):                  # with no tracker, an issue is malformed
+            branchops.commit_checked(wt, "no tracker", tracker=None)
+        branchops.commit_checked(wt, "filed", tracker=branchops.tracker(repo))
     assert git(repo, "rev-list", "--count", f"{before}..{BRANCH}") == "1"
 ```
 
 - [ ] **Step 2: run RED.** `uv run pytest -q tests/scripts/test_proposals_record.py tests/scripts/test_proposals_e2e_store.py tests/scripts/test_proposals_commit_checked.py` — Expected: FAIL (`record` is not a command).
 
-- [ ] **Step 3: GREEN** — `proposals.py record --run <nonce>` (no other option: argparse refuses `--scheduled` or any `ran_by` argument, exit 2, D30): `runfolders.open_run`; refuse unless `judging_done` (exit 2, "judging isn't done"); read `ran_by` from `runfolders.load_state(run)` and refuse (exit 2, "run.json holds no ran_by of schedule or person: start the run with window.py select", nothing written) unless it is one of `store.RAN_BY`'s two values (P2-A16; task 9 adds the constant, so define `RAN_BY = ("schedule", "person")` in `store.py` here); `recordplan.plan` raises `ValueError` on a `window.json` that `check_window` refuses: catch it and exit 2 with `proposals: window.json: <the problems>`, nothing written; read `window.json` and every `judge-<n>.json` listed under `calls.judge` from the **state** folder, in call order; `fetch`-free (step 1 already fetched); `read_branch`; `recordplan.plan`; then in one `branchops.worktree`: write added, updated and reopened proposals (`store.render_proposal`), new group folders (`label` after `checks.label_problems`; a group whose label is refused isn't created this run, its texts are unsent and the run reports the group id; a draft citing that group id still passes, since the id is in `window.json`), new text-id files for changed groups, `unjudged` markers added for `window["unjudged"]` and removed only for the groups in `outcome.judged`, which `recordplan.plan` limits to `window["judged"]` minus `window["unjudged"]` (a group sent but past D25's 500 keeps its marker, checkpoint C3), the run file at `store.run_file_name(now, nonce)` (refuse if it exists, exit 1) with `ran_by` from `run.json` and `supersedes: []` in its front matter, and `INDEX.md`; every refusal in `outcome.refused` is printed by its id and rule, including a `rejected` match with no rejection entry in its history (`proposal <id>: rejected with no rejection entry in its history`), which is left as it is; a new draft whose id already names a file on the branch with different content is refused and reported (`<id>: exists with different content`), and the existing file is left as it is; one commit through `branchops.commit_checked(wt, message)` (P2-A14: `git add -A`'d files are re-read with `store.parse_proposal`/`parse_run`/`parse_groups`, any problem raises `BranchError(1, "<file>: <problem>")` with nothing committed; `fetch`'s `create_root` is plumbing and holds only the marker and `INDEX.md`, so it needs no re-read); then `branchops.push(root, before=<ref before the commit>)`; on success `runfolders.finish(run)`. Print only counts and ids: `added N`, `updated N`, `reopened N`, `held back <ids with counts>`, `refused N (<draft index or id>: <rule>)`, `unjudged N`.
+- [ ] **Step 3: GREEN** — `proposals.py record --run <nonce>` (no other option: argparse refuses `--scheduled` or any `ran_by` argument, exit 2, D30): `runfolders.open_run`; refuse unless `judging_done` (exit 2, "judging isn't done"); read `ran_by` from `runfolders.load_state(run)` and refuse (exit 2, "run.json holds no ran_by of schedule or person: start the run with window.py select", nothing written) unless it is one of `store.RAN_BY`'s two values (P2-A16; task 10 checks the field on read, so define `RAN_BY = ("schedule", "person")` in `store.py` here); `recordplan.plan` raises `ValueError` on a `window.json` that `check_window` refuses: catch it and exit 2 with `proposals: window.json: <the problems>`, nothing written; read `window.json` and every `judge-<n>.json` listed under `calls.judge` from the **state** folder, in call order; `fetch`-free (step 1 already fetched); `read_branch`; `recordplan.plan`; then in one `branchops.worktree`: write added, updated and reopened proposals (`store.render_proposal`), new group folders (`label` after `checks.label_problems`; a group whose label is refused isn't created this run, its texts are unsent and the run reports the group id; a draft citing that group id still passes, since the id is in `window.json`), new text-id files for changed groups, `unjudged` markers added for `window["unjudged"]` and removed only for the groups in `outcome.judged`, which `recordplan.plan` limits to `window["judged"]` minus `window["unjudged"]` (a group sent but past D25's 500 keeps its marker, checkpoint C3), the run file at `store.run_file_name(now, nonce)` (refuse if it exists, exit 1) with `ran_by` from `run.json` and `supersedes: []` in its front matter, and `INDEX.md`; every refusal in `outcome.refused` is printed by its id and rule, including a `rejected` match with no rejection entry in its history (`proposal <id>: rejected with no rejection entry in its history`), which is left as it is; a new draft whose id already names a file on the branch with different content is refused and reported (`<id>: exists with different content`), and the existing file is left as it is; one commit through `branchops.commit_checked(wt, message, tracker=branchops.tracker(root))` (P2-A14: `branchops.tracker(root)` returns `gather.read_config(Path(root)).get("issue_tracker")` when it is a string, else `None`, read from the main checkout, never the worktree; `git add -A`'d files are re-read with `store.parse_proposal(name, data, tracker)`/`parse_run`/`parse_groups`, any problem raises `BranchError(1, "<file>: <problem>")` with nothing committed; `fetch`'s `create_root` is plumbing and holds only the marker and `INDEX.md`, so it needs no re-read); then `branchops.push(root, before=<ref before the commit>)`; on success `runfolders.finish(run)`. Print only counts and ids: `added N`, `updated N`, `reopened N`, `held back <ids with counts>`, `refused N (<draft index or id>: <rule>)`, `unjudged N`.
 
 - [ ] **Step 4: run the task's tests and the store's.** `uv run pytest -q tests/scripts/test_proposals_*.py` — Expected: PASS.
 
-- [ ] **Step 5: REFACTOR.** The printed report and the run file's front matter list the same counts; build both from one dict. Then give the store helpers other modules use their public names (checkpoint C3, a minor plan item): `store._clean` → `store.clean`, `store._int` → `store.whole`, `store._label_ok` → `store.label_ok`, `store._change_ok` → `store.change_ok`, with the literal edits of the sweep table's rename rows (`checks.py:155,170,213`, `recordplan.py:108`, and `store.py`'s own uses). No behaviour changes; the store, checks and record tests pin each helper. Rerun step 4 and `uv run pytest -q tests/scripts/test_proposals_store.py tests/scripts/test_proposals_checks.py`.
+- [ ] **Step 5: REFACTOR.** The printed report and the run file's front matter list the same counts; build both from one dict. Rerun step 4.
 
 - [ ] **Step 6: commit.**
 
 ```bash
-git add skills/running-retro-of-retros/scripts/proposals.py skills/running-retro-of-retros/scripts/branchops.py skills/running-retro-of-retros/scripts/store.py skills/running-retro-of-retros/scripts/checks.py skills/running-retro-of-retros/scripts/recordplan.py tests/scripts/test_proposals_record.py tests/scripts/test_proposals_e2e_store.py tests/scripts/test_proposals_commit_checked.py
+git add skills/running-retro-of-retros/scripts/proposals.py skills/running-retro-of-retros/scripts/branchops.py skills/running-retro-of-retros/scripts/store.py tests/scripts/test_proposals_record.py tests/scripts/test_proposals_e2e_store.py tests/scripts/test_proposals_commit_checked.py
 git commit -m "feat(132): record writes one commit from the stored copies, with ran_by, and pushes it (#132 K3 K5 D27 D30)"
 ```
 
 ---
 
-### Task 8: `list` and the read-side reports (`proposals.py list`)
+### Task 8: Public names for the store helpers other modules use
+
+**Tier:** fast — a rename with every literal edit written out; no behaviour changes.
+
+**Files:**
+- Modify: `skills/running-retro-of-retros/scripts/store.py`, `skills/running-retro-of-retros/scripts/checks.py`, `skills/running-retro-of-retros/scripts/recordplan.py` (an atomic rename: every caller moves in the same commit, so the three files change together)
+
+**Callers that move with this task:** the five rename rows of the sweep table (`checks.py:155,170,213`, `recordplan.py:108`, `store.py:167,168,173,184,204,206,245,321`).
+
+**Reviewer looks at:**
+- No private helper is used across modules — mutation: leave one `store._` call in `checks.py` — killed by: the step 1 check (`rg -n "store\._(clean|int|label_ok|change_ok)\b" skills/running-retro-of-retros/scripts` prints nothing).
+
+**Pinned by:** the behaviour of each helper is unchanged and already pinned: `clean` by `test_proposals_checks.py::test_a_rule_missing_a_field_is_refused` and `test_proposals_store.py::test_every_field_pattern_is_checked_on_read[history-...]`; `whole` by `test_proposals_checks.py::test_skill_feedback_takes_only_the_allowlist` (the `{"items": -1}` and `{"items": True}` cases); `label_ok` by `test_proposals_store.py::test_a_bad_group_folder_is_skipped_and_reported` and `test_proposals_checks.py::test_a_secret_like_label_is_refused`; `change_ok` by `test_proposals_store.py::test_a_pair_change_is_a_covered_change` and `test_proposals_record.py::test_an_item_less_change_counts_as_one_item_in_every_count`.
+
+- Satisfies Spec AC: none (checkpoint C3's minor plan item: private store helpers used across modules).
+- Decisions applied: none.
+- **Test retention:** no new test (a rename the existing tests cover, `writing-plans` testing §1).
+
+- [ ] **Step 1: RED check.** `rg -n "store\._(clean|int|label_ok|change_ok)\b" skills/running-retro-of-retros/scripts` — Expected: four hits (`checks.py:155`, `:170`, `:213`, `recordplan.py:108`).
+
+- [ ] **Step 2: GREEN.** In `store.py`, rename `def _clean(` → `def clean(`, `def _int(` → `def whole(`, `def _label_ok(` → `def label_ok(`, `def _change_ok(` → `def change_ok(`, and every use in the module (`_clean(` → `clean(`, `_int(` → `whole(`, `_label_ok(` → `label_ok(`, `_change_ok(` → `change_ok(`). In `checks.py`: `store._int(v)` → `store.whole(v)`, `store._clean(rule[k])` → `store.clean(rule[k])`, `store._label_ok(label)` → `store.label_ok(label)`. In `recordplan.py`: `_change_id = store._change_ok` → `_change_id = store.change_ok`.
+
+- [ ] **Step 3: run the check and the tests.** The step 1 command — Expected: no output. `uv run pytest -q tests/scripts/test_proposals_*.py` — Expected: PASS.
+
+- [ ] **Step 4: REFACTOR.** None expected: the rename is the refactor. Rerun step 3.
+
+- [ ] **Step 5: commit.**
+
+```bash
+git add skills/running-retro-of-retros/scripts/store.py skills/running-retro-of-retros/scripts/checks.py skills/running-retro-of-retros/scripts/recordplan.py
+git commit -m "refactor(132): public names for the store helpers other modules use (#132 checkpoint C3)"
+```
+
+---
+
+### Task 9: `list` and the read-side reports (`proposals.py list`)
 
 **Tier:** standard — read-only.
 
@@ -2184,9 +2246,9 @@ git commit -m "feat(132): proposals list, and the read-side reports (#132 D15 K1
 
 ---
 
-D30 (spec amendment, owner sign-off 2026-12-12) adds tasks 9–11. Task 9 comes first because tasks 10 and 11 write and read the fields it checks. Task 10's revert helper is reused by plan 3 task 5 (`drop-run`), and task 11's `d30_stops` by plan 4 task 5 (`select`).
+D30 (spec amendment, owner sign-off 2026-12-12) adds tasks 10–12. Task 10 comes first because tasks 11 and 12 write and read the fields it checks. Task 11's revert helper is reused by plan 3 task 5 (`drop-run`), and task 12's `d30_stops` by plan 4 task 5 (`select`).
 
-### Task 9: Field checks: D30's `ran_by` and `supersedes`, and K2's count names
+### Task 10: Field checks: D30's `ran_by` and `supersedes`, and K2's count names
 
 **Tier:** standard — pattern checks on read and write, with every case written out as a test.
 
@@ -2201,7 +2263,7 @@ D30 (spec amendment, owner sign-off 2026-12-12) adds tasks 9–11. Task 9 comes 
 - A `supersedes` change outside its own `covered` — mutation: skip that check — killed by: `::test_supersedes_entries_are_checked_in_their_own_file[entries4]`.
 - The named run must be `schedule` — mutation: accept a `person` run — killed by: `::test_supersedes_naming_a_missing_or_person_run_is_skipped[person]`.
 - Counted once — mutation: `effective_covered` returns `covered` unchanged — killed by: `::test_a_person_run_superseding_a_schedule_run_reads_and_counts_once`.
-- K2's count names — mutation: accept any word — killed by: `::test_feedback_counts_name_only_items_changes_texts_groups[counts1]`.
+- K2's count names — mutation: accept any word — killed by: `::test_feedback_counts_name_only_items_changes_texts_groups[counts1-False]`.
 
 - Satisfies Spec AC: AC59 "Fields", "Paths are checked first" (the read side); AC21 (K2's counts).
 - Decisions applied: D30, A28, K2, K3 (as amended), P2-A18, P2-A19.
@@ -2308,16 +2370,6 @@ def test_supersedes_naming_a_missing_or_person_run_is_skipped(repo: Path, case: 
     assert any(P_NAME in p and "supersedes" in p for p in branch.problems)
 
 
-def test_a_bad_supersedes_reaches_no_git_call(repo: Path, monkeypatch) -> None:
-    commit_files(repo, {P_NAME: store.render_run({**P, "supersedes": [{"run": "../x", "changes": [A]}]})}, "forged")
-    seen: list[tuple] = []
-    real = store._git_bytes
-    monkeypatch.setattr(store, "_git_bytes", lambda root, *args: seen.append(args) or real(root, *args))
-    branch = store.read_branch(repo, BRANCH)
-    assert P_NAME not in branch.runs
-    assert not any("../x" in " ".join(args) for args in seen) and all("../x" not in p for p in branch.problems)
-
-
 @pytest.mark.parametrize("counts, ok", [({"items": 2, "changes": 3, "texts": 1, "groups": 1}, True),
                                         ({"items": 2, "repos": 1}, False), ({"acme": 1}, False)])
 def test_feedback_counts_name_only_items_changes_texts_groups(counts: dict, ok: bool) -> None:
@@ -2365,27 +2417,29 @@ git commit -m "feat(132): run files carry ran_by and supersedes, checked on ever
 
 ---
 
-### Task 10: Undoing one stale run commit (`branchops.revert_run`)
+### Task 11: Undoing one stale run commit (`branchops.revert_run`)
 
 **Tier:** strong — it rewrites branch content by D30's path rules and must never lose a person's move.
 
 **Files:**
-- Modify: `skills/running-retro-of-retros/scripts/branchops.py` (`RunCommit`, `local_only`, `run_commit`, `later_changes`, `revert_run`)
+- Modify: `skills/running-retro-of-retros/scripts/branchops.py` (`LAYOUT`, `in_layout`, `_regenerate_index` (also called by `merge_origin`), `RunCommit`, `local_only`, `run_commit`, `later_changes`, `revert_run`)
 - Test: `tests/scripts/test_proposals_revert.py`
 
-**Callers that move with this task:** none (new functions; task 11 and plan 3 task 5 call them).
+**Callers that move with this task:** the `_regenerate_index` row (`merge_origin`, `branchops.py:342-344`) and the `commit_checked(..., tracker=...)` row for `revert_run`; the new functions are called by task 12 and plan 3 task 5.
 
 **Reviewer looks at:**
 - A single record commit — mutation: accept a merge as the run commit — killed by: `test_proposals_revert.py::test_no_single_record_commit_stops[merge]`.
 - The layout limit — mutation: skip the path check — killed by: `::test_no_single_record_commit_stops[outside]`.
 - A later commit stops — mutation: ignore later commits — killed by: `::test_a_later_commit_under_an_added_path_stops`.
-- D30's own appends don't count — mutation: count them as later commits — killed by: `::test_the_runs_own_supersedes_appends_are_undone_with_it`.
+- D30's own appends don't count — mutation: count a commit that changes only the run file as a later commit — killed by: none; **equivalent**: the run file is not a watched path (P2-A22; the revert removes it whole), so no rule skips its appends and there is nothing to mutate. `::test_the_runs_own_supersedes_appends_are_undone_with_it` pins that a run with appends is still reverted.
 - Origin's content — mutation: always remove an added path — killed by: `::test_an_added_path_origin_holds_takes_origins_content`.
 - Three-way, never a restore — mutation: check out the run commit's parent version of a changed path — killed by: `::test_a_run_commit_is_undone_and_a_later_decide_stays` (the later `deferred` stays).
 - The read checks — mutation: commit without `commit_checked` — killed by: `::test_a_restored_file_the_reader_would_skip_stops`.
-- Local-only — mutation: test only origin's tip — killed by: `::test_local_only[pushed-then-deleted]`.
+- Local-only — mutation: test only origin's tip — killed by: `::test_local_only[pushed-then-deleted-False]`.
+- `INDEX.md` with the tracker — mutation: `_regenerate_index` reads the branch with no tracker — killed by: `::test_index_keeps_a_filed_proposal_after_a_revert` (the `accepted` proposal with `issue: "12"` would be skipped and drop out of `INDEX.md`).
+- Layout patterns, not prefixes — mutation: accept any path under `proposals/`, `groups/` or `runs/` — killed by: `::test_a_path_outside_the_layout_patterns_stops[proposals/notes.txt]`.
 
-- Satisfies Spec AC: AC59 "Origin's files survive a revert", "Later commits on the run's paths stop", "No single run commit", "A person's move survives a revert" (the helper; task 11 tests them through `push`).
+- Satisfies Spec AC: AC59 "Origin's files survive a revert", "Later commits on the run's paths stop", "No single run commit", "A person's move survives a revert" (the helper; task 12 tests them through `push`).
 - Decisions applied: D30, K5 (as amended), P2-A14, P2-A22.
 - **Test retention:** **Permanent**.
 
@@ -2516,7 +2570,7 @@ def test_the_runs_own_supersedes_appends_are_undone_with_it(repo: Path) -> None:
 
 
 @pytest.mark.parametrize("case", ["outside", "two-run-files", "merge", "two-adds"])
-def test_no_single_record_commit_stops(repo: Path, case: str) -> None:
+def test_no_single_record_commit_stops(repo: Path, case: str, monkeypatch) -> None:
     if case == "outside":
         record_commit(repo, {"notes.txt": "not the branch's"})
     elif case == "two-run-files":
@@ -2530,9 +2584,35 @@ def test_no_single_record_commit_stops(repo: Path, case: str) -> None:
         record_commit(repo)
         commit_files(repo, {R_NAME: None}, "removed")
         commit_files(repo, {R_NAME: R_TEXT}, "added again")
+    seen: list[list[str]] = []
+    real = branchops.git_argv
+    monkeypatch.setattr(branchops, "git_argv", lambda root, *args, **kw: seen.append(list(args)) or real(root, *args, **kw))
     with pytest.raises(branchops.BranchError) as err:
         revert(repo)
     assert "run commit can't be found" in err.value.message
+    assert not any("notes.txt" in arg for args in seen for arg in args)   # trust row 14: never a git argument
+
+
+@pytest.mark.parametrize("path", ["proposals/notes.txt", "groups/g-00000001/notes", "runs/notes.md",
+                                  "proposals/sub/20261212-cccccc.md"])
+def test_a_path_outside_the_layout_patterns_stops(repo: Path, path: str, monkeypatch) -> None:
+    record_commit(repo, {path: "x"})
+    seen: list[list[str]] = []
+    real = branchops.git_argv
+    monkeypatch.setattr(branchops, "git_argv", lambda root, *args, **kw: seen.append(list(args)) or real(root, *args, **kw))
+    with pytest.raises(branchops.BranchError) as err:
+        revert(repo)
+    assert "run commit can't be found" in err.value.message
+    assert not any(path in arg for args in seen for arg in args)
+
+
+def test_index_keeps_a_filed_proposal_after_a_revert(repo: Path) -> None:
+    (repo / ".claude").mkdir()
+    (repo / ".claude" / "resistance-engine.json").write_text('{"issue_tracker": "github"}', encoding="utf-8")
+    commit_files(repo, {f"proposals/{Z}.md": prop(Z, state="accepted", issue="12")}, "Z, filed as issue 12")
+    record_commit(repo)
+    index = tree(repo, revert(repo))["INDEX.md"]
+    assert Z in index and "## accepted" in index
 
 
 def test_a_deleted_unjudged_marker_comes_back(repo: Path) -> None:
@@ -2569,7 +2649,17 @@ def test_local_only(repo: Path, case: str, expected: bool) -> None:
 - [ ] **Step 3: GREEN** — `branchops.py` (every git call through `git_argv`; every path after `--`):
 
 ```python
-LAYOUT = ("proposals/", "groups/", "runs/")             # plus INDEX.md: what a record commit may touch (K5)
+LAYOUT = (store.RUN_FILE,                                # what a record commit may touch (K5), matched whole
+          re.compile(r"proposals/[0-9]{8}-[0-9a-f]{6}\.md"),                                  # proposals/<ID>.md
+          re.compile(r"groups/g-[0-9a-f]{8}/(label|unjudged|[0-9a-f]{12}-n?[0-9]+)"),         # <GROUP>/<file>
+          re.compile(r"INDEX\.md"))
+def in_layout(path: str) -> bool                        # any(p.fullmatch(path) for p in LAYOUT)
+def tracker(root) -> str | None                         # task 7: issue_tracker from the main checkout's config
+def _regenerate_index(root, wt: Path) -> None
+    # tree = `git write-tree` in wt; t = tracker(root);
+    # (wt / "INDEX.md").write_text(store.render_index(list(store.read_branch(wt, tree, t).proposals.values())));
+    # `git add -- INDEX.md`. merge_origin's lines 342-344 call it too (sweep row), so a filed proposal (an `issue`)
+    # is never dropped from INDEX.md because the read had no tracker
 
 @dataclass
 class RunCommit:
@@ -2582,22 +2672,24 @@ def local_only(root, run_file: str, origin_ref: str = ORIGIN_REF) -> bool
     # True when origin_ref doesn't resolve; else origin's tip lacks run_file and
     # `git log --format=%H --diff-filter=A <origin_ref> -- <run_file>` prints nothing (D30)
 def run_commit(root, tip: str, run_file: str, origin_ref: str | None) -> RunCommit
-    # `git log --first-parent -m --diff-filter=A --format=%H%x09%P <tip> [--not <origin_ref>] -- <run_file>` must give
-    # exactly one commit with one parent; `git diff-tree -r --no-commit-id --name-status <sha>` must add exactly one
-    # file matching store.RUN_FILE (this one) and touch only LAYOUT paths and INDEX.md (P2-A22). Else
+    # `git log -z --first-parent -m --diff-filter=A --format=%H%x09%P <tip> [--not <origin_ref>] -- <run_file>` must
+    # give exactly one commit with one parent; `git diff-tree -z -r --no-commit-id --name-status <sha>` (NUL-separated,
+    # so no quoting) must add exactly one file matching store.RUN_FILE (this one), and every path it touches must pass
+    # in_layout (P2-A22); a path that fails is never passed to git. Else
     # BranchError(1, "<run file>: the run commit can't be found (D30): <which rule>; nothing was changed")
 def later_changes(root, rc: RunCommit, tip: str, run_file: str, origin_ref: str | None) -> list[str]
-    # watched = rc.added minus run_file and INDEX.md, plus each `groups/<id>/` folder whose label rc added;
+    # watched = rc.added minus run_file and INDEX.md, plus each `groups/<id>/` folder whose label rc added (the run
+    # file is not watched: it is removed whole, so its own supersedes appends need no skip);
     # for each commit in `git rev-list <rc.sha>..<tip> [--not <origin_ref>]`: a non-merge commit's paths against its
-    # parent, a merge's paths differing from every parent (`git diff-tree -r --cc --name-only`); a commit whose only
-    # path is run_file is D30's own append and is skipped; returns the watched paths (or folders) such commits touched
+    # parent (`git diff-tree -z -r --no-commit-id --name-only`), a merge's paths differing from every parent
+    # (`git diff-tree -z -r --cc --name-only`); returns the watched paths (or folders) such commits touched
 def revert_run(root, tip: str, run_file: str, *, origin_ref: str | None, message: str) -> str
     # a new commit on top of tip (in a `worktree`; no ref moves); returns its id, or raises BranchError(1)
 ```
 
-`revert_run`: `rc = run_commit(...)`; `later = later_changes(...)`; if `later`, raise `BranchError(1, "can't revert <run file>: later local commits changed <paths, proposal paths shown as their ids>; run decide or resolve on them first, or drop-run (D30). Nothing was changed")`. Then in `worktree(root, tip)`: for each path in `rc.added` but `INDEX.md`: if `origin_ref` resolves and `git cat-file -e <origin_ref>:<path>` succeeds, `git checkout <origin_ref> -- <path>` (origin's content); else `git rm -q --ignore-unmatch -- <path>`. For each path in `rc.changed`: write `git show <tip>:<path>`, `<rc.sha>:<path>` and `<rc.sha>^:<path>` to three files in a `tempfile.TemporaryDirectory()` and run `git merge-file -p <ours> <base> <theirs>` (ours the tip's, base the run commit's, theirs its parent's: the run's change undone three-way, as `git revert` does); a non-zero exit is a conflict: collect the path; otherwise write the result and `git add`. Any conflict raises `BranchError(1, "can't revert <run file>: proposal <id> was moved since in the lines the run changed (D30); run decide or resolve on it first. Nothing was changed")` naming every such id. For each path in `rc.deleted` that the tip lacks, `git checkout <rc.sha>^ -- <path>`. Then regenerate `INDEX.md` from `store.read_branch(wt, <git write-tree>).proposals` with `store.render_index`, `git add INDEX.md`, and `commit_checked(wt, message)` (P2-A14: a restored or merged file the reader would skip raises `BranchError(1, "<file>: <problem>")`, nothing committed); return `git rev-parse HEAD` of the worktree.
+`revert_run`: `rc = run_commit(...)`; `later = later_changes(...)`; if `later`, raise `BranchError(1, "can't revert <run file>: later local commits changed <paths, proposal paths shown as their ids>; run decide or resolve on them first, or drop-run (D30). Nothing was changed")`. Then in `worktree(root, tip)`: for each path in `rc.added` but `INDEX.md`: if `origin_ref` resolves and `git cat-file -e <origin_ref>:<path>` succeeds, `git checkout <origin_ref> -- <path>` (origin's content); else `git rm -q --ignore-unmatch -- <path>`. For each path in `rc.changed`: write `git show <tip>:<path>`, `<rc.sha>:<path>` and `<rc.sha>^:<path>` to three files in a `tempfile.TemporaryDirectory()` and run `git merge-file -p <ours> <base> <theirs>` (ours the tip's, base the run commit's, theirs its parent's: the run's change undone three-way, as `git revert` does); a non-zero exit is a conflict: collect the path; otherwise write the result and `git add`. Any conflict raises `BranchError(1, "can't revert <run file>: proposal <id> was moved since in the lines the run changed (D30); run decide or resolve on it first. Nothing was changed")` naming every such id. For each path in `rc.deleted` that the tip lacks, `git checkout <rc.sha>^ -- <path>`. Then `_regenerate_index(root, wt)` (the tracker from the main checkout, so a proposal with an `issue` stays listed), and `commit_checked(wt, message, tracker=tracker(root))` (P2-A14: a restored or merged file the reader would skip raises `BranchError(1, "<file>: <problem>")`, nothing committed); return `git rev-parse HEAD` of the worktree.
 
-- [ ] **Step 4: run the task's tests and the store's.** `uv run pytest -q tests/scripts/test_proposals_revert.py tests/scripts/test_proposals_commit_checked.py tests/scripts/test_proposals_runfields.py` — Expected: PASS.
+- [ ] **Step 4: run the task's tests, the store's, and fetch's (`merge_origin` now calls `_regenerate_index`).** `uv run pytest -q tests/scripts/test_proposals_revert.py tests/scripts/test_proposals_commit_checked.py tests/scripts/test_proposals_runfields.py tests/scripts/test_proposals_fetch.py tests/scripts/test_proposals_push.py` — Expected: PASS.
 
 - [ ] **Step 5: REFACTOR.** `run_commit` and `later_changes` both list a commit's paths with `diff-tree`; keep one `_paths(root, sha, *, combined=False)`. Rerun step 4.
 
@@ -2610,7 +2702,7 @@ git commit -m "feat(132): revert one stale run commit by D30's path rules, keepi
 
 ---
 
-### Task 11: Stale runs in `push` and `fetch` (D30's (a)–(c), and `d30_stops`)
+### Task 12: Stale runs in `push` and `fetch` (D30's (a)–(c), and `d30_stops`)
 
 **Tier:** strong — conditional ref moves across two clones, an all-or-nothing rule, and what reaches `origin`.
 
@@ -2623,9 +2715,9 @@ git commit -m "feat(132): revert one stale run commit by D30's path rules, keepi
 **Reviewer looks at:**
 - Schedule by default — mutation: read a missing `ran_by` as `person` — killed by: `test_proposals_stale.py::test_a_stale_schedule_run_is_reverted_and_a_later_decide_stays[None]`.
 - Local-only — mutation: treat every run file origin's tip lacks as local-only — killed by: `::test_a_pushed_person_run_stops`.
-- All or nothing — mutation: commit each revert before looking for stops — killed by: `::test_a_stop_leaves_every_stale_run_unchanged`.
+- All or nothing — mutation: move the ref after each revert, before every stop is found — killed by: `::test_a_stop_leaves_every_stale_run_unchanged`.
 - Append after the merge — mutation: append on the tip before merging — killed by: `::test_a_person_run_supersedes_a_schedule_run` (the person run file names a run its tree lacks, so the read check refuses it).
-- K5 first — mutation: run D30 before K5's check of the run just recorded — killed by: `::test_the_run_just_recorded_is_rolled_back_not_reverted`.
+- The run just recorded is left to K5 — mutation: `stale_runs` ignores `recorded` — killed by: `::test_stale_runs_leave_out_the_run_just_recorded`. (The ordering mutation, running D30 before K5's check, is **equivalent**: with `recorded` honoured, D30 never touches the run just recorded, so K5 sees the same tip either way; `::test_the_run_just_recorded_is_rolled_back_not_reverted` pins the outcome.)
 - `fetch` too — mutation: skip D30 in `fetch` — killed by: `::test_fetch_reverts_a_stale_schedule_run_locally`.
 - Conditional ref move — mutation: `update-ref <ref> <new>` with no old value — killed by: `::test_a_d30_ref_move_never_overwrites_a_concurrent_write`.
 
@@ -2867,6 +2959,15 @@ def test_a_stop_leaves_every_stale_run_unchanged(pair) -> None:
     assert git(b, "rev-parse", BRANCH) == before and R_NAME in branch_files(b)
 
 
+def test_stale_runs_leave_out_the_run_just_recorded(pair) -> None:
+    origin, a, b = pair
+    origin_gets(a, S_NAME, S)
+    branchops.fetch_ref(b)
+    tip = commit_files(b, {R_NAME: R}, "record")
+    assert branchops.stale_runs(b, tip, branchops.ORIGIN_REF, recorded=frozenset({R_NAME})) == []
+    assert branchops.stale_runs(b, tip, branchops.ORIGIN_REF) == [R_NAME]
+
+
 def test_a_d30_ref_move_never_overwrites_a_concurrent_write(pair, monkeypatch) -> None:
     origin, a, b = pair
     commit_files(b, {R_NAME: R}, "record")
@@ -2906,7 +3007,7 @@ def _merge_into_local(root, local, check=None, then=None) -> list[str]
     # as now, then `final = then(merged)` when given, and update-ref REF final local
 ```
 
-`resolve_stale`: `found = overlaps(...)`; classify every stale run in `found` before writing anything (all or nothing): not `local_only` → stop (P2-A21: "run <C> was pushed once and origin no longer holds it; it and <S> both cover <changes>"); `store.ran_by` is `schedule` → revert; `person` with any overlapping run file on origin whose `ran_by` is `person` → stop ((c): "local person run <C> and origin's person run <S> both cover <changes>; keep one with proposals.py drop-run <run file> (D30)"); `person` against `schedule` runs only → append, or, when `can_append` is false, nothing yet (the after-merge stage appends). For each revert, also find its stops in advance: `run_commit` and `later_changes` (task 10) raise for "can't be found" and later commits. Any stop raises one `BranchError(1, ...)` naming every run file and change (first `OVERLAP_SHOWN`), ending "nothing was pushed; the local branch is unchanged", with no commit made. Then, on a moving `head = tip`: each revert in name order, `head = revert_run(root, head, C, origin_ref=origin_ref, message=f"revert stale run {C} (D30)")` (a conflict raises; nothing moved yet); message `reverted stale schedule run <C>: origin's <S> covers <n> of its changes (D30)`. Then each append: in `worktree(root, head)`, read `C`, append `{"run": S, "changes": sorted(changes)}` for each overlapping `S` in name order to `supersedes` (a missing key starts as `[]`), change nothing else, render it with `store.render_run`, `git add`; before committing, `store.read_branch(wt, <git write-tree>)` must still hold `C` (the cross-file check of P2-A19), else `BranchError(1, "<C>: the supersedes append fails the read check; nothing was changed")`; `commit_checked(wt, f"{C} supersedes schedule runs (D30)")`; message `<C> supersedes <S> for <n> changes (D30); <S> added proposals <ids>`, where the ids are `S`'s front-matter `added` entries that match `store.ID` (anything else is left out, never printed). Return `(head, messages)`.
+`resolve_stale`: `found = overlaps(...)`; classify every stale run in `found` before writing anything (all or nothing): not `local_only` → stop (P2-A21: "run <C> was pushed once and origin no longer holds it; it and <S> both cover <changes>"); `store.ran_by` is `schedule` → revert; `person` with any overlapping run file on origin whose `ran_by` is `person` → stop ((c): "local person run <C> and origin's person run <S> both cover <changes>; keep one with proposals.py drop-run <run file> (D30)"); `person` against `schedule` runs only → append, or, when `can_append` is false, nothing yet (the after-merge stage appends). For each revert, also find its stops in advance: `run_commit` and `later_changes` (task 10) raise for "can't be found" and later commits. Any stop raises one `BranchError(1, ...)` naming every run file and change (first `OVERLAP_SHOWN`), ending "nothing was pushed; the local branch is unchanged", with no commit made. Then, on a moving `head = tip`: each revert in name order, `head = revert_run(root, head, C, origin_ref=origin_ref, message=f"revert stale run {C} (D30)")` (a conflict raises; nothing moved yet); message `reverted stale schedule run <C>: origin's <S> covers <n> of its changes (D30)`. Then each append: in `worktree(root, head)`, read `C`, append `{"run": S, "changes": sorted(changes)}` for each overlapping `S` in name order to `supersedes` (a missing key starts as `[]`), change nothing else, render it with `store.render_run`, `git add`; before committing, `store.read_branch(wt, <git write-tree>)` must still hold `C` (the cross-file check of P2-A19), else `BranchError(1, "<C>: the supersedes append fails the read check; nothing was changed")`; `commit_checked(wt, f"{C} supersedes schedule runs (D30)", tracker=tracker(root))`; message `<C> supersedes <S> for <n> changes (D30); <S> added proposals <ids>`, where the ids are `S`'s front-matter `added` entries that match `store.ID` (anything else is left out, never printed). Return `(head, messages)`.
 
 `_d30_before(root, local, recorded, note) -> str`: with `ORIGIN_REF` resolving, `new, msgs = resolve_stale(root, local, ORIGIN_REF, recorded=recorded, can_append=_ancestor(root, <origin tip>, local))`; if `new != local`, `update-ref -m "proposals: D30" REF new local` (conditional; a failure raises `BranchError(1, "the local branch moved during D30's check; nothing was overwritten, run the command again")`); pass each message to `note`; return `new`. `_d30_after(root, merged, recorded, note) -> str`: `resolve_stale(root, merged, ORIGIN_REF, recorded=recorded, can_append=True)`, notes the messages, returns the new commit (the caller moves the ref).
 

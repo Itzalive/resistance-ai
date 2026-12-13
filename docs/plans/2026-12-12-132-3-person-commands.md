@@ -12,7 +12,7 @@
 
 **Open decisions:** none High — assumptions: P3-A1 to P3-A7 in `## Assumptions`.
 
-**Size:** 5 tasks, 1 entry path (the person-run `proposals.py` commands, `drop-run` among them), about 800 lines (reported, not a target).
+**Size:** 5 tasks, 1 entry path (the person-run `proposals.py` commands, `drop-run` among them), 828 lines (reported, not a target).
 
 **Trust boundary:** changed — see `## Trust-boundary table`.
 
@@ -35,7 +35,7 @@
 
 ## Spec ingestion
 
-Plan 1's `## Spec ingestion` holds the command and output (spec at `4a17b98`).
+Plan 1's `## Spec ingestion` holds the command and output (spec at `4a17b98`). Task 5 (`drop-run`, D30) was written from the re-ingestion recorded there for amendment D30 (spec at `e1f12b5`, sha256 `bbc14c3b…`).
 
 ## Assumptions
 
@@ -45,7 +45,7 @@ Plan 1's `## Spec ingestion` holds the command and output (spec at `4a17b98`).
 | P3-A2 | Filing is two person-run calls around one tracker command: `file <id> --draft <out file>` writes the issue body (the allowlist: id, target, item and change counts, the proposal file's path on the branch) and prints the title; the person runs `issues.md`'s create command, which prints only the new issue id; then `file <id> --issue <new id>` records it and pushes. Both calls refuse when `issue_tracker` is unset or `none`, when `tracker_comments` isn't `true` (K7's opt-in), when the proposal isn't `accepted`, or when `issue` is already set | Medium | spec K6, K7, AC32 | Task 3; `issues.md` |
 | P3-A3 | `sync` is likewise two calls: `sync --list` prints each `accepted` proposal with an `issue` as `<proposal id> <issue id>`; the person runs `issues.md`'s state command for each, which prints only `open` or `closed`; `sync --closed <proposal id> ...` archives those, with reason `issue closed` | Medium | spec A18, AC34 | Task 4 |
 | P3-A4 | A link to the proposal file is the branch path `retrospective-proposals:proposals/<id>.md`, not a host URL, so no host is assumed | Low | spec K6 ("a link to the proposal file") | Task 3 |
-| P3-A6 | Every command here commits through `branchops.commit_checked` (plan 2's P2-A14), so a file a later read would skip is never committed; it reads only the files the commit changes (for `resolve`'s merge, those differing from both parents), so a malformed file someone else pushed never blocks a command (`test_a_skipped_file_from_origin_does_not_block_resolve`). `decide` reads the reason file as UTF-8, turns CRLF and lone CR into LF, then cuts it at 2,000 characters (`store.REASON_LIMIT`), so the reader accepts what is written (checkpoint C1 of plan 2) | Low | plan 2 P2-A14, P2-A15 | Tasks 1, 2 and 4 |
+| P3-A6 | Every command here (`decide`, `resolve`, `file`, `sync`, `drop-run`) commits through `branchops.commit_checked(wt, message, tracker=branchops.tracker(root))` (plan 2's P2-A14; the tracker is read from the main checkout's `.claude/resistance-engine.json`, never the worktree's, so a proposal with an `issue` passes the same check reads make), so a file a later read would skip is never committed; it reads only the files the commit changes (for `resolve`'s merge, those differing from both parents), so a malformed file someone else pushed never blocks a command (`test_a_skipped_file_from_origin_does_not_block_resolve`). `decide` reads the reason file as UTF-8, turns CRLF and lone CR into LF, then cuts it at 2,000 characters (`store.REASON_LIMIT`), so the reader accepts what is written (checkpoint C1 of plan 2) | Low | plan 2 P2-A14, P2-A15 | Tasks 1, 2 and 4 |
 | P3-A7 | `drop-run <run file>` checks its argument against `store.RUN_FILE` as an argparse `type`, so a bad name exits 2 before `proposals.py` finds the checkout or runs any git command. It then fetches origin's branch into the remote-tracking ref (`branchops.fetch_ref`, with an origin), refuses with exit 2 a run file origin's tip holds or the local branch lacks, reverts a local-only run's commit with plan 2's `branchops.revert_run` whoever ran it, and for a run file origin once held but no longer holds commits only that file's removal. It moves the local ref with a conditional `update-ref` and doesn't push: the next `push` sends it (P2-A23) | Low | spec D30, `drop-run` trust row, AC59 "A stop has a way out" | Task 5 |
 | P3-A5 | `resolve` fetches, redoes the merge in a fresh worktree and, for each named proposal, takes the chosen side's file and appends the other side's last `history` entry with its own `to` kept and a field `superseded: true`, so the entry still names the move that lost. States stay one of the five | Medium | spec A26, D24 ("appends the other side's move to `history` as `superseded`") | Task 2's history entry shape |
 
@@ -208,7 +208,7 @@ def test_a_missing_proposal_is_reported(repo: Path, tmp_path: Path) -> None:
 
 - [ ] **Step 2: run RED.** `uv run pytest -q tests/scripts/test_proposals_decide.py` — Expected: FAIL (`decide` is not a command).
 
-- [ ] **Step 3: GREEN.** `store.PERSON_MOVES` is the `ALLOWED` set above, written in `store.py` as a frozenset; `proposals.py decide <id> <state> [--reason-file F]`: check `id` against `store.ID` first; `read_branch`, refuse on `newer`; refuse moves outside `PERSON_MOVES` (exit 2); read the reason file (required unless `accepted`) as UTF-8, turn CRLF and lone CR into LF, cut it at 2,000 characters (P3-A6), run `checks.secret_tokens` on it (refuse with "K18" and no token); append `{date: now(), from, to, by: "person", reason, items_at: len(items)}`; write through `branchops.worktree`, regenerate `INDEX.md`, commit `decide <id> <to>` with `branchops.commit_checked` (P3-A6); `branchops.push(root, before=None)`; for `accepted`, print the issue draft: id, kind, target, item and change counts, and the branch path.
+- [ ] **Step 3: GREEN.** `store.PERSON_MOVES` is the `ALLOWED` set above, written in `store.py` as a frozenset; `proposals.py decide <id> <state> [--reason-file F]`: check `id` against `store.ID` first; `read_branch`, refuse on `newer`; refuse moves outside `PERSON_MOVES` (exit 2); read the reason file (required unless `accepted`) as UTF-8, turn CRLF and lone CR into LF, cut it at 2,000 characters (P3-A6), run `checks.secret_tokens` on it (refuse with "K18" and no token); append `{date: now(), from, to, by: "person", reason, items_at: len(items)}`; write through `branchops.worktree`, regenerate `INDEX.md`, commit `decide <id> <to>` with `branchops.commit_checked(wt, f"decide {id} {to}", tracker=branchops.tracker(root))` (P3-A6); `branchops.push(root, before=None)`; for `accepted`, print the issue draft: id, kind, target, item and change counts, and the branch path.
 
 - [ ] **Step 4: run the task's tests and the store's.** `uv run pytest -q tests/scripts/test_proposals_decide.py tests/scripts/test_proposals_store.py` — Expected: PASS.
 
@@ -296,7 +296,7 @@ def test_take_origin_keeps_the_local_move_as_superseded(conflict) -> None:
     assert a_meta["history"][-1]["to"] == "deferred" and a_meta["history"][-1]["superseded"] is True
     assert b_meta["history"][-1]["to"] == "rejected" and b_meta["history"][-1]["superseded"] is True
     assert git(b, "rev-parse", BRANCH) == git(origin, "rev-parse", BRANCH)
-    assert "history" not in proposals(b, "list").stderr      # a resolve is not reported as a rewrite (plan 2 task 8)
+    assert "history" not in proposals(b, "list").stderr      # a resolve is not reported as a rewrite (plan 2 task 9)
 
 
 def test_a_skipped_file_from_origin_does_not_block_resolve(tmp_path: Path) -> None:
@@ -337,7 +337,7 @@ def test_resolve_with_no_conflict_says_so(tmp_path: Path) -> None:
 
 - [ ] **Step 2: run RED.** `uv run pytest -q tests/scripts/test_proposals_resolve.py` — Expected: FAIL (`resolve` is not a command).
 
-- [ ] **Step 3: GREEN.** `proposals.py resolve (<id> --take local|origin)+` (argparse: positional ids and repeated `--take`, paired in order; each id checked against `store.ID`): `branchops.fetch_ref`; in a fresh worktree on the local branch, `git merge --no-ff --no-commit refs/remotes/origin/<BRANCH>`; list the conflicting `proposals/*.md`; if none, abort and exit 2 "no conflict"; if any lacks a choice, `git merge --abort`, exit 1 naming each id without one; for each, read both sides (`git show :2:<path>` local, `:3:<path>` origin), take the chosen side's file and append the other side's last `history` entry with `superseded: true` (P3-A5); label and `INDEX.md` conflicts as in `fetch`; commit `resolve <ids>` with `branchops.commit_checked` (P3-A6); `branchops.push(root, before=None)`.
+- [ ] **Step 3: GREEN.** `proposals.py resolve (<id> --take local|origin)+` (argparse: positional ids and repeated `--take`, paired in order; each id checked against `store.ID`): `branchops.fetch_ref`; in a fresh worktree on the local branch, `git merge --no-ff --no-commit refs/remotes/origin/<BRANCH>`; list the conflicting `proposals/*.md`; if none, abort and exit 2 "no conflict"; if any lacks a choice, `git merge --abort`, exit 1 naming each id without one; for each, read both sides (`git show :2:<path>` local, `:3:<path>` origin), take the chosen side's file and append the other side's last `history` entry with `superseded: true` (P3-A5); label and `INDEX.md` conflicts as in `fetch`; commit `resolve <ids>` with `branchops.commit_checked(wt, f"resolve {' '.join(ids)}", tracker=branchops.tracker(root))` (P3-A6); `branchops.push(root, before=None)`.
 
 - [ ] **Step 4: run the task's tests and plan 2's push tests.** `uv run pytest -q tests/scripts/test_proposals_resolve.py tests/scripts/test_proposals_push.py` — Expected: PASS.
 
@@ -491,7 +491,7 @@ def test_every_tracker_has_an_entry() -> None:
 
 - [ ] **Step 2: run RED.** `uv run pytest -q tests/scripts/test_proposals_file.py tests/scripts/test_issues_contract.py` — Expected: FAIL (`file` missing; `issues.md` missing).
 
-- [ ] **Step 3: GREEN.** `proposals.py file <id> (--draft <out> | --issue <id>)` per P3-A2: reads `issue_tracker` and `tracker_comments` with `gather.read_config`; the id pattern per tracker is plan 2's `store.ISSUE` (the table in `hosts.md`). The draft's title is `retro proposal <id>: <kind> for <target>`, and its body is exactly these lines: `id: <id>`, `kind: <kind>`, `target: <target>`, `items: <n>`, `changes: <n>`, `proposal: retrospective-proposals:proposals/<id>.md`. Write `references/issues.md`:
+- [ ] **Step 3: GREEN.** `proposals.py file <id> (--draft <out> | --issue <id>)` per P3-A2 (`--issue` sets the proposal's `issue`, regenerates `INDEX.md` and commits `file <id> <issue>` with `branchops.commit_checked(wt, message, tracker=branchops.tracker(root))`, P3-A6, then pushes): reads `issue_tracker` and `tracker_comments` with `gather.read_config`; the id pattern per tracker is plan 2's `store.ISSUE` (the table in `hosts.md`). The draft's title is `retro proposal <id>: <kind> for <target>`, and its body is exactly these lines: `id: <id>`, `kind: <kind>`, `target: <target>`, `items: <n>`, `changes: <n>`, `proposal: retrospective-proposals:proposals/<id>.md`. Write `references/issues.md`:
 
 ```markdown
 # Filing an accepted proposal
@@ -622,7 +622,7 @@ def test_with_no_tracker_sync_says_to_archive_by_hand(repo: Path) -> None:
 
 - [ ] **Step 2: run RED.** `uv run pytest -q tests/scripts/test_proposals_sync.py` — Expected: FAIL (`sync` is not a command).
 
-- [ ] **Step 3: GREEN.** `proposals.py sync (--list | --closed <id>...)`: with no tracker set (or `none`), exit 2 "no tracker: archive with decide <id> archived"; `--list` prints `<proposal id> <issue id>` for each `accepted` proposal with an `issue`; `--closed` checks every id first (pattern, exists, `accepted`, has an `issue`), refusing the whole call naming each bad id, then archives each with reason `issue closed` in one commit through task 1's helper (which uses `branchops.commit_checked`, P3-A6), and pushes.
+- [ ] **Step 3: GREEN.** `proposals.py sync (--list | --closed <id>...)`: with no tracker set (or `none`), exit 2 "no tracker: archive with decide <id> archived"; `--list` prints `<proposal id> <issue id>` for each `accepted` proposal with an `issue`; `--closed` checks every id first (pattern, exists, `accepted`, has an `issue`), refusing the whole call naming each bad id, then archives each with reason `issue closed` in one commit through task 1's helper (which calls `branchops.commit_checked(wt, message, tracker=branchops.tracker(root))`, P3-A6), and pushes.
 
 - [ ] **Step 4: run the task's tests and the plan's.** `uv run pytest -q tests/scripts/test_proposals_*.py tests/scripts/test_issues_contract.py` then `uv run pytest -q` — Expected: PASS.
 
@@ -814,7 +814,7 @@ def cmd_drop_run(root: Path, run_file: str) -> int
 def drop_run(root, run_file: str) -> list[str]   # the messages; BranchError(2) refusals, BranchError(1) stops
 ```
 
-`drop-run`'s subparser declares `run_file` with `type=run_file_arg`, so argparse refuses a bad name (exit 2, `proposals: drop-run takes a run file name runs/<YYYYMMDDTHHMMSSZ>-<6 hex>-retro-of-retros.md`, never echoing the value) before `main` finds the checkout. `branchops.drop_run`: `remove_leftover_worktrees`; the local branch must exist and hold the marker (else `BranchError(2)`); `read_branch(REF)` must list `run_file` under `runs` or as a skipped run file (`git cat-file -e <REF>:<run_file>`), else `BranchError(2, "no run file <name> on the local branch")`; with an origin, `fetch_ref`; if `ORIGIN_REF` holds the file, `BranchError(2, "origin's branch holds <name>; drop-run takes only a run file origin lacks (D30)")`. If `local_only(root, run_file)`: `new = revert_run(root, local, run_file, origin_ref=<ORIGIN_REF if it resolves, else None>, message=f"drop-run {run_file} (D30)")`, so its stops name the paths and say to run `decide` or `resolve` on them first. Else (pushed once, origin no longer holds it): in a `worktree(root, local)`, `git rm -q -- <run_file>`, regenerate nothing else, `commit_checked(wt, f"drop-run {run_file}: origin once held it (D30)")`. Move the ref with `update-ref -m "proposals: drop-run" REF new local` (conditional), and return `dropped <name>; run proposals.py push to send it`. It never pushes and never runs from the routine (never granted, plan 5 task 4).
+`drop-run`'s subparser declares `run_file` with `type=run_file_arg`, so argparse refuses a bad name (exit 2, `proposals: drop-run takes a run file name runs/<YYYYMMDDTHHMMSSZ>-<6 hex>-retro-of-retros.md`, never echoing the value) before `main` finds the checkout. `branchops.drop_run`: `remove_leftover_worktrees`; the local branch must exist and hold the marker (else `BranchError(2)`); `read_branch(REF)` must list `run_file` under `runs` or as a skipped run file (`git cat-file -e <REF>:<run_file>`), else `BranchError(2, "no run file <name> on the local branch")`; with an origin, `fetch_ref`; if `ORIGIN_REF` holds the file, `BranchError(2, "origin's branch holds <name>; drop-run takes only a run file origin lacks (D30)")`. If `local_only(root, run_file)`: `new = revert_run(root, local, run_file, origin_ref=<ORIGIN_REF if it resolves, else None>, message=f"drop-run {run_file} (D30)")`, so its stops name the paths and say to run `decide` or `resolve` on them first. Else (pushed once, origin no longer holds it): in a `worktree(root, local)`, `git rm -q -- <run_file>`, regenerate nothing else, `commit_checked(wt, f"drop-run {run_file}: origin once held it (D30)", tracker=tracker(root))`. Move the ref with `update-ref -m "proposals: drop-run" REF new local` (conditional), and return `dropped <name>; run proposals.py push to send it`. It never pushes and never runs from the routine (never granted, plan 5 task 4).
 
 - [ ] **Step 4: run the task's tests and plan 2's D30 tests.** `uv run pytest -q tests/scripts/test_proposals_drop_run.py tests/scripts/test_proposals_stale.py tests/scripts/test_proposals_revert.py` then `uv run pytest -q` — Expected: PASS.
 
