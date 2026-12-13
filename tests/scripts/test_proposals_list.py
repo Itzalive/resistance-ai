@@ -77,3 +77,47 @@ def test_a_newer_version_stops_writes_but_list_still_reads(repo: Path) -> None:
     result = proposals(repo, "list")
     assert "upgrade" in result.stderr
     assert "20261212-bbbbbb" in result.stdout
+
+
+def _two_entries(**last: object) -> dict:
+    m = meta(id="20261212-bbbbbb", state="deferred")
+    m["history"] = m["history"] + [{"date": "2026-12-12T11:00:00Z", "from": "proposed", "to": "deferred",
+                                    "by": "person", "reason": "later", "items_at": 2, **last}]
+    return m
+
+
+@pytest.mark.parametrize("how", ["earlier-entry-edited", "superseded-entry-inserted"])
+def test_a_rewrite_of_an_earlier_entry_is_reported(repo: Path, how: str) -> None:
+    m = _two_entries()
+    commit_files(repo, {"proposals/20261212-bbbbbb.md": proposal_text(m)}, "a move")
+    first, last = m["history"]
+    if how == "earlier-entry-edited":
+        m["history"] = [dict(first, reason="edited"), last]
+    else:
+        m["history"] = [first, dict(last, date="2026-12-12T10:30:00Z", superseded=True), last]
+    commit_files(repo, {"proposals/20261212-bbbbbb.md": proposal_text(m)}, "rewrite")
+    result = proposals(repo, "list")
+    assert "history" in result.stderr and "20261212-bbbbbb" in result.stderr
+
+
+def test_a_merge_that_keeps_origins_move_and_supersedes_the_local_one_is_not_a_rewrite(repo: Path) -> None:
+    base = meta(id="20261212-bbbbbb")
+    git(repo, "branch", "side", BRANCH)
+    local = {"date": "2026-12-12T11:00:00Z", "from": "proposed", "to": "deferred", "by": "person", "reason": "l",
+             "items_at": 2}
+    theirs = {"date": "2026-12-12T11:30:00Z", "from": "proposed", "to": "rejected", "by": "person", "reason": "r",
+              "items_at": 2}
+    commit_files(repo, {"proposals/20261212-bbbbbb.md": proposal_text(dict(base, state="deferred",
+                                                                          history=base["history"] + [local]))}, "local")
+    commit_files(repo, {"proposals/20261212-bbbbbb.md": proposal_text(dict(base, state="rejected",
+                                                                          history=base["history"] + [theirs]))},
+                 "origin", ref="side")
+    merged = dict(base, state="rejected", history=base["history"] + [dict(local, superseded=True), theirs])
+    wt = repo.parent / "merge-wt2"
+    git(repo, "worktree", "add", "-q", str(wt), BRANCH)
+    git(wt, "merge", "--no-ff", "--no-commit", "side", check=False)
+    (wt / "proposals" / "20261212-bbbbbb.md").write_text(proposal_text(merged))
+    git(wt, "add", "-A")
+    git(wt, "commit", "-qm", "resolve, taking origin's")
+    git(repo, "worktree", "remove", "--force", str(wt))
+    assert "history" not in proposals(repo, "list").stderr

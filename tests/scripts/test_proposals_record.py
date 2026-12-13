@@ -642,3 +642,97 @@ def test_a_rejected_proposal_with_no_rejection_entry_is_reported(ready) -> None:
     out = proposals(repo, "record", "--run", run.nonce).stdout
     assert pid in out and "no rejection entry" in out
     assert front(branch_files(repo)[f"proposals/{pid}.md"])["state"] == "rejected"
+
+
+def test_record_reads_and_commits_with_the_checkouts_tracker(ready) -> None:
+    repo, run = ready
+    from retro_support import commit_files, proposal_text
+    (repo / ".claude").mkdir()
+    (repo / ".claude" / "resistance-engine.json").write_text('{"issue_tracker": "github"}', encoding="utf-8")
+    pid = "20261201-abcdef"
+    commit_files(repo, {f"proposals/{pid}.md": proposal_text(meta(id=pid, state="deferred", issue="12"))}, "filed")
+    out = proposals(repo, "record", "--run", run.nonce).stdout
+    assert "updated 1" in out
+    assert front(branch_files(repo)[f"proposals/{pid}.md"])["state"] == "proposed"
+
+
+def test_a_changed_groups_new_texts_are_added(ready) -> None:
+    repo, run = ready
+    from retro_support import commit_files
+    commit_files(repo, {"groups/g-00000001/label": "cache bugs", "groups/g-00000001/0123456789ab-1": ""}, "earlier")
+    w = json.loads((run.state / "window.json").read_text())
+    w["groups"]["g-00000001"].update(new=False, changed=True, texts=["0123456789ab:1", "0123456789ab:3"])
+    w["texts"]["0123456789ab:3"] = "x"
+    (run.state / "window.json").write_text(json.dumps(w))
+    proposals(repo, "record", "--run", run.nonce)
+    assert "groups/g-00000001/0123456789ab-3" in branch_files(repo)
+
+
+def test_a_window_json_of_another_run_is_refused(ready) -> None:
+    repo, run = ready
+    before = git(repo, "rev-parse", BRANCH)
+    w = json.loads((run.state / "window.json").read_text())
+    w["nonce"] = "f" * 16 if run.nonce != "f" * 16 else "e" * 16
+    (run.state / "window.json").write_text(json.dumps(w))
+    result = proposals(repo, "record", "--run", run.nonce, rc=2)
+    assert "nonce" in result.stderr and git(repo, "rev-parse", BRANCH) == before
+
+
+def test_the_index_lists_what_the_run_added(ready) -> None:
+    repo, run = ready
+    proposals(repo, "record", "--run", run.nonce)
+    files = branch_files(repo)
+    added = [k.removeprefix("proposals/").removesuffix(".md") for k in files if k.startswith("proposals/")]
+    assert len(added) == 2 and all(pid in files["INDEX.md"] for pid in added)
+
+
+def test_a_skipped_file_under_a_drafts_id_is_never_overwritten(ready) -> None:
+    repo, run = ready
+    from retro_support import commit_files
+    first = d()
+    pid = store.proposal_id(NOW, first["kind"], first["target"], recordplan._body(first))
+    commit_files(repo, {f"proposals/{pid}.md": "not a proposal"}, "junk under the draft's id")
+    out = proposals(repo, "record", "--run", run.nonce).stdout
+    assert f"{pid}: exists with different content" in out
+    assert branch_files(repo)[f"proposals/{pid}.md"] == "not a proposal"
+
+
+def test_record_stops_on_a_newer_format(ready) -> None:
+    repo, run = ready
+    from retro_support import commit_files, proposal_text
+    commit_files(repo, {"proposals/20261212-ffffff.md": proposal_text(meta(id="20261212-ffffff", version=2))}, "v2")
+    before = git(repo, "rev-parse", BRANCH)
+    result = proposals(repo, "record", "--run", run.nonce, rc=2)
+    assert "20261212-ffffff.md has a newer format; upgrade the plugin" in result.stderr
+    assert git(repo, "rev-parse", BRANCH) == before
+
+
+def test_a_refused_push_keeps_the_run_folders(ready, tmp_path: Path) -> None:
+    repo, run = ready
+    hook = tmp_path / "origin.git" / "hooks" / "pre-receive"
+    hook.write_text("#!/bin/sh\nexit 1\n")
+    hook.chmod(0o755)
+    proposals(repo, "record", "--run", run.nonce, rc=1)
+    assert run.state.is_dir() and (run.state / "window.json").is_file()
+
+
+@pytest.mark.parametrize("planted", ["INDEX.md", "groups/g-00000002"])
+def test_record_never_writes_through_a_symlink_on_the_branch(ready, tmp_path: Path, planted: str) -> None:
+    import os
+    repo, run = ready
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "INDEX.md").write_text("mine\n")
+    wt = tmp_path / "plant-wt"
+    git(repo, "worktree", "add", "-q", str(wt), BRANCH)
+    (wt / planted).parent.mkdir(parents=True, exist_ok=True)
+    if (wt / planted).exists():
+        (wt / planted).unlink()
+    os.symlink(str(outside / "INDEX.md") if planted == "INDEX.md" else str(outside), wt / planted)
+    git(wt, "add", "-A")
+    git(wt, "commit", "-qm", "a symlink")
+    git(repo, "worktree", "remove", "--force", str(wt))
+    before = git(repo, "rev-parse", BRANCH)
+    result = proposals(repo, "record", "--run", run.nonce, rc=1)
+    assert "symlink" in result.stderr and git(repo, "rev-parse", BRANCH) == before
+    assert sorted(p.name for p in outside.iterdir()) == ["INDEX.md"] and (outside / "INDEX.md").read_text() == "mine\n"

@@ -254,8 +254,8 @@ def cmd_record(root: Path, nonce: str) -> int:
     if not branch.ok:
         raise branchops.BranchError(1, "the local proposals branch cannot be read; nothing was written")
     if branch.newer:
-        raise branchops.BranchError(2, "the branch holds a file of a newer format: update the plugin; nothing was "
-                                       "written")
+        raise branchops.BranchError(2, "\n".join([*filter(None, map(store.newer_notice, branch.problems)),
+                                                  "nothing was written"]))
     tree, commits = _tree(root), _commits(root, [json.dumps([judges, window])])
     risk_paths, overlay = _risk(root)
     now = store.now()
@@ -303,7 +303,8 @@ def cmd_record(root: Path, nonce: str) -> int:
 
 def cmd_list(root: Path, state: str | None) -> int:
     """Read-only (D15, K12): one line per proposal with its id, state, kind, counts and target, never a body; every
-    problem and every rewritten history to stderr. Exits 2 on a newer format, as every write does."""
+    problem and every rewritten history to stderr. A newer format is reported (every write stops on it, AC28) and
+    the rest is still listed."""
     ref = branchops._ref(root, branchops.REF)
     if ref is None:
         raise branchops.BranchError(2, "there is no local proposals branch; run fetch first")
