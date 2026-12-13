@@ -16,6 +16,10 @@
 - P2-A14: every writer that commits content commits with `commit_checked`, which re-reads the files the commit
   changes with the store's read checks (the tracker from the main checkout's config) and commits nothing a later
   read would skip.
+- D30: `push` and `fetch` resolve stale run files (local run files origin's tip lacks that overlap origin's runs)
+  around their merge: before it, stops are found and `schedule` runs reverted; after it, a `person` run's
+  `supersedes` is appended. All or nothing: every stop is found before any commit. `d30_stops` derives a stop from
+  the local branch and origin's remote-tracking ref, with no network (P2-A17, P2-A20).
 
 Never `reset`, never a forced push.
 """
@@ -201,7 +205,7 @@ def remote_state(root: Path | str) -> str:
     return "present" if result.stdout.strip() else "absent"
 
 
-def fetchref(root: Path | str) -> str:
+def fetch_ref(root: Path | str) -> str:
     """Fetch origin's branch into the remote-tracking ref (the local branch is untouched); its tip."""
     result = git_argv(root, "fetch", "--quiet", "--no-tags", "origin", f"+{REF}:{ORIGIN_REF}", network=True)
     if result.returncode != 0:
@@ -252,7 +256,7 @@ def fetch(root: Path | str) -> list[str]:
         messages.append("no origin: the proposals branch stays local" if state == "none"
                         else "origin has no proposals branch yet; push sends the local one")
         return messages
-    theirs = fetchref(root)
+    theirs = fetch_ref(root)
     if not has_marker(root, ORIGIN_REF):
         raise no_marker("origin's branch")
     if local is None:
@@ -263,26 +267,36 @@ def fetch(root: Path | str) -> list[str]:
         return messages
     if not has_marker(root, REF):
         raise no_marker("the local branch")
-    if local == theirs or _ancestor(root, theirs, local):
-        messages.append("up to date with origin" if local == theirs
-                        else "the local branch is ahead of origin's; push sends it")
+    if local == theirs:
+        messages.append("up to date with origin")
         return messages
-    if _ancestor(root, local, theirs):
+    if _ancestor(root, local, theirs):      # a fast-forward leaves no local-only run file (D30)
         if git(root, "update-ref", "-m", "proposals: fast-forward", REF, theirs, local).returncode != 0:
             raise BranchError(1, "the local branch moved during the fetch; nothing was overwritten, run fetch again")
         messages.append("fast-forwarded to origin's proposals")
         return messages
-    return messages + _merge_into_local(root, local)
+    if _ancestor(root, theirs, local):
+        _d30_before(root, local, frozenset(), messages.append)
+        messages.append("the local branch is ahead of origin's; push sends it")
+        return messages
+    local = _d30_before(root, local, frozenset(), messages.append)    # reverts and stops, before the merge
+    after: list[str] = []
+    merged = _merge_into_local(root, local, then=lambda commit: _d30_after(root, commit, frozenset(), after.append))
+    return messages + merged + after
 
 
-def _merge_into_local(root: Path, local: str, check: Callable[[str], None] | None = None) -> list[str]:
-    """Merge origin's branch into `local` in a worktree (D9, D28), run `check` on the merge commit, then move the
-    local ref from `local` to it, conditionally."""
+def _merge_into_local(root: Path, local: str, check: Callable[[str], None] | None = None,
+                      then: Callable[[str], str] | None = None) -> list[str]:
+    """Merge origin's branch into `local` in a worktree (D9, D28), run `check` on the merge commit, then `then` (D30's
+    after-merge stage, which may commit on top of it and returns the commit to move to), then move the local ref
+    from `local` to that commit, conditionally."""
     with worktree(root, local) as wt:
         messages = merge_origin(root, wt)
         merged = out(wt, "rev-parse", "HEAD")
     if check is not None:
         check(merged)
+    if then is not None:
+        merged = then(merged)
     if git(root, "update-ref", "-m", "proposals: merge", REF, merged, local).returncode != 0:
         raise BranchError(1, "the local branch moved during the merge; nothing was overwritten, run the command "
                              "again")
@@ -633,6 +647,18 @@ def _shown(path: str) -> str:
     return match.group(1) if match else store.safe(path)
 
 
+def revert_checks(root: Path | str, tip: str, run_file: str, origin_ref: str | None) -> RunCommit:
+    """The stops `revert_run` can find before writing anything: no single run commit, or a later local commit under
+    a path it added (BranchError(1)); else the run commit. `resolve_stale` runs it for every revert first (D30's
+    all or nothing)."""
+    rc = run_commit(root, tip, run_file, origin_ref)
+    later = later_changes(root, rc, tip, run_file, origin_ref)
+    if later:
+        raise BranchError(1, f"can't revert {run_file}: later local commits changed {', '.join(map(_shown, later))}; "
+                             "run decide or resolve on them first, or drop-run (D30). Nothing was changed")
+    return rc
+
+
 def revert_run(root: Path | str, tip: str, run_file: str, *, origin_ref: str | None, message: str) -> str:
     """Undo the stale run's one record commit with a new commit on top of `tip`, made in a worktree (no ref moves:
     the caller moves the ref); its id. Added paths origin holds take origin's content, the others are removed;
@@ -640,11 +666,7 @@ def revert_run(root: Path | str, tip: str, run_file: str, *, origin_ref: str | N
     local commit under an added path, or a three-way conflict, stops before anything is written. The commit is made
     with `commit_checked`'s read checks (P2-A14). Every stop is BranchError(1)."""
     root = Path(root)
-    rc = run_commit(root, tip, run_file, origin_ref)
-    later = later_changes(root, rc, tip, run_file, origin_ref)
-    if later:
-        raise BranchError(1, f"can't revert {run_file}: later local commits changed {', '.join(map(_shown, later))}; "
-                             "run decide or resolve on them first, or drop-run (D30). Nothing was changed")
+    rc = revert_checks(root, tip, run_file, origin_ref)
     theirs = ref(root, origin_ref) if origin_ref else None
     with worktree(root, tip) as wt:
         for path in rc.added:
@@ -688,6 +710,12 @@ def revert_run(root: Path | str, tip: str, run_file: str, *, origin_ref: str | N
 OVERLAP_SHOWN = 20
 
 
+def _listed(found: list[str]) -> str:
+    """The first OVERLAP_SHOWN changes, and how many more."""
+    return ", ".join(found[:OVERLAP_SHOWN]) + (f" and {len(found) - OVERLAP_SHOWN} more"
+                                               if len(found) > OVERLAP_SHOWN else "")
+
+
 def covered_changes(root: Path | str, ref: str) -> dict[str, str]:
     """change -> the run file covering it, from every well-formed `runs/*.md` on `ref` (first by name wins)."""
     covered: dict[str, str] = {}
@@ -714,14 +742,168 @@ def _check_overlap(root: Path, before: str, after: str, current: str) -> None:
     found = overlap(root, before, after, ORIGIN_REF)
     if not found:
         return
-    shown = ", ".join(found[:OVERLAP_SHOWN]) + (f" and {len(found) - OVERLAP_SHOWN} more"
-                                                if len(found) > OVERLAP_SHOWN else "")
+    shown = _listed(found)
     if current != before and git(root, "update-ref", "-m", "proposals: overlap rollback", REF, before,
                                  current).returncode != 0:
         raise BranchError(1, f"overlap: origin's run files already cover {shown}; the local branch moved meanwhile, "
                              "so this run's commit was not dropped. Nothing was pushed")
     raise BranchError(1, f"overlap: origin's run files already cover {shown}; this run's commit was dropped and "
                          "the local branch is back where the run found it. Nothing was pushed: run again")
+
+
+# --- D30: stale runs in push and fetch -----------------------------------------------------------------------
+
+STOP_TAIL = "nothing was pushed; the local branch is unchanged"
+_NOTHING_CHANGED = re.compile(r"[;.] [Nn]othing was changed$")
+
+
+def _runs_on(root: Path | str, rev: str) -> set[str]:
+    """The names of the files under `runs/` on `rev`, well-formed or not."""
+    return set(_paths_z(git_argv(root, "ls-tree", "-r", "-z", "--name-only", rev, "--", "runs", binary=True)))
+
+
+def _stale_state(root: Path, tip: str, origin_ref: str,
+                 recorded: frozenset[str]) -> tuple[dict[str, dict], dict[str, dict], list[str]]:
+    """(tip's runs, origin's runs, the stale run files): those on `tip` that origin's tip lacks, minus `recorded`,
+    in name order (P2-A20)."""
+    ours = store.read_branch(root, tip).runs
+    theirs = store.read_branch(root, origin_ref).runs
+    on_origin = _runs_on(root, origin_ref)
+    return ours, theirs, sorted(n for n in ours if n not in on_origin and n not in recorded)
+
+
+def stale_runs(root: Path | str, tip: str, origin_ref: str, *, recorded: frozenset[str] = frozenset()) -> list[str]:
+    """The run files on `tip` that origin's tip lacks, leaving out `recorded` (the run just recorded, K5's), in name
+    order (P2-A20)."""
+    return _stale_state(Path(root), tip, origin_ref, recorded)[2]
+
+
+def _overlaps(root: Path, tip: str, origin_ref: str, recorded: frozenset[str]
+              ) -> tuple[dict[str, dict], dict[str, dict], dict[str, dict[str, list[str]]]]:
+    ours, theirs, stale = _stale_state(root, tip, origin_ref, recorded)
+    covered = store.effective_covered({**theirs, **ours})      # tip's copy wins a shared name
+    found: dict[str, dict[str, list[str]]] = {}
+    for name in stale:
+        mine = {e["change"] for e in covered[name]}
+        for other in sorted(theirs):
+            both = sorted(mine & {e["change"] for e in covered[other]})
+            if both:
+                found.setdefault(name, {})[other] = both
+    return ours, theirs, found
+
+
+def overlaps(root: Path | str, tip: str, origin_ref: str, *,
+             recorded: frozenset[str] = frozenset()) -> dict[str, dict[str, list[str]]]:
+    """stale run -> {origin's run file: the changes both still cover}, with `store.effective_covered` over the runs
+    of both trees (tip's copy wins a shared name), so a change a person run already superseded doesn't overlap."""
+    return _overlaps(Path(root), tip, origin_ref, recorded)[2]
+
+
+def _added_ids(run: dict) -> str:
+    """A run's `added` proposal ids that match `store.ID`; anything else is left out, never printed."""
+    added = run.get("added")
+    ids = [i for i in added if isinstance(i, str) and store.ID.fullmatch(i)] if isinstance(added, list) else []
+    return f"added proposals {', '.join(ids)}" if ids else "added no proposals"
+
+
+def resolve_stale(root: Path | str, tip: str, origin_ref: str, *, recorded: frozenset[str] = frozenset(),
+                  can_append: bool) -> tuple[str, list[str]]:
+    """D30's (a)-(c) for the stale run files on `tip` that overlap origin's: a local-only `schedule` run is reverted,
+    a local-only `person` run against `schedule` runs only gets a `supersedes` append (when `can_append`: the tree
+    holds origin's run files), and anything else stops. Every stop is found before anything is written (all or
+    nothing): BranchError(1) naming each run file and change, and no commit. No ref moves; returns the commit to move
+    the ref to (`tip` when nothing changes) and the messages."""
+    root = Path(root)
+    ours, theirs, found = _overlaps(root, tip, origin_ref, recorded)
+    reverts: list[str] = []
+    appends: list[str] = []
+    stops: list[str] = []
+    for name in sorted(found):
+        pairs = sorted(found[name].items())
+        if not local_only(root, name, origin_ref):
+            stops += [f"run {name} was pushed once and origin no longer holds it; it and {other} both cover "
+                      f"{_listed(both)}; remove it with `proposals.py drop-run {name}` (D30)" for other, both in pairs]
+        elif store.ran_by(ours[name]) == "schedule":
+            try:
+                revert_checks(root, tip, name, origin_ref)
+            except BranchError as error:
+                stops.append(_NOTHING_CHANGED.sub("", error.message))
+            else:
+                reverts.append(name)
+        elif any(store.ran_by(theirs[other]) == "person" for other, _both in pairs):
+            stops += [f"local person run {name} and origin's person run {other} both cover {_listed(both)}; keep one "
+                      "with `proposals.py drop-run <run file>` (D30)"
+                      for other, both in pairs if store.ran_by(theirs[other]) == "person"]
+        elif can_append:
+            appends.append(name)
+    if stops:
+        raise BranchError(1, "\n".join([*stops, STOP_TAIL]))
+    head, messages = tip, []
+    for name in reverts:
+        head = revert_run(root, head, name, origin_ref=origin_ref, message=f"revert stale run {name} (D30)")
+        messages += [f"reverted stale schedule run {name}: origin's {other} covers {len(both)} of its changes (D30)"
+                     for other, both in sorted(found[name].items())]
+    for name in appends:
+        head = _append_supersedes(root, head, name, found[name])
+        messages += [f"{name} supersedes {other} for {len(both)} changes (D30); {other} {_added_ids(theirs[other])}"
+                     for other, both in sorted(found[name].items())]
+    return head, messages
+
+
+def _append_supersedes(root: Path, head: str, name: str, pairs: dict[str, list[str]]) -> str:
+    """A commit on `head` that appends `{run, changes}` for each of `pairs` to run file `name`'s `supersedes` and
+    changes nothing else, made only when the result passes the read check (P2-A19); no ref moves."""
+    with worktree(root, head) as wt:
+        data = git_argv(wt, "cat-file", "blob", f"HEAD:{name}", binary=True)
+        run, _problem = store.parse_run(name, data.stdout) if data.returncode == 0 else (None, None)
+        if run is None:
+            raise BranchError(1, f"{name}: cannot be read for the supersedes append; nothing was changed")
+        run["supersedes"] = [*store.supersedes(run),
+                             *({"run": other, "changes": sorted(both)} for other, both in sorted(pairs.items()))]
+        _real_file(wt, name, may_be_missing=False).write_text(store.render_run(run), encoding="utf-8")
+        out(wt, "add", "--", name)
+        if name not in store.read_branch(wt, out(wt, "write-tree")).runs:
+            raise BranchError(1, f"{name}: the supersedes append fails the read check; nothing was changed")
+        commit_checked(wt, f"{name} supersedes schedule runs (D30)", tracker=tracker(root), move=False)
+        return out(wt, "rev-parse", "HEAD")
+
+
+def d30_stops(root: Path | str) -> list[str]:
+    """Read only, no network: "<stale run> and <origin's run> both cover <changes>" for every overlap left between
+    the local branch and origin's remote-tracking ref; [] with either missing (P2-A17). Plan 4's `select` refuses
+    while it is non-empty."""
+    root = Path(root)
+    local, theirs = ref(root, REF), ref(root, ORIGIN_REF)
+    if local is None or theirs is None:
+        return []
+    found = overlaps(root, local, theirs)
+    return [f"{name} and {other} both cover {_listed(both)}"
+            for name in sorted(found) for other, both in sorted(found[name].items())]
+
+
+def _d30_before(root: Path, local: str, recorded: frozenset[str], note: Callable[[str], None]) -> str:
+    """D30 before a merge, against origin's tip: stops found, schedule runs reverted, and a person run's append made
+    when `local` already holds origin's tip. Moves the local ref from `local`, conditionally; the new tip."""
+    theirs = ref(root, ORIGIN_REF)
+    if theirs is None:
+        return local
+    new, messages = resolve_stale(root, local, ORIGIN_REF, recorded=recorded,
+                                  can_append=_ancestor(root, theirs, local))
+    if new != local and git(root, "update-ref", "-m", "proposals: D30", REF, new, local).returncode != 0:
+        raise BranchError(1, "the local branch moved during D30's check; nothing was overwritten, run the command "
+                             "again")
+    for message in messages:
+        note(message)
+    return new
+
+
+def _d30_after(root: Path, merged: str, recorded: frozenset[str], note: Callable[[str], None]) -> str:
+    """D30 after a merge (a person run's `supersedes` append needs origin's run files on the tree); the commit to
+    move the ref to, which the caller moves."""
+    new, messages = resolve_stale(root, merged, ORIGIN_REF, recorded=recorded, can_append=True)
+    for message in messages:
+        note(message)
+    return new
 
 
 # --- K5, K8: the push ----------------------------------------------------------------------------------------
@@ -743,6 +925,15 @@ def push_once(root: Path | str) -> str:
                          "push sends them")
 
 
+def _checks_before_push(root: Path, before: str | None, local: str, recorded: frozenset[str],
+                        note: Callable[[str], None]) -> str:
+    """K5's rollback check of the run just recorded (when `before` is given), then D30's before-merge stage (P2-A20);
+    the local tip after them. A rollback after an earlier D30 commit in the same push drops that commit too."""
+    if before is not None:
+        _check_overlap(root, before, local, local)
+    return _d30_before(root, local, recorded, note)
+
+
 def push(root: Path | str, *, before: str | None,
          report: Callable[[str], None] | None = None) -> list[str]:
     """Send the local branch to origin (K5, K8, D9); the messages, each also passed to `report` as it happens.
@@ -750,7 +941,8 @@ def push(root: Path | str, *, before: str | None,
     The target check first, with no bypass. With `before` (the local tip before this run's commit), the overlap
     check runs against origin's tip before the push, again after a rejection's fetch, and after the merge; an
     overlap moves the local ref back to `before` and stops. A rejected push is fetched, merged (a proposal conflict
-    stops, D9) and retried once; a refused one is never retried."""
+    stops, D9) and retried once; a refused one is never retried. After each K5 check, D30's before-merge stage
+    resolves stale runs, and the merge runs D30's after-merge stage (P2-A20)."""
     root = Path(root)
     messages: list[str] = []
 
@@ -769,22 +961,24 @@ def push(root: Path | str, *, before: str | None,
         raise BranchError(2, "there is no local proposals branch to push; run fetch first")
     if not has_marker(root, REF):
         raise no_marker("the local branch")
-    if before is not None and ref(root, ORIGIN_REF) is not None:
-        _check_overlap(root, before, local, local)
+    recorded = frozenset() if before is None else frozenset(
+        set(store.read_branch(root, local).runs) - set(store.read_branch(root, before).runs))
+    if ref(root, ORIGIN_REF) is not None:
+        local = _checks_before_push(root, before, local, recorded, note)
     outcome = push_once(root)
     if outcome == "rejected":
-        theirs = fetchref(root)
+        theirs = fetch_ref(root)
         if not has_marker(root, ORIGIN_REF):
             raise no_marker("origin's branch")
-        if before is not None:
-            _check_overlap(root, before, local, local)
+        local = _checks_before_push(root, before, local, recorded, note)
         if local != theirs and _ancestor(root, local, theirs):
             if git(root, "update-ref", "-m", "proposals: fast-forward", REF, theirs, local).returncode != 0:
                 raise BranchError(1, "the local branch moved during the push; nothing was overwritten, push again")
             note("fast-forwarded to origin's proposals")
         elif local != theirs and not _ancestor(root, theirs, local):
             check = None if before is None else (lambda merged: _check_overlap(root, before, merged, local))
-            for message in _merge_into_local(root, local, check):
+            for message in _merge_into_local(root, local, check,
+                                             then=lambda merged: _d30_after(root, merged, recorded, note)):
                 note(message)
         outcome = push_once(root)
         if outcome == "rejected":
