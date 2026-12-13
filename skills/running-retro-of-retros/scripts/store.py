@@ -101,13 +101,13 @@ def safe(name: str) -> str:
     return "".join(c if c.isprintable() else "?" for c in name[:200])
 
 
-def _clean(value: object, limit: int = TEXT_LIMIT) -> bool:
+def clean(value: object, limit: int = TEXT_LIMIT) -> bool:
     """A string of at most `limit` characters with no control character but newline and tab."""
     return (isinstance(value, str) and len(value) <= limit
             and all(c in "\n\t" or (c.isprintable() and c != "\x7f") for c in value))
 
 
-def _int(value: object) -> bool:
+def whole(value: object) -> bool:
     return type(value) is int and value >= 0
 
 
@@ -122,7 +122,7 @@ def target_ok(value: object) -> bool:
             and ".." not in value.split("/"))
 
 
-def _change_ok(value: object) -> bool:
+def change_ok(value: object) -> bool:
     return isinstance(value, str) and (changes.FULL.fullmatch(value) is not None
                                        or changes.PAIR.fullmatch(value) is not None)
 
@@ -165,13 +165,13 @@ def _bad_history(entry: object) -> bool:
                 and isinstance(entry.get("date"), str) and DATE.fullmatch(entry["date"])
                 and (entry.get("from") is None or entry.get("from") in STATES) and entry.get("to") in STATES
                 and isinstance(entry.get("by"), str) and OWNER.fullmatch(entry["by"])
-                and (entry.get("reason") is None or _clean(entry["reason"], REASON_LIMIT))
-                and _int(entry.get("items_at")))
+                and (entry.get("reason") is None or clean(entry["reason"], REASON_LIMIT))
+                and whole(entry.get("items_at")))
 
 
 def _bad_rule(value: object) -> bool:
     return value is not None and not (isinstance(value, dict) and set(value) == set(RULE_KEYS)
-                                      and all(_clean(v) for v in value.values()))
+                                      and all(clean(v) for v in value.values()))
 
 
 def _bad_feedback(value: object) -> bool:
@@ -182,7 +182,7 @@ def _bad_feedback(value: object) -> bool:
     counts = value["counts"]
     return not (isinstance(value["lens"], str) and WORD.fullmatch(value["lens"])
                 and isinstance(value["kind"], str) and WORD.fullmatch(value["kind"])
-                and isinstance(counts, dict) and all(isinstance(k, str) and WORD.fullmatch(k) and _int(v)
+                and isinstance(counts, dict) and all(isinstance(k, str) and WORD.fullmatch(k) and whole(v)
                                                      for k, v in counts.items())
                 and _list_of(value["labels"], LABEL))
 
@@ -202,9 +202,9 @@ def parse_proposal(name: str, data: bytes, tracker: str | None = None) -> tuple[
         ("kind", obj.get("kind") in KINDS),
         ("target", target_ok(obj.get("target"))),
         ("items", isinstance(obj.get("items"), list) and len(obj["items"]) <= 500     # an item-less change is its
-         and all(isinstance(i, str) and ((ITEM.fullmatch(i) and "--" not in i) or _change_ok(i))  # own item (K10)
+         and all(isinstance(i, str) and ((ITEM.fullmatch(i) and "--" not in i) or change_ok(i))  # own item (K10)
                  for i in obj["items"])),
-        ("changes", isinstance(obj.get("changes"), list) and all(_change_ok(c) for c in obj["changes"])),
+        ("changes", isinstance(obj.get("changes"), list) and all(change_ok(c) for c in obj["changes"])),
         ("texts", _list_of(obj.get("texts"), TEXT_ID)),
         ("owner", isinstance(obj.get("owner"), str) and OWNER.fullmatch(obj["owner"]) is not None),
         ("issue", issue is None or (tracker_pattern is not None and isinstance(issue, str)
@@ -243,7 +243,7 @@ def _bad_run(obj: dict) -> str | None:
         return "date"
     covered = obj.get("covered")
     if not (isinstance(covered, list) and all(
-            isinstance(c, dict) and _change_ok(c.get("change")) and isinstance(c.get("target"), str)
+            isinstance(c, dict) and change_ok(c.get("change")) and isinstance(c.get("target"), str)
             and changes.FULL.fullmatch(c["target"]) and isinstance(c.get("blob"), str)
             and changes.FULL.fullmatch(c["blob"]) for c in covered)):
         return "covered"
@@ -297,7 +297,7 @@ def group_id(text_ids: list[str]) -> str:
     return "g-" + hashlib.sha256(min(text_ids, key=lambda t: t.encode("utf-8")).encode("utf-8")).hexdigest()[:8]
 
 
-def _label_ok(label: str) -> bool:
+def label_ok(label: str) -> bool:
     return 1 <= len(label) <= LABEL_MAX and all(c.isprintable() and c != "\x7f" for c in label)
 
 
@@ -319,7 +319,7 @@ def parse_groups(files: dict[str, str]) -> tuple[dict[str, Group], list[str]]:
         bad = next((n for n in entries if n not in ("label", "unjudged") and text_id(n) is None), None)
         if not GROUP.fullmatch(gid):
             problems.append(f"groups/{safe(gid)}: group id is malformed")
-        elif "label" not in entries or not _label_ok(label):
+        elif "label" not in entries or not label_ok(label):
             problems.append(f"groups/{gid}: label is missing or malformed")
         elif bad is not None:
             problems.append(f"groups/{gid}: file name is malformed")

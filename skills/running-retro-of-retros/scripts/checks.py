@@ -152,7 +152,7 @@ def _feedback_problems(d: dict) -> list[str]:
     if fb["kind"] not in store.KINDS:
         out.append("feedback.kind: K2: not a proposal kind")
     if not (isinstance(counts, dict) and all(isinstance(k, str) and store.WORD.fullmatch(k)
-                                             and store._int(v) for k, v in counts.items())):
+                                             and store.whole(v) for k, v in counts.items())):
         out.append("feedback.counts: K2: names to whole numbers only")
     if not (isinstance(labels, list) and all(isinstance(x, str) and NEUTRAL.fullmatch(x) for x in labels)):
         out.append("feedback.labels: K2: neutral labels only")
@@ -167,7 +167,7 @@ def _rule_problems(d: dict) -> list[str]:
     out = [f"rule: A17: missing {k}" for k in store.RULE_KEYS if not (isinstance(rule.get(k), str) and rule[k].strip())]
     out += [f"rule: unknown field {store.safe(str(k))}" for k in rule if k not in store.RULE_KEYS]
     out += [f"rule.{k}: over {store.TEXT_LIMIT} characters or holds control characters"
-            for k in store.RULE_KEYS if isinstance(rule.get(k), str) and not store._clean(rule[k])]
+            for k in store.RULE_KEYS if isinstance(rule.get(k), str) and not store.clean(rule[k])]
     if d.get("owner") is None:
         out.append("owner: A17: a rule draft needs an owner")
     return out
@@ -210,6 +210,6 @@ def draft_problems(d: dict, *, inputs: list[str], tree: set[str], commits: set[s
 
 def label_problems(label: object, *, inputs: list[str], tree: set[str], commits: set[str]) -> list[str]:
     """Every problem with one grouper label. `inputs` are the texts and block questions, never the labels themselves."""
-    if not (isinstance(label, str) and store._label_ok(label)):
+    if not (isinstance(label, str) and store.label_ok(label)):
         return [f"label: over {store.LABEL_MAX} characters or holds control characters"]
     return _text_problems("label", label, inputs=inputs, tree=tree, commits=commits)

@@ -105,7 +105,7 @@ def _str_list(value: object, pattern: re.Pattern[str] | None = None) -> bool:
                                            for v in value)
 
 
-_change_id = store._change_ok   # a 40- or 64-hex change id, or a pair of them (changes.FULL, changes.PAIR)
+_change_id = store.change_ok   # a 40- or 64-hex change id, or a pair of them (changes.FULL, changes.PAIR)
 
 
 def _window_entries(w: dict) -> list[str]:
