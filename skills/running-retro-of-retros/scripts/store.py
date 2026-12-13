@@ -423,3 +423,64 @@ def read_branch(root: Path, ref: str, tracker: str | None = None) -> Branch:
     branch.problems += group_problems
     branch.newer = any(p.startswith(NEWER_VERSION) for p in branch.problems)
     return branch
+
+
+PROPOSAL_PATH = re.compile(r"proposals/([0-9]{8}-[0-9a-f]{6})\.md")
+_SHA = re.compile(r"[0-9a-f]{40}(?:[0-9a-f]{24})?")
+
+
+def newer_notice(problem: str) -> str | None:
+    """The message for a `NEWER_VERSION` problem (every write stops on it), or None for any other problem."""
+    if not problem.startswith(NEWER_VERSION + ": "):
+        return None
+    where = problem[len(NEWER_VERSION) + 2:].removesuffix(" is written by a newer version")
+    return f"{where} has a newer format; upgrade the plugin before any write"
+
+
+def _history_at(root: Path, commit: str, name: str, tracker: str | None) -> list[dict] | None:
+    """`name`'s history at `commit`, or None when the file is absent or doesn't parse."""
+    data = _git_bytes(root, "cat-file", "blob", f"{commit}:{name}")
+    if data is None:
+        return None
+    parsed, _problem = parse_proposal(name, data, tracker)
+    return parsed.meta["history"] if parsed else None
+
+
+def _kept(history: list[dict]) -> list[dict]:
+    return [entry for entry in history if entry.get("superseded") is not True]
+
+
+def history_rewrites(root: Path, ref: str, tracker: str | None = None) -> list[str]:
+    """A problem per (proposal, commit) on `ref` whose new `history` doesn't start with its parent's whole list
+    (K12: history is only appended to). A merge commit is compared with each parent and is fine when, after
+    removing `superseded: true` entries, its history starts with either parent's whole list. A file absent from
+    every parent is new; a file that doesn't parse is reported by `read_branch`, not here."""
+    listing = _git_bytes(root, "rev-list", "--parents", "--topo-order", ref)
+    if listing is None:
+        return []
+    problems: list[str] = []
+    for line in listing.decode("ascii", "replace").splitlines():
+        shas = line.split()
+        if not shas or any(_SHA.fullmatch(s) is None for s in shas):
+            continue
+        commit, parents = shas[0], shas[1:]
+        paths: set[str] = set()
+        for parent in parents:
+            changed = _git_bytes(root, "diff-tree", "-r", "--name-only", "-z", "--no-commit-id", parent, commit,
+                                 "--", "proposals/")
+            if changed:
+                paths |= {p for p in changed.decode("utf-8", "replace").split("\0") if PROPOSAL_PATH.fullmatch(p)}
+        merge = len(parents) > 1
+        for name in sorted(paths):
+            new = _history_at(root, commit, name, tracker)
+            if new is None:
+                continue
+            before = [h for h in (_history_at(root, p, name, tracker) for p in parents) if h is not None]
+            if not before:
+                continue
+            candidate = _kept(new) if merge else new
+            olds = [_kept(old) if merge else old for old in before]
+            if not any(candidate[:len(old)] == old for old in olds):
+                pid = PROPOSAL_PATH.fullmatch(name).group(1)
+                problems.append(f"{pid}: history was rewritten, not appended to, in commit {commit[:12]}")
+    return problems

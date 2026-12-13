@@ -13,6 +13,9 @@
            stored copies in the run's state folder (`run.json`, `window.json`, `judge-<n>.json`), never the replies
            folder (D29); `ran_by` comes from `run.json`, never from an argument (D30). Every string from a reply is
            checked (`recordplan`, `checks`), and the commit re-reads what it writes (P2-A14). Prints counts and ids
+  list [--state <s>]
+           print one line per proposal (id, state, kind, item and change counts, target; never a body), then each
+           problem and each rewritten history (K12) to stderr. Read-only
   push     check and print origin's push target (K8, no bypass), then push the local branch, never forced. A
            rejected push is fetched, merged (D9 as in fetch) and retried once; a push origin refuses is reported
            and not retried. With no origin the branch stays local (A20)
@@ -296,6 +299,29 @@ def cmd_record(root: Path, nonce: str) -> int:
     return 0
 
 
+# ---- list --------------------------------------------------------------------------------------------------------
+
+def cmd_list(root: Path, state: str | None) -> int:
+    """Read-only (D15, K12): one line per proposal with its id, state, kind, counts and target, never a body; every
+    problem and every rewritten history to stderr. Exits 2 on a newer format, as every write does."""
+    ref = branchops._ref(root, branchops.REF)
+    if ref is None:
+        raise branchops.BranchError(2, "there is no local proposals branch; run fetch first")
+    if not branchops.has_marker(root, ref):
+        raise branchops._no_marker("the local branch")
+    tracker = branchops.tracker(root)
+    branch = store.read_branch(root, ref, tracker)
+    for pid, proposal in sorted(branch.proposals.items()):
+        m = proposal.meta
+        if state is None or m["state"] == state:
+            print(f"{pid} {m['state']} {m['kind']} items={len(m['items'])} changes={len(m['changes'])} {m['target']}")
+    for problem in branch.problems:
+        say(store.newer_notice(problem) or problem, err=True)
+    for problem in store.history_rewrites(root, ref, tracker):
+        say(problem, err=True)
+    return 0
+
+
 def parser_for() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="proposals.py", description="The proposals branch's one writer (#132).")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -303,6 +329,8 @@ def parser_for() -> argparse.ArgumentParser:
     record = sub.add_parser("record", help="write the run's outcome as one commit and push it")
     record.add_argument("--run", required=True, metavar="NONCE", help="the run's nonce (16 lowercase hex digits)")
     sub.add_parser("push", help="check the target and push the proposals branch, retrying once")
+    listing = sub.add_parser("list", help="print each proposal's id, state, kind, counts and target")
+    listing.add_argument("--state", choices=store.STATES, help="only proposals in this state")
     return parser
 
 
@@ -319,6 +347,8 @@ def main(argv: list[str] | None = None) -> int:
             return cmd_record(root, args.run)
         if args.command == "push":
             return cmd_push(root)
+        if args.command == "list":
+            return cmd_list(root, args.state)
     except branchops.BranchError as error:
         say(*error.message.splitlines(), err=True)
         return error.code
