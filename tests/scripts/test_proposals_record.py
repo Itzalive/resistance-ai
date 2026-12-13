@@ -736,3 +736,16 @@ def test_record_never_writes_through_a_symlink_on_the_branch(ready, tmp_path: Pa
     result = proposals(repo, "record", "--run", run.nonce, rc=1)
     assert "symlink" in result.stderr and git(repo, "rev-parse", BRANCH) == before
     assert sorted(p.name for p in outside.iterdir()) == ["INDEX.md"] and (outside / "INDEX.md").read_text() == "mine\n"
+
+
+def test_a_run_file_over_20_kb_is_refused_before_any_commit(ready) -> None:
+    # Checkpoint C4: a run file the reader would skip (K12's 20 KB cap) must never be committed, and the refusal
+    # must say why, so the routine stops with a clear message instead of failing in commit_checked every retry.
+    repo, run = ready
+    w = json.loads((run.state / "window.json").read_text())
+    w["unsent"] = [f"0123456789ab:{n}" for n in range(1, 1501)]
+    (run.state / "window.json").write_text(json.dumps(w))
+    before = git(repo, "rev-parse", BRANCH)
+    result = proposals(repo, "record", "--run", run.nonce, rc=2)
+    assert "20 KB" in result.stderr and "run file" in result.stderr
+    assert git(repo, "rev-parse", BRANCH) == before

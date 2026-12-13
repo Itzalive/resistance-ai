@@ -289,7 +289,12 @@ def cmd_record(root: Path, nonce: str) -> int:
                     "rates": window["rates"], "trends": window["trends"], **summary,
                     "failed_blocks": window["failed_blocks"], "changed_notes": window["changed_notes"],
                     "left_out": window["left_out"], "unsent": [*window["unsent"], *unsent]}
-        _write(wt, run_name, store.render_run(run_data))
+        run_text = store.render_run(run_data)
+        if len(run_text.encode("utf-8")) > store.MAX_BYTES:   # the reader skips it (K12); never commit one (C4)
+            raise branchops.BranchError(2, f"{run_name}: the run file would be over 20 KB "
+                                           f"({len(window['covered'])} covered changes); cover fewer changes per run; "
+                                           "nothing was written")
+        _write(wt, run_name, run_text)
         branchops._out(wt, "add", "-A")
         _regenerate_index(wt, tracker)
         branchops.commit_checked(wt, f"record {run_name}", tracker=tracker)
