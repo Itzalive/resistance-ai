@@ -2,28 +2,46 @@
 """The one writer of the `retrospective-proposals` branch (#132 A19).
 
   proposals.py fetch
+  proposals.py record --run <nonce>
   proposals.py push
 
   fetch    remove worktrees a killed run left; check and print origin's push target (K8); create the branch's
            orphan root when origin has none (K4), else fetch origin's branch and merge it into the local one,
            never resetting it (K5). A conflict in a proposal file stops and resolves nothing (D9); a group label
            conflict keeps origin's and INDEX.md is regenerated (D28)
+  record   write the run's outcome as one commit on the local branch, then push it (K3, K5). It reads only the
+           stored copies in the run's state folder (`run.json`, `window.json`, `judge-<n>.json`), never the replies
+           folder (D29); `ran_by` comes from `run.json`, never from an argument (D30). Every string from a reply is
+           checked (`recordplan`, `checks`), and the commit re-reads what it writes (P2-A14). Prints counts and ids
   push     check and print origin's push target (K8, no bypass), then push the local branch, never forced. A
            rejected push is fetched, merged (D9 as in fetch) and retried once; a push origin refuses is reported
            and not retried. With no origin the branch stays local (A20)
 
-Exit codes: 0 done; 1 git failed, a merge conflict, an overlap, or a refused push; 2 the routine can't go on as
-asked (no marker, another push repository, a newer format). Every message starts `proposals:`.
+Exit codes: 0 done; 1 git failed, a merge conflict, an overlap, an existing run file, or a refused push; 2 the
+routine can't go on as asked (no marker, another push repository, a newer format, a bad run folder or
+`window.json`, judging not done, no `ran_by`). Every message starts `proposals:`.
 """
 from __future__ import annotations
 
 import argparse
+import json
+import os
+import re
+import stat
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import branchops  # noqa: E402
+import changes  # noqa: E402  (default_branch; on sys.path through store)
+import checks  # noqa: E402
 import gather  # noqa: E402  (checkout_root; on sys.path through store)
+import recordplan  # noqa: E402
+import runfolders  # noqa: E402
+import store  # noqa: E402
+
+CALL = re.compile(r"[1-9][0-9]*")
+HEX_ID = re.compile(r"(?<![0-9A-Fa-f])[0-9A-Fa-f]{40}(?:[0-9A-Fa-f]{24})?(?![0-9A-Fa-f])")
 
 
 def say(*lines: str, err: bool = False) -> None:
@@ -42,10 +60,248 @@ def cmd_push(root: Path) -> int:
     return 0
 
 
+# ---- record: inputs ----------------------------------------------------------------------------------------------
+
+_MISSING = object()
+
+
+def _stored(run: runfolders.Run, name: str) -> object:
+    """A JSON file of the run's state folder (never the replies folder): its value, _MISSING, or None when it isn't
+    JSON. A symlink or a non-regular file is a RunError."""
+    text = runfolders._read_regular(run.state / name, name)
+    if text is None:
+        return _MISSING
+    try:
+        return json.loads(text)
+    except ValueError:
+        return None
+
+
+def _judges(run: runfolders.Run, state: dict) -> tuple[list[object], list[str]]:
+    """The stored judge replies in call order (an unreadable one stands as None, which `plan` refuses), and notes."""
+    calls = state.get("calls", {}).get("judge", {}) if isinstance(state.get("calls"), dict) else {}
+    calls = calls if isinstance(calls, dict) else {}
+    replies: list[object] = []
+    notes: list[str] = []
+    for key in sorted((k for k in calls if isinstance(k, str) and CALL.fullmatch(k)), key=int):
+        reply = _stored(run, f"judge-{key}.json")
+        if reply is _MISSING:
+            notes.append(f"judge {key}: no stored reply")
+            continue
+        replies.append(reply)
+    return replies, notes
+
+
+def _tree(root: Path) -> set[str]:
+    """The paths in the default branch's tree (K1 and K18's exemption); empty when there is none."""
+    default = changes.default_branch(root)
+    if default is None:
+        return set()
+    result = branchops.git(root, "ls-tree", "-r", "--name-only", "-z", f"{default}^{{tree}}")
+    return {p for p in result.stdout.split("\0") if p} if result.returncode == 0 else set()
+
+
+def _commits(root: Path, texts: list[str]) -> set[str]:
+    """The full commit ids written in `texts` that exist in the repository (K18's exemption), lowercased."""
+    wanted = sorted({m.lower() for t in texts for m in HEX_ID.findall(t)})
+    if not wanted:
+        return set()
+    result = branchops.git(root, "cat-file", "--batch-check", input="".join(f"{w}\n" for w in wanted))
+    found = set()
+    for line in result.stdout.splitlines():
+        parts = line.split()
+        if len(parts) == 3 and parts[1] == "commit":
+            found.add(parts[0])
+    return found & set(wanted)
+
+
+def _risk(root: Path) -> tuple[list[str], str]:
+    """(every path glob of the risk overlay's rows, the overlay's path) with risk-paths.py's own reader (P2-A10). A
+    missing or malformed overlay has no rows; the overlay itself and the defaults file stay High."""
+    module = recordplan._risk_paths()
+    overlay, _note = module.overlay_path(root)
+    try:
+        rows = module.parse((root / overlay).read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, module.Malformed):
+        rows = []
+    return [glob for _area, globs, _lenses in rows for glob in globs], overlay
+
+
+# ---- record: writing in the worktree -----------------------------------------------------------------------------
+
+def _safe_parent(wt: Path, rel: str) -> Path:
+    """wt/rel, after making each folder on the way a real directory: a symlink or a file there (a branch anyone can
+    push to may hold one) stops the run before anything outside the worktree is touched."""
+    parts = rel.split("/")
+    here = wt
+    for part in parts[:-1]:
+        here = here / part
+        try:
+            mode = os.lstat(here).st_mode
+        except FileNotFoundError:
+            os.mkdir(here)
+            continue
+        if not stat.S_ISDIR(mode):
+            raise branchops.BranchError(1, f"{store.safe(rel)}: a folder on its path is a symlink or a file; "
+                                           "nothing was written")
+    path = wt / rel
+    if path.is_symlink() or (os.path.lexists(path) and not path.is_file()):
+        raise branchops.BranchError(1, f"{store.safe(rel)}: a symlink or not a regular file; nothing was written")
+    return path
+
+
+def _write(wt: Path, rel: str, data: bytes | str) -> None:
+    path = _safe_parent(wt, rel)
+    path.write_bytes(data if isinstance(data, bytes) else data.encode("utf-8"))
+
+
+def _exists(wt: Path, rel: str) -> bool:
+    return os.path.lexists(wt / rel)
+
+
+def _groups(wt: Path, window: dict, outcome: recordplan.Outcome, *, inputs: list[str], tree: set[str],
+            commits: set[str]) -> tuple[list[tuple[str, list[str]]], list[str]]:
+    """Group folders (D27): a label for a folder that has none, after `checks.label_problems`; the text-id files of
+    new and changed groups (only added); `unjudged` markers added for `window["unjudged"]` and removed for the
+    groups in `outcome.judged`. A group whose label is refused isn't created; (its id, its problems) and its texts
+    (unsent) are returned."""
+    refused: list[tuple[str, list[str]]] = []
+    unsent: list[str] = []
+    for gid, group in sorted(window["groups"].items()):
+        folder = f"groups/{gid}"
+        if not _exists(wt, f"{folder}/label"):
+            problems = checks.label_problems(group["label"], inputs=inputs, tree=tree, commits=commits)
+            if problems:
+                refused.append((gid, problems))
+                unsent += group["texts"]
+                continue
+            _write(wt, f"{folder}/label", group["label"] + "\n")
+        if group["new"] or group["changed"]:
+            for tid in group["texts"]:
+                name = f"{folder}/{store.text_file(tid)}"
+                if not _exists(wt, name):
+                    _write(wt, name, "")
+    for gid in window["unjudged"]:
+        if _exists(wt, f"groups/{gid}/label") and not _exists(wt, f"groups/{gid}/unjudged"):
+            _write(wt, f"groups/{gid}/unjudged", "")
+    for gid in outcome.judged:
+        if _exists(wt, f"groups/{gid}/unjudged"):
+            _safe_parent(wt, f"groups/{gid}/unjudged").unlink()
+    return refused, unsent
+
+
+def _summary(outcome: recordplan.Outcome, window: dict, added: list[store.Proposal], refused: list[str],
+             labels: list[tuple[str, list[str]]]) -> dict:
+    """The one dict both the printed report and the run file's front matter list (ids and counts only)."""
+    return {"added": [p.meta["id"] for p in added], "updated": [p.meta["id"] for p in outcome.updated],
+            "reopened": [p.meta["id"] for p in outcome.reopened], "held_back": outcome.held_back,
+            "fix_did_not_hold": outcome.fix_did_not_hold, "unchecked_accepted": outcome.unchecked_accepted,
+            "over_cap": outcome.over_cap, "refused": len(refused), "labels_refused": [gid for gid, _ in labels],
+            "unjudged": window["unjudged"]}
+
+
+def _report(summary: dict, refused: list[str], labels: list[tuple[str, list[str]]], notes: list[str]) -> list[str]:
+    held = ", ".join(f"{h['proposal']} (items {h['items']}, items_at {h['items_at']})" for h in summary["held_back"])
+    lines = [f"added {len(summary['added'])}", f"updated {len(summary['updated'])}",
+             f"reopened {len(summary['reopened'])}",
+             f"held back {len(summary['held_back'])}" + (f": {held}" if held else ""),
+             f"refused {summary['refused']}" + (f" ({'; '.join(refused)})" if refused else ""),
+             f"unjudged {len(summary['unjudged'])}"]
+    lines += [f"group {gid}: label refused ({'; '.join(problems)})" for gid, problems in labels]
+    if summary["fix_did_not_hold"]:
+        lines.append("the fix didn't hold: " + ", ".join(summary["fix_did_not_hold"]))
+    if summary["unchecked_accepted"]:
+        lines.append("accepted, not yet checked: " + ", ".join(summary["unchecked_accepted"]))
+    if summary["over_cap"]:
+        lines.append(f"over the first run's cap of {recordplan.FIRST_RUN_CAP}: {len(summary['over_cap'])}")
+    return lines + notes
+
+
+def _regenerate_index(wt: Path, tracker: str | None) -> None:
+    tree = branchops._out(wt, "write-tree")
+    branch = store.read_branch(wt, tree, tracker)
+    _write(wt, "INDEX.md", store.render_index(list(branch.proposals.values())))
+    branchops._out(wt, "add", "--", "INDEX.md")
+
+
+# ---- record ------------------------------------------------------------------------------------------------------
+
+def cmd_record(root: Path, nonce: str) -> int:
+    """K3, K5, D27, D28, D29, D30: the run's outcome as one commit, then the push; the run folders go on success."""
+    run = runfolders.open_run(root, nonce)
+    state = runfolders.load_state(run)
+    if state.get("judging_done") is not True:
+        raise branchops.BranchError(2, "judging isn't done: record runs after the last judge call")
+    ran_by = state.get("ran_by")
+    if ran_by not in store.RAN_BY:
+        raise branchops.BranchError(2, "run.json holds no ran_by of schedule or person: start the run with "
+                                       "window.py select")
+    window = _stored(run, "window.json")
+    if window is _MISSING or window is None:
+        raise branchops.BranchError(2, "window.json: " + ("missing from the run's state folder" if window is _MISSING
+                                                           else "not JSON"))
+    judges, notes = _judges(run, state)
+    tracker = branchops.tracker(root)
+    before = branchops._ref(root, branchops.REF)
+    if before is None:
+        raise branchops.BranchError(2, "there is no local proposals branch; run fetch first")
+    if not branchops.has_marker(root, before):
+        raise branchops._no_marker("the local branch")
+    branch = store.read_branch(root, before, tracker)
+    if not branch.ok:
+        raise branchops.BranchError(1, "the local proposals branch cannot be read; nothing was written")
+    if branch.newer:
+        raise branchops.BranchError(2, "the branch holds a file of a newer format: update the plugin; nothing was "
+                                       "written")
+    tree, commits = _tree(root), _commits(root, [json.dumps([judges, window])])
+    risk_paths, overlay = _risk(root)
+    now = store.now()
+    try:
+        outcome = recordplan.plan(window, judges, branch.proposals, tree=tree, commits=commits,
+                                  risk_paths=risk_paths, overlay=overlay, now=now)
+    except ValueError as error:
+        raise branchops.BranchError(2, f"{error}; nothing was written") from None
+    if window["nonce"] != run.nonce:
+        raise branchops.BranchError(2, "window.json: nonce: not this run's; nothing was written")
+    run_name = store.run_file_name(now, run.nonce)
+    refused = list(outcome.refused)
+    with branchops.worktree(root, before) as wt:
+        if _exists(wt, run_name):
+            raise branchops.BranchError(1, f"{run_name}: exists; nothing was written")
+        added = []
+        for proposal in outcome.added:
+            name = f"proposals/{proposal.meta['id']}.md"
+            if _exists(wt, name):    # a file the read skipped: left as it is
+                refused.append(f"{proposal.meta['id']}: exists with different content")
+                continue
+            _write(wt, name, store.render_proposal(proposal))
+            added.append(proposal)
+        for proposal in [*outcome.updated, *outcome.reopened]:
+            _write(wt, f"proposals/{proposal.meta['id']}.md", store.render_proposal(proposal))
+        inputs = [*window["texts"].values(), *window["questions"]]
+        label_refusals, unsent = _groups(wt, window, outcome, inputs=inputs, tree=tree, commits=commits)
+        summary = _summary(outcome, window, added, refused, label_refusals)
+        run_data = {"version": store.VERSION, "nonce": run.nonce, "date": now, "ran_by": ran_by, "supersedes": [],
+                    "covered": window["covered"], "previous": window["previous"], "counts": window["counts"],
+                    "rates": window["rates"], "trends": window["trends"], **summary,
+                    "failed_blocks": window["failed_blocks"], "changed_notes": window["changed_notes"],
+                    "left_out": window["left_out"], "unsent": [*window["unsent"], *unsent]}
+        _write(wt, run_name, store.render_run(run_data))
+        branchops._out(wt, "add", "-A")
+        _regenerate_index(wt, tracker)
+        branchops.commit_checked(wt, f"record {run_name}", tracker=tracker)
+    say(*_report(summary, refused, label_refusals, notes), *(f"skipped {p}" for p in branch.problems))
+    branchops.push(root, before=before, report=say)
+    runfolders.finish(run)
+    return 0
+
+
 def parser_for() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="proposals.py", description="The proposals branch's one writer (#132).")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("fetch", help="create, recognise and merge the proposals branch")
+    record = sub.add_parser("record", help="write the run's outcome as one commit and push it")
+    record.add_argument("--run", required=True, metavar="NONCE", help="the run's nonce (16 lowercase hex digits)")
     sub.add_parser("push", help="check the target and push the proposals branch, retrying once")
     return parser
 
@@ -59,11 +315,16 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.command == "fetch":
             return cmd_fetch(root)
+        if args.command == "record":
+            return cmd_record(root, args.run)
         if args.command == "push":
             return cmd_push(root)
     except branchops.BranchError as error:
         say(*error.message.splitlines(), err=True)
         return error.code
+    except runfolders.RunError as error:
+        say(str(error), err=True)
+        return 2
     return 2
 
 

@@ -296,8 +296,10 @@ def _draft(draft: object, window: dict, existing: dict[str, Proposal], taken: se
         return None, None, problems
     body = _body(draft)
     pid = store.proposal_id(now, draft["kind"], draft["target"], body)
-    if pid in existing or pid in taken:
-        return None, None, [f"proposal {pid}: already on the branch or drafted twice"]
+    if pid in existing:   # the file on the branch is left as it is (task 7)
+        return None, None, [f"{pid}: exists with different content"]
+    if pid in taken:
+        return None, None, [f"proposal {pid}: drafted twice"]
     meta = {"version": store.VERSION, "id": pid, "state": "proposed", "kind": draft["kind"],
             "target": draft["target"], "items": evidence["items"], "changes": evidence["changes"],
             "texts": evidence["texts"], "owner": draft["owner"], "issue": None,

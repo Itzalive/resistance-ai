@@ -13,6 +13,9 @@
 - K8: origin's push URL must name the repository its fetch URL names; only `owner/name` is ever printed.
 - D9: a conflict in a proposal file aborts the merge, keeps the local ref and resolves nothing. D28: a conflict in
   a group's `label` keeps origin's; `INDEX.md` is regenerated from the merged proposals.
+- P2-A14: every writer that commits content commits with `commit_checked`, which re-reads the files the commit
+  changes with the store's read checks (the tracker from the main checkout's config) and commits nothing a later
+  read would skip.
 
 Never `reset`, never a forced push.
 """
@@ -98,6 +101,13 @@ def _ref(root: Path | str, ref: str) -> str | None:
 
 def common_dir(root: Path | str) -> Path:
     return Path(_out(root, "rev-parse", "--path-format=absolute", "--git-common-dir"))
+
+
+def tracker(root: Path | str) -> str | None:
+    """`issue_tracker` from the main checkout's `.claude/resistance-engine.json` when it is a string, else None. Never
+    read from a worktree, which holds the proposals branch and no config (P2-A14)."""
+    value = gather.read_config(Path(root)).get("issue_tracker")
+    return value if isinstance(value, str) else None
 
 
 # --- K8: the push target -------------------------------------------------------------------------------------
@@ -306,8 +316,7 @@ def merge_origin(root: Path | str, wt: Path) -> list[str]:
     A proposal-file conflict (or any conflict outside a label and INDEX.md) aborts and raises BranchError(1) naming
     each file and both sides' `state` (D9). A label conflict takes origin's side (D28). INDEX.md is regenerated from
     the merged proposals."""
-    tracker = gather.read_config(Path(root)).get("issue_tracker")
-    tracker = tracker if isinstance(tracker, str) else None
+    tracker_name = tracker(root)
     result = git(wt, "merge", "--no-ff", "--no-commit", "--allow-unrelated-histories", ORIGIN_REF)
     conflicted = [p for p in git(wt, "diff", "--name-only", "--diff-filter=U", "-z").stdout.split("\0") if p]
     if result.returncode != 0 and not conflicted:
@@ -321,8 +330,8 @@ def merge_origin(root: Path | str, wt: Path) -> list[str]:
             name = store.safe(path)
             if path.startswith("proposals/"):
                 pid = name.removeprefix("proposals/").removesuffix(".md")
-                lines.append(f"conflict in proposal {pid}: local state {_state_at(wt, 2, path, tracker)}, "
-                             f"origin's state {_state_at(wt, 3, path, tracker)}")
+                lines.append(f"conflict in proposal {pid}: local state {_state_at(wt, 2, path, tracker_name)}, "
+                             f"origin's state {_state_at(wt, 3, path, tracker_name)}")
             else:
                 lines.append(f"conflict in {name}")
         lines.append("nothing was merged or resolved; the local branch is unchanged and its moves stay unpushed. "
@@ -340,7 +349,7 @@ def merge_origin(root: Path | str, wt: Path) -> list[str]:
         _merge_step(wt, "checkout", "--theirs", "--", "INDEX.md")   # a placeholder, so the tree can be read
         _merge_step(wt, "add", "--", "INDEX.md")
     tree = _merge_step(wt, "write-tree")
-    branch = store.read_branch(wt, tree, tracker)
+    branch = store.read_branch(wt, tree, tracker_name)
     (wt / "INDEX.md").write_text(store.render_index(list(branch.proposals.values())), encoding="utf-8")
     _merge_step(wt, "add", "--", "INDEX.md")
     _merge_step(wt, "commit", "--quiet", "--no-verify", "-m", MERGE_MESSAGE)
@@ -355,6 +364,123 @@ def _merge_step(wt: Path, *args: str) -> str:
         raise _abort(wt, [(f"git {args[0]} failed during the merge{_detail(result.stderr)}; "
                            "the local branch is unchanged")])
     return result.stdout.strip()
+
+
+# --- P2-A14: the checked commit ------------------------------------------------------------------------------
+
+LAYOUT = ("proposals", "runs", "groups")
+UNCHECKED = (store.MARKER, "INDEX.md")
+REGULAR = ("100644", "100755")
+
+
+def _paths_z(result: subprocess.CompletedProcess) -> list[str]:
+    """NUL-separated paths from a binary git call; a name that isn't UTF-8 is BranchError(1)."""
+    if result.returncode != 0:
+        raise BranchError(1, f"git failed while checking the commit{_detail(result.stderr.decode('utf-8', 'replace'))}")
+    try:
+        return [p.decode("utf-8") for p in result.stdout.split(b"\0") if p]
+    except UnicodeDecodeError:
+        raise BranchError(1, "a file name that is not UTF-8: nothing was committed") from None
+
+
+def _staged(wt: Path) -> dict[str, tuple[str, str]]:
+    """path -> (mode, blob) of every entry in the worktree's index."""
+    out: dict[str, tuple[str, str]] = {}
+    for entry in _paths_z(git_argv(wt, "ls-files", "--stage", "-z", binary=True)):
+        head, _, path = entry.partition("\t")
+        mode, blob, _stage = head.split()
+        out[path] = (mode, blob)
+    return out
+
+
+def _changed_paths(wt: Path) -> set[str]:
+    """The staged paths that differ from HEAD; for a merge (MERGE_HEAD present), those that differ from both."""
+    def against(rev: str) -> set[str]:
+        return set(_paths_z(git_argv(wt, "diff", "--cached", "--no-renames", "--name-only", "-z", rev, "--",
+                                     binary=True)))
+    changed = against("HEAD")
+    if git(wt, "rev-parse", "--verify", "--quiet", "MERGE_HEAD").returncode == 0:
+        changed &= against("MERGE_HEAD")
+    return changed
+
+
+def _group_folder(path: str) -> str:
+    """The group folder a `groups/...` path is in; a path of any other depth is its own key (parse_groups reports
+    it), as `store.read_branch` groups them."""
+    parts = path.split("/")
+    return parts[1] if len(parts) >= 3 else path
+
+
+def _blob(wt: Path, path: str, entry: tuple[str, str]) -> tuple[bytes | None, str | None]:
+    """A staged regular file's bytes, or (None, the problem a read would report)."""
+    mode, blob = entry
+    if mode not in REGULAR:
+        return None, f"{store.safe(path)}: not a regular file"
+    result = git_argv(wt, "cat-file", "blob", blob, binary=True)
+    if result.returncode != 0:
+        return None, f"{store.safe(path)}: cannot be read"
+    if len(result.stdout) > store.MAX_BYTES:
+        return None, f"{store.safe(path)}: over 20 KB"
+    return result.stdout, None
+
+
+def commit_problems(wt: Path, tracker_name: str | None) -> list[str]:
+    """What a later read would skip among the files this commit changes, re-read as `store.read_branch` reads them:
+    each changed proposal and run file, and every group folder a changed path is in. Files the commit leaves alone
+    are not read, so a bad file already on the branch blocks nothing (P2-A14)."""
+    staged = _staged(wt)
+    problems: list[str] = []
+    folders: set[str] = set()
+    for path in sorted(_changed_paths(wt)):
+        top = path.split("/", 1)[0]
+        if path in UNCHECKED:
+            continue
+        if top not in LAYOUT:
+            problems.append(f"{store.safe(path)}: outside the branch's layout")
+        elif top == "groups":
+            folders.add(_group_folder(path))
+        elif path in staged:
+            data, problem = _blob(wt, path, staged[path])
+            if problem is None and top == "proposals":
+                problem = store.parse_proposal(path, data, tracker_name)[1]
+            elif problem is None:
+                problem = store.parse_run(path, data)[1]
+            if problem:
+                problems.append(problem)
+    for folder in sorted(folders):
+        files: dict[str, str] = {}
+        for path, entry in staged.items():
+            if path.startswith("groups/") and _group_folder(path) == folder:
+                data, problem = _blob(wt, path, entry)
+                try:
+                    files[path] = data.decode("utf-8") if data is not None else ""
+                except UnicodeDecodeError:
+                    problem = f"{store.safe(path)}: not UTF-8"
+                if problem:
+                    problems.append(problem)
+        problems += store.parse_groups(files)[1]
+    return problems
+
+
+def commit_checked(wt: Path | str, message: str, *, tracker: str | None) -> str:
+    """Commit what is staged in `wt` (a `worktree` of the local branch) and move the local branch to it,
+    conditionally on its old value; the new commit. First every file the commit changes is re-read with the store's
+    read checks, `tracker` (from `tracker(root)`, the main checkout's config) applied to proposals: on any problem
+    BranchError(1, "<file>: <problem>") and nothing is committed (P2-A14). The author is git's configured user, never
+    a guessed one (R30)."""
+    wt = Path(wt)
+    problems = commit_problems(wt, tracker)
+    if problems:
+        raise BranchError(1, "\n".join([*problems, "nothing was committed"]))
+    old = _out(wt, "rev-parse", "HEAD")
+    result = git(wt, "-c", "user.useConfigOnly=true", "commit", "--quiet", "--no-verify", "-m", message)
+    if result.returncode != 0:
+        raise BranchError(1, f"git commit failed{_detail(result.stderr)} (is user.name set?); nothing was committed")
+    new = _out(wt, "rev-parse", "HEAD")
+    if git(wt, "update-ref", "-m", "proposals: commit", REF, new, old).returncode != 0:
+        raise BranchError(1, "the local branch moved while this commit was made; nothing was overwritten, run the "
+                             "command again")
+    return new
 
 
 # --- K5: the overlap check and its rollback ------------------------------------------------------------------

@@ -58,6 +58,7 @@ PROPOSAL_FIELDS = ("version", "id", "state", "kind", "target", "items", "changes
                    "links", "rule", "feedback", "history")
 TEXT_LIMIT = 1000
 LISTED = ("added", "updated", "reopened", "held_back")   # run-file keys whose ids the body lists
+RAN_BY = ("schedule", "person")       # a run file's `ran_by`, copied by record from run.json (D30, P2-A16)
 
 
 @dataclass

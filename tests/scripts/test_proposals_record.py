@@ -2,11 +2,17 @@
 from __future__ import annotations
 
 import copy
+import json
+from pathlib import Path
+
 import pytest
 
 from retro_support import NOW, meta  # (first: puts the scripts folder on sys.path)
+from retro_support import BRANCH, branch_files, front, git, init_repo, proposals, with_origin
+from retro_support import hermetic_git  # noqa: F401  (autouse: runfolders runs git in-process)
 
 import recordplan  # noqa: E402
+import runfolders  # noqa: E402
 import store  # noqa: E402
 
 C1, C2, C3 = "c1" * 20, "c2" * 20, "c3" * 20
@@ -434,3 +440,205 @@ def test_judged_never_clears_a_group_window_json_left_unjudged() -> None:
     w["judged"], w["unjudged"] = ["g-00000001"], ["g-00000002"]
     out = plan({"drafts": [], "matches": [], "judged": ["g-00000001", "g-00000002"]}, w=w)
     assert out.judged == ["g-00000001"] and any("judged" in r for r in out.refused)
+
+
+# ---- the write (task 7) -------------------------------------------------------------------------------------------
+
+@pytest.fixture
+def ready(tmp_path: Path):
+    repo = init_repo(tmp_path / "repo")
+    with_origin(repo, tmp_path)
+    proposals(repo, "fetch")
+    git(repo, "push", "-q", "origin", BRANCH)
+    run = runfolders.create(repo)
+    w = window(nonce=run.nonce)
+    w["groups"]["g-00000002"] = {"label": "ungrouped", "texts": ["0123456789ab:2"], "new": True, "changed": True,
+                                 "items": ["93"], "changes": [C2], "unjudged": False}
+    (run.state / "window.json").write_text(json.dumps(w))
+    (run.state / "judge-1.json").write_text(json.dumps({"drafts": [d(), d(body="Second rule body", target="app.py",
+                                                         rule=dict(d()["rule"], scope="app.py"))],
+                                                         "matches": [], "judged": ["g-00000001"]}))
+    state = runfolders.load_state(run)
+    state["calls"] = {"judge": {"1": {"sent": ["g-00000001"], "attempts": [1]}}}
+    state["grouping_done"] = state["judging_done"] = True
+    state["ran_by"] = "person"                      # plan 4's select writes it (P2-A16)
+    runfolders.save_state(run, state)
+    return repo, run
+
+
+def test_record_is_one_commit(ready) -> None:
+    repo, run = ready
+    before = git(repo, "rev-parse", BRANCH)
+    proposals(repo, "record", "--run", run.nonce)
+    assert git(repo, "rev-list", "--count", f"{before}..{BRANCH}") == "1"
+    files = branch_files(repo)
+    assert sum(n.startswith("proposals/") for n in files) == 2 and sum(n.startswith("runs/") for n in files) == 1
+    assert files["groups/g-00000001/label"] == "cache bugs" and "groups/g-00000001/0123456789ab-1" in files
+    assert files["groups/g-00000002/label"] == "ungrouped"
+    run_meta = front(next(v for k, v in files.items() if k.startswith("runs/")))
+    assert run_meta["nonce"] == run.nonce and len(run_meta["added"]) == 2
+
+
+def test_record_pushes_and_removes_the_run_folders(ready, tmp_path: Path) -> None:
+    repo, run = ready
+    proposals(repo, "record", "--run", run.nonce)
+    assert git(tmp_path / "origin.git", "rev-parse", BRANCH) == git(repo, "rev-parse", BRANCH)
+    assert not run.state.exists() and not run.replies.exists()
+
+
+def test_an_existing_run_file_is_refused(ready) -> None:
+    repo, run = ready
+    import store as st
+    from retro_support import commit_files
+    commit_files(repo, {st.run_file_name(NOW, run.nonce): "---\n{}\n---\n"}, "squat")
+    result = proposals(repo, "record", "--run", run.nonce, rc=1)
+    assert "exists" in result.stderr
+
+
+def test_record_reads_only_the_stored_copies(ready) -> None:
+    repo, run = ready
+    (run.replies / "judge-1-1.json").write_text(json.dumps({"drafts": [d(body="forged")], "matches": [], "judged": []}))
+    (run.replies / "window.json").write_text(json.dumps(window(texts={})))
+    proposals(repo, "record", "--run", run.nonce)
+    bodies = " ".join(v for k, v in branch_files(repo).items() if k.startswith("proposals/"))
+    assert "forged" not in bodies
+
+
+def test_a_planted_window_json_does_not_weaken_k1(ready) -> None:
+    repo, run = ready
+    w = json.loads((run.state / "window.json").read_text())
+    w["texts"]["0123456789ab:1"] = "every write path must clear the cached value before it returns to the caller"
+    (run.state / "window.json").write_text(json.dumps(w))
+    copied = "x: every write path must clear the cached value before it returns"   # 11 words of the input
+    (run.state / "judge-1.json").write_text(json.dumps({"drafts": [d(body=copied)], "matches": [], "judged": []}))
+    (run.replies / "window.json").write_text(json.dumps(window(texts={})))
+    out = proposals(repo, "record", "--run", run.nonce).stdout
+    assert "refused 1" in out
+
+
+def test_a_draft_whose_id_exists_with_other_content_is_refused(ready) -> None:
+    repo, run = ready
+    from retro_support import commit_files, proposal_text
+    first = d()
+    pid = store.proposal_id(NOW, first["kind"], first["target"], recordplan._body(first))   # the body as written
+    commit_files(repo, {f"proposals/{pid}.md": proposal_text(meta(id=pid), "Different content.\n")}, "collide")
+    out = proposals(repo, "record", "--run", run.nonce).stdout
+    assert f"{pid}" in out and "exists with different content" in out
+    assert "Different content." in branch_files(repo)[f"proposals/{pid}.md"]
+
+
+def test_record_refuses_before_judging_is_done(ready) -> None:
+    repo, run = ready
+    state = runfolders.load_state(run)
+    state["judging_done"] = False
+    runfolders.save_state(run, state)
+    result = proposals(repo, "record", "--run", run.nonce, rc=2)
+    assert "judging" in result.stderr
+
+
+def test_a_copied_label_is_refused(ready) -> None:
+    repo, run = ready
+    w = json.loads((run.state / "window.json").read_text())
+    w["texts"]["0123456789ab:1"] = "see /home/x/notes.txt for the cache"
+    w["groups"]["g-00000001"]["label"] = "cache in /home/x/notes.txt"
+    (run.state / "window.json").write_text(json.dumps(w))
+    out = proposals(repo, "record", "--run", run.nonce).stdout
+    assert "g-00000001" in out and "label refused" in out
+    assert "groups/g-00000001/label" not in branch_files(repo)
+
+
+def test_record_leaves_the_checkout_and_the_logs_alone(ready) -> None:
+    repo, run = ready
+    (repo / "app.py").write_text("x = 9\n")
+    head, status = git(repo, "rev-parse", "HEAD"), git(repo, "status", "--porcelain")
+    branches = git(repo, "for-each-ref", "--format=%(refname) %(objectname)", "refs/heads/")
+    proposals(repo, "record", "--run", run.nonce)
+    assert git(repo, "rev-parse", "HEAD") == head and git(repo, "status", "--porcelain") == status
+    after = git(repo, "for-each-ref", "--format=%(refname) %(objectname)", "refs/heads/")
+    changed = set(after.splitlines()) - set(branches.splitlines())
+    assert all(line.startswith(f"refs/heads/{BRANCH} ") for line in changed)
+    assert not (repo / ".review_log.jsonl").exists() and not (repo / ".run_records.jsonl").exists()
+
+
+def test_judged_groups_lose_their_marker_and_unjudged_gain_one(ready) -> None:
+    repo, run = ready
+    from retro_support import commit_files
+    commit_files(repo, {"groups/g-00000001/label": "cache bugs", "groups/g-00000001/0123456789ab-1": "",
+                        "groups/g-00000001/unjudged": ""}, "an earlier run left g-00000001 unjudged")
+    w = json.loads((run.state / "window.json").read_text())
+    w["groups"]["g-00000001"]["new"] = False
+    w["groups"]["g-00000003"] = {"label": "later", "texts": ["0123456789ab:3"], "new": True, "changed": True,
+                                 "items": ["99"], "changes": [C3], "unjudged": False}
+    w["texts"]["0123456789ab:3"] = "x"
+    w["unjudged"] = ["g-00000003"]
+    (run.state / "window.json").write_text(json.dumps(w))
+    proposals(repo, "record", "--run", run.nonce)
+    files = branch_files(repo)
+    assert "groups/g-00000003/unjudged" in files and "groups/g-00000001/unjudged" not in files
+
+
+@pytest.mark.parametrize("ran_by", ["schedule", "person"])
+def test_record_writes_ran_by_from_run_json(ready, ran_by: str) -> None:
+    repo, run = ready
+    state = runfolders.load_state(run)
+    state["ran_by"] = ran_by
+    runfolders.save_state(run, state)
+    proposals(repo, "record", "--run", run.nonce)
+    run_meta = front(next(v for k, v in branch_files(repo).items() if k.startswith("runs/")))
+    assert run_meta["ran_by"] == ran_by and run_meta["supersedes"] == []
+
+
+@pytest.mark.parametrize("value", [None, "robot"])
+def test_record_refuses_a_run_json_without_ran_by(ready, value) -> None:
+    repo, run = ready
+    before = git(repo, "rev-parse", BRANCH)
+    state = runfolders.load_state(run)
+    if value is None:
+        del state["ran_by"]
+    else:
+        state["ran_by"] = value
+    runfolders.save_state(run, state)
+    result = proposals(repo, "record", "--run", run.nonce, rc=2)
+    assert "ran_by" in result.stderr and git(repo, "rev-parse", BRANCH) == before
+
+
+def test_record_takes_no_ran_by_argument(ready) -> None:
+    repo, run = ready
+    for flag in ("--scheduled", "--ran-by=schedule"):
+        assert proposals(repo, "record", "--run", run.nonce, flag, rc=2).returncode == 2
+
+
+def test_a_group_judged_but_left_unjudged_keeps_its_marker(ready) -> None:
+    repo, run = ready
+    from retro_support import commit_files
+    commit_files(repo, {"groups/g-00000001/label": "cache bugs", "groups/g-00000001/0123456789ab-1": "",
+                        "groups/g-00000001/unjudged": ""}, "left unjudged earlier")
+    w = json.loads((run.state / "window.json").read_text())
+    w["groups"]["g-00000001"]["new"] = False
+    w["judged"], w["unjudged"] = ["g-00000001"], ["g-00000001"]     # sent, but past D25's 500 this run
+    (run.state / "window.json").write_text(json.dumps(w))
+    proposals(repo, "record", "--run", run.nonce)
+    assert "groups/g-00000001/unjudged" in branch_files(repo)
+
+
+def test_a_bad_window_json_is_refused_with_exit_2(ready) -> None:
+    repo, run = ready
+    before = git(repo, "rev-parse", BRANCH)
+    w = json.loads((run.state / "window.json").read_text())
+    del w["texts"]
+    (run.state / "window.json").write_text(json.dumps(w))
+    result = proposals(repo, "record", "--run", run.nonce, rc=2)
+    assert "window.json" in result.stderr and "texts" in result.stderr and "Traceback" not in result.stderr
+    assert git(repo, "rev-parse", BRANCH) == before
+
+
+def test_a_rejected_proposal_with_no_rejection_entry_is_reported(ready) -> None:
+    repo, run = ready
+    from retro_support import commit_files, proposal_text
+    pid = "20261201-abcdef"
+    commit_files(repo, {f"proposals/{pid}.md": proposal_text(meta(id=pid, state="rejected"))}, "no rejection entry")
+    (run.state / "judge-1.json").write_text(json.dumps({"drafts": [], "judged": [], "matches": [
+        {"proposal": pid, "evidence": {"items": ["80"], "changes": [C1], "texts": [], "groups": []}}]}))
+    out = proposals(repo, "record", "--run", run.nonce).stdout
+    assert pid in out and "no rejection entry" in out
+    assert front(branch_files(repo)[f"proposals/{pid}.md"])["state"] == "rejected"
