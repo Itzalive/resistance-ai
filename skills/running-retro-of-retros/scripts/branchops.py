@@ -310,13 +310,20 @@ def no_marker(which: str) -> BranchError:
 
 # --- D9, D28: the merge --------------------------------------------------------------------------------------
 
-def _state_at(wt: Path, stage: int, path: str, tracker: str | None) -> str:
-    """The proposal's `state` on one side of a conflict (2 ours, 3 theirs), or why there is none."""
+def _side_state(wt: Path, path: str, stage: int, tracker_name: str | None) -> store.Proposal | str:
+    """One stage of a conflicting proposal file (1 base, 2 local, 3 origin): the parsed proposal, "deleted" when
+    the stage is missing, or "unreadable" when a read would skip it (P3-A9). Its bytes are never returned."""
     result = git_argv(wt, "cat-file", "blob", f":{stage}:{path}", binary=True)
     if result.returncode != 0:
         return "deleted"
-    parsed, _problem = store.parse_proposal(path, result.stdout, tracker)
-    return parsed.meta["state"] if parsed else "unreadable"
+    parsed, _problem = store.parse_proposal(path, result.stdout, tracker_name)
+    return parsed if parsed is not None else "unreadable"
+
+
+def _state_at(wt: Path, stage: int, path: str, tracker: str | None) -> str:
+    """The proposal's `state` on one side of a conflict (2 ours, 3 theirs), or why there is none."""
+    found = _side_state(wt, path, stage, tracker)
+    return found if isinstance(found, str) else found.meta["state"]
 
 
 def _is_label(path: str) -> bool:
@@ -324,9 +331,9 @@ def _is_label(path: str) -> bool:
     return len(parts) == 3 and parts[0] == "groups" and parts[2] == "label"
 
 
-def _abort(wt: Path, lines: list[str]) -> BranchError:
+def _abort(wt: Path, lines: list[str], code: int = 1) -> BranchError:
     git(wt, "merge", "--abort")
-    return BranchError(1, "\n".join(lines))
+    return BranchError(code, "\n".join(lines))
 
 
 def _start_merge(wt: Path) -> list[str]:
@@ -391,17 +398,52 @@ def merge_origin(root: Path | str, wt: Path) -> list[str]:
 SIDES = {"local": 2, "origin": 3}    # a side of a conflict, and its index stage
 
 
-def _side(wt: Path, path: str, side: str, tracker_name: str | None) -> store.Proposal:
-    """One side's proposal file of a conflict; BranchError(1) when it was deleted there or doesn't parse."""
-    result = git_argv(wt, "cat-file", "blob", f":{SIDES[side]}:{path}", binary=True)
-    if result.returncode != 0:
-        raise _abort(wt, [f"{_shown(path)}: the {side} side deleted it, so its move can't be kept; nothing was "
-                          "resolved and the local branch is unchanged"])
-    parsed, problem = store.parse_proposal(path, result.stdout, tracker_name)
-    if parsed is None:
-        raise _abort(wt, [f"the {side} side of {problem}, so its move can't be kept; nothing was resolved and the "
-                          "local branch is unchanged"])
-    return parsed
+def _not_kept(pid: str, side: str, entries: list[dict]) -> list[str]:
+    """One line per `history` entry a resolve can't keep: its date, from and to only, never its reason (AC60)."""
+    return [f"not kept: {pid} {e['date']} {e['from'] or 'none'} -> {e['to']} ({side}'s move)" for e in entries]
+
+
+def _keep_side(wt: Path, path: str, side: str) -> None:
+    """Stage `side`'s file of a conflict as it is, byte for byte."""
+    _merge_step(wt, "checkout", "--ours" if side == "local" else "--theirs", "--", path)
+    _merge_step(wt, "add", "--", path)
+
+
+def _resolve_one(root: Path | str, wt: Path, pid: str, path: str, side: str, tracker_name: str | None) -> list[str]:
+    """D31 (a)-(c) and D24 for one conflicting proposal: stage the result of taking `side` and return its report.
+    An unreadable chosen side is refused (BranchError(2), after `git merge --abort`), except that with both sides
+    unreadable `origin` keeps origin's file as it is. Every move the side not taken has after the base is reported
+    as not kept, unless it stays in `history` as `superseded` (both sides readable, D24). No line holds a reason, a
+    body or a file's bytes."""
+    other = "origin" if side == "local" else "local"
+    chosen = _side_state(wt, path, SIDES[side], tracker_name)
+    lost = _side_state(wt, path, SIDES[other], tracker_name)
+    if chosen == "unreadable":
+        if lost == "unreadable" and side == "origin":
+            _keep_side(wt, path, side)
+            return [f"not kept: both sides of {pid} are unreadable and not kept; origin's file stays as it is"]
+        raise _abort(wt, [f"{pid}: {side}'s side is unreadable and can't be taken (D31 (b)); take the other side; "
+                          "nothing was resolved and the local branch is unchanged"], code=2)
+    if chosen == "deleted":
+        base = _side_state(wt, path, 1, tracker_name)     # read before `git rm` clears the conflict's stages
+        _merge_step(wt, "rm", "--quiet", "--", path)
+        head = f"resolved {pid}: took {side}'s deletion"
+        if lost == "unreadable":
+            return [head, f"not kept: {pid} {other}'s side is unreadable"]
+        if lost == "deleted":
+            return [head]
+        base_history = [] if isinstance(base, str) else base.meta["history"]
+        return [head, *_not_kept(pid, other, _superseded(base_history, lost.meta["history"]))]
+    if isinstance(lost, str):
+        _keep_side(wt, path, side)
+        gone = f"deleted on {other}" if lost == "deleted" else f"{other}'s side is unreadable"
+        return [f"resolved {pid}: took {side}'s ({chosen.meta['state']})", f"not kept: {pid} {gone}"]
+    moves = _superseded(chosen.meta["history"], lost.meta["history"])
+    meta = {**chosen.meta, "history": [*chosen.meta["history"], *moves]}
+    _real_file(wt, path, may_be_missing=True).write_bytes(store.render_proposal(store.Proposal(meta, chosen.body)))
+    _merge_step(wt, "add", "--", path)
+    kept = ", ".join(m["to"] for m in moves) or "none"
+    return [f"resolved {pid}: took {side}'s ({chosen.meta['state']}); {other}'s moves kept as superseded: {kept}"]
 
 
 def _superseded(kept: list[dict], lost: list[dict]) -> list[dict]:
@@ -416,12 +458,14 @@ def _superseded(kept: list[dict], lost: list[dict]) -> list[dict]:
 def merge_with_choices(root: Path | str, wt: Path, choices: dict[str, str]) -> list[str]:
     """Redo the D9 merge of origin's branch in `wt` (a worktree of the local tip) and resolve each conflicting
     proposal file with the side `choices` names for its id ("local" or "origin"): that side's file, with the other
-    side's moves appended to `history` as `superseded` (D24, A26, P3-A5). Labels and INDEX.md as in `merge_origin`.
-    The merge is left staged for the caller's `commit_checked`; the messages.
+    side's moves appended to `history` as `superseded` (D24, A26, P3-A5); a deleted or unreadable side as
+    `_resolve_one` says (D31 (a)-(c)), every move it can't keep reported by id, date, from and to. Labels and
+    INDEX.md as in `merge_origin`. The merge is left staged for the caller's `commit_checked` (which refuses a file
+    past 20 KB, D31 (c)); the messages.
 
     Stops, each after `git merge --abort`: no proposal conflict (BranchError(2), "no conflict"); a conflict outside
     proposals, labels and INDEX.md, or a conflicting proposal with no choice (BranchError(1), naming each); a choice
-    for a proposal that doesn't conflict (BranchError(2)); a side deleted or unreadable (BranchError(1))."""
+    for a proposal that doesn't conflict (BranchError(2)); an unreadable chosen side (BranchError(2))."""
     tracker_name = tracker(root)
     conflicted = _start_merge(wt)
     merging = git(wt, "rev-parse", "--verify", "--quiet", "MERGE_HEAD").returncode == 0
@@ -446,16 +490,7 @@ def merge_with_choices(root: Path | str, wt: Path, choices: dict[str, str]) -> l
         raise BranchError(2, "\n".join([*(f"no conflict in proposal {pid}" for pid in extra), tail]))
     messages: list[str] = []
     for pid, path in sorted(conflicts.items()):
-        side = choices[pid]
-        other = "origin" if side == "local" else "local"
-        chosen, lost = _side(wt, path, side, tracker_name), _side(wt, path, other, tracker_name)
-        moves = _superseded(chosen.meta["history"], lost.meta["history"])
-        meta = {**chosen.meta, "history": [*chosen.meta["history"], *moves]}
-        _real_file(wt, path, may_be_missing=True).write_bytes(store.render_proposal(store.Proposal(meta, chosen.body)))
-        _merge_step(wt, "add", "--", path)
-        kept = ", ".join(m["to"] for m in moves) or "none"
-        messages.append(f"resolved {pid}: took {side}'s ({chosen.meta['state']}); {other}'s moves kept as "
-                        f"superseded: {kept}")
+        messages += _resolve_one(root, wt, pid, path, choices[pid], tracker_name)
     return messages + _settle(root, wt, conflicted)
 
 

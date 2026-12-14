@@ -134,7 +134,8 @@ def test_a_choice_for_a_proposal_that_does_not_conflict_is_refused(conflict) -> 
     assert git(b, "rev-parse", BRANCH) == before_local and git(origin, "rev-parse", BRANCH) == before_origin
 
 
-def test_a_side_that_deleted_the_proposal_stops_resolve(tmp_path: Path) -> None:
+def test_take_local_keeps_the_file_and_reports_origins_deletion(tmp_path: Path) -> None:
+    # D31 (a): the local file is kept byte for byte, and origin's deletion is reported as not kept.
     a = init_repo(tmp_path / "a")
     origin = with_origin(a, tmp_path)
     proposals(a, "fetch")
@@ -146,12 +147,13 @@ def test_a_side_that_deleted_the_proposal_stops_resolve(tmp_path: Path) -> None:
     git(a, "push", "-q", "origin", BRANCH)
     m = meta(id=A, state="deferred")
     m["history"].append(_move(A, "deferred", "2026-12-12T11:30:00Z", "l"))
-    commit_files(b, {f"proposals/{A}.md": proposal_text(m)}, "local defers")
+    local_text = proposal_text(m)
+    commit_files(b, {f"proposals/{A}.md": local_text}, "local defers")
     proposals(b, "push", rc=1)
-    before_local, before_origin = git(b, "rev-parse", BRANCH), git(origin, "rev-parse", BRANCH)
-    result = proposals(b, "resolve", A, "--take", "local", rc=1)
-    assert "deleted" in result.stderr
-    assert git(b, "rev-parse", BRANCH) == before_local and git(origin, "rev-parse", BRANCH) == before_origin
+    out = proposals(b, "resolve", A, "--take", "local").stdout
+    assert f"not kept: {A} deleted on origin" in out
+    assert branch_files(origin)[f"proposals/{A}.md"] == local_text.strip()
+    assert git(b, "rev-parse", BRANCH) == git(origin, "rev-parse", BRANCH)
 
 
 def test_resolve_checks_the_push_target_before_it_writes(conflict) -> None:
@@ -259,6 +261,7 @@ def test_a_resolved_file_a_read_would_skip_is_never_committed(tmp_path: Path) ->
     before_local, before_origin = git(b, "rev-parse", BRANCH), git(origin, "rev-parse", BRANCH)
     result = proposals(b, "resolve", A, "--take", "origin", rc=1)
     assert "over 20 KB" in result.stderr and "nothing was committed" in result.stderr
+    assert A in result.stderr                       # AC60: the refusal names the proposal
     assert git(b, "rev-parse", BRANCH) == before_local and git(origin, "rev-parse", BRANCH) == before_origin
 
 
