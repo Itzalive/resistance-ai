@@ -44,6 +44,17 @@ import gather  # noqa: E402  (read_config)
 BRANCH = store.BRANCH
 REF = f"refs/heads/{BRANCH}"
 ORIGIN_REF = f"refs/remotes/origin/{BRANCH}"
+TEMP_PREFIX = "refs/retro-proposals/fetch-"
+TEMP_REF = re.compile(r"refs/retro-proposals/fetch-([1-9][0-9]*)-[0-9a-f]{16}")   # <pid>-<16 hex> (P3-A10)
+PURGE_REFUSAL = (
+    "origin's retrospective-proposals history was rewritten (a purge, D16): the tip this clone last fetched is not "
+    "an ancestor of origin's new tip. Nothing was written or pushed, and refs/remotes/origin/retrospective-proposals "
+    "keeps its old value, so fetch, resolve and push refuse until you run, in order:\n"
+    "  1. git fetch origin +retrospective-proposals:refs/remotes/origin/retrospective-proposals\n"
+    "  2. git branch -f retrospective-proposals origin/retrospective-proposals\n"
+    "  3. redo any unpushed decide.\n"
+    "Step 2 drops every unpushed commit on the local proposals branch: unpushed decide moves (redo them) and "
+    "unpushed run records too, whose changes the next run covers again (D31 (d))")
 WT_PREFIX = "retro-proposals-wt-"
 MERGE_MESSAGE = "merge origin's proposals"
 ROOT_MESSAGE = "create the proposals branch"
@@ -173,11 +184,33 @@ def _drop(root: Path | str, path: Path) -> None:
 
 
 def remove_leftover_worktrees(root: Path | str) -> None:
-    """Remove every `<common>/retro-proposals-wt-*` a killed run left, then `git worktree prune`."""
+    """Remove every `<common>/retro-proposals-wt-*` a killed run left, then `git worktree prune`; then every
+    `refs/retro-proposals/fetch-<pid>-<hex>` ref whose pid no longer runs (P3-A10). Another command's temporary ref
+    in the same clone is kept, and so is any other name. The pid check runs only on POSIX: elsewhere `os.kill`
+    would end the process, so those refs are left alone (P3-A12)."""
     common = common_dir(root)
     for path in sorted(common.glob(f"{WT_PREFIX}*")):
         _drop(root, path)
     git(root, "worktree", "prune")
+    if os.name != "posix":
+        return
+    for name in out(root, "for-each-ref", "--format=%(refname)", "refs/retro-proposals/").splitlines():
+        match = TEMP_REF.fullmatch(name)
+        if match is not None and not _running(int(match.group(1))):
+            git(root, "update-ref", "-d", name)
+
+
+def _running(pid: int) -> bool:
+    """Whether a process with this pid runs (POSIX only: `os.kill(pid, 0)` sends no signal)."""
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    except OverflowError:
+        return False
+    return True
 
 
 @contextmanager
@@ -206,14 +239,30 @@ def remote_state(root: Path | str) -> str:
 
 
 def fetch_ref(root: Path | str) -> str:
-    """Fetch origin's branch into the remote-tracking ref (the local branch is untouched); its tip."""
-    result = git_argv(root, "fetch", "--quiet", "--no-tags", "origin", f"+{REF}:{ORIGIN_REF}", network=True)
-    if result.returncode != 0:
-        raise BranchError(1, f"fetch failed{_detail(result.stderr)}")
-    tip = ref(root, ORIGIN_REF)
-    if tip is None:
-        raise BranchError(1, "fetch failed: origin's branch was not fetched")
-    return tip
+    """Fetch origin's branch into the remote-tracking ref (the local branch is untouched); its tip.
+
+    D31 (d), P3-A10: origin's tip lands first in a temporary ref of this process, deleted in `finally`; `--refmap=`
+    keeps git's configured refspec from moving the remote-tracking ref on its own. When the remote-tracking ref
+    exists and is not an ancestor of the new tip (a purge rewrote origin's history), it raises PURGE_REFUSAL and
+    leaves the remote-tracking ref at its old value, so every later command refuses too. Otherwise the
+    remote-tracking ref moves with a conditional `update-ref`."""
+    temp = f"{TEMP_PREFIX}{os.getpid()}-{secrets.token_hex(8)}"
+    old = ref(root, ORIGIN_REF)
+    try:
+        result = git_argv(root, "fetch", "--quiet", "--no-tags", "--refmap=", "origin", f"+{REF}:{temp}",
+                          network=True)
+        if result.returncode != 0:
+            raise BranchError(1, f"fetch failed{_detail(result.stderr)}")
+        new = ref(root, temp)
+        if new is None:
+            raise BranchError(1, "fetch failed: origin's branch was not fetched")
+        if old is not None and not _ancestor(root, old, new):
+            raise BranchError(1, PURGE_REFUSAL)
+        if git(root, "update-ref", "-m", "proposals: fetch", ORIGIN_REF, new, old or "").returncode != 0:
+            raise BranchError(1, "origin's tracking ref moved during the fetch; run the command again")
+        return new
+    finally:
+        git(root, "update-ref", "-d", temp)
 
 
 def create_root(root: Path | str) -> str:
@@ -256,9 +305,7 @@ def fetch(root: Path | str) -> list[str]:
         messages.append("no origin: the proposals branch stays local" if state == "none"
                         else "origin has no proposals branch yet; push sends the local one")
         return messages
-    theirs = fetch_ref(root)
-    if not has_marker(root, ORIGIN_REF):
-        raise no_marker("origin's branch")
+    theirs = _fetch_checked(root)
     if local is None:
         if git(root, "update-ref", "-m", "proposals: fetch", REF, theirs, "").returncode != 0:
             raise BranchError(1, "the proposals branch appeared during the fetch; nothing was overwritten, "
@@ -1070,6 +1117,14 @@ def _checks_before_push(root: Path, before: str | None, local: str, recorded: fr
     return _d30_before(root, local, recorded, note)
 
 
+def _fetch_checked(root: Path) -> str:
+    """`fetch_ref` (with D31 (d)'s purge check), then origin's marker; origin's tip."""
+    theirs = fetch_ref(root)
+    if not has_marker(root, ORIGIN_REF):
+        raise no_marker("origin's branch")
+    return theirs
+
+
 def push(root: Path | str, *, before: str | None,
          report: Callable[[str], None] | None = None) -> list[str]:
     """Send the local branch to origin (K5, K8, D9); the messages, each also passed to `report` as it happens.
@@ -1078,7 +1133,9 @@ def push(root: Path | str, *, before: str | None,
     check runs against origin's tip before the push, again after a rejection's fetch, and after the merge; an
     overlap moves the local ref back to `before` and stops. A rejected push is fetched, merged (a proposal conflict
     stops, D9) and retried once; a refused one is never retried. After each K5 check, D30's before-merge stage
-    resolves stale runs, and the merge runs D30's after-merge stage (P2-A20)."""
+    resolves stale runs, and the merge runs D30's after-merge stage (P2-A20). When this clone has fetched before
+    and origin's branch is present, origin is fetched and checked first, so a purge that rewound origin is refused
+    before anything is pushed (D31 (d)); a deleted origin branch is recreated by the push."""
     root = Path(root)
     messages: list[str] = []
 
@@ -1100,12 +1157,12 @@ def push(root: Path | str, *, before: str | None,
     recorded = frozenset() if before is None else frozenset(
         set(store.read_branch(root, local).runs) - set(store.read_branch(root, before).runs))
     if ref(root, ORIGIN_REF) is not None:
+        if remote_state(root) == "present":     # "absent": origin's branch was deleted; push_once recreates it
+            _fetch_checked(root)                # D31 (d): a purge is refused before the first push (P3-A10)
         local = _checks_before_push(root, before, local, recorded, note)
     outcome = push_once(root)
     if outcome == "rejected":
-        theirs = fetch_ref(root)
-        if not has_marker(root, ORIGIN_REF):
-            raise no_marker("origin's branch")
+        theirs = _fetch_checked(root)
         local = _checks_before_push(root, before, local, recorded, note)
         if local != theirs and _ancestor(root, local, theirs):
             if git(root, "update-ref", "-m", "proposals: fast-forward", REF, theirs, local).returncode != 0:

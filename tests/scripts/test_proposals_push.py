@@ -261,6 +261,9 @@ def test_origins_branch_without_the_marker_stops_the_retry(pair, tmp_path: Path)
     git(c, "commit", "-qm", "someone else's branch")
     git(c, "push", "-q", "--force", "origin", f"x:{BRANCH}")   # the fixture's setup, not the code under test
     commit_files(a, {"proposals/20261212-abcdef.md": proposal_text(meta())}, "add")
+    # With a's tracking ref the force-push above is a rewrite and D31 (d) refuses first (test_proposals_purge.py);
+    # without one (no earlier fetch) the push is rejected and the retry's fetch meets the marker check.
+    git(a, "update-ref", "-d", f"refs/remotes/origin/{BRANCH}")
     result = proposals(a, "push", rc=2)
     assert "marker" in result.stderr and "other.txt" in branch_files(origin)
 
