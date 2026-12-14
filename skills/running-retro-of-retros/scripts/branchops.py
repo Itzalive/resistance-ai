@@ -851,7 +851,8 @@ def revert_run(root: Path | str, tip: str, run_file: str, *, origin_ref: str | N
     root = Path(root)
     rc = revert_checks(root, tip, run_file, origin_ref)
     theirs = ref(root, origin_ref) if origin_ref else None
-    with worktree(root, tip) as wt:
+
+    def undo(wt: Path) -> None:
         for path in rc.added:
             if path == "INDEX.md":
                 continue
@@ -884,8 +885,49 @@ def revert_run(root: Path | str, tip: str, run_file: str, *, origin_ref: str | N
             if path != "INDEX.md" and git(wt, "cat-file", "-e", f"{tip}:{path}").returncode != 0:
                 out(wt, "checkout", f"{rc.sha}^", "--", path)
         regenerate_index(root, wt)
-        commit_checked(wt, message, tracker=tracker(root), move=False)
-        return out(wt, "rev-parse", "HEAD")
+
+    return _commit_in(root, tip, undo, message)
+
+
+def _commit_in(root: Path, base: str, edit: Callable[[Path], None], message: str) -> str:
+    """Run `edit` in a worktree of `base` and commit what it staged with `commit_checked`'s read checks (P2-A14),
+    moving no ref; the new commit, which the caller moves the ref to."""
+    with worktree(root, base) as wt:
+        edit(wt)
+        return commit_checked(wt, message, tracker=tracker(root), move=False)
+
+
+def drop_run(root: Path | str, run_file: str) -> list[str]:
+    """D30's way out, run only by a person (never granted): remove `run_file` from the local branch; the messages.
+
+    The local branch must hold it and origin's tip (fetched first, with D31 (d)'s purge check) must not: either is
+    BranchError(2). A run file that never reached origin has its record commit reverted with `revert_run` (whoever
+    ran it), whose stops name the paths to settle first; one origin once held but no longer holds loses only its own
+    file. The local ref moves conditionally; nothing is pushed (the next `push` sends it, P2-A23)."""
+    root = Path(root)
+    _run_file_ok(run_file)
+    remove_leftover_worktrees(root)
+    local = ref(root, REF)
+    if local is None:
+        raise BranchError(2, "there is no local proposals branch; run fetch first")
+    if not has_marker(root, REF):
+        raise no_marker("the local branch")
+    if git(root, "cat-file", "-e", f"{local}:{run_file}").returncode != 0:
+        raise BranchError(2, f"no run file {run_file} on the local branch")
+    if changes.has_origin(root):
+        _fetch_checked(root)
+    theirs = ref(root, ORIGIN_REF)
+    if theirs is not None and git(root, "cat-file", "-e", f"{theirs}:{run_file}").returncode == 0:
+        raise BranchError(2, f"origin's branch holds {run_file}; drop-run takes only a run file origin lacks (D30)")
+    if local_only(root, run_file):
+        new = revert_run(root, local, run_file, origin_ref=ORIGIN_REF if theirs else None,
+                         message=f"drop-run {run_file} (D30)")
+    else:
+        new = _commit_in(root, local, lambda wt: out(wt, "rm", "-q", "--", run_file),   # nothing else changes
+                         f"drop-run {run_file}: origin once held it (D30)")
+    if git(root, "update-ref", "-m", "proposals: drop-run", REF, new, local).returncode != 0:
+        raise BranchError(1, "the local branch moved during drop-run; nothing was overwritten, run it again")
+    return [f"dropped {run_file}; run proposals.py push to send it"]
 
 
 # --- K5: the overlap check and its rollback ------------------------------------------------------------------

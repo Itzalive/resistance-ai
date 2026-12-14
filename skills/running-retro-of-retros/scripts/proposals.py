@@ -547,6 +547,24 @@ def cmd_sync(root: Path, listing: bool, closed: list[str]) -> int:
     return 0
 
 
+# ---- drop-run ----------------------------------------------------------------------------------------------------
+
+def run_file_arg(value: str) -> str:
+    """An argparse type: a run file name, checked before the command finds the checkout or runs any git command
+    (P3-A7). A bad name exits 2 and is never echoed."""
+    if not store.RUN_FILE.fullmatch(value):
+        raise argparse.ArgumentTypeError(
+            "drop-run takes a run file name runs/<YYYYMMDDTHHMMSSZ>-<6 hex>-retro-of-retros.md")
+    return value
+
+
+def cmd_drop_run(root: Path, run_file: str) -> int:
+    """D30, AC59: a person's way out of a stop: remove a run file origin lacks from the local branch. Never pushes
+    and never granted to the routine (D18)."""
+    say(*branchops.drop_run(root, run_file))
+    return 0
+
+
 def parser_for() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="proposals.py", description="The proposals branch's one writer (#132).")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -575,6 +593,8 @@ def parser_for() -> argparse.ArgumentParser:
     mode = sync.add_mutually_exclusive_group(required=True)
     mode.add_argument("--list", action="store_true", help="print each accepted proposal's id and issue id")
     mode.add_argument("--closed", nargs="+", type=proposal_id, metavar="ID", help="proposal ids whose issue is closed")
+    drop = sub.add_parser("drop-run", help="remove a run file origin lacks from the local branch (D30's way out)")
+    drop.add_argument("run_file", type=run_file_arg, metavar="RUN_FILE", help="runs/<name>.md, as the stop named it")
     return parser
 
 
@@ -601,6 +621,8 @@ def main(argv: list[str] | None = None) -> int:
             return cmd_file(root, args.id, args.draft, args.issue)
         if args.command == "sync":
             return cmd_sync(root, args.list, args.closed or [])
+        if args.command == "drop-run":
+            return cmd_drop_run(root, args.run_file)
     except branchops.BranchError as error:
         say(*error.message.splitlines(), err=True)
         return error.code
