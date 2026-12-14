@@ -31,6 +31,12 @@
            the proposal's branch path) to <out> and the title to <out>.title; `--issue` records the id the tracker
            printed (checked against its pattern), once, and pushes. Refuses with no tracker, with `tracker_comments`
            not true, for a proposal not accepted or already filed. Runs no tracker command
+  sync (--list | --closed <id>...)
+           archive `accepted` proposals whose filed issue is closed (A18, P3-A3), in two person-run calls around the
+           state command in `references/issues.md`: `--list` prints `<proposal id> <issue id>` for each accepted
+           proposal with an issue; `--closed` archives those ids (reason `issue closed`) in one commit and pushes,
+           refusing the whole call naming each id that isn't accepted with an issue. Reads only ids; runs no tracker
+           command. With no tracker, exits 2
   push     check and print origin's push target (K8, no bypass), then push the local branch, never forced. A
            rejected push is fetched, merged (D9 as in fetch) and retried once; a push origin refuses is reported
            and not retried. With no origin the branch stays local (A20)
@@ -506,6 +512,38 @@ def cmd_file(root: Path, pid: str, draft: str | None, issue: str | None) -> int:
     return 0
 
 
+# ---- sync --------------------------------------------------------------------------------------------------------
+
+def cmd_sync(root: Path, listing: bool, closed: list[str]) -> int:
+    """A18, P3-A3: `--list` prints `<proposal id> <issue id>` per accepted proposal with an issue; `--closed` archives
+    the named ones (all checked first) in one commit with reason `issue closed`, then pushes."""
+    if branchops.tracker(root) in (None, "none"):
+        raise branchops.BranchError(2, "no tracker: archive with decide <id> archived")
+    tip, branch = _local_branch(root)
+    filed = {pid: found for pid, found in sorted(branch.proposals.items())
+             if found.meta["state"] == "accepted" and found.meta["issue"] is not None}
+    if listing:
+        for pid, found in filed.items():   # bare lines, so the person can feed each pair to issues.md
+            print(f"{pid} {found.meta['issue']}")
+        return 0
+    bad = [pid for pid in closed if pid not in filed]
+    if bad:
+        raise branchops.BranchError(2, "\n".join(f"{pid} is not an accepted proposal with a filed issue; "
+                                                 "nothing was archived" for pid in bad))
+    moved = []
+    for pid in dict.fromkeys(closed):
+        meta = filed[pid].meta
+        moved.append(store.Proposal(
+            {**meta, "state": "archived",
+             "history": [*meta["history"], {"date": store.now(), "from": "accepted", "to": "archived",
+                                            "by": "person", "reason": "issue closed",
+                                            "items_at": len(meta["items"])}]}, filed[pid].body))
+    branchops.commit_proposals(root, moved, f"sync {' '.join(p.meta['id'] for p in moved)} archived", before=tip)
+    say(*(f"{p.meta['id']} accepted -> archived" for p in moved))
+    branchops.push(root, before=None, report=say)
+    return 0
+
+
 def parser_for() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="proposals.py", description="The proposals branch's one writer (#132).")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -529,6 +567,11 @@ def parser_for() -> argparse.ArgumentParser:
     which = file.add_mutually_exclusive_group(required=True)
     which.add_argument("--draft", metavar="OUT", help="write the issue body to OUT and its title to OUT.title")
     which.add_argument("--issue", metavar="ID", help="record the new issue's id (the tracker's own pattern)")
+    sync = sub.add_parser("sync", help="archive accepted proposals whose filed issue is closed",
+                          usage="proposals.py sync (--list | --closed <proposal id>...)")
+    mode = sync.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--list", action="store_true", help="print each accepted proposal's id and issue id")
+    mode.add_argument("--closed", nargs="+", type=proposal_id, metavar="ID", help="proposal ids whose issue is closed")
     return parser
 
 
@@ -553,6 +596,8 @@ def main(argv: list[str] | None = None) -> int:
             return cmd_resolve(root, args.choices)
         if args.command == "file":
             return cmd_file(root, args.id, args.draft, args.issue)
+        if args.command == "sync":
+            return cmd_sync(root, args.list, args.closed or [])
     except branchops.BranchError as error:
         say(*error.message.splitlines(), err=True)
         return error.code
