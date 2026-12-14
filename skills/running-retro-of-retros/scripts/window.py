@@ -2,9 +2,13 @@
 """The retro of retros' mechanical steps (#132): the catch-up count, selection, counts and candidates.
 
   window.py catch-up [--since <rev>] [--max-catch-up N]
-  window.py select [--max-catch-up N]
+  window.py select
   window.py group --run <nonce>          (plan 5)
   window.py judge --run <nonce> --model <name>   (plan 5)
+
+`select` starts the run's folders (runfolders.create), works out this window and the previous one from the notes and
+the proposals branch's run files (candidates.py), and writes `window.json` into the run's state folder; with nothing
+new it removes the folders again. It always reports what cleanup left alone (AC55).
 
 Prints JSON of ids, counts and refusals; never a finding text, a note's prose or a block question. Exit codes:
 0 done, 1 git failed, 2 the routine can't go on as asked. Standard library only.
@@ -13,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -22,9 +27,13 @@ RETRO = HERE.parents[1] / "running-retrospectives" / "scripts"
 sys.path.insert(0, str(RETRO))
 sys.path.insert(0, str(HERE))
 
+import candidates  # noqa: E402
 import gather  # noqa: E402
+import runfolders  # noqa: E402
+import store  # noqa: E402
 
 CHANGES = RETRO / "changes.py"
+WINDOW_JSON = "window.json"
 
 
 def fail(code: int, *lines: str) -> int:
@@ -69,16 +78,64 @@ def catch_up(root: Path, since: str | None, max_catch_up: str | None) -> int:
     return 0
 
 
+def write_window(run: runfolders.Run, data: dict) -> None:
+    """Write window.json into the run's fresh state folder: a new regular file, never through a link."""
+    fd = os.open(run.state / WINDOW_JSON, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as handle:
+        json.dump(data, handle, indent=1, sort_keys=True)
+        handle.write("\n")
+
+
+def select_json(root: Path) -> dict:
+    """Start the run, work out the two windows and write window.json; the object `select` prints (ids only)."""
+    run = runfolders.create(root)
+    branch = store.read_branch(root, f"refs/heads/{store.BRANCH}")
+    noted = candidates.noted_changes(root)
+    this, previous, failed, changed = candidates.windows(noted, branch, candidates.line_order(root))
+    report = {"nonce": run.nonce, "window": this, "failed_blocks": failed, "changed_notes": changed,
+              "problems": branch.problems, "left_alone": run.left_alone}
+    if not this:
+        runfolders.finish(run)
+        return {**report, "nothing_new": True}
+    by_target = {n.target: n for n in noted}
+    newest = candidates.newest_run(branch)
+    write_window(run, {
+        "version": 1, "nonce": run.nonce, "first_run": not branch.runs,
+        "covered": [{"change": by_target[t].change, "target": t, "blob": by_target[t].blob} for t in this],
+        "previous": newest or "",
+        "counts": {}, "rates": {}, "trends": {},
+        "changes": {n.change: {"items": n.block["items"], "finished": candidates.finished(root, n.target)}
+                    for n in noted if n.block is not None},
+        "texts": {}, "questions": [], "text_changes": {}, "groups": {}, "proposals": [],
+        "judged": [], "unjudged": [], "unsent": [], "failed_blocks": failed, "changed_notes": changed,
+        "left_out": {"groups": 0, "proposals": 0}, "catch_up": {"done": 0, "remaining": 0},
+        "candidates": {},
+    })
+    return {**report, "previous": previous, "remaining": 0, "nothing_new": False}
+
+
+def select(root: Path) -> int:
+    try:
+        out = select_json(root)
+    except runfolders.RunError as error:
+        return fail(2, f"window: {error}")
+    print(json.dumps(out))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="The retro of retros' mechanical steps.")
     commands = parser.add_subparsers(dest="command", required=True)
     up = commands.add_parser("catch-up", allow_abbrev=False)
     up.add_argument("--since")
     up.add_argument("--max-catch-up")
+    commands.add_parser("select", allow_abbrev=False)
     args = parser.parse_args(argv)
     root = gather.checkout_root(Path.cwd())
     if root is None:
         return fail(2, "window: needs a git repository")
+    if args.command == "select":
+        return select(root)
     return catch_up(root, args.since, args.max_catch_up)
 
 
