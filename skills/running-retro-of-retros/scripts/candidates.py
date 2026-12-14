@@ -190,7 +190,7 @@ def reverts(root: Path, changes_in_first_parent_order: list[str]) -> dict[str, i
             if not sha or sha in seen:
                 continue
             seen.add(sha)
-            if REVERT.search(message.replace("\r\n", "\n")):
+            if REVERT.search(message):
                 out[change] += 1
     return out
 
@@ -258,8 +258,8 @@ def block_candidates(blocks: dict[str, dict]) -> dict:
     view = {"changes": {c: {"items": [i for i in b["items"] if i != "all"]} for c, b in blocks.items()}}
     raised: dict[str, dict[str, dict]] = {"lens_gaps": {}, "missed": {}, "friction": {}}
 
-    def raise_(kind: str, key: str, change: str, count: int = 1, **extra) -> None:
-        entry = raised[kind].setdefault(key, {"changes": [], "count": 0, **extra})
+    def raise_(group: str, key: str, change: str, count: int = 1, **extra) -> None:
+        entry = raised[group].setdefault(key, {"changes": [], "count": 0, **extra})
         if change not in entry["changes"]:
             entry["changes"].append(change)
         entry["count"] += count

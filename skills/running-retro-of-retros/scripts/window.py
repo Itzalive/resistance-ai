@@ -33,6 +33,7 @@ import candidates  # noqa: E402
 import gather  # noqa: E402
 import runfolders  # noqa: E402
 import store  # noqa: E402
+import summary  # noqa: E402
 
 CHANGES = RETRO / "changes.py"
 WINDOW_JSON = "window.json"
@@ -126,6 +127,16 @@ def group_entry(group: store.Group, items_of: dict[str, dict], text_changes: dic
             "unjudged": group.unjudged}
 
 
+# The count keys select may print: anything else in a log line's friction kind or phase is the line's own text.
+PRINTABLE = {"friction", "rejections", "missed_later", "rounds_per_item", "reverts", *gather.LAYER_OF,
+             *gather.LAYER_OF.values(), *summary.FRICTION_KINDS}
+
+
+def printable(numbers: dict) -> dict:
+    """numbers with every key outside PRINTABLE left out (window.json keeps them all)."""
+    return {k: printable(v) if isinstance(v, dict) else v for k, v in numbers.items() if k in PRINTABLE}
+
+
 def proposal_entry(proposal: store.Proposal) -> dict:
     meta = proposal.meta
     return {"id": meta["id"], "state": meta["state"], "kind": meta["kind"], "target": meta["target"],
@@ -152,7 +163,7 @@ def _select(root: Path, run: runfolders.Run) -> dict:
     change_at = {e["target"]: e["change"] for e in (branch.runs[newest]["covered"] if newest else [])}
     before_changes = [change_at[t] for t in previous]
     counts_now = counted(root, now_changes, block_of)
-    counts_before = counted(root, before_changes, block_of) if newest else None
+    counts_before = counted(root, before_changes, block_of) if before_changes else None   # no changes, no trend
     now_rates = candidates.rates(counts_now, len(now_changes))
     now_trends = candidates.trends(now_rates, candidates.rates(counts_before, len(before_changes))
                                    if counts_before is not None else None)
@@ -173,8 +184,8 @@ def _select(root: Path, run: runfolders.Run) -> dict:
         "left_out": {"groups": 0, "proposals": 0}, "catch_up": {"done": 0, "remaining": 0},
         "candidates": found,
     })
-    return {**report, "previous": previous, "remaining": 0, "nothing_new": False, "rates": now_rates,
-            "trends": now_trends,
+    return {**report, "previous": previous, "remaining": 0, "nothing_new": False, "rates": printable(now_rates),
+            "trends": printable(now_trends),
             "found": {"texts": len(texts), "questions": len(questions), "groups": len(groups),
                       "proposals": len(stored), "changes": len(found["changes"])}}
 
