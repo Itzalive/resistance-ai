@@ -48,3 +48,29 @@ def test_store_issue_patterns_appear_verbatim_in_hosts_md() -> None:
     hosts = (REF.parents[2] / "running-retrospectives" / "references" / "hosts.md").read_text(encoding="utf-8")
     for tracker, pattern in store.ISSUE.items():
         assert f"| `{tracker}` | `^{pattern}$` |" in hosts, tracker
+
+
+def command(text: str, label: str) -> str:
+    return next(line for line in text.splitlines() if line.startswith(f"- **{label}:**"))
+
+
+@pytest.mark.parametrize("name", ["github", "gitlab", "jira", "linear"])
+def test_each_tracker_reads_the_body_from_its_file_and_filters_the_reply(name: str) -> None:
+    # K7, P3-R2, P3-R3: the body never reaches a command line, and each reply passes a filter that prints one value.
+    text = section(name)
+    create, state = command(text, "Create"), command(text, "State")
+    assert "$(" not in text and "`cat " not in text
+    assert "@<file>" in create or "open(sys.argv[2]).read()" in create
+    for line, field in ((create, ".number"), (state, ".state")):
+        last = re.findall(r"`([^`]+)`", line)[-1].split(" | ")[-1]
+        if name == "github":
+            assert last.endswith(f"--jq {field}"), line
+        else:
+            assert last.startswith("python3 -I -c '") and last.count("print(") == 1, line
+
+
+@pytest.mark.parametrize("name", ["jira", "linear"])
+def test_credentials_are_never_spelled_on_a_command_line(name: str) -> None:
+    text = section(name)
+    assert "as in `hosts.md`" in text and "curl --config -" in REF.read_text(encoding="utf-8")
+    assert not re.search(r"\$\{?(JIRA_API_TOKEN|JIRA_EMAIL|LINEAR_API_KEY)", text)
