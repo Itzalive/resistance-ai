@@ -20,6 +20,11 @@
            a person's move of one proposal (A18, K13): only the moves in `store.PERSON_MOVES`; every move but
            `accepted` needs a reason from a file (UTF-8, LF, cut at 2,000 characters, no secret, K18), kept in
            `history`. Commits, pushes, and for `accepted` prints the issue draft's fields; files nothing
+  resolve (<id> --take local|origin)+
+           complete a merge a proposal conflict stopped (D9, D24, A26): fetch, redo the merge, take the chosen side
+           of each conflicting proposal and append the other side's moves to its `history` as `superseded`; labels
+           and INDEX.md as in fetch. Every conflicting proposal needs a choice, else nothing is committed. Commits
+           with the read check of what differs from both parents (P3-A6), then pushes
   push     check and print origin's push target (K8, no bypass), then push the local branch, never forced. A
            rejected push is fetched, merged (D9 as in fetch) and retried once; a push origin refuses is reported
            and not retried. With no origin the branch stays local (A20)
@@ -387,6 +392,50 @@ def cmd_decide(root: Path, pid: str, to: str, reason_file: str | None) -> int:
     return 0
 
 
+# ---- resolve -----------------------------------------------------------------------------------------------------
+
+RESOLVE_USAGE = "resolve takes (<id> --take local|origin)+, one pair per conflicting proposal"
+
+
+class _Choices(argparse.Action):
+    """`(<id> --take local|origin)+`, paired in order, into {id: side}; each id checked against `store.ID` before the
+    command finds the checkout or reads anything. A bad shape exits 2 and never echoes the argument."""
+
+    def __call__(self, parser, namespace, values, option_string=None) -> None:
+        if not values or len(values) % 3:
+            parser.error(RESOLVE_USAGE)
+        choices: dict[str, str] = {}
+        for pid, flag, side in zip(values[0::3], values[1::3], values[2::3]):
+            if flag != "--take" or side not in branchops.SIDES:
+                parser.error(RESOLVE_USAGE)
+            if not store.ID.fullmatch(pid):
+                parser.error("not a proposal id (8 digits, a dash, 6 lowercase hex digits)")
+            if pid in choices:
+                parser.error(f"proposal {pid} is named twice")
+            choices[pid] = side
+        setattr(namespace, self.dest, choices)
+
+
+def cmd_resolve(root: Path, choices: dict[str, str]) -> int:
+    """D9, D24, A26: complete the merge a proposal conflict stopped, with the chosen side of each conflicting
+    proposal and the other side's moves kept in `history` as `superseded`; commit it with `commit_checked` (which
+    reads only what differs from both parents, P3-A6) and push it. Every conflicting proposal needs a choice."""
+    if not changes.has_origin(root):
+        raise branchops.BranchError(2, "there is no origin, so no conflict to resolve")
+    say(f"target {branchops.push_target(root)}")
+    branchops.remove_leftover_worktrees(root)
+    tip, _branch = _local_branch(root)
+    branchops.fetch_ref(root)
+    if not branchops.has_marker(root, branchops.ORIGIN_REF):
+        raise branchops.no_marker("origin's branch")
+    with branchops.worktree(root, tip) as wt:
+        messages = branchops.merge_with_choices(root, wt, choices)
+        branchops.commit_checked(wt, f"resolve {' '.join(choices)}", tracker=branchops.tracker(root))
+    say(*messages)
+    branchops.push(root, before=None, report=say)
+    return 0
+
+
 def parser_for() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="proposals.py", description="The proposals branch's one writer (#132).")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -400,6 +449,10 @@ def parser_for() -> argparse.ArgumentParser:
     decide.add_argument("id", type=proposal_id, help="the proposal's id")
     decide.add_argument("state", choices=store.STATES, help="the state to move it to")
     decide.add_argument("--reason-file", metavar="PATH", help="a file holding the reason (every move but accepted)")
+    resolve = sub.add_parser("resolve", help="complete a merge a proposal conflict stopped, keeping both moves",
+                             usage="proposals.py resolve (<id> --take local|origin)+")
+    resolve.add_argument("choices", nargs=argparse.REMAINDER, action=_Choices,
+                         metavar="<id> --take local|origin", help="one pair per conflicting proposal")
     return parser
 
 
@@ -420,6 +473,8 @@ def main(argv: list[str] | None = None) -> int:
             return cmd_list(root, args.state)
         if args.command == "decide":
             return cmd_decide(root, args.id, args.state, args.reason_file)
+        if args.command == "resolve":
+            return cmd_resolve(root, args.choices)
     except branchops.BranchError as error:
         say(*error.message.splitlines(), err=True)
         return error.code

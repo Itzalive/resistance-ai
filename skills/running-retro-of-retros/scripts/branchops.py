@@ -329,33 +329,30 @@ def _abort(wt: Path, lines: list[str]) -> BranchError:
     return BranchError(1, "\n".join(lines))
 
 
-def merge_origin(root: Path | str, wt: Path) -> list[str]:
-    """Merge origin's branch into the local one checked out (detached) in `wt`, committing in `wt` only.
-
-    A proposal-file conflict (or any conflict outside a label and INDEX.md) aborts and raises BranchError(1) naming
-    each file and both sides' `state` (D9). A label conflict takes origin's side (D28). INDEX.md is regenerated from
-    the merged proposals."""
-    tracker_name = tracker(root)
+def _start_merge(wt: Path) -> list[str]:
+    """`git merge --no-ff --no-commit` of origin's tip into `wt`; the conflicting paths. A merge that fails without
+    a conflict is aborted and raises BranchError(1)."""
     result = git(wt, "merge", "--no-ff", "--no-commit", "--allow-unrelated-histories", ORIGIN_REF)
     conflicted = [p for p in git(wt, "diff", "--name-only", "--diff-filter=U", "-z").stdout.split("\0") if p]
     if result.returncode != 0 and not conflicted:
         if git(wt, "rev-parse", "--verify", "--quiet", "MERGE_HEAD").returncode == 0:
             git(wt, "merge", "--abort")
         raise BranchError(1, f"the merge with origin's proposals failed{_detail(result.stderr + result.stdout)}")
-    stops = [p for p in conflicted if not _is_label(p) and p != "INDEX.md"]
-    if stops:
-        lines = []
-        for path in stops:
-            name = store.safe(path)
-            if path.startswith("proposals/"):
-                pid = name.removeprefix("proposals/").removesuffix(".md")
-                lines.append(f"conflict in proposal {pid}: local state {_state_at(wt, 2, path, tracker_name)}, "
-                             f"origin's state {_state_at(wt, 3, path, tracker_name)}")
-            else:
-                lines.append(f"conflict in {name}")
-        lines.append("nothing was merged or resolved; the local branch is unchanged and its moves stay unpushed. "
-                     "Resolve each proposal with `proposals.py resolve <id> --take local|origin` (D9)")
-        raise _abort(wt, lines)
+    return conflicted
+
+
+def _conflict_line(wt: Path, path: str, tracker_name: str | None) -> str:
+    """One conflicting path as a stop names it: a proposal by its id and both sides' `state` (D9)."""
+    match = store.PROPOSAL_PATH.fullmatch(path)
+    if match:
+        return (f"conflict in proposal {match.group(1)}: local state {_state_at(wt, 2, path, tracker_name)}, "
+                f"origin's state {_state_at(wt, 3, path, tracker_name)}")
+    return f"conflict in {store.safe(path)}"
+
+
+def _settle(root: Path | str, wt: Path, conflicted: list[str]) -> list[str]:
+    """The merge's last steps once every other conflict is staged: a label conflict takes origin's side (D28), an
+    INDEX.md conflict takes origin's as a placeholder, and INDEX.md is regenerated from the merged proposals."""
     messages: list[str] = []
     for path in (p for p in conflicted if _is_label(p)):
         if git(wt, "cat-file", "-e", f":3:{path}").returncode == 0:
@@ -368,9 +365,98 @@ def merge_origin(root: Path | str, wt: Path) -> list[str]:
         _merge_step(wt, "checkout", "--theirs", "--", "INDEX.md")   # a placeholder, so the tree can be read
         _merge_step(wt, "add", "--", "INDEX.md")
     regenerate_index(root, wt)
+    return messages
+
+
+def merge_origin(root: Path | str, wt: Path) -> list[str]:
+    """Merge origin's branch into the local one checked out (detached) in `wt`, committing in `wt` only.
+
+    A proposal-file conflict (or any conflict outside a label and INDEX.md) aborts and raises BranchError(1) naming
+    each file and both sides' `state` (D9). A label conflict takes origin's side (D28). INDEX.md is regenerated from
+    the merged proposals."""
+    tracker_name = tracker(root)
+    conflicted = _start_merge(wt)
+    stops = [p for p in conflicted if not _is_label(p) and p != "INDEX.md"]
+    if stops:
+        lines = [_conflict_line(wt, path, tracker_name) for path in stops]
+        lines.append("nothing was merged or resolved; the local branch is unchanged and its moves stay unpushed. "
+                     "Resolve each proposal with `proposals.py resolve <id> --take local|origin` (D9)")
+        raise _abort(wt, lines)
+    messages = _settle(root, wt, conflicted)
     _merge_step(wt, "commit", "--quiet", "--no-verify", "-m", MERGE_MESSAGE)
     messages.append("merged origin's proposals into the local branch")
     return messages
+
+
+SIDES = {"local": 2, "origin": 3}    # a side of a conflict, and its index stage
+
+
+def _side(wt: Path, path: str, side: str, tracker_name: str | None) -> store.Proposal:
+    """One side's proposal file of a conflict; BranchError(1) when it was deleted there or doesn't parse."""
+    result = git_argv(wt, "cat-file", "blob", f":{SIDES[side]}:{path}", binary=True)
+    if result.returncode != 0:
+        raise _abort(wt, [f"{_shown(path)}: the {side} side deleted it, so its move can't be kept; nothing was "
+                          "resolved and the local branch is unchanged"])
+    parsed, problem = store.parse_proposal(path, result.stdout, tracker_name)
+    if parsed is None:
+        raise _abort(wt, [f"the {side} side of {problem}, so its move can't be kept; nothing was resolved and the "
+                          "local branch is unchanged"])
+    return parsed
+
+
+def _superseded(kept: list[dict], lost: list[dict]) -> list[dict]:
+    """The losing side's `history` entries after the part both sides share, each marked `superseded: true` with its
+    own `to` kept (A26, P3-A5): the losing move stays on record and the state stays the chosen side's."""
+    shared = 0
+    while shared < min(len(kept), len(lost)) and kept[shared] == lost[shared]:
+        shared += 1
+    return [{**entry, "superseded": True} for entry in lost[shared:]]
+
+
+def merge_with_choices(root: Path | str, wt: Path, choices: dict[str, str]) -> list[str]:
+    """Redo the D9 merge of origin's branch in `wt` (a worktree of the local tip) and resolve each conflicting
+    proposal file with the side `choices` names for its id ("local" or "origin"): that side's file, with the other
+    side's moves appended to `history` as `superseded` (D24, A26, P3-A5). Labels and INDEX.md as in `merge_origin`.
+    The merge is left staged for the caller's `commit_checked`; the messages.
+
+    Stops, each after `git merge --abort`: no proposal conflict (BranchError(2), "no conflict"); a conflict outside
+    proposals, labels and INDEX.md, or a conflicting proposal with no choice (BranchError(1), naming each); a choice
+    for a proposal that doesn't conflict (BranchError(2)); a side deleted or unreadable (BranchError(1))."""
+    tracker_name = tracker(root)
+    conflicted = _start_merge(wt)
+    merging = git(wt, "rev-parse", "--verify", "--quiet", "MERGE_HEAD").returncode == 0
+    conflicts = {m.group(1): p for p in conflicted if (m := store.PROPOSAL_PATH.fullmatch(p))}
+    others = [p for p in conflicted if p not in conflicts.values() and not _is_label(p) and p != "INDEX.md"]
+    if not conflicts and not others:
+        if merging:
+            git(wt, "merge", "--abort")
+        raise BranchError(2, "no conflict in a proposal file between the local branch and origin's; nothing to "
+                             "resolve (run fetch to merge)")
+    tail = "nothing was resolved; the local branch is unchanged"
+    if others:
+        raise _abort(wt, [*(_conflict_line(wt, p, tracker_name) for p in others),
+                          f"resolve takes only proposal files; {tail}"])
+    missing = sorted(set(conflicts) - set(choices))
+    if missing:
+        raise _abort(wt, [*(f"{_conflict_line(wt, conflicts[pid], tracker_name)}: no choice given" for pid in missing),
+                          f"name every conflicting proposal with `<id> --take local|origin`; {tail}"])
+    extra = sorted(set(choices) - set(conflicts))
+    if extra:
+        git(wt, "merge", "--abort")
+        raise BranchError(2, "\n".join([*(f"no conflict in proposal {pid}" for pid in extra), tail]))
+    messages: list[str] = []
+    for pid, path in sorted(conflicts.items()):
+        side = choices[pid]
+        other = "origin" if side == "local" else "local"
+        chosen, lost = _side(wt, path, side, tracker_name), _side(wt, path, other, tracker_name)
+        moves = _superseded(chosen.meta["history"], lost.meta["history"])
+        meta = {**chosen.meta, "history": [*chosen.meta["history"], *moves]}
+        _real_file(wt, path, may_be_missing=True).write_bytes(store.render_proposal(store.Proposal(meta, chosen.body)))
+        _merge_step(wt, "add", "--", path)
+        kept = ", ".join(m["to"] for m in moves) or "none"
+        messages.append(f"resolved {pid}: took {side}'s ({chosen.meta['state']}); {other}'s moves kept as "
+                        f"superseded: {kept}")
+    return messages + _settle(root, wt, conflicted)
 
 
 def _merge_step(wt: Path, *args: str) -> str:
