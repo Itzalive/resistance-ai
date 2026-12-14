@@ -46,6 +46,7 @@ RUN_FILE = re.compile(r"runs/[0-9]{8}T[0-9]{6}Z-[0-9a-f]{6}-retro-of-retros\.md"
 # D32: a run's part file, `runs/<run file's stem>.part-<n>.md`, n from 1 to 99 with no leading zero
 PART_FILE = re.compile(r"runs/([0-9]{8}T[0-9]{6}Z-[0-9a-f]{6}-retro-of-retros)\.part-([1-9][0-9]?)\.md")
 PARTS_MAX = 99
+RUN_KEEP = 16_000          # a run file keeps its covered entries only at or under this (D32's 4 KB reserve, A29)
 PART_KEYS = frozenset({"version", "run", "part", "covered"})
 NONCE = re.compile(r"[0-9a-f]{16}")                 # D29: 16 lowercase hex digits, as runfolders.NONCE
 LINK = ID                                           # a link names another proposal by its id
@@ -385,6 +386,35 @@ def render_part(data: dict) -> str:
 def part_file_name(run_file: str, n: int) -> str:
     """runs/<run file's stem>.part-<n>.md"""
     return f"{run_file.removesuffix('.md')}.part-{n}.md"
+
+
+def split_covered(run_data: dict, covered: list[dict]) -> tuple[str, list[str]]:
+    """(the run file's text, its part files' texts in order) for a run with these covered entries (D32, P3-A15). The
+    run file keeps them while it renders at most RUN_KEEP bytes, with no parts; else its `covered` is empty, `parts`
+    is the count, and each part takes entries in order while it renders at most MAX_BYTES. More than PARTS_MAX
+    parts is ValueError. The run file's own size is the caller's to check."""
+    whole = render_run({**run_data, "covered": covered})
+    if len(whole.encode("utf-8")) <= RUN_KEEP:
+        return whole, []
+    name = run_file_name(run_data["date"], run_data["nonce"])
+
+    def part(n: int, entries: list[dict]) -> str:
+        return render_part({"version": VERSION, "run": name, "part": n, "covered": entries})
+
+    chunks: list[list[dict]] = []
+    i = 0
+    while i < len(covered):
+        lo, hi = 1, len(covered) - i
+        while lo < hi:          # the most entries from i whose part stays at most 20 KB (size grows with the count)
+            mid = (lo + hi + 1) // 2
+            fits = len(part(len(chunks) + 1, covered[i:i + mid]).encode("utf-8")) <= MAX_BYTES
+            lo, hi = (mid, hi) if fits else (lo, mid - 1)
+        chunks.append(covered[i:i + lo])
+        i += lo
+    if len(chunks) > PARTS_MAX:
+        raise ValueError(f"{name}: the window would need {len(chunks)} part files, more than {PARTS_MAX} (D32)")
+    return (render_run({**run_data, "covered": [], "parts": len(chunks)}),
+            [part(n, entries) for n, entries in enumerate(chunks, 1)])
 
 
 def _assemble(runs: dict[str, dict], parts: dict[str, dict[int, list | None]]) -> tuple[dict[str, dict], list[str]]:

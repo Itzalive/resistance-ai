@@ -303,12 +303,21 @@ def cmd_record(root: Path, nonce: str) -> int:
                     "rates": window["rates"], "trends": window["trends"], **summary,
                     "failed_blocks": window["failed_blocks"], "changed_notes": window["changed_notes"],
                     "left_out": window["left_out"], "unsent": [*window["unsent"], *unsent]}
-        run_text = store.render_run(run_data)
+        try:                                  # D32: past 16 KB the covered entries go to part files
+            run_text, part_texts = store.split_covered(run_data, window["covered"])
+        except ValueError as error:
+            raise branchops.BranchError(2, f"{error}; nothing was written") from None
         if len(run_text.encode("utf-8")) > store.MAX_BYTES:   # the reader skips it (K12); never commit one (C4)
             raise branchops.BranchError(2, f"{run_name}: the run file would be over 20 KB "
-                                           f"({len(window['covered'])} covered changes); cover fewer changes per run; "
-                                           "nothing was written")
+                                           f"({len(window['covered'])} covered changes); a field other than covered "
+                                           "is too long; nothing was written")
+        part_names = [store.part_file_name(run_name, n) for n in range(1, len(part_texts) + 1)]
+        for name in part_names:
+            if _exists(wt, name):
+                raise branchops.BranchError(1, f"{name}: exists; nothing was written")
         _write(wt, run_name, run_text)
+        for name, text in zip(part_names, part_texts):
+            _write(wt, name, text)
         branchops.out(wt, "add", "-A")
         branchops.regenerate_index(root, wt)
         branchops.commit_checked(wt, f"record {run_name}", tracker=tracker)

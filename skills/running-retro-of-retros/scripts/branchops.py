@@ -608,14 +608,42 @@ def _blob(wt: Path, path: str, entry: tuple[str, str]) -> tuple[bytes | None, st
     return result.stdout, None
 
 
+def _run_problems(wt: Path, staged: dict[str, tuple[str, str]], changed: set[str], found: list[str]) -> list[str]:
+    """D32, P2-A14 for whole runs: each run whose run file or part file the commit changes, re-read as
+    `store.read_branch` assembles it on the staged tree. A staged run file the read skips, or staged part files with
+    no run file, is a problem, unless `found` already names that run's file or one of its parts."""
+    touched: set[str] = set()
+    for path in changed:
+        part = store.PART_FILE.fullmatch(path)
+        if part:
+            touched.add(f"runs/{part.group(1)}.md")
+        elif store.RUN_FILE.fullmatch(path):
+            touched.add(path)
+    if not touched:
+        return []
+    runs = store.read_branch(wt, out(wt, "write-tree")).runs
+    problems: list[str] = []
+    for name in sorted(touched):
+        stem = name.removesuffix(".md")
+        if any(p.startswith(stem) for p in found):
+            continue
+        if name in staged and name not in runs:
+            problems.append(f"{name}: a read would skip this run whole (its part files or supersedes, D32)")
+        elif name not in staged and any(_part_of(p, name) for p in staged):
+            problems.append(f"{name}: its part files would have no run file and cover nothing (D32)")
+    return problems
+
+
 def commit_problems(wt: Path, tracker_name: str | None) -> list[str]:
     """What a later read would skip among the files this commit changes, re-read as `store.read_branch` reads them:
-    each changed proposal and run file, and every group folder a changed path is in. Files the commit leaves alone
-    are not read, so a bad file already on the branch blocks nothing (P2-A14)."""
+    each changed proposal, run file and part file, each run they belong to as a whole (D32), and every group folder
+    a changed path is in. Files the commit leaves alone are not read, so a bad file already on the branch blocks
+    nothing (P2-A14)."""
     staged = _staged(wt)
     problems: list[str] = []
     folders: set[str] = set()
-    for path in sorted(_changed_paths(wt)):
+    changed = _changed_paths(wt)
+    for path in sorted(changed):
         top = path.split("/", 1)[0]
         if path in UNCHECKED:
             continue
@@ -633,6 +661,7 @@ def commit_problems(wt: Path, tracker_name: str | None) -> list[str]:
                 problem = store.parse_run(path, data)[1]
             if problem:
                 problems.append(problem)
+    problems += _run_problems(wt, staged, changed, problems)
     for folder in sorted(folders):
         files: dict[str, str] = {}
         for path, entry in staged.items():
@@ -722,7 +751,7 @@ def commit_proposals(root: Path | str, proposals: list[store.Proposal], message:
 
 # --- D30: undoing one stale run commit -----------------------------------------------------------------------
 
-LAYOUT = (store.RUN_FILE,                                # what a record commit may touch (K5), matched whole
+LAYOUT = (store.RUN_FILE, store.PART_FILE,              # what a record commit may touch (K5, D32), matched whole
           re.compile(r"proposals/[0-9]{8}-[0-9a-f]{6}\.md"),                                  # proposals/<ID>.md
           re.compile(r"groups/g-[0-9a-f]{8}/(label|unjudged|[0-9a-f]{12}-n?[0-9]+)"),         # <GROUP>/<file>
           re.compile(r"INDEX\.md"))
@@ -804,15 +833,33 @@ def run_commit(root: Path | str, tip: str, run_file: str, origin_ref: str | None
             raise _not_found(run_file, "its commit changes a path's type")
     if [p for p in rc.added if store.RUN_FILE.fullmatch(p)] != [run_file]:
         raise _not_found(run_file, "its commit adds more than one run file")
+    parts = [store.part_file_name(run_file, n) for n in range(1, run_parts(root, sha, run_file) + 1)]
+    if sorted(p for p in rc.added if p.startswith("runs/") and p != run_file) != sorted(parts):
+        raise _not_found(run_file, "its commit adds part files its parts field doesn't count")
     return rc
+
+
+def _part_of(path: str, run_file: str) -> bool:
+    """Whether `path` is one of `run_file`'s part files (D32)."""
+    match = store.PART_FILE.fullmatch(path)
+    return match is not None and f"runs/{match.group(1)}.md" == run_file
+
+
+def run_parts(root: Path | str, sha: str, run_file: str) -> int:
+    """`parts` of `run_file` as commit `sha` holds it (D32); 0 when the file is absent, has no `parts` or doesn't
+    read."""
+    data = git_argv(root, "cat-file", "blob", f"{sha}:{run_file}", binary=True)
+    run = store.parse_run(run_file, data.stdout)[0] if data.returncode == 0 else None
+    return run.get("parts", 0) if run is not None else 0
 
 
 def later_changes(root: Path | str, rc: RunCommit, tip: str, run_file: str, origin_ref: str | None) -> list[str]:
     """The paths the run commit added (and the group folders whose label it added) that a later local commit
     touched: a commit in `<rc>..<tip> --not <origin_ref>`, a non-merge by its paths against its parent, a merge by
-    the paths that differ from every parent (a clean merge of origin's files doesn't count). The run file is not
-    watched: the revert removes it whole, so D30's own `supersedes` appends to it never count (P2-A22)."""
-    watched = {p for p in rc.added if p not in (run_file, "INDEX.md")}
+    the paths that differ from every parent (a clean merge of origin's files doesn't count). The run file and its
+    part files are not watched: the revert removes them whole, so D30's own `supersedes` appends to it never count
+    (P2-A22, D32)."""
+    watched = {p for p in rc.added if p not in (run_file, "INDEX.md") and not _part_of(p, run_file)}
     folders = {p.rsplit("/", 1)[0] for p in rc.added if _is_label(p)}
     hits: set[str] = set()
     for line in out(root, "rev-list", "--parents", f"{rc.sha}..{tip}", *_not(root, origin_ref)).splitlines():
@@ -906,8 +953,8 @@ def drop_run(root: Path | str, run_file: str) -> list[str]:
     BranchError(2). When origin's branch was deleted (`remote_state` "absent") nothing is fetched and its tip holds
     nothing, so `push`'s D30 stop against the stale tracking ref still has this way out (AC59). A run file that
     never reached origin has its record commit reverted with `revert_run` (whoever ran it), whose stops name the
-    paths to settle first; one origin once held but no longer holds loses only its own file. The local ref moves
-    conditionally; nothing is pushed (the next `push` sends it, P2-A23)."""
+    paths to settle first; one origin once held but no longer holds loses only its own file and its part files
+    (D32). The local ref moves conditionally; nothing is pushed (the next `push` sends it, P2-A23)."""
     root = Path(root)
     _run_file_ok(run_file)
     remove_leftover_worktrees(root)
@@ -928,7 +975,8 @@ def drop_run(root: Path | str, run_file: str) -> list[str]:
         new = revert_run(root, local, run_file, origin_ref=ORIGIN_REF if theirs else None,
                          message=f"drop-run {run_file} (D30)")
     else:
-        new = _commit_in(root, local, lambda wt: out(wt, "rm", "-q", "--", run_file),   # nothing else changes
+        own = [run_file, *(store.part_file_name(run_file, n) for n in range(1, store.PARTS_MAX + 1))]   # in LAYOUT
+        new = _commit_in(root, local, lambda wt: out(wt, "rm", "-q", "--ignore-unmatch", "--", *own),   # nothing else
                          f"drop-run {run_file}: origin once held it (D30)")
     if git(root, "update-ref", "-m", "proposals: drop-run", REF, new, local).returncode != 0:
         raise BranchError(1, "the local branch moved during drop-run; nothing was overwritten, run it again")
@@ -1165,11 +1213,24 @@ def push_once(root: Path | str) -> str:
 
 def _checks_before_push(root: Path, before: str | None, local: str, recorded: frozenset[str],
                         note: Callable[[str], None]) -> str:
-    """K5's rollback check of the run just recorded (when `before` is given), then D30's before-merge stage (P2-A20);
-    the local tip after them. A rollback after an earlier D30 commit in the same push drops that commit too."""
+    """K5's rollback check of the run just recorded (when `before` is given), then the record commit shape of every
+    local-only run file, then D30's before-merge stage (P2-A20); the local tip after them. A rollback after an
+    earlier D30 commit in the same push drops that commit too. Runs only when origin's remote-tracking ref
+    resolves: with none, every run reads as local-only and a merged-in run as "a merge adds it" (D31's recreation)."""
     if before is not None:
         _check_overlap(root, before, local, local)
+    _check_record_commits(root, local)
     return _d30_before(root, local, recorded, note)
+
+
+def _check_record_commits(root: Path, local: str) -> None:
+    """D32, P3-A16: every run file on `local` that origin's tip lacks and that never reached origin (well-formed or
+    skipped on read) must have a record commit `run_commit` finds; else its BranchError(1) stops the push, whatever
+    the overlap. A run skipped for a part its `parts` doesn't count covers nothing, so no D30 check would see it."""
+    on_origin = _runs_on(root, ORIGIN_REF)
+    for name in sorted(n for n in _runs_on(root, local) if store.RUN_FILE.fullmatch(n) and n not in on_origin):
+        if local_only(root, name):
+            run_commit(root, local, name, ORIGIN_REF)
 
 
 def _fetch_checked(root: Path) -> str:
