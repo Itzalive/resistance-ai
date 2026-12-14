@@ -10,7 +10,7 @@
 
 **Spec:** `docs/specs/2026-12-11-132-retro-of-retros.md` — decisions applied: D9, D15, D16, D18, D24, D30, D31, K5 (as amended by D31), K6, K7, K12, K13, A18, A19 (as amended by D30), A26 (as amended by D31).
 
-**Open decisions:** none High — assumptions: P3-A1 to P3-A11 in `## Assumptions`. D31's spec gaps found while planning are listed for the owner in the hand-off; the plan applies P3-A9 to P3-A11 meanwhile.
+**Open decisions:** none High — assumptions: P3-A1 to P3-A12 in `## Assumptions`. D31's spec gaps found while planning are listed for the owner in the hand-off; the plan applies P3-A9 to P3-A11 meanwhile.
 
 **Size:** 8 tasks, 2 entry paths (the person-run `proposals.py` commands, `drop-run` among them; and, in task 7 only, plan 2's routine commands `fetch` and `push`, which D31 (d) changes), 1,295 lines (reported, not a target). Tasks 1–4 are built; tasks 6, 7 and 8 describe GREEN against interfaces (signatures and rules in prose), with their RED tests in full. Task 7 sits here, not in a plan of its own: it changes `branchops.fetch_ref`, which `resolve` (task 6) and `drop-run` (task 8) call, so it has to land between them.
 
@@ -942,7 +942,7 @@ git commit -m "feat(132): resolve takes a deleted or unreadable side and reports
 - The steps, in order, and what they drop — mutation: name only the first step — killed by: `::test_a_purge_fails_closed_in_fetch_resolve_and_push[fetch]` (both steps, in order, and the run-record note).
 
 - Satisfies Spec AC: AC60 "A purge fails closed", "The purge steps work", "No earlier fetch", "No text" (the refusal names no proposal text).
-- Decisions applied: D31 (d), D15, D16, K5 (as amended), Q9 (as amended), P3-A10.
+- Decisions applied: D31 (d), D15, D16, K5 (as amended), Q9 (as amended), P3-A10, P3-A12.
 - **Test retention:** **Permanent**.
 
 - [ ] **Step 1: RED tests** in `tests/scripts/test_proposals_purge.py`:
