@@ -105,6 +105,19 @@ def select_json(root: Path) -> dict:
         raise SelectFailed(f"select stopped ({type(error).__name__}); the run's folders were removed") from None
 
 
+def counted(root: Path, change_ids: list[str], block_of: dict[str, dict | None]) -> dict:
+    """The trend counts over some changes (given in first-parent order), from each change's own log lines (A5)."""
+    per_change = []
+    for change in change_ids:
+        report, problem = gather.gather_change(change)
+        if report is None:
+            raise SelectFailed("a change's log lines can't be read")
+        block = block_of.get(change)
+        per_change.append({"counts": report["counts"], "items": report["items"],
+                           "missed": block["missed"] if block else []})
+    return candidates.window_counts(per_change, candidates.reverts(root, change_ids))
+
+
 def _select(root: Path, run: runfolders.Run) -> dict:
     branch = store.read_branch(root, f"refs/heads/{store.BRANCH}")
     noted = candidates.noted_changes(root)
@@ -120,18 +133,28 @@ def _select(root: Path, run: runfolders.Run) -> dict:
     times = candidates.finished(root, [n.target for n in good])
     if any(n.target not in times for n in good):
         raise SelectFailed("a noted commit's time can't be read")
+    block_of = {n.change: n.block for n in good}
+    now_changes = [by_target[t].change for t in this]
+    change_at = {e["target"]: e["change"] for e in (branch.runs[newest]["covered"] if newest else [])}
+    before_changes = [change_at[t] for t in previous]
+    counts_now = counted(root, now_changes, block_of)
+    counts_before = counted(root, before_changes, block_of) if newest else None
+    now_rates = candidates.rates(counts_now, len(now_changes))
+    now_trends = candidates.trends(now_rates, candidates.rates(counts_before, len(before_changes))
+                                   if counts_before is not None else None)
     write_window(run, {
         "version": 1, "nonce": run.nonce, "first_run": not branch.runs,
         "covered": [{"change": by_target[t].change, "target": t, "blob": by_target[t].blob} for t in this],
         "previous": newest or "",
-        "counts": {}, "rates": {}, "trends": {},
+        "counts": counts_now, "rates": now_rates, "trends": now_trends,
         "changes": {n.change: {"items": n.block["items"], "finished": times[n.target]} for n in good},
         "texts": {}, "questions": [], "text_changes": {}, "groups": {}, "proposals": [],
         "judged": [], "unjudged": [], "unsent": [], "failed_blocks": failed, "changed_notes": changed,
         "left_out": {"groups": 0, "proposals": 0}, "catch_up": {"done": 0, "remaining": 0},
         "candidates": {},
     })
-    return {**report, "previous": previous, "remaining": 0, "nothing_new": False}
+    return {**report, "previous": previous, "remaining": 0, "nothing_new": False, "rates": now_rates,
+            "trends": now_trends}
 
 
 def select(root: Path) -> int:

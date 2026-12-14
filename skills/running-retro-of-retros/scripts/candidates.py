@@ -18,6 +18,7 @@ import contextlib
 import io
 import json
 import os
+import re
 import subprocess
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -163,3 +164,86 @@ def finished(root: Path, targets: list[str]) -> dict[str, str]:
         if sha in wanted and stamp.isdigit():
             out[sha] = datetime.fromtimestamp(int(stamp), tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     return out
+
+
+REVERT = re.compile(r"^This reverts commit ([0-9a-f]{40}|[0-9a-f]{64})\.?$", re.MULTILINE)
+
+
+def reverts(root: Path, changes_in_first_parent_order: list[str]) -> dict[str, int]:
+    """Each change's count of commits that revert an earlier one (K11). A change's commits are `git rev-list
+    <base>..<head>` from `gather.change_range`; a commit counts once, against the first change in the given order
+    whose range holds it, and only when a whole line of its message is `This reverts commit <40 or 64 hex>.`"""
+    seen: set[str] = set()
+    out: dict[str, int] = {}
+    for change in changes_in_first_parent_order:
+        out[change] = 0
+        try:
+            span = gather.change_range(root, change)
+        except gather.ChangeError:
+            continue
+        rev = span["head"] if span.get("parents") == 0 else f"{span['base']}..{span['head']}"
+        listing = gather.git(root, "log", "--no-show-signature", "--format=%H%x00%B%x01", rev, "--") or ""
+        for record in listing.split("\x01"):
+            sha, _, message = record.strip("\n").partition("\x00")
+            if not sha or sha in seen:
+                continue
+            seen.add(sha)
+            if REVERT.search(message.replace("\r\n", "\n")):
+                out[change] += 1
+    return out
+
+
+def window_counts(per_change: list[dict], reverts: dict[str, int]) -> dict:
+    """The five trend counts over a window (P4-A5): friction by kind, rejections per review phase, the blocks' missed
+    entries a later layer caught (by `missed_by`), review rounds per distinct work item, and reverts. Each
+    `per_change` entry holds gather_change's `counts` and `items` and the block's `missed`."""
+    friction: dict[str, int] = {}
+    rejections: dict[str, int] = {}
+    missed_later: dict[str, int] = {}
+    entries = 0
+    items: set[str] = set()
+    for number, change in enumerate(per_change):
+        for kind, count in change["counts"].get("friction", {}).items():
+            friction[kind] = friction.get(kind, 0) + count
+        for phase, rounds in change["counts"].get("rounds", {}).items():
+            entries += rounds["entries"]
+            if rounds["rejected"]:
+                rejections[phase] = rejections.get(phase, 0) + rounds["rejected"]
+        for entry in change.get("missed", []):
+            if entry.get("missed_by") is not None:
+                missed_later[entry["missed_by"]] = missed_later.get(entry["missed_by"], 0) + 1
+        items.update(change["items"] or [f"change#{number}"])   # '#' is never in an item id
+    return {"friction": friction, "rejections": rejections, "missed_later": missed_later,
+            "rounds_per_item": entries / len(items) if items else 0.0, "reverts": sum(reverts.values())}
+
+
+def _map_numbers(current: dict, previous: dict | None, fn) -> dict:
+    """Walk current's nested dicts (and previous's keys too, when given), calling fn(current number, previous number)
+    on each leaf; a number missing on one side is 0."""
+    out: dict = {}
+    for key in current.keys() | (previous or {}).keys():
+        here, there = current.get(key), (previous or {}).get(key)
+        if isinstance(here, dict) or isinstance(there, dict):
+            out[key] = _map_numbers(here if isinstance(here, dict) else {},
+                                    there if isinstance(there, dict) else ({} if previous is not None else None), fn)
+        else:
+            out[key] = fn(here or 0, there or 0)
+    return out
+
+
+def rates(counts: dict, n: int) -> dict:
+    """Every count divided by the window's change count n, rounded to 3 places (K11); no changes, no rates.
+    `rounds_per_item` is already a rate and is only rounded."""
+    if n == 0:
+        return {}
+    out = _map_numbers(counts, None, lambda value, _: round(value / n, 3))
+    if "rounds_per_item" in counts:
+        out["rounds_per_item"] = round(counts["rounds_per_item"], 3)
+    return out
+
+
+def trends(current: dict, previous: dict | None) -> dict:
+    """Current rates minus the previous window's, for each key in either; none without a previous window."""
+    if previous is None:
+        return {}
+    return _map_numbers(current, previous, lambda now, before: round(now - before, 3))
