@@ -8,7 +8,9 @@
 
 `select` starts the run's folders (runfolders.create), works out this window and the previous one from the notes and
 the proposals branch's run files (candidates.py), and writes `window.json` into the run's state folder; with nothing
-new it removes the folders again. It always reports what cleanup left alone (AC55).
+new, or when it stops partway, it removes the folders again. It always reports what cleanup left alone (AC55).
+`window.json`'s `first_run` means no run file on the branch was read whole (a branch whose only run files are
+malformed or missing a part is a first run).
 
 Prints JSON of ids, counts and refusals; never a finding text, a note's prose or a block question. Exit codes:
 0 done, 1 git failed, 2 the routine can't go on as asked. Standard library only.
@@ -86,9 +88,25 @@ def write_window(run: runfolders.Run, data: dict) -> None:
         handle.write("\n")
 
 
+class SelectFailed(Exception):
+    """select stopped after starting the run; its folders are already removed. The message names no value."""
+
+
 def select_json(root: Path) -> dict:
-    """Start the run, work out the two windows and write window.json; the object `select` prints (ids only)."""
+    """Start the run, work out the two windows and write window.json; the object `select` prints (ids only). Any
+    failure after the run starts removes its folders and raises SelectFailed, naming only the error's type."""
     run = runfolders.create(root)
+    try:
+        return _select(root, run)
+    except SelectFailed:
+        runfolders.finish(run)
+        raise
+    except Exception as error:
+        runfolders.finish(run)
+        raise SelectFailed(f"select stopped ({type(error).__name__}); the run's folders were removed") from None
+
+
+def _select(root: Path, run: runfolders.Run) -> dict:
     branch = store.read_branch(root, f"refs/heads/{store.BRANCH}")
     noted = candidates.noted_changes(root)
     this, previous, failed, changed = candidates.windows(noted, branch, candidates.line_order(root))
@@ -99,13 +117,16 @@ def select_json(root: Path) -> dict:
         return {**report, "nothing_new": True}
     by_target = {n.target: n for n in noted}
     newest = candidates.newest_run(branch)
+    good = [n for n in noted if n.block is not None]
+    times = candidates.finished(root, [n.target for n in good])
+    if any(n.target not in times for n in good):
+        raise SelectFailed("a noted commit's time can't be read")
     write_window(run, {
         "version": 1, "nonce": run.nonce, "first_run": not branch.runs,
         "covered": [{"change": by_target[t].change, "target": t, "blob": by_target[t].blob} for t in this],
         "previous": newest or "",
         "counts": {}, "rates": {}, "trends": {},
-        "changes": {n.change: {"items": n.block["items"], "finished": candidates.finished(root, n.target)}
-                    for n in noted if n.block is not None},
+        "changes": {n.change: {"items": n.block["items"], "finished": times[n.target]} for n in good},
         "texts": {}, "questions": [], "text_changes": {}, "groups": {}, "proposals": [],
         "judged": [], "unjudged": [], "unsent": [], "failed_blocks": failed, "changed_notes": changed,
         "left_out": {"groups": 0, "proposals": 0}, "catch_up": {"done": 0, "remaining": 0},
@@ -117,7 +138,7 @@ def select_json(root: Path) -> dict:
 def select(root: Path) -> int:
     try:
         out = select_json(root)
-    except runfolders.RunError as error:
+    except (runfolders.RunError, SelectFailed) as error:
         return fail(2, f"window: {error}")
     print(json.dumps(out))
     return 0

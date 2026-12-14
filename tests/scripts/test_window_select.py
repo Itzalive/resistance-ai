@@ -3,24 +3,27 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
 import time
 from pathlib import Path
 
 import pytest
 
-from retro_support import NOW, WINDOW, commit_files, git, init_repo, proposals, run_script
+from retro_support import ENV, NOW, WINDOW, commit_files, git, init_repo, proposals, run_script, with_origin
 
 import store  # noqa: E402
 
 A40 = "a" * 40
 
 
-def note(repo: Path, target: str, *, items: list[str], good: bool = True, extra: str = "") -> None:
-    block = {"version": 1, "change": target, "items": items, "runs": 1, "friction": {}, "classes": {},
+def note(repo: Path, target: str, *, items: list[str], good: bool = True, extra: str = "",
+         change: str | None = None) -> None:
+    change = change or target
+    block = {"version": 1, "change": change, "items": items, "runs": 1, "friction": {}, "classes": {},
              "missed": [], "lens_gaps": []}
     if not good:
         block["items"] = ["bad <id>"]
-    text = (f"<!-- resistance-engine:retrospective change={target} -->\n# R\n\n{extra}\n\n"
+    text = (f"<!-- resistance-engine:retrospective change={change} -->\n# R\n\n{extra}\n\n"
             f"<!-- resistance-engine:retrospective-summary\n{json.dumps(block)}\n-->\n")
     git(repo, "notes", "--ref", "retrospectives", "add", "-f", "-m", text, target)
 
@@ -64,6 +67,52 @@ def test_this_window_is_what_no_run_record_covers(repo) -> None:
     out = select(r)
     assert out["window"] == revs[3:] and out["previous"] == revs[2:3]
     assert len(out["nonce"]) == 16
+
+
+def test_an_unpushed_run_record_covers_even_with_an_origin(repo, tmp_path: Path) -> None:
+    # K3: the local branch holds pushed and unpushed run files; origin's copy alone would miss run 2 (C1 F2).
+    r, revs = repo
+    b = blobs(r)
+    with_origin(r, tmp_path)
+    n1, t1 = run_record("1" * 16, "2026-12-01T00:00:00Z", revs[:2], b)
+    commit_files(r, {n1: t1}, "run 1")
+    git(r, "push", "-q", "origin", "retrospective-proposals")
+    n2, t2 = run_record("2" * 16, "2026-12-05T00:00:00Z", revs[2:3], b)
+    commit_files(r, {n2: t2}, "run 2, unpushed")
+    out = select(r)
+    assert revs[2] not in out["window"] and out["window"] == revs[3:]
+
+
+def test_a_covered_pair_change_is_keyed_by_its_head(repo) -> None:
+    # A <base>...<head> change's note sits on its head; the run covers it by target, not by change id (C1 F3).
+    r, revs = repo
+    git(r, "checkout", "-q", "-b", "side")
+    (r / "app.py").write_text("side\n")
+    git(r, "commit", "-qam", "side")
+    head = git(r, "rev-parse", "HEAD")
+    git(r, "checkout", "-q", "main")
+    pair = f"{revs[4]}...{head}"
+    note(r, head, items=["pair1"], change=pair)
+    assert head in select(r)["window"]
+    b = blobs(r)
+    data = {"version": 1, "nonce": "1" * 16, "date": "2026-12-01T00:00:00Z",
+            "covered": [{"change": pair, "target": head, "blob": b[head]}]}
+    commit_files(r, {store.run_file_name(data["date"], data["nonce"]): store.render_run(data)}, "pair covered")
+    assert head not in select(r)["window"]
+
+
+def test_a_note_on_a_blob_is_a_failed_block_and_its_text_never_printed(repo) -> None:
+    # K3 trust row 1 (C1 F1): a note on a non-commit passes the marker and summary.py, but is never selected.
+    r, revs = repo
+    secret = r / "secret.txt"
+    secret.write_text("hello secret text\n")
+    blob = git(r, "hash-object", "-w", str(secret))
+    secret.unlink()
+    note(r, blob, items=["x1"])
+    result = run_script(WINDOW, r, "select")
+    out = json.loads(result.stdout)
+    assert blob in out["failed_blocks"] and blob not in out["window"]
+    assert "secret" not in result.stdout and "secret" not in result.stderr
 
 
 def test_select_reports_what_cleanup_left_alone(repo) -> None:
@@ -154,3 +203,18 @@ def test_finished_is_the_target_commit_time_in_utc(repo) -> None:
     assert window["changes"][revs[0]]["items"] == ["item1"]
     import recordplan
     assert recordplan.check_window(window) == []      # the contract plan 2's record reads (risk-assessor R5)
+
+
+def test_finished_is_the_committer_time_not_the_author_time(repo) -> None:
+    # P4-A4, K13 (C1 F4): the committer time, moved to UTC.
+    r, _ = repo
+    (r / "app.py").write_text("late\n")
+    env = {**os.environ, **ENV, "GIT_AUTHOR_DATE": "2020-01-01T00:00:00+0000",
+           "GIT_COMMITTER_DATE": "2021-06-15T12:34:56+0200"}
+    subprocess.run(["git", "-C", str(r), "commit", "-qam", "late"], check=True, env=env)
+    late = git(r, "rev-parse", "HEAD")
+    note(r, late, items=["late1"])
+    out = select(r)
+    state = Path(git(r, "rev-parse", "--path-format=absolute", "--git-common-dir")) / "retro-of-retros" / out["nonce"]
+    window = json.loads((state / "window.json").read_text())
+    assert window["changes"][late]["finished"] == "2021-06-15T10:34:56Z"
