@@ -109,11 +109,12 @@ def test_a_deleted_origin_branch_is_recreated_by_push(tmp_path: Path) -> None:
 
 def test_only_a_finished_commands_fetch_ref_is_removed(tmp_path: Path) -> None:
     import os
-    import subprocess
-    import sys
     origin, a, b, leak = two_clones(tmp_path)
-    done = subprocess.run([sys.executable, "-c", "import os; print(os.getpid())"], capture_output=True, text=True)
-    dead = f"refs/retro-proposals/fetch-{done.stdout.strip()}-{'d' * 16}"
+    try:                                                     # a pid no process can hold (an exited one may be reused)
+        never = int(Path("/proc/sys/kernel/pid_max").read_text()) + 1
+    except (OSError, ValueError):
+        never = 4194304 + 1
+    dead = f"refs/retro-proposals/fetch-{never}-{'d' * 16}"
     live = f"refs/retro-proposals/fetch-{os.getpid()}-{'e' * 16}"            # this test's own process is running
     other = "refs/retro-proposals/not-a-fetch-ref"
     for name in (dead, live, other):

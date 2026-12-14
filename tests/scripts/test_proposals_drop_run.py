@@ -53,7 +53,7 @@ def covering(repo: Path, change: str) -> list[str]:
 
 @pytest.mark.parametrize("bad", ["../x", "runs/x.md", "runs/../proposals/20261212-abcdef.md", "",
                                  "runs/20261212T100000Z-abcdef-retro-of-retros.part-1.md"])   # D32: a part name
-def test_a_bad_name_exits_2_before_any_git_call(bad: str, monkeypatch, tmp_path: Path) -> None:
+def test_a_bad_name_exits_2_before_any_git_call(bad: str, monkeypatch, tmp_path: Path, capsys) -> None:
     import proposals as cli
     calls: list = []
     real = subprocess.run
@@ -62,6 +62,8 @@ def test_a_bad_name_exits_2_before_any_git_call(bad: str, monkeypatch, tmp_path:
     with pytest.raises(SystemExit) as stop:
         cli.main(["drop-run", bad])
     assert stop.value.code == 2 and calls == []
+    err = capsys.readouterr().err
+    assert "drop-run takes a run file name" in err and (bad == "" or bad not in err)     # never echoed
 
 
 def test_a_stop_has_a_way_out(pair) -> None:
@@ -109,6 +111,21 @@ def test_a_pushed_once_run_file_loses_only_itself(pair) -> None:
     assert P_NAME not in files and f"proposals/{Y}.md" in files
 
 
+def test_a_stop_has_a_way_out_when_origin_s_branch_is_deleted(pair) -> None:
+    # push's "absent" path still runs D30 against the stale tracking ref and names drop-run, so drop-run must run
+    # without fetching: origin's tip holds nothing, and push then recreates the branch (AC59, C4).
+    origin, a, b = pair
+    origin_gets(a, Q_NAME, Q)
+    proposals(b, "fetch")
+    commit_files(b, {P_NAME: P}, "a person's record")
+    git(origin, "branch", "-D", BRANCH)
+    assert "drop-run" in proposals(b, "push", rc=1).stderr
+    proposals(b, "drop-run", P_NAME)
+    assert P_NAME not in branch_files(b)
+    proposals(b, "push")
+    assert git(origin, "rev-parse", BRANCH) == git(b, "rev-parse", BRANCH)
+
+
 def test_a_run_file_on_origin_is_refused(pair) -> None:
     origin, a, b = pair
     commit_files(b, {P_NAME: P}, "a person's record")
@@ -134,7 +151,9 @@ def test_a_revert_that_cant_be_made_names_the_paths(pair) -> None:
 
 
 def test_a_schedule_run_is_dropped_too(pair) -> None:
-    _, _, b = pair
+    origin, _, b = pair
     commit_files(b, {R_NAME: R}, "a schedule record, unpushed")
+    before_origin = git(origin, "rev-parse", BRANCH)
     proposals(b, "drop-run", R_NAME)
     assert R_NAME not in branch_files(b)
+    assert git(origin, "rev-parse", BRANCH) == before_origin             # drop-run pushes nothing

@@ -901,9 +901,11 @@ def drop_run(root: Path | str, run_file: str) -> list[str]:
     """D30's way out, run only by a person (never granted): remove `run_file` from the local branch; the messages.
 
     The local branch must hold it and origin's tip (fetched first, with D31 (d)'s purge check) must not: either is
-    BranchError(2). A run file that never reached origin has its record commit reverted with `revert_run` (whoever
-    ran it), whose stops name the paths to settle first; one origin once held but no longer holds loses only its own
-    file. The local ref moves conditionally; nothing is pushed (the next `push` sends it, P2-A23)."""
+    BranchError(2). When origin's branch was deleted (`remote_state` "absent") nothing is fetched and its tip holds
+    nothing, so `push`'s D30 stop against the stale tracking ref still has this way out (AC59). A run file that
+    never reached origin has its record commit reverted with `revert_run` (whoever ran it), whose stops name the
+    paths to settle first; one origin once held but no longer holds loses only its own file. The local ref moves
+    conditionally; nothing is pushed (the next `push` sends it, P2-A23)."""
     root = Path(root)
     _run_file_ok(run_file)
     remove_leftover_worktrees(root)
@@ -914,10 +916,11 @@ def drop_run(root: Path | str, run_file: str) -> list[str]:
         raise no_marker("the local branch")
     if git(root, "cat-file", "-e", f"{local}:{run_file}").returncode != 0:
         raise BranchError(2, f"no run file {run_file} on the local branch")
-    if changes.has_origin(root):
+    present = remote_state(root) == "present"     # "absent": origin's branch was deleted and its tip holds nothing
+    if present:
         _fetch_checked(root)
-    theirs = ref(root, ORIGIN_REF)
-    if theirs is not None and git(root, "cat-file", "-e", f"{theirs}:{run_file}").returncode == 0:
+    theirs = ref(root, ORIGIN_REF)                 # local_only and revert_run still read it, as push's D30 check does
+    if present and theirs is not None and git(root, "cat-file", "-e", f"{theirs}:{run_file}").returncode == 0:
         raise BranchError(2, f"origin's branch holds {run_file}; drop-run takes only a run file origin lacks (D30)")
     if local_only(root, run_file):
         new = revert_run(root, local, run_file, origin_ref=ORIGIN_REF if theirs else None,
