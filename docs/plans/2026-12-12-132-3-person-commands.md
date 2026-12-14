@@ -1783,7 +1783,7 @@ def test_a_deleted_origin_branch_is_recreated_with_a_merged_run(pair) -> None:
     git(origin, "branch", "-D", BRANCH)                          # origin's branch deleted
     git(b, "update-ref", "-d", f"refs/remotes/origin/{BRANCH}")  # and the tracking ref pruned
     proposals(b, "push")
-    assert set(theirs) <= set(branch_files(origin))
+    assert set(theirs) | {"proposals/20261212-bbbbbb.md"} <= set(branch_files(origin))
 
 
 def test_a_whole_person_run_near_16_kb_takes_an_append(pair) -> None:
