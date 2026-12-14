@@ -84,7 +84,7 @@ def test_a_way_out_after_an_append(pair) -> None:
     commit_files(b, {P_NAME: P, f"proposals/{Y}.md": proposal_text(meta(id=Y))}, "a person's record")
     origin_gets(a, S_NAME, S)
     proposals(b, "fetch")                                                # merges S and appends P's supersedes
-    assert store.read_branch(b, BRANCH).runs[P_NAME]["supersedes"] == [{"run": S_NAME, "changes": [D]}]
+    assert store.read_branch(b, BRANCH).runs[P_NAME]["supersedes"] == [{"run": S_NAME}]
     origin_gets(a, QE_NAME, QE)
     proposals(b, "push", rc=1)                                           # P against a person run on E
     proposals(b, "drop-run", P_NAME)

@@ -90,7 +90,7 @@ def test_a_person_run_supersedes_a_schedule_run(pair) -> None:
     out = proposals(b, "push").stdout
     files = branch_files(origin)
     after = front(files[P_NAME])
-    assert after["supersedes"] == [{"run": S_NAME, "changes": [D]}]
+    assert after["supersedes"] == [{"run": S_NAME}]
     assert {k: v for k, v in after.items() if k != "supersedes"} == {k: v for k, v in before.items() if k != "supersedes"}
     assert files[S_NAME] == s_text                                      # no run file on origin changed
     tip = git(origin, "rev-parse", BRANCH)
@@ -263,7 +263,7 @@ def test_fetch_appends_a_person_runs_supersedes_locally(pair) -> None:
     origin_gets(a, S_NAME, S)
     before_origin = git(origin, "rev-parse", BRANCH)
     out = proposals(b, "fetch").stdout
-    assert front(branch_files(b)[P_NAME])["supersedes"] == [{"run": S_NAME, "changes": [D]}]
+    assert front(branch_files(b)[P_NAME])["supersedes"] == [{"run": S_NAME}]
     assert covering(b, D) == [P_NAME] and branchops.d30_stops(b) == []
     assert git(origin, "rev-parse", BRANCH) == before_origin and Y in out and "../x" not in out
 
@@ -307,9 +307,9 @@ def test_a_pushed_then_deleted_schedule_run_stops_and_names_drop_run(pair) -> No
     assert git(origin, "rev-parse", BRANCH) == before_origin
 
 
-def test_a_supersedes_append_on_a_tree_without_the_named_run_is_refused(pair) -> None:
-    origin, a, b = pair
-    tip = commit_files(b, {P_NAME: P}, "a person's record")
+def test_a_supersedes_append_that_fails_the_read_check_is_refused(pair) -> None:
+    origin, a, b = pair                                  # D32: a missing named run is ignored, a person run is not
+    tip = commit_files(b, {P_NAME: P, Q_NAME: Q}, "a person's record beside another person's")
     with pytest.raises(branchops.BranchError, match="fails the read check"):
-        branchops._append_supersedes(b, tip, P_NAME, {S_NAME: [D]})
+        branchops._append_supersedes(b, tip, P_NAME, {Q_NAME: [D]})
     assert git(b, "rev-parse", BRANCH) == tip

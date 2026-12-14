@@ -25,7 +25,7 @@ def parse(name: str, data: dict):
 
 
 S_NAME, S = run("1" * 16, [A, B], ran_by="schedule")
-P_NAME, P = run("2" * 16, [A, C], ran_by="person", supersedes=[{"run": S_NAME, "changes": [A]}])
+P_NAME, P = run("2" * 16, [A, C], ran_by="person", supersedes=[{"run": S_NAME}])
 Q_NAME, Q = run("3" * 16, [A], ran_by="person")
 
 
@@ -45,13 +45,10 @@ def test_a_run_file_without_ran_by_reads_as_schedule() -> None:
 
 @pytest.mark.parametrize("entries", [
     "all",
-    [{"run": "../x", "changes": [A]}],
-    [{"run": "runs/x.md", "changes": [A]}],
-    [{"run": S_NAME, "changes": ["abc"]}],
-    [{"run": S_NAME, "changes": [B]}],                 # B is not in P's own covered
-    [{"run": S_NAME, "changes": []}],
-    [{"run": S_NAME, "changes": [A], "extra": 1}],
-    [{"run": P_NAME, "changes": [A]}],                 # its own name
+    [{"run": "../x"}],
+    [{"run": "runs/x.md"}],
+    [{"run": P_NAME}],                                 # its own name
+    [{"run": S_NAME, "extra": 1}],
 ])
 def test_supersedes_entries_are_checked_in_their_own_file(entries: object) -> None:
     parsed, problem = parse(P_NAME, {**P, "supersedes": entries})
@@ -59,7 +56,7 @@ def test_supersedes_entries_are_checked_in_their_own_file(entries: object) -> No
 
 
 def test_a_schedule_run_never_supersedes() -> None:
-    parsed, problem = parse(S_NAME, {**S, "supersedes": [{"run": Q_NAME, "changes": [A]}]})
+    parsed, problem = parse(S_NAME, {**S, "supersedes": [{"run": Q_NAME}]})
     assert parsed is None and "supersedes" in problem
 
 
@@ -82,12 +79,10 @@ def test_a_person_run_superseding_a_schedule_run_reads_and_counts_once(repo: Pat
     assert covered == {S_NAME: [B], P_NAME: [A, C]}
 
 
-@pytest.mark.parametrize("case", ["missing", "person", "not-covered"])
+@pytest.mark.parametrize("case", ["person", "not-covered"])
 def test_supersedes_naming_a_missing_or_person_run_is_skipped(repo: Path, case: str) -> None:
-    if case == "missing":
-        runs = files((P_NAME, P))
-    elif case == "person":
-        runs = files((Q_NAME, Q), (P_NAME, {**P, "supersedes": [{"run": Q_NAME, "changes": [A]}]}))
+    if case == "person":
+        runs = files((Q_NAME, Q), (P_NAME, {**P, "supersedes": [{"run": Q_NAME}]}))
     else:
         runs = files((S_NAME, run("1" * 16, [B], ran_by="schedule")[1]), (P_NAME, P))   # S without A
     commit_files(repo, runs, case)

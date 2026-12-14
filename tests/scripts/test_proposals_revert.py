@@ -125,7 +125,7 @@ def test_a_conflicting_change_stops_naming_the_proposal(repo: Path) -> None:
 def test_the_runs_own_supersedes_appends_are_undone_with_it(repo: Path) -> None:
     record_commit(repo, {R_NAME: run_text("1" * 16, [D, E], ran_by="person")[1]})
     other = "runs/20261212T100000Z-abcdef-retro-of-retros.md"
-    appended = run_text("1" * 16, [D, E], ran_by="person", supersedes=[{"run": other, "changes": [D]}])[1]
+    appended = run_text("1" * 16, [D, E], ran_by="person", supersedes=[{"run": other}])[1]
     commit_files(repo, {R_NAME: appended}, "supersede (D30)")
     files = tree(repo, revert(repo))
     assert R_NAME not in files and f"proposals/{Y}.md" not in files

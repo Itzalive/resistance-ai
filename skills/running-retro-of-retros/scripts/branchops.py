@@ -627,6 +627,8 @@ def commit_problems(wt: Path, tracker_name: str | None) -> list[str]:
             data, problem = _blob(wt, path, staged[path])
             if problem is None and top == "proposals":
                 problem = store.parse_proposal(path, data, tracker_name)[1]
+            elif problem is None and store.PART_FILE.fullmatch(path):
+                problem = store.parse_part(path, data)[1]
             elif problem is None:
                 problem = store.parse_run(path, data)[1]
             if problem:
@@ -1079,16 +1081,24 @@ def resolve_stale(root: Path | str, tip: str, origin_ref: str, *, recorded: froz
 
 
 def _append_supersedes(root: Path, head: str, name: str, pairs: dict[str, list[str]]) -> str:
-    """A commit on `head` that appends `{run, changes}` for each of `pairs` to run file `name`'s `supersedes` and
-    changes nothing else, made only when the result passes the read check (P2-A19); no ref moves."""
+    """A commit on `head` that appends `{run}` for each run of `pairs` not already in run file `name`'s `supersedes`
+    and changes nothing else, made only when the result passes the read check (P2-A19, D32); `head` itself when
+    nothing is new. An append that would take the run file past 20 KB stops (D30 (c), A29). No ref moves."""
+    data = git_argv(root, "cat-file", "blob", f"{head}:{name}", binary=True)
+    run, _problem = store.parse_run(name, data.stdout) if data.returncode == 0 else (None, None)
+    if run is None:
+        raise BranchError(1, f"{name}: cannot be read for the supersedes append; nothing was changed")
+    listed = {e["run"] for e in store.supersedes(run)}
+    new = [other for other in sorted(pairs) if other not in listed]
+    if not new:
+        return head
+    run["supersedes"] = [*store.supersedes(run), *({"run": other} for other in new)]
+    text = store.render_run(run)
+    if len(text.encode("utf-8")) > store.MAX_BYTES:
+        raise BranchError(1, f"{name}: a supersedes append would take it past 20 KB; remove a run with "
+                             "`proposals.py drop-run <run file>` (D30, D32); nothing was pushed")
     with worktree(root, head) as wt:
-        data = git_argv(wt, "cat-file", "blob", f"HEAD:{name}", binary=True)
-        run, _problem = store.parse_run(name, data.stdout) if data.returncode == 0 else (None, None)
-        if run is None:
-            raise BranchError(1, f"{name}: cannot be read for the supersedes append; nothing was changed")
-        run["supersedes"] = [*store.supersedes(run),
-                             *({"run": other, "changes": sorted(both)} for other, both in sorted(pairs.items()))]
-        _real_file(wt, name, may_be_missing=False).write_text(store.render_run(run), encoding="utf-8")
+        _real_file(wt, name, may_be_missing=False).write_text(text, encoding="utf-8")
         out(wt, "add", "--", name)
         if name not in store.read_branch(wt, out(wt, "write-tree")).runs:
             raise BranchError(1, f"{name}: the supersedes append fails the read check; nothing was changed")

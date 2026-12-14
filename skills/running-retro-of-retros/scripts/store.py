@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """The proposals branch's file formats and field patterns (#132 A8, K12, D27, D28; trust rules of section 3).
 
-The branch `retrospective-proposals` holds `proposals/<id>.md`, `runs/<time>-<hash>-retro-of-retros.md`,
-`groups/<group id>/...` folders, a generated `INDEX.md` and a `.retrospective-proposals` marker. Every file
-carries its fields as one JSON object between `---` lines (JSON is valid YAML front matter) and then a Markdown
-body, so no YAML parser is needed.
+The branch `retrospective-proposals` holds `proposals/<id>.md`, `runs/<time>-<hash>-retro-of-retros.md` (with any
+part files `runs/<stem>.part-<n>.md`, read with their run file all or nothing: D32), `groups/<group id>/...` folders,
+a generated `INDEX.md` and a `.retrospective-proposals` marker. Every file carries its fields as one JSON object
+between `---` lines (JSON is valid YAML front matter) and then a Markdown body, so no YAML parser is needed.
 
 Anyone with push access can write the branch (D15), so every field is checked against its pattern on every read,
 and a bad file is skipped and reported, never trusted. A problem string names the file and the field, never the
@@ -43,6 +43,10 @@ TEXT_FILE = re.compile(r"[0-9a-f]{12}-n?[0-9]+")
 ITEM = re.compile(r"[\w.#/-]{1,80}")                 # summary.py's ITEM, without "--"
 DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z")
 RUN_FILE = re.compile(r"runs/[0-9]{8}T[0-9]{6}Z-[0-9a-f]{6}-retro-of-retros\.md")
+# D32: a run's part file, `runs/<run file's stem>.part-<n>.md`, n from 1 to 99 with no leading zero
+PART_FILE = re.compile(r"runs/([0-9]{8}T[0-9]{6}Z-[0-9a-f]{6}-retro-of-retros)\.part-([1-9][0-9]?)\.md")
+PARTS_MAX = 99
+PART_KEYS = frozenset({"version", "run", "part", "covered"})
 NONCE = re.compile(r"[0-9a-f]{16}")                 # D29: 16 lowercase hex digits, as runfolders.NONCE
 LINK = ID                                           # a link names another proposal by its id
 LABEL = re.compile(r"[a-z]+-[0-9]+")                 # a skill-feedback label (P2-A7)
@@ -255,18 +259,26 @@ def supersedes(run: dict) -> list[dict]:
     return run.get("supersedes", [])
 
 
+def _covered_ok(covered: object) -> bool:
+    """A list of entries with exactly `change` (a full or pair change id), `target` and `blob` (full hex): a run
+    file's `covered` and a part's (D32, P3-A13)."""
+    return isinstance(covered, list) and all(
+        isinstance(c, dict) and set(c) == {"change", "target", "blob"} and change_ok(c["change"])
+        and isinstance(c["target"], str) and changes.FULL.fullmatch(c["target"]) is not None
+        and isinstance(c["blob"], str) and changes.FULL.fullmatch(c["blob"]) is not None for c in covered)
+
+
 def _bad_supersedes(name: str, obj: dict) -> bool:
-    """D30: entries `{run, changes}` naming a run file and changes of this file's own `covered`; only a person's run."""
+    """D32: entries `{run}` only, each naming another run file, no run twice; non-empty only on a person's run."""
     if "supersedes" not in obj:
         return False
     value = obj["supersedes"]
-    own = {c["change"] for c in obj["covered"]}
-    return not (isinstance(value, list) and len(value) <= SUPERSEDES_MAX
-                and (not value or ran_by(obj) == "person")
-                and all(isinstance(e, dict) and set(e) == {"run", "changes"}
-                        and isinstance(e["run"], str) and RUN_FILE.fullmatch(e["run"]) and e["run"] != name
-                        and isinstance(e["changes"], list) and e["changes"]
-                        and all(change_ok(c) and c in own for c in e["changes"]) for e in value))
+    if not (isinstance(value, list) and len(value) <= SUPERSEDES_MAX and (not value or ran_by(obj) == "person")):
+        return True
+    if not all(isinstance(e, dict) and set(e) == {"run"} and isinstance(e["run"], str)
+               and RUN_FILE.fullmatch(e["run"]) and e["run"] != name for e in value):
+        return True
+    return len({e["run"] for e in value}) != len(value)
 
 
 def _bad_run(name: str, obj: dict) -> str | None:
@@ -274,12 +286,10 @@ def _bad_run(name: str, obj: dict) -> str | None:
         return "nonce"
     if not (isinstance(obj.get("date"), str) and DATE.fullmatch(obj["date"])):
         return "date"
-    covered = obj.get("covered")
-    if not (isinstance(covered, list) and all(
-            isinstance(c, dict) and change_ok(c.get("change")) and isinstance(c.get("target"), str)
-            and changes.FULL.fullmatch(c["target"]) and isinstance(c.get("blob"), str)
-            and changes.FULL.fullmatch(c["blob"]) for c in covered)):
+    if not _covered_ok(obj.get("covered")):
         return "covered"
+    if "parts" in obj and not (type(obj["parts"]) is int and 0 <= obj["parts"] <= PARTS_MAX):
+        return "parts"
     if obj.get("ran_by", "schedule") not in RAN_BY:
         return "ran_by"
     if _bad_supersedes(name, obj):
@@ -287,35 +297,51 @@ def _bad_run(name: str, obj: dict) -> str | None:
     return None
 
 
+def shared(one: dict, two: dict) -> set[str]:
+    """The change ids in both runs' `covered` (each already the whole run: its run file and its parts)."""
+    return {e["change"] for e in one["covered"]} & {e["change"] for e in two["covered"]}
+
+
 def check_supersedes(runs: dict[str, dict]) -> tuple[dict[str, dict], list[str]]:
-    """Cross-file D30 check: each entry names a run file that is here, is a schedule run and covers the change.
-    A run file breaking it is dropped (and covers nothing); the problem never names a value."""
+    """Cross-file D32 check over the runs as parsed and assembled: an entry naming a run that is missing or skipped
+    is reported and ignored; one naming a `person` run, or a `schedule` run sharing no change with this one, drops
+    this run file (it covers nothing). A problem never names a value."""
     kept, problems = {}, []
     for name, obj in runs.items():
-        for entry in supersedes(obj):
-            target = runs.get(entry["run"])
-            if target is None or ran_by(target) != "schedule" or not {e["change"] for e in target["covered"]} >= set(
-                    entry["changes"]):
-                problems.append(f"{safe(name)}: field supersedes names a run file that is missing, not a schedule "
-                                "run, or doesn't cover the change")
-                break
-        else:
-            kept[name] = obj
+        named = [runs.get(e["run"]) for e in supersedes(obj)]
+        if any(t is not None and (ran_by(t) != "schedule" or not shared(obj, t)) for t in named):
+            problems.append(f"{safe(name)}: field supersedes names a person run or a run that shares no change "
+                            "with it")
+            continue
+        if any(t is None for t in named):
+            problems.append(f"{safe(name)}: supersedes names a run that is missing or skipped; ignored (D32)")
+        kept[name] = obj
     return kept, problems
 
 
 def effective_covered(runs: dict[str, dict]) -> dict[str, list[dict]]:
-    """Each run's covered entries, minus the (run, change) pairs any run's supersedes takes from it."""
-    taken = {(e["run"], c) for obj in runs.values() for e in supersedes(obj) for c in e["changes"]}
+    """Each run's covered entries, minus the changes it shares with a run whose `supersedes` names it (D32: the
+    overlap counts for the superseding run only)."""
+    taken = {(e["run"], c) for obj in runs.values() for e in supersedes(obj) if e["run"] in runs
+             for c in shared(obj, runs[e["run"]])}
     return {name: [c for c in obj["covered"] if (name, c["change"]) not in taken] for name, obj in runs.items()}
+
+
+def _parse_front(name: str, data: bytes, pattern: re.Pattern[str],
+                 kind: str) -> tuple[re.Match[str] | None, dict | None, str | None]:
+    """(name match, front matter, problem) for a run file or part: the name is matched in full before the bytes are
+    read, then `_front` checks size, shape and version."""
+    match = pattern.fullmatch(name)
+    if not match:
+        return None, None, f"{safe(name)}: file name is not a {kind} name"
+    obj, _body, problem = _front(name, data)
+    return match, obj, problem
 
 
 def parse_run(name: str, data: bytes) -> tuple[dict | None, str | None]:
     """A run file, or (None, problem). The name is checked against the pattern only, never against `date` or the
     nonce's hash."""
-    if not RUN_FILE.fullmatch(name):
-        return None, f"{safe(name)}: file name is not a run file name"
-    obj, _body, problem = _front(name, data)
+    _match, obj, problem = _parse_front(name, data, RUN_FILE, "run file")
     if problem:
         return None, problem
     bad = _bad_run(name, obj)
@@ -332,6 +358,64 @@ def render_run(data: dict) -> str:
             ids = [v for v in value if isinstance(v, str) and ID.fullmatch(v)] if key in LISTED else []
             lines.append(f"- {key}: {len(value)}" + (f" ({', '.join(ids)})" if ids else ""))
     return _front_text(data) + "\n".join(lines) + "\n"
+
+
+def parse_part(name: str, data: bytes) -> tuple[dict | None, str | None]:
+    """A run's part file, or (None, problem) (D32). The name must match `PART_FILE` before the bytes are read; the
+    front matter has exactly `version`, `run`, `part` and `covered`, with `run` and `part` those its name derives."""
+    match, obj, problem = _parse_front(name, data, PART_FILE, "run part")
+    if problem:
+        return None, problem
+    if set(obj) != PART_KEYS:
+        return None, f"{safe(name)}: has a field other than version, run, part and covered"
+    if obj["run"] != f"runs/{match.group(1)}.md":
+        return None, f"{safe(name)}: field run is malformed"
+    if type(obj["part"]) is not int or obj["part"] != int(match.group(2)):
+        return None, f"{safe(name)}: field part is malformed"
+    if not _covered_ok(obj["covered"]):
+        return None, f"{safe(name)}: field covered is malformed"
+    return obj, None
+
+
+def render_part(data: dict) -> str:
+    """Front matter, then the part's number and its count of covered entries."""
+    return _front_text(data) + f"# Run part {data['part']}\n\n- covered: {len(data['covered'])}\n"
+
+
+def part_file_name(run_file: str, n: int) -> str:
+    """runs/<run file's stem>.part-<n>.md"""
+    return f"{run_file.removesuffix('.md')}.part-{n}.md"
+
+
+def _assemble(runs: dict[str, dict], parts: dict[str, dict[int, list | None]]) -> tuple[dict[str, dict], list[str]]:
+    """Each run's whole `covered`: its run file's entries, then parts 1…`parts` in order, all or nothing (D32). A
+    run with a part missing, unreadable or numbered past its count, or listing a change twice, is skipped whole; a
+    part whose run file is missing or skipped is reported and covers nothing. `parts` maps a run file name to
+    {n: the part's covered entries, or None for a part that didn't read}."""
+    whole: dict[str, dict] = {}
+    problems: list[str] = []
+    for run_name in sorted(set(parts) - set(runs)):
+        problems += [f"{safe(part_file_name(run_name, n))}: its run file is missing or skipped; it covers nothing "
+                     "(D32)" for n in sorted(parts[run_name])]
+    for name, obj in runs.items():
+        stem = name.removesuffix(".md")
+        count = obj.get("parts", 0)
+        got = parts.get(name, {})
+        bad = next((n for n in range(1, count + 1) if got.get(n) is None), None)
+        past = next((n for n in sorted(got) if n > count), None)
+        if bad is not None:
+            problems.append(f"{stem}: part {bad} is missing, malformed or over 20 KB; the run is skipped whole (D32)")
+            continue
+        if past is not None:
+            problems.append(f"{stem}: part {past} is numbered past its parts count; the run is skipped whole (D32)")
+            continue
+        entries = [*obj["covered"], *(e for n in range(1, count + 1) for e in got[n])]
+        if len({e["change"] for e in entries}) != len(entries):
+            problems.append(f"{stem}: lists a change twice across its run file and parts; the run is skipped whole "
+                            "(D32)")
+            continue
+        whole[name] = {**obj, "covered": entries}
+    return whole, problems
 
 
 def run_file_name(date: str, nonce: str) -> str:
@@ -432,6 +516,7 @@ def read_branch(root: Path, ref: str, tracker: str | None = None) -> Branch:
         return branch
     group_files: dict[str, str] = {}
     bad_groups: set[str] = set()   # a group folder with a file that isn't UTF-8 is skipped whole
+    parts: dict[str, dict[int, list | None]] = {}   # run file name -> {n: covered, or None when it didn't read}
     for entry in listing.split(b"\0"):
         if not entry:
             continue
@@ -454,12 +539,25 @@ def read_branch(root: Path, ref: str, tracker: str | None = None) -> Branch:
         if top not in ("proposals", "runs", "groups"):
             branch.problems.append(f"{safe(name)}: outside the branch's layout")
             continue
+        part = PART_FILE.fullmatch(name) if top == "runs" else None   # D32: the name is checked before any read
+        if top == "runs" and part is None and not RUN_FILE.fullmatch(name):
+            branch.problems.append(f"{safe(name)}: file name is not a run file or part name")
+            continue
+        if part:
+            slots = parts.setdefault(f"runs/{part.group(1)}.md", {})
+            slots[int(part.group(2))] = None
         if not fields[3].isdigit() or int(fields[3]) > MAX_BYTES:
             branch.problems.append(f"{safe(name)}: over 20 KB")
             continue
         data = _git_bytes(root, "cat-file", "blob", fields[2].decode("ascii"))
         if data is None:
             branch.problems.append(f"{safe(name)}: cannot be read")
+        elif part:
+            parsed_part, problem = parse_part(name, data)
+            if parsed_part:
+                slots[int(part.group(2))] = parsed_part["covered"]
+            else:
+                branch.problems.append(problem)
         elif top == "groups":
             try:
                 group_files[name] = data.decode("utf-8")
@@ -481,8 +579,9 @@ def read_branch(root: Path, ref: str, tracker: str | None = None) -> Branch:
     group_files = {n: t for n, t in group_files.items() if _folder(n) not in bad_groups}
     branch.groups, group_problems = parse_groups(group_files)
     branch.problems += group_problems
+    branch.runs, part_problems = _assemble(branch.runs, parts)
     branch.runs, run_problems = check_supersedes(branch.runs)
-    branch.problems += run_problems
+    branch.problems += part_problems + run_problems
     branch.newer = any(p.startswith(NEWER_VERSION) for p in branch.problems)
     return branch
 
