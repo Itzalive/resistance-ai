@@ -10,7 +10,7 @@
 
 **Spec:** `docs/specs/2026-12-11-132-retro-of-retros.md` — decisions applied: D9, D15, D16, D18, D24, D30 (as amended by D32), D31, D32, K5 (as amended by D31), K6, K7, K12, K13, A18, A19 (as amended by D30), A26 (as amended by D31).
 
-**Open decisions:** none High — assumptions: P3-A1 to P3-A15 in `## Assumptions`. D31's spec gaps found while planning are listed for the owner in the hand-off; the plan applies P3-A9 to P3-A11 meanwhile.
+**Open decisions:** none High — assumptions: P3-A1 to P3-A16 in `## Assumptions`. D31's spec gaps found while planning are listed for the owner in the hand-off; the plan applies P3-A9 to P3-A11 meanwhile.
 
 **Size:** 10 tasks, 2 entry paths (the person-run `proposals.py` commands, `drop-run` among them; and, in tasks 7, 9 and 10, plan 2's routine commands `fetch`, `push` and `record`, which D31 (d) and D32 change), about 1,800 lines (reported, not a target). Tasks 1–4 are built; tasks 6, 7 and 8 describe GREEN against interfaces (signatures and rules in prose), with their RED tests in full. Task 7 sits here, not in a plan of its own: it changes `branchops.fetch_ref`, which `resolve` (task 6) and `drop-run` (task 8) call, so it has to land between them. Tasks 9 and 10 (D32) come after task 8 because task 10 extends `drop-run`, and before plan 4, whose `select` reads runs through `store.read_branch` and so gets whole run records with no change of its own.
 
@@ -55,7 +55,8 @@ Plan 1's `## Spec ingestion` holds the command and output (spec at `4a17b98`). T
 | P3-A12 | The pid-liveness cleanup of `refs/retro-proposals/fetch-*` runs only on POSIX (`os.name == "posix"`); elsewhere those refs are left alone, which is harmless since nothing reads them. On Windows `os.kill(pid, 0)` would terminate the process holding that pid | Low | no Windows handling in `skills/*/scripts`, no Windows CI | Task 7 |
 | P3-A13 | A run file's `covered` entries take exactly the keys `change`, `target`, `blob`, as D32 requires of a part's, through one `store._covered_ok`; today's run-file check accepts an extra key. No writer adds one (`recordplan`'s window check and plan 4's `select` emit the three keys) | Low | spec D32 ("exactly the run file's entry shape and checks … no other key"); `store._bad_run`, `recordplan.py:116-121` | Task 9 |
 | P3-A14 | D32 is built in plan 3 (tasks 9 and 10), after `drop-run` and before plan 4. The loader is `store.read_branch`, which every reader already uses (`covered_changes`, `overlap`, `_stale_state`, `d30_stops`, plan 4's `select`), so "one loader" (D32) needs no new entry point. A `supersedes` entry naming a run that is missing or skipped is looked up in the runs as parsed and assembled before `check_supersedes`, so no run's status depends on another's `supersedes` (D32: "decided without reading its own `supersedes`") | Low | spec D32; the built readers listed in `## Spec ingestion` | Tasks 9, 10; plan 4 task 5's `supersedes` fixtures (plan 4 rows) |
-| P3-A15 | `record` fills parts in order, each taking entries while `render_part` stays at most 20,000 bytes (`store.MAX_BYTES`, K12's cap as the reader applies it); the run file keeps `covered` only at or under `store.RUN_KEEP = 16_000` bytes. A first run of about 29 changes stays whole; a window of 250 makes about 3 parts | Low | spec D32, A29 (16 KB, 4 KB reserve); `4044f7f`'s measure (about 100 entries per run file) | Task 10 |
+| P3-A15 | `record` fills parts in order, each taking entries while `render_part` stays at most 20,000 bytes (`store.MAX_BYTES`, K12's cap as the reader applies it); the run file keeps `covered` only at or under `store.RUN_KEEP = 16_000` bytes. about 85 covered entries fit under 16 KB, so a first run of about 29 changes stays whole; a window of 250 makes about 3 parts | Low | spec D32, A29 (16 KB, 4 KB reserve); `4044f7f`'s measure (about 100 entries per run file) | Task 10 |
+| P3-A16 | `push` checks the record commit of every local-only run file (well-formed or skipped) with `run_commit` before it pushes, not only the stale runs that overlap: a run skipped for an uncounted part covers nothing and never overlaps, yet D32 says such a commit "stops the push and is reported" (AC61 "A mismatched record commit") | Low | spec D32, AC61 | Task 10; one `git log` per local-only run file per push |
 | P3-A11 | `branchops.commit_proposals(root, proposals, message, *, before)` writes into `before`'s `proposals/` folder and doesn't create it: on a tip with no `proposals/` folder it raises `FileNotFoundError`. Every caller (`decide`, `file`, `sync`) writes a proposal it has just read from `before`, so the folder exists; the contract is stated in its docstring in task 5's REFACTOR rather than changed | Low | `branchops.commit_proposals` (built, plan 3 task 1); checkpoint C1 | Task 5's REFACTOR; a caller that adds a first proposal would need the folder created |
 
 ## Risk register
@@ -91,6 +92,7 @@ Searched `skills/`, `tests/`, `evals/` with `rg -n "decide|resolve|sync|issues\.
 | same: every `branchops.push` caller | `proposals.py:83` (`push`), `:316` (`record`), `:403` (`decide`), `:450` (`resolve`), `:514` (`file`), `:546` (`sync`) | caller | 7 | none: after a purge each now refuses at push time and keeps its local commit, which the purge steps then drop; a failed `ls-remote` in `push` now raises "fetch failed…; nothing was created" before any push |
 | `store.parse_run`/`_bad_supersedes` take `{run}` entries (task 9, D32) | `tests/scripts/test_proposals_runfields.py:28` (`P`'s `supersedes`), `:46-55` (parametrized entries), `:62` (schedule run), `:86-96` (`"missing"` case) | fixture, assert | 9 | `{"run": S_NAME}` entries; drop the "not in own covered" and empty-`changes` cases; move `"missing"` to `test_proposals_parts_read.py` (it is now kept and reported) |
 | same | `tests/scripts/test_proposals_stale.py:93` (`after["supersedes"] == [{"run": S_NAME, "changes": [D]}]`) | assert | 9 | `== [{"run": S_NAME}]` |
+| same | `tests/scripts/test_proposals_stale.py:266` (`test_fetch_appends_a_person_runs_supersedes_locally`: `{"run": S_NAME, "changes": [D]}`) | assert | 9 | `[{"run": S_NAME}]` |
 | same | `tests/scripts/test_proposals_revert.py:128` (`supersedes=[{"run": other, "changes": [D]}]`) | fixture | 9 | `supersedes=[{"run": other}]` |
 | same | plan 4 task 5's fixtures (`docs/plans/2026-12-12-132-4-window.md`, the two `supersedes=[{"run": …, "changes": …}]` lines) and its "missing" case | fixture | 9 (plan 4 edit) | `{run}` entries; the missing-run case expects the person run kept and reported |
 | `store.read_branch` assembles parts (task 9) | `branchops.covered_changes`, `overlap`, `_stale_state`, `_overlaps`, `d30_stops`; plan 4's `select` | caller | 9 | none: each reads `read_branch(...).runs`, whose `covered` is now the whole set |
@@ -99,6 +101,7 @@ Searched `skills/`, `tests/`, `evals/` with `rg -n "decide|resolve|sync|issues\.
 | `record` splits (task 10) | `tests/scripts/test_proposals_record.py:741` `test_a_run_file_over_20_kb_is_refused_before_any_commit` (grows `unsent`) | assert | 10 | none: a field other than `covered` still refuses; the hint text it doesn't assert changes |
 | same | plan 4's cover cap (`COVER_MAX`, its second P4-A8, task 2's `windows(..., cover_max=COVER_MAX)` and its two tests) | plan text | 10 (plan 4 edit) | dropped: D32 removes the cap |
 | `run_commit` counts parts; `LAYOUT` gains `PART_FILE` (task 10) | `revert_checks`, `revert_run`, `drop_run` | caller | 10 | none |
+| `push` checks every local-only record commit's shape (task 10, P3-A16) | tests that push a hand-made local commit adding two run files, or a run file with paths outside the layout (none known: `test_proposals_stale.py` and `test_proposals_parts_*.py` add one run file per commit) | assert | 10 | none expected; step 4's full run finds any, and each is split into one commit per run file |
 | `drop_run` removes a once-held run's parts (task 10) | `tests/scripts/test_proposals_drop_run.py::test_a_pushed_once_run_file_loses_only_itself` | assert | 10 | none: that run has no parts |
 
 ## Trust-boundary table
@@ -123,7 +126,7 @@ Searched `skills/`, `tests/`, `evals/` with `rg -n "decide|resolve|sync|issues\.
 | C2 | 4 | 3–4 | Task 3 items 1–3; Task 4 items 1–2; trust rows 3–5; full suite |
 | C3 | 6 | 5–6 | Task 5 items 1–2; Task 6 items 1–7 (strong); trust row 6; focused tests (`test_proposals_decide.py`, `test_proposals_resolve.py`, `test_proposals_resolve_d31.py`) |
 | C4 | 8 | 7–8 | Task 7 items 1–8 (strong); Task 8 items 1–5 (strong); trust rows 7–8; full suite (task 7 changes `fetch_ref` and `push`, which every plan calls) |
-| C5 | 10 | 9–10 | Task 9 items 1–7 (strong); Task 10 items 1–6 (strong); trust row 9; full suite (task 9 changes `read_branch`, which every reader calls) |
+| C5 | 10 | 9–10 | Task 9 items 1–7 (strong); Task 10 items 1–7 (strong); trust row 9; full suite (task 9 changes `read_branch`, which every reader calls) |
 
 ---
 
@@ -1201,7 +1204,8 @@ def covering(repo: Path, change: str) -> list[str]:
     return sorted(n for n, entries in store.effective_covered(runs).items() if change in [e["change"] for e in entries])
 
 
-@pytest.mark.parametrize("bad", ["../x", "runs/x.md", "runs/../proposals/20261212-abcdef.md", ""])
+@pytest.mark.parametrize("bad", ["../x", "runs/x.md", "runs/../proposals/20261212-abcdef.md", "",
+                                 "runs/20261212T100000Z-abcdef-retro-of-retros.part-1.md"])   # D32: a part name
 def test_a_bad_name_exits_2_before_any_git_call(bad: str, monkeypatch, tmp_path: Path) -> None:
     import proposals as cli
     calls: list = []
@@ -1437,13 +1441,19 @@ def test_a_part_with_no_run_file_is_reported_and_covers_nothing(repo: Path) -> N
     assert branch.runs == {} and any("part-1" in p for p in branch.problems)
 
 
-@pytest.mark.parametrize("bad", ["part-0", "part-01", "part-100", "part-x"])
-def test_a_bad_part_name_is_reported_and_covers_nothing(repo: Path, bad: str) -> None:
-    name = S_NAME.removesuffix(".md") + f".{bad}.md"
-    commit_files(repo, {**Q, name: "---\n{}\n---\n"}, "a bad part name")
+@pytest.mark.parametrize("name", [S_NAME.removesuffix(".md") + f".{bad}.md"
+                                  for bad in ("part-0", "part-01", "part-100", "part-x")]
+                         + ["runs/x-retro-of-retros.part-1.md"])          # a stem matching no run pattern
+def test_a_bad_part_name_is_reported_and_covers_nothing(repo: Path, name: str, monkeypatch) -> None:
+    commit_files(repo, {**Q, name: S[part_name(S_NAME, 1)]}, "good part bytes under a bad name")
+    blob = git(repo, "rev-parse", f"{BRANCH}:{name}")
+    read: list[tuple] = []
+    real = store._git_bytes
+    monkeypatch.setattr(store, "_git_bytes", lambda root, *args: (read.append(args), real(root, *args))[1])
     branch = store.read_branch(repo, BRANCH)
-    assert set(branch.runs) == {Q_NAME} and any(bad in p for p in branch.problems)
-    assert store.parse_part(name, b"anything")[0] is None
+    assert set(branch.runs) == {Q_NAME}
+    assert any(store.safe(name) in p and "name" in p for p in branch.problems)
+    assert ("cat-file", "blob", blob) not in read                       # the name is checked before any read
 
 
 @pytest.mark.parametrize("change", [
@@ -1460,10 +1470,12 @@ def test_a_part_s_fields_and_entries_are_checked(repo: Path, change: dict) -> No
     assert S_NAME not in store.read_branch(repo, BRANCH).runs
 
 
-def test_a_change_listed_twice_skips_the_run(repo: Path) -> None:
-    files = run("4" * 16, [], [[A], [A]])
+@pytest.mark.parametrize("covered, parts", [([], [[A], [A]]), ([A], [[A]])])   # part and part; run file and part
+def test_a_change_listed_twice_skips_the_run(repo: Path, covered: list, parts: list) -> None:
+    files = run("4" * 16, covered, parts)
     commit_files(repo, files, "A twice")
-    assert store.read_branch(repo, BRANCH).runs == {}
+    branch = store.read_branch(repo, BRANCH)
+    assert branch.runs == {} and any(next(iter(files)).removesuffix(".md") in p for p in branch.problems)
 
 
 def test_supersedes_names_a_run_and_the_overlap_counts_once(repo: Path) -> None:
@@ -1544,7 +1556,7 @@ def test_an_append_adds_a_run_once(pair) -> None:
 
 def test_an_append_over_20_kb_stops_the_push(pair) -> None:
     origin, a, b = pair
-    full = [{"run": store.run_file_name(NOW, f"{i:016x}")} for i in range(1000, 1000 + 255)]
+    full = [{"run": store.run_file_name(NOW, f"{i:016x}")} for i in range(1000, 1000 + 281)]
     person = run("2" * 16, [A, C], ran_by="person")
     data = front(person[P_NAME]) | {"supersedes": full}
     text = store.render_run(data)
@@ -1558,7 +1570,7 @@ def test_an_append_over_20_kb_stops_the_push(pair) -> None:
     assert git(origin, "rev-parse", BRANCH) == before
 ```
 
-The `supersedes` list in the last test names runs that don't exist: each is reported and ignored on read (D32), so the run file itself is kept; the fixture's 255 entries are tuned so one more entry passes 20 KB, and the test asserts that before it relies on it. If `render_run`'s layout makes 255 miss that window, the executor adjusts only the count, keeping the assert.
+The `supersedes` list in the last test names runs that don't exist: each is reported and ignored on read (D32), so the run file itself is kept; the fixture's 281 entries are tuned so one more entry passes 20 KB (measured at review: 19,949 bytes, 20,018 with one more), and the test asserts that before it relies on it. If `render_run`'s layout makes 281 miss that window, the executor adjusts only the count, keeping the assert.
 
 - [ ] **Step 2: run RED.** `uv run pytest -q tests/scripts/test_proposals_parts_read.py` — Expected: FAIL (`store.render_part` doesn't exist).
 
@@ -1583,7 +1595,7 @@ def shared(one: dict, two: dict) -> set[str]      # change ids in both runs' cov
 - `branchops.commit_problems`: a staged `runs/` path matching `PART_FILE` is checked with `store.parse_part`, not `parse_run`.
 - `branchops._append_supersedes(root, head, name, pairs)`: appends `{"run": other}` for each `other` in `pairs` not already in the run's `supersedes`; when nothing is new it returns `head` unchanged, with no commit. Before writing, if the rendered run file is over `store.MAX_BYTES`, `BranchError(1, f"{name}: a supersedes append would take it past 20 KB; remove a run with `proposals.py drop-run <run file>` (D30, D32); nothing was pushed")`. The message line in `resolve_stale` is unchanged.
 
-- [ ] **Step 4: update the moved tests** (the task 9 rows of the sweep): `test_proposals_runfields.py`'s `P` and parametrized entries take `{run}` (drop the two `changes` cases that no longer apply: "B is not in P's own covered" and `"changes": []`; keep `../x`, `runs/x.md`, its own name and an extra key), and its `"missing"` case moves to `test_proposals_parts_read.py::test_a_missing_or_skipped_superseded_run_is_ignored` (delete it there; keep `"person"` and `"not-covered"`); `test_proposals_stale.py::test_a_person_run_supersedes_a_schedule_run` asserts `[{"run": S_NAME}]`; `test_proposals_revert.py:128` writes `supersedes=[{"run": other}]`. Then `uv run pytest -q tests/scripts/test_proposals_parts_read.py tests/scripts/test_proposals_runfields.py tests/scripts/test_proposals_stale.py tests/scripts/test_proposals_revert.py tests/scripts/test_proposals_record.py` — Expected: PASS.
+- [ ] **Step 4: update the moved tests** (the task 9 rows of the sweep): `test_proposals_runfields.py`'s `P` takes `supersedes=[{"run": S_NAME}]` and its parametrized entries become exactly `"all"`, `[{"run": "../x"}]`, `[{"run": "runs/x.md"}]`, `[{"run": P_NAME}]` (its own name) and `[{"run": S_NAME, "extra": 1}]` (drop "B is not in P's own covered", `"changes": ["abc"]` and `"changes": []`, which no longer apply); `test_a_schedule_run_never_supersedes` (`:62`) writes `[{"run": Q_NAME}]`; the `"person"` case writes `[{"run": Q_NAME}]`; its `"missing"` case moves to `test_proposals_parts_read.py::test_a_missing_or_skipped_superseded_run_is_ignored` (delete it there; keep `"person"` and `"not-covered"`); `test_proposals_stale.py::test_a_person_run_supersedes_a_schedule_run` (`:93`) and `::test_fetch_appends_a_person_runs_supersedes_locally` (`:266`) assert `[{"run": S_NAME}]`; `test_proposals_revert.py:128` writes `supersedes=[{"run": other}]`. Then `uv run pytest -q tests/scripts/test_proposals_parts_read.py tests/scripts/test_proposals_runfields.py tests/scripts/test_proposals_stale.py tests/scripts/test_proposals_revert.py tests/scripts/test_proposals_record.py` — Expected: PASS.
 
 - [ ] **Step 5: REFACTOR.** `parse_run` and `parse_part` share the name check, `_front` and the version check; keep one `_parse_front(name, data, pattern, kind)`. Rerun step 4, then `uv run pytest -q`.
 
@@ -1609,11 +1621,12 @@ git commit -m "feat(132): read a split run record all or nothing; supersedes nam
 - The reserve — mutation: keep `covered` in the run file up to 20 KB — killed by: `::test_a_run_file_keeps_a_4_kb_reserve`.
 - Over 99 parts — mutation: write the first 99 — killed by: `::test_more_than_99_parts_refuses_and_writes_nothing`.
 - Reverted whole — mutation: revert the run file only — killed by: `::test_a_stale_split_run_is_reverted_with_its_parts`.
-- The record commit's shape — mutation: accept a part its `parts` doesn't count — killed by: `::test_a_record_commit_with_an_uncounted_part_is_not_found`.
+- The record commit's shape — mutation: accept a part its `parts` doesn't count, or skip the shape check in `push` — killed by: `::test_a_record_commit_with_an_uncounted_part_is_not_found`.
+- The reserve takes an append — mutation: no reserve — killed by: `::test_a_whole_person_run_near_16_kb_takes_an_append`.
 - `drop-run` with parts — mutation: remove the run file only — killed by: `::test_drop_run_removes_a_once_held_run_and_its_parts`.
 
 - Satisfies Spec AC: AC61 "Every change is covered", "Reverted and dropped whole", "Other fields still capped", "A mismatched record commit", "Dropping a once-held run", "Over 99 parts", "A whole run keeps room"; AC59 "Pushed once counts as pushed" as D32 amends it.
-- Decisions applied: D32, D30, K5, K12, A29, P3-A14, P3-A15.
+- Decisions applied: D32, D30, K5, K12, A29, P3-A14, P3-A15, P3-A16.
 - **Test retention:** **Permanent**.
 
 - [ ] **Step 1: RED tests** in `tests/scripts/test_proposals_parts_write.py`. `record` is driven as `test_proposals_record.py::test_a_run_file_over_20_kb_is_refused_before_any_commit` drives it: its `ready` fixture (imported, not copied) gives a checkout and a judged run, and the test rewrites the run's `window.json` before `proposals.py record`.
@@ -1670,15 +1683,14 @@ def test_250_changes_are_covered_in_one_commit(ready) -> None:
 
 def test_a_run_file_keeps_a_4_kb_reserve(ready) -> None:
     repo = ready[0]
-    recorded(ready, covered=entries(70))
+    count = 90
+    bare = store.render_run({"version": 1, "nonce": "0" * 16, "date": NOW, "covered": entries(count)})
+    assert store.RUN_KEEP < len(bare.encode()) <= store.MAX_BYTES - 2000   # whole, it would fit 20 KB but not 16 KB
+    recorded(ready, covered=entries(count))
     files = runs_of(repo)
     run_name = next(n for n in files if store.RUN_FILE.fullmatch(n))
-    text = files[run_name]
-    assert len(text.encode()) <= store.RUN_KEEP
-    if front(text).get("parts", 0) == 0:
-        assert len(front(text)["covered"]) == 70
-    else:
-        assert front(text)["covered"] == []
+    run = front(files[run_name])
+    assert run["parts"] >= 1 and run["covered"] == []
 
 
 def test_more_than_99_parts_refuses_and_writes_nothing(ready) -> None:
@@ -1726,36 +1738,57 @@ def test_a_stale_split_run_is_reverted_with_its_parts(pair) -> None:
     assert not set(mine) & set(branch_files(origin))
 
 
-def test_a_record_commit_with_an_uncounted_part_is_not_found(pair) -> None:
+@pytest.mark.parametrize("case", ["uncounted", "another-run"])
+def test_a_record_commit_with_an_uncounted_part_is_not_found(pair, case: str) -> None:
     origin, a, b = pair
     mine = split("1" * 16, [entries(1)])
     name = next(iter(mine))
-    mine[store.part_file_name(name, 2)] = store.render_part({"version": 1, "run": name, "part": 2,
-                                                             "covered": entries(1, 5)})
-    commit_files(b, mine, "a record whose part 2 its parts doesn't count")
+    owner, n = (name, 2) if case == "uncounted" else (store.run_file_name(NOW, "9" * 16), 1)
+    mine[store.part_file_name(owner, n)] = store.render_part({"version": 1, "run": owner, "part": n,
+                                                              "covered": entries(1, 5)})
+    commit_files(b, mine, f"a record commit with {case} part")
     with pytest.raises(branchops.BranchError) as caught:
         branchops.run_commit(b, git(b, "rev-parse", BRANCH), name, None)
-    assert "can't be found" in caught.value.message
+    assert "parts field doesn't count" in caught.value.message
+    before = git(origin, "rev-parse", BRANCH)
+    result = proposals(b, "push", rc=1)                          # the shape stops the push, overlap or not
+    assert name in result.stderr and "can't be found" in result.stderr
+    assert git(origin, "rev-parse", BRANCH) == before
 
 
 def test_drop_run_removes_a_once_held_run_and_its_parts(pair) -> None:
     origin, a, b = pair
     mine = split("1" * 16, [entries(1), entries(1, 1)], ran_by="person")
     commit_files(b, mine, "a person record")
-    git(b, "push", "-q", "origin", BRANCH)
-    commit_files(a, {n: None for n in mine}, "origin drops it")   # a fetches first in commit_files' worktree
-    git(a, "pull", "-q", "--no-rebase", "origin", BRANCH)
+    proposals(b, "push")
+    proposals(a, "fetch")
+    commit_files(a, {n: None for n in mine}, "someone deletes the run and its parts on origin")
     git(a, "push", "-q", "origin", BRANCH)
-    other = {n: t for n, t in branch_files(b).items() if not n.startswith("runs/")}
-    proposals(b, "fetch", rc=None)
+    tip = git(b, "rev-parse", BRANCH)                            # no fetch: b still holds them
     proposals(b, "drop-run", next(iter(mine)))
-    files = branch_files(b)
-    assert not set(mine) & set(files)
-    assert {n: t for n, t in files.items() if not n.startswith("runs/") and n != "INDEX.md"} == \
-        {n: t for n, t in other.items() if n != "INDEX.md"}
-```
+    assert git(b, "rev-parse", f"{BRANCH}^") == tip
+    changed = git(b, "diff-tree", "--no-commit-id", "--name-only", "-r", BRANCH).splitlines()
+    assert changed == sorted(mine)                               # the run file and both parts, nothing else
 
-`test_drop_run_removes_a_once_held_run_and_its_parts` builds "origin once held it" the way `test_proposals_drop_run.py::test_a_pushed_once_run_file_loses_only_itself` does; if that test's set-up differs (a plain `git push --force` of a commit without the files, for instance), copy that set-up instead, keeping the asserts.
+
+def test_a_whole_person_run_near_16_kb_takes_an_append(pair) -> None:
+    # AC61 "A whole run keeps room", first half: the 4 KB reserve holds a supersedes append.
+    origin, a, b = pair
+    nonce = "3" * 16
+    name = store.run_file_name(NOW, nonce)
+
+    def text(n: int) -> str:
+        return store.render_run({"version": 1, "nonce": nonce, "date": NOW, "ran_by": "person",
+                                 "covered": entries(n)})
+    n = max(k for k in range(1, 200) if len(text(k).encode()) <= store.RUN_KEEP)
+    commit_files(b, {name: text(n)}, "a whole person record just under 16 KB (its push failed)")
+    s = split("4" * 16, [entries(1)])                            # shares entries(1)[0] with it
+    commit_files(a, s, "origin's schedule run")
+    git(a, "push", "-q", "origin", BRANCH)
+    proposals(b, "push")
+    after = branch_files(origin)[name]
+    assert front(after)["supersedes"] == [{"run": next(iter(s))}] and len(after.encode()) <= store.MAX_BYTES
+```
 
 - [ ] **Step 2: run RED.** `uv run pytest -q tests/scripts/test_proposals_parts_write.py` — Expected: FAIL (`record` refuses past 20 KB; `store.RUN_KEEP` doesn't exist).
 
@@ -1773,6 +1806,7 @@ def run_parts(root, sha: str, run_file: str) -> int      # `parts` of the run fi
 - `commit_problems` also re-reads, for each run file or part file the commit changes, that run as `store.read_branch` assembles it on the staged tree (`write-tree`), so a commit that would leave a run skipped is refused (P2-A14's rule, whole runs).
 - `run_commit`: besides today's rules, the commit's added part files must be exactly `part_file_name(run_file, 1)` … `part_file_name(run_file, N)` with `N = run_parts(root, sha, run_file)`; any other added `runs/` path (another run's part, a part past N, a missing one) → `_not_found(run_file, "its commit adds part files its parts field doesn't count")`.
 - `later_changes`: the run file's own part files are not watched (removed whole with it, as the run file is).
+- `push` (D32: "any other added `runs/` file, or a count that disagrees, stops the push"): before its first `push_once`, for every run file name on the local tip that origin's tip lacks and that `local_only` says never reached origin (well-formed or skipped on read: names from `_runs_on`, matched by `store.RUN_FILE`), it calls `run_commit(root, tip, run_file, ORIGIN_REF or None)`; a `BranchError` stops the push with exit 1 and nothing pushed, whatever the overlap. A run skipped for an uncounted part covers nothing, so without this check its commit would be pushed silently (P3-A16).
 - `drop_run` (task 8), once-held branch: in the worktree, `git rm -q --ignore-unmatch -- <run_file> <stem>.part-1.md … <stem>.part-99.md`, each name built by `store.part_file_name` and so in the layout; the commit message is unchanged.
 
 - [ ] **Step 4: run the tests.** `uv run pytest -q tests/scripts/test_proposals_parts_write.py tests/scripts/test_proposals_record.py tests/scripts/test_proposals_stale.py tests/scripts/test_proposals_revert.py tests/scripts/test_proposals_drop_run.py` then `uv run pytest -q` — Expected: PASS. `test_proposals_record.py`'s over-20 KB test (`4044f7f`) moves: its many-covered case now records (a sweep row), and its other-field case stays.
