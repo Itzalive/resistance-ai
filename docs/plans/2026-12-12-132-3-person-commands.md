@@ -56,7 +56,7 @@ Plan 1's `## Spec ingestion` holds the command and output (spec at `4a17b98`). T
 | P3-A13 | A run file's `covered` entries take exactly the keys `change`, `target`, `blob`, as D32 requires of a part's, through one `store._covered_ok`; today's run-file check accepts an extra key. No writer adds one (`recordplan`'s window check and plan 4's `select` emit the three keys) | Low | spec D32 ("exactly the run file's entry shape and checks … no other key"); `store._bad_run`, `recordplan.py:116-121` | Task 9 |
 | P3-A14 | D32 is built in plan 3 (tasks 9 and 10), after `drop-run` and before plan 4. The loader is `store.read_branch`, which every reader already uses (`covered_changes`, `overlap`, `_stale_state`, `d30_stops`, plan 4's `select`), so "one loader" (D32) needs no new entry point. A `supersedes` entry naming a run that is missing or skipped is looked up in the runs as parsed and assembled before `check_supersedes`, so no run's status depends on another's `supersedes` (D32: "decided without reading its own `supersedes`") | Low | spec D32; the built readers listed in `## Spec ingestion` | Tasks 9, 10; plan 4 task 5's `supersedes` fixtures (plan 4 rows) |
 | P3-A15 | `record` fills parts in order, each taking entries while `render_part` stays at most 20,000 bytes (`store.MAX_BYTES`, K12's cap as the reader applies it); the run file keeps `covered` only at or under `store.RUN_KEEP = 16_000` bytes. about 85 covered entries fit under 16 KB, so a first run of about 29 changes stays whole; a window of 250 makes about 3 parts | Low | spec D32, A29 (16 KB, 4 KB reserve); `4044f7f`'s measure (about 100 entries per run file) | Task 10 |
-| P3-A16 | `push` checks the record commit of every local-only run file (well-formed or skipped) with `run_commit` before it pushes, not only the stale runs that overlap: a run skipped for an uncounted part covers nothing and never overlaps, yet D32 says such a commit "stops the push and is reported" (AC61 "A mismatched record commit") | Low | spec D32, AC61 | Task 10; one `git log` per local-only run file per push |
+| P3-A16 | `push` checks the record commit of every local-only run file (well-formed or skipped) with `run_commit` before it pushes, only when the remote-tracking ref resolves (as today's D30 checks are), not only the stale runs that overlap: a run skipped for an uncounted part covers nothing and never overlaps, yet D32 says such a commit "stops the push and is reported" (AC61 "A mismatched record commit") | Low | spec D32, AC61 | Task 10; one `git log` per local-only run file per push |
 | P3-A11 | `branchops.commit_proposals(root, proposals, message, *, before)` writes into `before`'s `proposals/` folder and doesn't create it: on a tip with no `proposals/` folder it raises `FileNotFoundError`. Every caller (`decide`, `file`, `sync`) writes a proposal it has just read from `before`, so the folder exists; the contract is stated in its docstring in task 5's REFACTOR rather than changed | Low | `branchops.commit_proposals` (built, plan 3 task 1); checkpoint C1 | Task 5's REFACTOR; a caller that adds a first proposal would need the folder created |
 
 ## Risk register
@@ -126,7 +126,7 @@ Searched `skills/`, `tests/`, `evals/` with `rg -n "decide|resolve|sync|issues\.
 | C2 | 4 | 3–4 | Task 3 items 1–3; Task 4 items 1–2; trust rows 3–5; full suite |
 | C3 | 6 | 5–6 | Task 5 items 1–2; Task 6 items 1–7 (strong); trust row 6; focused tests (`test_proposals_decide.py`, `test_proposals_resolve.py`, `test_proposals_resolve_d31.py`) |
 | C4 | 8 | 7–8 | Task 7 items 1–8 (strong); Task 8 items 1–5 (strong); trust rows 7–8; full suite (task 7 changes `fetch_ref` and `push`, which every plan calls) |
-| C5 | 10 | 9–10 | Task 9 items 1–7 (strong); Task 10 items 1–7 (strong); trust row 9; full suite (task 9 changes `read_branch`, which every reader calls) |
+| C5 | 10 | 9–10 | Task 9 items 1–7 (strong); Task 10 items 1–8 (strong); trust row 9; full suite (task 9 changes `read_branch`, which every reader calls) |
 
 ---
 
@@ -1589,7 +1589,7 @@ def shared(one: dict, two: dict) -> set[str]      # change ids in both runs' cov
 
 - `parse_part`: the name must match `PART_FILE` in full before the bytes are read (else `(None, "<name>: file name is not a run part name")`); the front matter must have exactly the keys `version`, `run`, `part`, `covered`; `run` must equal `runs/<group 1>.md`; `part` must equal `int(group 2)`; `covered` must pass `_covered_ok`. `version` is checked as `parse_run` checks it (a newer version is `NEWER_VERSION`).
 - `_bad_run` uses `_covered_ok` (exact keys, so a run file's entries also refuse an extra key: P3-A13); `parts` is absent or an `int` (not `bool`) from 0 to `PARTS_MAX`; `_bad_supersedes` takes entries with exactly the key `run`, matching `RUN_FILE`, not its own name, no run listed twice, at most `SUPERSEDES_MAX`, and a non-empty list only on a `person` run.
-- `read_branch`: a `runs/` name matching `PART_FILE` goes to `parse_part` (collected by run file name); one matching `RUN_FILE` to `parse_run`; any other is reported by its safe name and never read. After the loop, `_assemble(runs, parts)` turns each run's `covered` into the run file's entries plus parts 1…`parts`, in order. A run is skipped whole and reported ("<stem>: part <n> is missing, malformed or over 20 KB; the run is skipped whole (D32)" or "… lists a change twice …") when any of parts 1…N didn't parse, a part numbered past N exists (parsed or not), or a change id appears twice across them. A part whose run file is missing or skipped is reported once and covers nothing. A part file that failed `parse_part` or the size check is remembered by its run so the run is skipped; its bytes are never printed.
+- `read_branch`: a `runs/` name matching `PART_FILE` goes to `parse_part` (collected by run file name); one matching `RUN_FILE` to `parse_run`; any other is reported as "<safe name>: file name is not a run file or part name" and never read. After the loop, `_assemble(runs, parts)` turns each run's `covered` into the run file's entries plus parts 1…`parts`, in order. A run is skipped whole and reported ("<stem>: part <n> is missing, malformed or over 20 KB; the run is skipped whole (D32)" or "… lists a change twice …") when any of parts 1…N didn't parse, a part numbered past N exists (parsed or not), or a change id appears twice across them. A part whose run file is missing or skipped is reported once and covers nothing. A part file that failed `parse_part` or the size check is remembered by its run so the run is skipped; its bytes are never printed.
 - `check_supersedes(runs)`: for a `person` run, each entry's `run` is looked up in the runs **as parsed and assembled, before this check** (so a named run's skip status never depends on its own `supersedes`, which a `schedule` run can't have): missing → reported ("<name>: supersedes names a run that is missing or skipped; ignored (D32)", never naming that run, as today's message doesn't) and ignored; `person` → the run is skipped and reported; a `schedule` run with `shared(...)` empty → skipped and reported.
 - `effective_covered(runs)`: `taken = {(e["run"], c) for name, obj in runs.items() for e in supersedes(obj) if e["run"] in runs for c in shared(obj, runs[e["run"]])}`; the rest is as today.
 - `branchops.commit_problems`: a staged `runs/` path matching `PART_FILE` is checked with `store.parse_part`, not `parse_run`.
@@ -1622,7 +1622,8 @@ git commit -m "feat(132): read a split run record all or nothing; supersedes nam
 - Over 99 parts — mutation: write the first 99 — killed by: `::test_more_than_99_parts_refuses_and_writes_nothing`.
 - Reverted whole — mutation: revert the run file only — killed by: `::test_a_stale_split_run_is_reverted_with_its_parts`.
 - The record commit's shape — mutation: accept a part its `parts` doesn't count, or skip the shape check in `push` — killed by: `::test_a_record_commit_with_an_uncounted_part_is_not_found`.
-- The reserve takes an append — mutation: no reserve — killed by: `::test_a_whole_person_run_near_16_kb_takes_an_append`.
+- The reserve takes an append (an AC check, AC61 "A whole run keeps room"; the reserve mutation itself is killed by `::test_a_run_file_keeps_a_4_kb_reserve`) — `::test_a_whole_person_run_near_16_kb_takes_an_append`.
+- A deleted origin branch — mutation: run the shape check with no remote-tracking ref — killed by: `::test_a_deleted_origin_branch_is_recreated_with_a_merged_run`.
 - `drop-run` with parts — mutation: remove the run file only — killed by: `::test_drop_run_removes_a_once_held_run_and_its_parts`.
 
 - Satisfies Spec AC: AC61 "Every change is covered", "Reverted and dropped whole", "Other fields still capped", "A mismatched record commit", "Dropping a once-held run", "Over 99 parts", "A whole run keeps room"; AC59 "Pushed once counts as pushed" as D32 amends it.
@@ -1642,8 +1643,8 @@ import pytest
 from retro_support import hermetic_git  # noqa: F401  (autouse)
 import json
 
-from retro_support import (BRANCH, NOW, branch_files, clone, commit_files, front, git, init_repo, proposals,
-                           with_origin)
+from retro_support import (BRANCH, NOW, branch_files, clone, commit_files, front, git, init_repo, meta, proposal_text,
+                           proposals, with_origin)
 from test_proposals_record import ready  # noqa: F401  (fixture: a checkout and a judged run)
 
 import branchops  # noqa: E402
@@ -1771,6 +1772,20 @@ def test_drop_run_removes_a_once_held_run_and_its_parts(pair) -> None:
     assert changed == sorted(mine)                               # the run file and both parts, nothing else
 
 
+def test_a_deleted_origin_branch_is_recreated_with_a_merged_run(pair) -> None:
+    # D31 "Recreate it" with D32's shape check: a run merged in from another clone must not stop the push.
+    origin, a, b = pair
+    theirs = split("5" * 16, [entries(1)])
+    commit_files(a, theirs, "a's run")
+    git(a, "push", "-q", "origin", BRANCH)
+    commit_files(b, {"proposals/20261212-bbbbbb.md": proposal_text(meta(id="20261212-bbbbbb"))}, "b's own move")
+    proposals(b, "fetch")                                        # a merge brings a's run in
+    git(origin, "branch", "-D", BRANCH)                          # origin's branch deleted
+    git(b, "update-ref", "-d", f"refs/remotes/origin/{BRANCH}")  # and the tracking ref pruned
+    proposals(b, "push")
+    assert set(theirs) <= set(branch_files(origin))
+
+
 def test_a_whole_person_run_near_16_kb_takes_an_append(pair) -> None:
     # AC61 "A whole run keeps room", first half: the 4 KB reserve holds a supersedes append.
     origin, a, b = pair
@@ -1806,7 +1821,7 @@ def run_parts(root, sha: str, run_file: str) -> int      # `parts` of the run fi
 - `commit_problems` also re-reads, for each run file or part file the commit changes, that run as `store.read_branch` assembles it on the staged tree (`write-tree`), so a commit that would leave a run skipped is refused (P2-A14's rule, whole runs).
 - `run_commit`: besides today's rules, the commit's added part files must be exactly `part_file_name(run_file, 1)` … `part_file_name(run_file, N)` with `N = run_parts(root, sha, run_file)`; any other added `runs/` path (another run's part, a part past N, a missing one) → `_not_found(run_file, "its commit adds part files its parts field doesn't count")`.
 - `later_changes`: the run file's own part files are not watched (removed whole with it, as the run file is).
-- `push` (D32: "any other added `runs/` file, or a count that disagrees, stops the push"): before its first `push_once`, for every run file name on the local tip that origin's tip lacks and that `local_only` says never reached origin (well-formed or skipped on read: names from `_runs_on`, matched by `store.RUN_FILE`), it calls `run_commit(root, tip, run_file, ORIGIN_REF or None)`; a `BranchError` stops the push with exit 1 and nothing pushed, whatever the overlap. A run skipped for an uncounted part covers nothing, so without this check its commit would be pushed silently (P3-A16).
+- `push` (D32: "any other added `runs/` file, or a count that disagrees, stops the push"): inside `_checks_before_push`, so only when `ORIGIN_REF` resolves (with no remote-tracking ref every run is local-only and a merged-in run would read as "a merge adds it", which would stop D31's recreation of a deleted branch for good), for every run file name on the local tip that origin's tip lacks and that `local_only` says never reached origin (well-formed or skipped on read: names from `_runs_on`, matched by `store.RUN_FILE`), it calls `run_commit(root, tip, run_file, ORIGIN_REF)`; a `BranchError` stops the push with exit 1 and nothing pushed, whatever the overlap. A run skipped for an uncounted part covers nothing, so without this check its commit would be pushed silently (P3-A16).
 - `drop_run` (task 8), once-held branch: in the worktree, `git rm -q --ignore-unmatch -- <run_file> <stem>.part-1.md … <stem>.part-99.md`, each name built by `store.part_file_name` and so in the layout; the commit message is unchanged.
 
 - [ ] **Step 4: run the tests.** `uv run pytest -q tests/scripts/test_proposals_parts_write.py tests/scripts/test_proposals_record.py tests/scripts/test_proposals_stale.py tests/scripts/test_proposals_revert.py tests/scripts/test_proposals_drop_run.py` then `uv run pytest -q` — Expected: PASS. `test_proposals_record.py`'s over-20 KB test (`4044f7f`) moves: its many-covered case now records (a sweep row), and its other-field case stays.
