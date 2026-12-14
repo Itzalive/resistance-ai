@@ -2,7 +2,7 @@
 """The retro of retros' mechanical steps (#132): the catch-up count, selection, counts and candidates.
 
   window.py catch-up [--since <rev>] [--max-catch-up N]
-  window.py select
+  window.py select [--scheduled]
   window.py group --run <nonce>          (plan 5)
   window.py judge --run <nonce> --model <name>   (plan 5)
 
@@ -29,6 +29,7 @@ RETRO = HERE.parents[1] / "running-retrospectives" / "scripts"
 sys.path.insert(0, str(RETRO))
 sys.path.insert(0, str(HERE))
 
+import branchops  # noqa: E402
 import candidates  # noqa: E402
 import gather  # noqa: E402
 import runfolders  # noqa: E402
@@ -92,11 +93,15 @@ def write_window(run: runfolders.Run, data: dict) -> None:
 SelectFailed = candidates.SelectFailed   # raised here and in candidates.py; the message names no value
 
 
-def select_json(root: Path) -> dict:
-    """Start the run, work out the two windows and write window.json; the object `select` prints (ids only). Any
-    failure after the run starts removes its folders and raises SelectFailed, naming only the error's type."""
+def select_json(root: Path, scheduled: bool = False) -> dict:
+    """Start the run, record who ran it in run.json (`ran_by`, P2-A16), work out the two windows and write
+    window.json; the object `select` prints (ids only). Any failure after the run starts removes its folders and
+    raises SelectFailed, naming only the error's type."""
     run = runfolders.create(root)
     try:
+        state = runfolders.load_state(run)
+        state["ran_by"] = "schedule" if scheduled else "person"
+        runfolders.save_state(run, state)
         return _select(root, run)
     except SelectFailed:
         runfolders.finish(run)
@@ -146,22 +151,22 @@ def proposal_entry(proposal: store.Proposal) -> dict:
 def _select(root: Path, run: runfolders.Run) -> dict:
     branch = store.read_branch(root, f"refs/heads/{store.BRANCH}")
     noted = candidates.noted_changes(root)
-    this, previous, failed, changed = candidates.windows(noted, branch, candidates.line_order(root))
+    cover = candidates.covered(branch)          # each run's effective entries (D30, D32)
+    newest = candidates.newest_run(branch)
+    this, previous, failed, changed = candidates.windows(noted, cover, newest, candidates.line_order(root))
     report = {"nonce": run.nonce, "window": this, "failed_blocks": failed, "changed_notes": changed,
               "problems": branch.problems, "left_alone": run.left_alone}
     if not this:
         runfolders.finish(run)
         return {**report, "nothing_new": True}
     by_target = {n.target: n for n in noted}
-    newest = candidates.newest_run(branch)
     good = [n for n in noted if n.block is not None]
     times = candidates.finished(root, [n.target for n in good])
     if any(n.target not in times for n in good):
         raise SelectFailed("a noted commit's time can't be read")
     block_of = {n.change: n.block for n in good}
     now_changes = [by_target[t].change for t in this]
-    change_at = {e["target"]: e["change"] for e in (branch.runs[newest]["covered"] if newest else [])}
-    before_changes = [change_at[t] for t in previous]
+    before_changes = [cover[t]["change"] for t in previous]
     counts_now = counted(root, now_changes, block_of)
     counts_before = counted(root, before_changes, block_of) if before_changes else None   # no changes, no trend
     now_rates = candidates.rates(counts_now, len(now_changes))
@@ -185,14 +190,19 @@ def _select(root: Path, run: runfolders.Run) -> dict:
         "candidates": found,
     })
     return {**report, "previous": previous, "remaining": 0, "nothing_new": False, "rates": printable(now_rates),
-            "trends": printable(now_trends),
+            "trends": printable(now_trends), "counted": {"window": len(now_changes), "previous": len(before_changes)},
             "found": {"texts": len(texts), "questions": len(questions), "groups": len(groups),
                       "proposals": len(stored), "changes": len(found["changes"])}}
 
 
-def select(root: Path) -> int:
+def select(root: Path, scheduled: bool = False) -> int:
+    stops = branchops.d30_stops(root)          # before any folder is made (P2-A17)
+    if stops:
+        return fail(2, *(f"window: D30 stop: {line}" for line in stops),
+                    "window: resolve it with proposals.py drop-run <run file> (a person runs it), then run "
+                    "proposals.py fetch again")
     try:
-        out = select_json(root)
+        out = select_json(root, scheduled)
     except (runfolders.RunError, SelectFailed) as error:
         return fail(2, f"window: {error}")
     print(json.dumps(out))
@@ -205,13 +215,14 @@ def main(argv: list[str] | None = None) -> int:
     up = commands.add_parser("catch-up", allow_abbrev=False)
     up.add_argument("--since")
     up.add_argument("--max-catch-up")
-    commands.add_parser("select", allow_abbrev=False)
+    choose = commands.add_parser("select", allow_abbrev=False)
+    choose.add_argument("--scheduled", action="store_true")
     args = parser.parse_args(argv)
     root = gather.checkout_root(Path.cwd())
     if root is None:
         return fail(2, "window: needs a git repository")
     if args.command == "select":
-        return select(root)
+        return select(root, args.scheduled)
     return catch_up(root, args.since, args.max_catch_up)
 
 

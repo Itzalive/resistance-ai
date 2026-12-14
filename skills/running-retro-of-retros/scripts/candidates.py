@@ -6,8 +6,9 @@ or one whose marker names a change that doesn't sit on that commit, is a failed 
 every run (K3).
 
 The covered set is every run file on the local proposals branch, pushed or not, read whole by `store.read_branch`
-(a run with a bad part covers nothing, D32). This window is every good block no run covers; the previous window is
-what the newest run by its `date` covered. A covered change whose note's blob is no longer the one the run recorded
+(a run with a bad part covers nothing, D32), each run through `store.effective_covered` (a change a person's run
+supersedes is that run's, D30). This window is every good block no run covers; the previous window is what the
+newest run by its `date` still covers. A covered change whose note's blob is no longer the one the run recorded
 is a changed note: reported, never counted again.
 
 No function here prints; the note texts are read into memory and never leave it except as the checked block.
@@ -103,11 +104,13 @@ def noted_changes(root: Path) -> list[Noted]:
 
 
 def covered(branch: store.Branch) -> dict[str, dict]:
-    """target -> {"change", "blob", "run"} over every run the branch kept; a target two runs cover takes the newest
-    run's entry (by `date`, then name)."""
+    """target -> {"change", "blob", "run"} over every run the branch kept, each read through its effective entries
+    (D30, D32: a change a person's run supersedes belongs to that run); a target two runs still cover takes the
+    newest run's entry (by `date`, then name)."""
+    effective = store.effective_covered(branch.runs)
     out: dict[str, dict] = {}
     for name, run in sorted(branch.runs.items(), key=lambda item: (item[1]["date"], item[0])):
-        for entry in run["covered"]:
+        for entry in effective[name]:
             out[entry["target"]] = {"change": entry["change"], "blob": entry["blob"], "run": name}
     return out
 
@@ -136,18 +139,18 @@ def ordered(targets: set[str], line: list[str]) -> list[str]:
     return on_line + sorted(targets - set(on_line))
 
 
-def windows(noted: list[Noted], branch: store.Branch,
+def windows(noted: list[Noted], cover: dict[str, dict], newest: str | None,
             line: list[str] | None = None) -> tuple[list[str], list[str], list[str], list[str]]:
-    """(this window, the previous window, failed blocks, changed notes), each a list of targets.
+    """(this window, the previous window, failed blocks, changed notes), each a list of targets, from `covered`'s
+    map and `newest_run`'s name. The previous window is the newest run's effective entries: the newest run sorts
+    last in `covered`, so every target it still covers maps to it.
 
     This window has no cap (D32: `record` splits the run record into parts)."""
     line = line or []
-    cover = covered(branch)
     good = {n.target for n in noted if n.block is not None}
     failed = sorted(n.target for n in noted if n.block is None)
     this = ordered(good - set(cover), line)
-    newest = newest_run(branch)
-    previous = ordered({e["target"] for e in branch.runs[newest]["covered"]}, line) if newest else []
+    previous = ordered({t for t, e in cover.items() if e["run"] == newest}, line) if newest else []
     changed = ordered({n.target for n in noted if n.target in cover and cover[n.target]["blob"] != n.blob}, line)
     return this, previous, failed, changed
 
