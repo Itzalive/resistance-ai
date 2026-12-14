@@ -168,6 +168,27 @@ def test_any_error_in_select_removes_its_folders_and_names_no_value(repo, monkey
     assert run_folders(r) == []
 
 
+def test_select_stops_when_git_cannot_list_the_noted_commits(repo, monkeypatch, capsys) -> None:
+    # C1 round 3: a git fault must not read as every note being a failed block (nothing_new, exit 0).
+    import candidates
+    import window
+    r, _ = repo
+    monkeypatch.chdir(r)
+    real = subprocess.run
+
+    def run(args, *rest, **kwargs):
+        if "--batch-check" in args:
+            raise subprocess.TimeoutExpired(args, 1)
+        return real(args, *rest, **kwargs)
+
+    monkeypatch.setattr(candidates.subprocess, "run", run)
+    assert window.main(["select"]) == 2
+    captured = capsys.readouterr()
+    assert "git couldn't list the noted commits" in captured.err
+    assert "item" not in captured.err and "# R" not in captured.err
+    assert run_folders(r) == []
+
+
 def test_select_reports_what_cleanup_left_alone(repo) -> None:
     r, revs = repo
     stray = r / ".retro-of-retros" / "replies" / "not-a-nonce"

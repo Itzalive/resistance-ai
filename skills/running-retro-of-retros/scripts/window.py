@@ -88,8 +88,7 @@ def write_window(run: runfolders.Run, data: dict) -> None:
         handle.write("\n")
 
 
-class SelectFailed(Exception):
-    """select stopped after starting the run; its folders are already removed. The message names no value."""
+SelectFailed = candidates.SelectFailed   # raised here and in candidates.py; the message names no value
 
 
 def select_json(root: Path) -> dict:

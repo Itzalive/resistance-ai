@@ -30,6 +30,11 @@ import summary  # noqa: E402
 
 
 GIT_TIMEOUT = 120   # seconds for the one batch-check over every note's target
+LIST_FAILED = "git couldn't list the noted commits"
+
+
+class SelectFailed(Exception):
+    """select stopped after starting the run; window.py removes its folders. The message names no value."""
 
 
 @dataclass
@@ -43,8 +48,9 @@ class Noted:
 
 def commits(root: Path, targets: list[str]) -> set[str]:
     """The targets that are commits in this clone, from one `git cat-file --batch-check` on each plain id: a blob, a
-    tree, an annotated tag (never peeled) or a commit never fetched is not. Run as `gather.git` runs git (same
-    environment, failures read as none), with stdin, which `gather.git` can't pass, and a timeout."""
+    tree, an annotated tag (never peeled) or a commit never fetched is not. Run in `gather.git`'s environment, with
+    stdin, which `gather.git` can't pass, and a timeout. A git fault (a timeout, an OSError, a non-zero exit, or a
+    row count that isn't one per target) raises SelectFailed: it must never read as every note having failed."""
     if not targets:
         return set()
     query = "".join(f"{t}\n" for t in targets)
@@ -52,10 +58,10 @@ def commits(root: Path, targets: list[str]) -> set[str]:
         result = subprocess.run(["git", "-C", str(root), "cat-file", "--batch-check"], input=query,
                                 capture_output=True, text=True, timeout=GIT_TIMEOUT)
     except (OSError, subprocess.TimeoutExpired):
-        return set()
-    if result.returncode != 0:
-        return set()
+        raise SelectFailed(LIST_FAILED) from None
     rows = result.stdout.splitlines()
+    if result.returncode != 0 or len(rows) != len(targets):
+        raise SelectFailed(LIST_FAILED)
     return {t for t, row in zip(targets, rows) if row.split()[1:2] == ["commit"]}
 
 
