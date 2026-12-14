@@ -128,7 +128,7 @@ Searched `skills/`, `tests/`, `evals/`, `hooks/`, `scripts/`, `agents/`:
 | `record` (group labels) | `groups/<id>/label` | grouper labels | the grouper (read untrusted text) | 7 | `test_proposals_record.py::test_a_copied_label_is_refused` |
 | `record` (`ran_by`) | the run file's `ran_by` | `run.json` in the run's state folder, never an argument | a steered main session can't reach the state folder through the Write grant (D29) | 7 | `test_proposals_record.py::test_record_refuses_a_run_json_without_ran_by`, `::test_record_takes_no_ran_by_argument` |
 | `branchops` merge | branch state | `origin`'s commits | anyone with push access | 3, 4 | `test_proposals_push.py::test_a_proposal_conflict_aborts_and_keeps_the_local_move` |
-| `store.parse_run`, `store.check_supersedes` | the covered set, the overlap check, `select` | `ran_by`, `supersedes[].run`, `supersedes[].changes` of every run file | anyone with push access (D15) | 10 | `test_proposals_runfields.py::test_supersedes_entries_are_checked_in_their_own_file[entries1]` (a `supersedes[].run` of `../x` is refused by the read check, and the problem never names it), `::test_supersedes_naming_a_missing_or_person_run_is_skipped` |
+| `store.parse_run`, `store.check_supersedes` | the covered set, the overlap check, `select` | `ran_by`, `supersedes[].run`, `supersedes[].changes` of every run file | anyone with push access (D15) | 10 | `test_proposals_runfields.py::test_supersedes_entries_are_checked_in_their_own_file[entries1]` (a `supersedes[].run` of `../x` is refused by the read check, and the problem never names it), `::test_supersedes_naming_a_person_run_or_sharing_nothing_is_skipped` |
 | `branchops.run_commit`, `revert_run` | `git rm`, `git checkout <origin> --`, `git merge-file`, after `--` | paths the run commit touched, from `git diff-tree -z` | anyone who pushed or committed to the branch | 11 | `test_proposals_revert.py::test_no_single_record_commit_stops[outside]` (a `git_argv` spy shows the path outside the layout never reaches a git argument), `::test_a_path_outside_the_layout_patterns_stops[proposals/notes.txt]` |
 | `branchops.resolve_stale` report | stdout of `push` and `fetch` | the superseded run file's `added` ids | anyone with push access | 12 | `test_proposals_stale.py::test_a_person_run_supersedes_a_schedule_run` (an `added` entry of `../x` is not printed) |
 | `skill-feedback` `counts` keys | a proposal sent to another repository by hand | the judge's `feedback.counts` | the judge | 10 | `test_proposals_runfields.py::test_feedback_counts_name_only_items_changes_texts_groups` |
@@ -2263,7 +2263,7 @@ D30 (spec amendment, owner sign-off 2026-12-12) adds tasks 10–12. Task 10 come
 **Reviewer looks at:**
 - Missing `ran_by` — mutation: read it as `person` — killed by: `test_proposals_runfields.py::test_a_run_file_without_ran_by_reads_as_schedule`.
 - A `supersedes` change outside its own `covered` — mutation: skip that check — killed by: `::test_supersedes_entries_are_checked_in_their_own_file[entries4]`.
-- The named run must be `schedule` — mutation: accept a `person` run — killed by: `::test_supersedes_naming_a_missing_or_person_run_is_skipped[person]`.
+- The named run must be `schedule` — mutation: accept a `person` run — killed by: `::test_supersedes_naming_a_person_run_or_sharing_nothing_is_skipped[person]`.
 - Counted once — mutation: `effective_covered` returns `covered` unchanged — killed by: `::test_a_person_run_superseding_a_schedule_run_reads_and_counts_once`.
 - K2's count names — mutation: accept any word — killed by: `::test_feedback_counts_name_only_items_changes_texts_groups[counts1-False]`.
 
@@ -2359,7 +2359,7 @@ def test_a_person_run_superseding_a_schedule_run_reads_and_counts_once(repo: Pat
 
 
 @pytest.mark.parametrize("case", ["missing", "person", "not-covered"])
-def test_supersedes_naming_a_missing_or_person_run_is_skipped(repo: Path, case: str) -> None:
+def test_supersedes_naming_a_person_run_or_sharing_nothing_is_skipped(repo: Path, case: str) -> None:
     if case == "missing":
         runs = files((P_NAME, P))
     elif case == "person":
