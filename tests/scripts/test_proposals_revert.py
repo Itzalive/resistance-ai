@@ -93,7 +93,17 @@ def test_a_later_commit_under_an_added_path_stops(repo: Path) -> None:
     commit_files(repo, {f"groups/{G}/0123456789ab-7": ""}, "a later commit adds a text to the run's group")
     with pytest.raises(branchops.BranchError) as err:
         revert(repo)
-    assert err.value.code == 1 and f"groups/{G}" in err.value.message
+    assert err.value.code == 1 and f"groups/{G}" in err.value.message and "later local commits" in err.value.message
+
+
+def test_a_later_text_in_a_group_origin_also_holds_stops(repo: Path) -> None:
+    """With origin's label restored the group would still read, so only the later-commit rule stops this."""
+    theirs(repo, {f"groups/{G}/label": "cache bugs", f"groups/{G}/0123456789ab-2": ""})
+    record_commit(repo)
+    commit_files(repo, {f"groups/{G}/0123456789ab-7": ""}, "a later commit adds a text to the run's group")
+    with pytest.raises(branchops.BranchError) as err:
+        revert(repo, branchops.ORIGIN_REF)
+    assert f"groups/{G}" in err.value.message and "later local commits" in err.value.message
 
 
 def test_a_later_move_of_an_added_proposal_stops_naming_it(repo: Path) -> None:
@@ -121,8 +131,11 @@ def test_the_runs_own_supersedes_appends_are_undone_with_it(repo: Path) -> None:
     assert R_NAME not in files and f"proposals/{Y}.md" not in files
 
 
-@pytest.mark.parametrize("case", ["outside", "two-run-files", "merge", "two-adds"])
-def test_no_single_record_commit_stops(repo: Path, case: str, monkeypatch) -> None:
+@pytest.mark.parametrize("case, rule", [
+    pytest.param(case, rule, id=case) for case, rule in [
+        ("outside", "outside the branch's layout"), ("two-run-files", "more than one run file"),
+        ("merge", "a merge adds it"), ("two-adds", "more than one local commit adds it")]])
+def test_no_single_record_commit_stops(repo: Path, case: str, rule: str, monkeypatch) -> None:
     if case == "outside":
         record_commit(repo, {"notes.txt": "not the branch's"})
     elif case == "two-run-files":
@@ -141,7 +154,7 @@ def test_no_single_record_commit_stops(repo: Path, case: str, monkeypatch) -> No
     monkeypatch.setattr(branchops, "git_argv", lambda root, *args, **kw: seen.append(list(args)) or real(root, *args, **kw))
     with pytest.raises(branchops.BranchError) as err:
         revert(repo)
-    assert "run commit can't be found" in err.value.message
+    assert "run commit can't be found" in err.value.message and rule in err.value.message
     assert not any("notes.txt" in arg for args in seen for arg in args)   # trust row 14: never a git argument
 
 
@@ -194,3 +207,47 @@ def test_local_only(repo: Path, case: str, expected: bool) -> None:
     elif case == "never":
         git(repo, "update-ref", branchops.ORIGIN_REF, f"{BRANCH}~1")
     assert branchops.local_only(repo, R_NAME) is expected
+
+
+def test_local_only_sees_an_add_on_a_merged_side_line(repo: Path) -> None:
+    """Pushed, then deleted on a line origin merged: history simplification must not hide the add (--full-history)."""
+    record_commit(repo)
+    git(repo, "branch", "side", BRANCH)
+    commit_files(repo, {R_NAME: None}, "drop-run on another clone", ref="side")
+    git(repo, "branch", "main2", f"{BRANCH}~1")
+    commit_files(repo, {f"proposals/{Z}.md": prop(Z)}, "origin's other line", ref="main2")
+    merged = git(repo, "merge-tree", "--write-tree", "main2", "side").splitlines()[0]
+    parents = ["-p", git(repo, "rev-parse", "main2"), "-p", git(repo, "rev-parse", "side")]
+    merge = git(repo, "commit-tree", merged, *parents, "-m", "merge")
+    git(repo, "update-ref", branchops.ORIGIN_REF, merge)
+    assert branchops.local_only(repo, R_NAME) is False
+
+
+def _merge_onto_tip(repo: Path, other: str, files: dict) -> None:
+    """A merge commit of the local tip and `other` whose tree is the tip's plus `files`."""
+    tip = git(repo, "rev-parse", BRANCH)
+    git(repo, "branch", "tmp", tip)
+    tree = git(repo, "rev-parse", f"{commit_files(repo, files, 'tree', ref='tmp')}^{{tree}}")
+    merge = git(repo, "commit-tree", tree, "-p", tip, "-p", git(repo, "rev-parse", other), "-m", "merge")
+    git(repo, "update-ref", f"refs/heads/{BRANCH}", merge)
+
+
+def test_a_later_merge_that_moves_an_added_proposal_stops(repo: Path) -> None:
+    record_commit(repo)
+    git(repo, "branch", "other", f"{BRANCH}~1")
+    commit_files(repo, {f"proposals/{Z}.md": prop(Z)}, "origin's line", ref="other")
+    _merge_onto_tip(repo, "other", {f"proposals/{Z}.md": prop(Z), f"proposals/{Y}.md": prop(Y, state="deferred")})
+    with pytest.raises(branchops.BranchError) as err:
+        revert(repo)
+    assert Y in err.value.message
+
+
+def test_a_clean_merge_of_origins_files_under_an_added_group_does_not_stop(repo: Path) -> None:
+    record_commit(repo)
+    git(repo, "branch", "other", f"{BRANCH}~1")
+    commit_files(repo, {f"groups/{G}/label": "cache bugs", f"groups/{G}/0123456789ab-2": ""}, "origin's", ref="other")
+    _merge_onto_tip(repo, "other", {f"groups/{G}/0123456789ab-2": ""})
+    git(repo, "update-ref", branchops.ORIGIN_REF, "other")
+    files = tree(repo, revert(repo, branchops.ORIGIN_REF))
+    assert f"groups/{G}/0123456789ab-2" in files and f"groups/{G}/0123456789ab-1" not in files
+    assert R_NAME not in files and f"proposals/{Y}.md" not in files

@@ -255,3 +255,61 @@ def test_a_d30_ref_move_never_overwrites_a_concurrent_write(pair, monkeypatch) -
     with pytest.raises(branchops.BranchError):
         branchops.fetch(b)
     assert git(b, "rev-parse", BRANCH) == state["moved"]
+
+
+def test_fetch_appends_a_person_runs_supersedes_locally(pair) -> None:
+    origin, a, b = pair
+    commit_files(b, {P_NAME: P}, "a person's record (its push failed)")
+    origin_gets(a, S_NAME, S)
+    before_origin = git(origin, "rev-parse", BRANCH)
+    out = proposals(b, "fetch").stdout
+    assert front(branch_files(b)[P_NAME])["supersedes"] == [{"run": S_NAME, "changes": [D]}]
+    assert covering(b, D) == [P_NAME] and branchops.d30_stops(b) == []
+    assert git(origin, "rev-parse", BRANCH) == before_origin and Y in out and "../x" not in out
+
+
+def test_fetch_stops_on_a_pushed_person_run_before_the_merge_deletes_it(pair) -> None:
+    origin, a, b = pair
+    commit_files(b, {P_NAME: P}, "a person's record")
+    proposals(b, "push")                                                # pushed once
+    proposals(a, "fetch")
+    commit_files(a, {P_NAME: None}, "someone deletes it on origin")
+    origin_gets(a, S_NAME, S)
+    commit_files(b, {f"proposals/{X}.md": proposal_text(meta(id=X, state="deferred"))}, "an unrelated local move")
+    before = git(b, "rev-parse", BRANCH)
+    result = proposals(b, "fetch", rc=1)
+    for word in (P_NAME, S_NAME, D):
+        assert word in result.stderr
+    assert git(b, "rev-parse", BRANCH) == before
+
+
+def test_fetch_ahead_of_origin_reverts_a_stale_schedule_run(pair) -> None:
+    origin, a, b = pair
+    origin_gets(a, S_NAME, S)
+    proposals(b, "fetch")                                               # b holds origin's tip
+    commit_files(b, {R_NAME: R}, "record (its push failed in transport)")
+    out = proposals(b, "fetch").stdout
+    assert R_NAME not in branch_files(b) and "reverted" in out and "ahead" in out
+    assert covering(b, D) == [S_NAME] and branchops.d30_stops(b) == []
+
+
+def test_a_pushed_then_deleted_schedule_run_stops_and_names_drop_run(pair) -> None:
+    origin, a, b = pair
+    commit_files(b, {R_NAME: R}, "a schedule record")
+    proposals(b, "push")                                                # pushed once
+    proposals(a, "fetch")
+    commit_files(a, {R_NAME: None}, "someone deletes it on origin")
+    origin_gets(a, S_NAME, S)
+    commit_files(b, {f"proposals/{X}.md": proposal_text(meta(id=X, state="deferred"))}, "an unrelated local move")
+    before_origin = git(origin, "rev-parse", BRANCH)
+    result = proposals(b, "push", rc=1)
+    assert "pushed once" in result.stderr and f"drop-run {R_NAME}" in result.stderr and S_NAME in result.stderr
+    assert git(origin, "rev-parse", BRANCH) == before_origin
+
+
+def test_a_supersedes_append_on_a_tree_without_the_named_run_is_refused(pair) -> None:
+    origin, a, b = pair
+    tip = commit_files(b, {P_NAME: P}, "a person's record")
+    with pytest.raises(branchops.BranchError, match="fails the read check"):
+        branchops._append_supersedes(b, tip, P_NAME, {S_NAME: [D]})
+    assert git(b, "rev-parse", BRANCH) == tip
