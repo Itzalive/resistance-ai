@@ -118,6 +118,20 @@ def counted(root: Path, change_ids: list[str], block_of: dict[str, dict | None])
     return candidates.window_counts(per_change, candidates.reverts(root, change_ids))
 
 
+def group_entry(group: store.Group, items_of: dict[str, dict], text_changes: dict[str, list[str]]) -> dict:
+    """A stored group as window.json holds it: its changes are those its texts came from, its items theirs."""
+    cited = sorted({c for t in group.texts for c in text_changes.get(t, [])})
+    return {"label": group.label, "texts": sorted(group.texts), "new": False, "changed": False,
+            "items": list(dict.fromkeys(i for c in cited for i in items_of[c]["items"])), "changes": cited,
+            "unjudged": group.unjudged}
+
+
+def proposal_entry(proposal: store.Proposal) -> dict:
+    meta = proposal.meta
+    return {"id": meta["id"], "state": meta["state"], "kind": meta["kind"], "target": meta["target"],
+            "items": len(meta["items"]), "changes": len(meta["changes"]), "excerpt": proposal.body[:300]}
+
+
 def _select(root: Path, run: runfolders.Run) -> dict:
     branch = store.read_branch(root, f"refs/heads/{store.BRANCH}")
     noted = candidates.noted_changes(root)
@@ -142,19 +156,27 @@ def _select(root: Path, run: runfolders.Run) -> dict:
     now_rates = candidates.rates(counts_now, len(now_changes))
     now_trends = candidates.trends(now_rates, candidates.rates(counts_before, len(before_changes))
                                    if counts_before is not None else None)
+    found = candidates.block_candidates(block_of)
+    texts, text_changes = candidates.all_texts(root, good, not branch.runs)
+    groups = {gid: group_entry(group, found["changes"], text_changes) for gid, group in sorted(branch.groups.items())}
+    stored = [proposal_entry(p) for _, p in sorted(branch.proposals.items())]
+    questions = list(dict.fromkeys(q for gap in found["lens_gaps"].values() for q in gap["questions"]))
     write_window(run, {
         "version": 1, "nonce": run.nonce, "first_run": not branch.runs,
         "covered": [{"change": by_target[t].change, "target": t, "blob": by_target[t].blob} for t in this],
         "previous": newest or "",
         "counts": counts_now, "rates": now_rates, "trends": now_trends,
-        "changes": {n.change: {"items": n.block["items"], "finished": times[n.target]} for n in good},
-        "texts": {}, "questions": [], "text_changes": {}, "groups": {}, "proposals": [],
+        "changes": {n.change: {"items": found["changes"][n.change]["items"], "finished": times[n.target]}
+                    for n in good},
+        "texts": texts, "questions": questions, "text_changes": text_changes, "groups": groups, "proposals": stored,
         "judged": [], "unjudged": [], "unsent": [], "failed_blocks": failed, "changed_notes": changed,
         "left_out": {"groups": 0, "proposals": 0}, "catch_up": {"done": 0, "remaining": 0},
-        "candidates": {},
+        "candidates": found,
     })
     return {**report, "previous": previous, "remaining": 0, "nothing_new": False, "rates": now_rates,
-            "trends": now_trends}
+            "trends": now_trends,
+            "found": {"texts": len(texts), "questions": len(questions), "groups": len(groups),
+                      "proposals": len(stored), "changes": len(found["changes"])}}
 
 
 def select(root: Path) -> int:

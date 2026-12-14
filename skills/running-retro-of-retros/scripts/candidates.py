@@ -15,6 +15,7 @@ No function here prints; the note texts are read into memory and never leave it 
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import io
 import json
 import os
@@ -24,6 +25,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 
+import recordplan
 import store
 from store import changes  # store puts running-retrospectives' scripts on the path
 import gather  # noqa: E402
@@ -247,3 +249,91 @@ def trends(current: dict, previous: dict | None) -> dict:
     if previous is None:
         return {}
     return _map_numbers(current, previous, lambda now, before: round(now - before, 3))
+
+
+def block_candidates(blocks: dict[str, dict]) -> dict:
+    """The candidates over every noted change's block, not only this window's (K10, K14): each change's items (the
+    across-items marker `all` is not an item, K9), and the lens gaps, missed entries and friction classes, each with
+    the changes that raised it and `repeat`: two of them share no item (`recordplan.distinct_changes`, K10)."""
+    view = {"changes": {c: {"items": [i for i in b["items"] if i != "all"]} for c, b in blocks.items()}}
+    raised: dict[str, dict[str, dict]] = {"lens_gaps": {}, "missed": {}, "friction": {}}
+
+    def raise_(kind: str, key: str, change: str, count: int = 1, **extra) -> None:
+        entry = raised[kind].setdefault(key, {"changes": [], "count": 0, **extra})
+        if change not in entry["changes"]:
+            entry["changes"].append(change)
+        entry["count"] += count
+
+    for change, b in blocks.items():
+        for gap in b["lens_gaps"]:
+            raise_("lens_gaps", gap["lens"], change)
+            questions = raised["lens_gaps"][gap["lens"]].setdefault("questions", [])
+            if gap["question"] not in questions:
+                questions.append(gap["question"])
+        for entry in b["missed"]:
+            raise_("missed", f"{entry['kind']}|{entry['missed_by']}", change, kind=entry["kind"],
+                   missed_by=entry["missed_by"])
+        for name, count in b["classes"].items():
+            raise_("friction", name, change, count)
+    for group in raised.values():
+        for entry in group.values():
+            entry["repeat"] = recordplan.distinct_changes(view, entry["changes"])
+    return {"changes": view["changes"], **raised}
+
+
+def texts_from_lines(review_lines: list[str], run_lines: list[str]) -> dict[str, str]:
+    """Each finding's `text` in a review entry and each friction note's `note` in a run record, by id (P4-A6): the
+    first 12 hex digits of the sha256 of the entry's raw line, then `:<index>` (a finding) or `:n<index>` (a note),
+    the index being its place in that entry's list. The same line read twice gets the same ids. A line that isn't a
+    JSON object, or an item that isn't text, gives none."""
+    out: dict[str, str] = {}
+    for lines, field, key, prefix in ((review_lines, "findings", "text", ""), (run_lines, "friction", "note", "n")):
+        for line in lines:
+            try:
+                row = json.loads(line)
+            except ValueError:
+                continue
+            entries = row.get(field) if isinstance(row, dict) else None
+            if not isinstance(entries, list):
+                continue
+            digest = hashlib.sha256(line.encode("utf-8")).hexdigest()[:12]
+            for index, entry in enumerate(entries):
+                text = entry.get(key) if isinstance(entry, dict) else None
+                if isinstance(text, str) and text.strip():
+                    out[f"{digest}:{prefix}{index}"] = text
+    return out
+
+
+def _whole_review_log(root: Path) -> list[str]:
+    """The default branch's committed .review_log.jsonl, line by line (P4-A7): `origin/<default>` when there is an
+    origin, else the local branch. Empty when there is no default branch or no log on it."""
+    default = changes.default_branch(root)
+    walked = changes.walked_ref(root, default) if default else None
+    text = gather.git(root, "show", f"{walked}:.review_log.jsonl") if walked else None
+    return [line for line in (text or "").split("\n") if line.strip()]
+
+
+def all_texts(root: Path, noted: list[Noted], first_run: bool) -> tuple[dict[str, str], dict[str, list[str]]]:
+    """(texts, text_changes) over every noted change's added log lines (K14); on a first run also over the whole
+    committed review log, a text from only there mapping to []. A log that can't be read raises SelectFailed."""
+    texts: dict[str, str] = {}
+    text_changes: dict[str, list[str]] = {}
+    for n in noted:
+        if n.block is None:
+            continue
+        try:
+            span = gather.change_range(root, n.change)
+            run_lines, _ = gather.changed_lines(root, span["base"], span["head"], ".run_records.jsonl")
+            review_lines, _ = gather.changed_lines(root, span["base"], span["head"], ".review_log.jsonl")
+        except gather.ChangeError:
+            raise SelectFailed("a change's log lines can't be read") from None
+        for tid, text in texts_from_lines(review_lines, run_lines).items():
+            texts[tid] = text
+            text_changes.setdefault(tid, [])
+            if n.change not in text_changes[tid]:
+                text_changes[tid].append(n.change)
+    if first_run:
+        for tid, text in texts_from_lines(_whole_review_log(root), []).items():
+            texts.setdefault(tid, text)
+            text_changes.setdefault(tid, [])
+    return texts, text_changes
