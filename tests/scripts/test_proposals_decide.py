@@ -163,3 +163,12 @@ def test_a_branch_without_the_marker_is_not_written(repo: Path, tmp_path: Path) 
     before = git(repo, "rev-parse", BRANCH)
     result = proposals(repo, "decide", PID, "rejected", "--reason-file", str(reason(tmp_path)), rc=2)
     assert "marker" in result.stderr and git(repo, "rev-parse", BRANCH) == before
+
+
+@pytest.mark.parametrize("text", ["", "   ", " \n\t\r\n "], ids=["empty", "spaces", "mixed"])
+def test_a_blank_reason_is_refused(repo: Path, tmp_path: Path, text: str) -> None:
+    put(repo, "proposed")
+    before = git(repo, "rev-parse", BRANCH)
+    result = proposals(repo, "decide", PID, "rejected", "--reason-file", str(reason(tmp_path, text)), rc=2)
+    assert "blank" in result.stderr
+    assert git(repo, "rev-parse", BRANCH) == before

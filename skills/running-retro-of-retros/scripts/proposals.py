@@ -359,6 +359,9 @@ def _reason(root: Path, path: str) -> str:
     except (OSError, UnicodeDecodeError) as error:
         raise branchops.BranchError(2, f"the reason file can't be read as UTF-8 text ({type(error).__name__})") from None
     text = raw.replace("\r\n", "\n").replace("\r", "\n")[:store.REASON_LIMIT]
+    if not text.strip():
+        raise branchops.BranchError(2, "the reason is blank: every move but accepted needs a reason (A18); "
+                                       "nothing was written")
     if not store.clean(text, store.REASON_LIMIT):
         raise branchops.BranchError(2, "the reason holds a control character other than newline and tab")
     if checks.secret_tokens(text, _tree(root), _commits(root, [text])):

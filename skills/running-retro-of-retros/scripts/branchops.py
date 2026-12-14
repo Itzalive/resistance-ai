@@ -624,7 +624,9 @@ def regenerate_index(root: Path | str, wt: Path | str) -> None:
 def commit_proposals(root: Path | str, proposals: list[store.Proposal], message: str, *, before: str) -> str:
     """Write `proposals` over the local branch's tip `before` in a worktree, regenerate INDEX.md and commit them
     with `commit_checked` (the main checkout's tracker, P2-A14, P3-A6); the new commit. The caller pushes. The
-    local ref moves only if it is still `before` (a person's command never overwrites a concurrent write)."""
+    local ref moves only if it is still `before` (a person's command never overwrites a concurrent write).
+    `before` must hold a proposals/ folder (every caller writes a proposal it has just read from it); on a tip
+    without one the write raises FileNotFoundError and nothing is committed."""
     with worktree(root, before) as wt:
         for proposal in proposals:
             path = _real_file(wt, f"proposals/{proposal.meta['id']}.md", may_be_missing=True)
