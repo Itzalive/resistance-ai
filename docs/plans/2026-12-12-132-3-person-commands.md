@@ -12,7 +12,7 @@
 
 **Open decisions:** none High — assumptions: P3-A1 to P3-A11 in `## Assumptions`. D31's spec gaps found while planning are listed for the owner in the hand-off; the plan applies P3-A9 to P3-A11 meanwhile.
 
-**Size:** 8 tasks, 2 entry paths (the person-run `proposals.py` commands, `drop-run` among them; and, in task 7 only, plan 2's routine commands `fetch` and `push`, which D31 (d) changes), 1,262 lines (reported, not a target). Tasks 1–4 are built; tasks 6, 7 and 8 describe GREEN against interfaces (signatures and rules in prose), with their RED tests in full. Task 7 sits here, not in a plan of its own: it changes `branchops.fetch_ref`, which `resolve` (task 6) and `drop-run` (task 8) call, so it has to land between them.
+**Size:** 8 tasks, 2 entry paths (the person-run `proposals.py` commands, `drop-run` among them; and, in task 7 only, plan 2's routine commands `fetch` and `push`, which D31 (d) changes), 1,295 lines (reported, not a target). Tasks 1–4 are built; tasks 6, 7 and 8 describe GREEN against interfaces (signatures and rules in prose), with their RED tests in full. Task 7 sits here, not in a plan of its own: it changes `branchops.fetch_ref`, which `resolve` (task 6) and `drop-run` (task 8) call, so it has to land between them.
 
 **Trust boundary:** changed — see `## Trust-boundary table`.
 
@@ -36,7 +36,7 @@
 
 ## Spec ingestion
 
-Plan 1's `## Spec ingestion` holds the command and output (spec at `4a17b98`). Task 8 (`drop-run`, D30) was written from the re-ingestion recorded there for amendment D30 (spec at `e1f12b5`, sha256 `bbc14c3b…`). Tasks 5–7 and the checkpoint C1 notes were written from the re-ingestion for amendment D31 (spec at `99a10e1`, 1,187 lines, sha256 `37d5d3c1…`), after reading the built code of tasks 1–4 (`branchops.merge_with_choices`, `_start_merge`, `_conflict_line`, `_settle`, `_side`, `_superseded`, `commit_proposals`, `fetch_ref`, `push`; `proposals.cmd_resolve`, `_reason`).
+Plan 1's `## Spec ingestion` holds the command and output (spec at `4a17b98`). Task 8 (`drop-run`, D30) was written from the re-ingestion recorded there for amendment D30 (spec at `e1f12b5`, sha256 `bbc14c3b…`). Tasks 5–7 and the checkpoint C1 notes were written from the re-ingestion for amendment D31 (spec at `99a10e1`, 1,187 lines, sha256 `37d5d3c1…`); task 7's self-review fixes follow the owner's two D31 (d) answers recorded in the spec at `442dc7f` (`wc -lc`: 1187 lines, 167067 bytes; sha256 `a67f518b0b149464a2c6013257a888d6cec9d7a9217375d9273f59a01cef08a2`), which changed only the D31 row, after reading the built code of tasks 1–4 (`branchops.merge_with_choices`, `_start_merge`, `_conflict_line`, `_settle`, `_side`, `_superseded`, `commit_proposals`, `fetch_ref`, `push`; `proposals.cmd_resolve`, `_reason`).
 
 ## Assumptions
 
@@ -51,7 +51,7 @@ Plan 1's `## Spec ingestion` holds the command and output (spec at `4a17b98`). T
 | P3-A5 | `resolve` fetches, redoes the merge in a fresh worktree and, for each named proposal, takes the chosen side's file and appends every entry the losing side has after the shared history, each `superseded: true` with its own `to` kept, so each entry still names a move that lost. States stay one of the five. (Reworded at checkpoint C1 to what `branchops._superseded` does; the C1 reviewer approved it.) | Medium | spec A26, D24 ("appends the other side's move to `history` as `superseded`"); `branchops._superseded`; `test_proposals_resolve.py::test_every_losing_move_after_the_shared_history_is_kept` | Task 2's history entry shape |
 | P3-A8 | `decide` refuses a reason that is blank or only white space after the CRLF fix and the 2,000-character cut (exit 2, "the reason is blank: every move but accepted needs a reason (A18); nothing was written"), since A18 says every move but `accepted` takes "a reason" | Low | spec A18; checkpoint C1 (an empty file was accepted) | Task 5; a revert lets an empty reason into `history` for good (D16) |
 | P3-A9 | D31 (a)–(c) in `resolve`, per conflicting proposal, read from the merge's index stages (1 base, 2 local, 3 origin): a side is **deleted** when its stage is missing, **unreadable** when `store.parse_proposal` (with the main checkout's tracker) skips it, else readable. The chosen side decides: unreadable → refuse, exit 2, after `git merge --abort` (this wins over a deletion on the other side, D31 (b)); both unreadable with `--take origin` → `git checkout --theirs` keeps origin's file byte for byte; deleted → `git rm`; readable and the other side deleted or unreadable → `git checkout --ours|--theirs` keeps the chosen file byte for byte, with no `history` append; both readable → D24 as before, and a file past 20 KB is refused by `commit_checked`, exit 1 (D31 (c)). The moves **not kept** are the entries the side not taken has after the base's `history` (`_superseded(base, other)`; the whole list when the base lacks the file), each printed as `not kept: <id> <date> <from> -> <to> (<side>'s move)`; a deletion as `not kept: <id> deleted on <side>`; an unreadable side as `not kept: <id> <side>'s side is unreadable`; both unreadable as `not kept: both sides of <id> are unreadable and not kept; origin's file stays as it is`. No reason, body or other field is printed | Medium | spec D31, AC60, A26 (as amended); the built `merge_with_choices` and `_superseded` | Task 6; the report format is read by a person only |
-| P3-A10 | D31 (d) lives in `branchops.fetch_ref`, which every caller (`fetch`, `push`, `resolve`, `drop-run`) already uses before it writes: it fetches origin's tip into a temporary ref `refs/retro-proposals/fetch-<16 hex>` (deleted in a `finally`; leftovers deleted at start by `remove_leftover_worktrees`), and when `refs/remotes/origin/retrospective-proposals` exists and isn't an ancestor of the new tip it raises `BranchError(1, PURGE_REFUSAL)` and leaves the remote-tracking ref alone; otherwise it moves the remote-tracking ref with a conditional `update-ref`. `push` now calls `fetch_ref` before its first `push_once` whenever the remote-tracking ref exists, because a purge that rewound `origin` to an ancestor of the local tip would otherwise accept the push and republish what the purge removed ("A push refuses first", step 8). `drop-run` refusing after a purge goes beyond the spec's three commands; it is the same check on the same ref | Medium | spec D31 (d), step 1, step 8, AC60 "A purge fails closed", "No earlier fetch" | Task 7. `push` makes one more network call per run |
+| P3-A10 | D31 (d) lives in `branchops.fetch_ref`, which every caller (`fetch`, `push`, `resolve`, `drop-run`) already uses before it writes: it fetches origin's tip into a temporary ref `refs/retro-proposals/fetch-<pid>-<16 hex>` (the command's own process id, then random hex), deleted in a `finally`, and when `refs/remotes/origin/retrospective-proposals` exists and isn't an ancestor of the new tip it raises `BranchError(1, PURGE_REFUSAL)` and leaves the remote-tracking ref alone; otherwise it moves the remote-tracking ref with a conditional `update-ref`. **Leftover temporary refs:** `remove_leftover_worktrees` deletes a `refs/retro-proposals/fetch-<pid>-<hex>` ref only when its pid is not a running process (`os.kill(pid, 0)` raises `ProcessLookupError`), so a second command running in the same clone never loses its ref mid-check; a name that doesn't match the pattern is left alone. A pid reused by an unrelated process keeps a dead command's ref until that process ends: harmless, since nothing reads those refs. **`push` checks first:** it calls `fetch_ref` before its first `push_once` when the remote-tracking ref exists and `remote_state(root)` is `"present"`, because a purge that rewound `origin` to an ancestor of the local tip would otherwise accept the push and republish what the purge removed ("A push refuses first", step 8). **A deleted origin branch** is not a rewrite (owner, 2026-12-14, "Recreate it", spec D31 at `442dc7f`): when `remote_state` is `"absent"`, `push` skips the fetch and the check and its `push_once` recreates the branch from the local one; `fetch` already skips `fetch_ref` then and keeps its "origin has no proposals branch yet; push sends the local one" line. **Accepted residual** (owner, 2026-12-14, "If it's ahead it's ahead", spec D31 at `442dc7f`: "any other command that moves `refs/remotes/origin/<branch>` to the rewritten tip (a plain `git fetch`, `git pull`, or an editor's background fetch) disarms (d) the same way, and the next run merges the old history back"): the check stays on the remote-tracking ref and the plan adds no ref of its own to remember the last tip seen. `drop-run` refusing after a purge goes beyond the spec's three commands; it is the same check on the same ref | Medium | spec D31 (d) (as recorded at `442dc7f`), step 1, step 8, AC60 "A purge fails closed", "No earlier fetch" | Task 7. `push` makes two more network calls per run (`ls-remote`, then the fetch) |
 | P3-A11 | `branchops.commit_proposals(root, proposals, message, *, before)` writes into `before`'s `proposals/` folder and doesn't create it: on a tip with no `proposals/` folder it raises `FileNotFoundError`. Every caller (`decide`, `file`, `sync`) writes a proposal it has just read from `before`, so the folder exists; the contract is stated in its docstring in task 5's REFACTOR rather than changed | Low | `branchops.commit_proposals` (built, plan 3 task 1); checkpoint C1 | Task 5's REFACTOR; a caller that adds a first proposal would need the folder created |
 
 ## Risk register
@@ -63,7 +63,7 @@ Plan 1's `## Spec ingestion` holds the command and output (spec at `4a17b98`). T
 | P3-R3 | A tracker reply steers the session or reaches a command | security | 3 × 1 | High | Only the id or `open`/`closed` is read, each checked against a pattern | `test_proposals_file.py::test_a_bad_issue_id_is_refused`, `test_proposals_sync.py::test_only_listed_accepted_ids_are_archived` |
 | P3-R4 | `drop-run` removes what `origin` holds, reverts a run origin still has, or a crafted name reaches git | data-integrity, security | 3 × 2 | High | Pattern check before any git call; refuse a run file origin's tip holds; a once-pushed run file loses only its own file; the revert follows plan 2's path-safe rule | `test_proposals_drop_run.py::test_a_bad_name_exits_2_before_any_git_call`, `::test_a_run_file_on_origin_is_refused`, `::test_a_pushed_once_run_file_loses_only_itself` |
 | P3-R5 | A proposal near 20 KB can't take a 2,000-character `decide` reason or a `resolve` `superseded` entry: the write is refused (K12, `commit_checked`) and the refusal is the only report, so the person's move or the losing side's record can't be kept on the branch | data-integrity | 2 × 2 | Medium | The refusal names the proposal and "over 20 KB" and writes nothing (D31 (c)); the person shortens the reason, or resolves by hand in git (A26's undo); accepted as D31 (c)'s residual | `test_proposals_resolve.py::test_a_resolved_file_a_read_would_skip_is_never_committed` (exit 1, "over 20 KB", nothing committed) |
-| P3-R6 | D31 goes wrong: a purged proposal comes back unseen, a person's move is lost silently, a clone republishes a purge, or a refusal moves the remote-tracking ref so the next command no longer refuses | data-integrity, privacy | 3 × 2 | High | Every move not kept is printed by id, date, from and to; an unreadable side can't be taken; `fetch_ref` checks ancestry on a temporary ref and leaves `refs/remotes/origin/<branch>` alone on a refusal; `push` fetches first | `test_proposals_resolve_d31.py` (all), `test_proposals_purge.py::test_a_purge_fails_closed_in_fetch_resolve_and_push`, `::test_fetch_keeps_refusing_and_the_old_tip_stays` |
+| P3-R6 | D31 goes wrong: a purged proposal comes back unseen, a person's move is lost silently, a clone republishes a purge, or a refusal moves the remote-tracking ref so the next command no longer refuses | data-integrity, privacy | 3 × 2 | High | Every move not kept is printed by id, date, from and to; an unreadable side can't be taken; `fetch_ref` checks ancestry on a temporary ref and leaves `refs/remotes/origin/<branch>` alone on a refusal; `push` fetches first. **Accepted residual** (owner, 2026-12-14, "If it's ahead it's ahead", spec D31 at `442dc7f`): a plain `git fetch`, `git pull` or an editor's background fetch moves the remote-tracking ref to the rewritten tip and disarms (d), and the next run merges the old history back; the check is not moved to a ref of its own (P3-A10) | `test_proposals_resolve_d31.py` (all), `test_proposals_purge.py::test_a_purge_fails_closed_in_fetch_resolve_and_push`, `::test_fetch_keeps_refusing_and_the_old_tip_stays` |
 
 ## Caller and test sweep
 
@@ -77,10 +77,12 @@ Searched `skills/`, `tests/`, `evals/` with `rg -n "decide|resolve|sync|issues\.
 | same | `branchops._side` (raises `BranchError(1)` for a deleted or unreadable side) | caller | 6 | replaced by `_side_state(wt, path, stage, tracker_name) -> store.Proposal \| str` returning the proposal, `"deleted"` or `"unreadable"` |
 | same | unreadable-side refusals | assert | 6 | none: no test asserts today's exit 1 for an unreadable side (`test_a_skipped_file_from_origin_does_not_block_resolve` is about a different file and still holds) |
 | `branchops.fetch_ref(root)` checks ancestry on a temporary ref (task 7, D31 (d)) | `branchops.py:259` (`fetch`), `branchops.py:1069` (`push`, after a rejection), `proposals.py:440` (`cmd_resolve`), task 8's `drop_run` | caller | 7 | none: the signature and return value don't change; each caller already calls it before it writes, and a refusal is the `BranchError(1)` they already pass on |
-| same: `push` fetches before its first `push_once` | `branchops.py:1065-1066` (`if ref(root, ORIGIN_REF) is not None: local = _checks_before_push(...)`) | caller | 7 | `if ref(root, ORIGIN_REF) is not None:` then `fetch_ref(root)` and the marker check on `ORIGIN_REF`, then `local = _checks_before_push(...)` |
+| same: `push` fetches before its first `push_once` | `branchops.py:1065-1066` (`if ref(root, ORIGIN_REF) is not None: local = _checks_before_push(...)`) | caller | 7 | `if ref(root, ORIGIN_REF) is not None:` then, only when `remote_state(root) == "present"`, `fetch_ref(root)` and the marker check on `ORIGIN_REF`; then `local = _checks_before_push(...)` (with `"absent"` the fetch is skipped and `push_once` recreates the branch, P3-A10) |
 | same | `tests/scripts/test_proposals_stale.py:235` `branchops.fetch_ref(b)` | caller | 7 | none: no purge in that test |
 | same | `test_proposals_push.py`, `test_proposals_stale.py` tests that make a push after `origin` moved | assert | 7 | none: they now see `origin`'s tip before the first `push_once` instead of after a rejection; the merge, K5 and D30 outcomes they assert are the same (task 7's step 4 runs them) |
-| `remove_leftover_worktrees` also deletes leftover `refs/retro-proposals/fetch-*` refs (task 7) | `fetch`, `push`, `resolve`, `drop-run` (each calls it first) | caller | 7 | none |
+| `remove_leftover_worktrees` also deletes leftover `refs/retro-proposals/fetch-<pid>-<hex>` refs whose pid is no longer running (task 7, P3-A10) | `fetch`, `push`, `resolve`, `drop-run` (each calls it first) | caller | 7 | none |
+| `fetch`'s "absent" path (`remote_state` is `"absent"`: origin's branch deleted or never pushed) | `branchops.py:250-257` (`if state != "present": ... "origin has no proposals branch yet; push sends the local one"`) | caller | 7 | none: it already skips `fetch_ref`, so D31 (d) doesn't apply there (owner: "Recreate it"); pinned by `test_proposals_purge.py::test_a_deleted_origin_branch_is_recreated_by_push` |
+| same: `push`'s new fetch before the first `push_once` | `branchops.py:1065-1066` | caller | 7 | the fetch runs only when `remote_state(root) == "present"`; with `"absent"` it is skipped and `push_once` recreates the branch |
 
 ## Trust-boundary table
 
@@ -102,7 +104,7 @@ Searched `skills/`, `tests/`, `evals/` with `rg -n "decide|resolve|sync|issues\.
 | C1 | 2 | 1–2 | Task 1 items 1–3; Task 2 items 1–3 (strong); trust rows 1–2 |
 | C2 | 4 | 3–4 | Task 3 items 1–3; Task 4 items 1–2; trust rows 3–5; full suite |
 | C3 | 6 | 5–6 | Task 5 items 1–2; Task 6 items 1–7 (strong); trust row 6; focused tests (`test_proposals_decide.py`, `test_proposals_resolve.py`, `test_proposals_resolve_d31.py`) |
-| C4 | 8 | 7–8 | Task 7 items 1–5 (strong); Task 8 items 1–5 (strong); trust rows 7–8; full suite (task 7 changes `fetch_ref` and `push`, which every plan calls) |
+| C4 | 8 | 7–8 | Task 7 items 1–7 (strong); Task 8 items 1–5 (strong); trust rows 7–8; full suite (task 7 changes `fetch_ref` and `push`, which every plan calls) |
 
 ---
 
@@ -932,6 +934,8 @@ git commit -m "feat(132): resolve takes a deleted or unreadable side and reports
 - The old tip stays — mutation: fetch straight into `refs/remotes/origin/<branch>` — killed by: `::test_fetch_keeps_refusing_and_the_old_tip_stays`.
 - `push` checks first — mutation: check only after a rejected push — killed by: `::test_a_purge_that_rewinds_origin_is_refused_before_the_push`.
 - No earlier fetch — mutation: refuse when there is no remote-tracking ref — killed by: `::test_with_no_earlier_fetch_the_check_does_not_apply`.
+- A deleted origin branch is recreated — mutation: `push` calls `fetch_ref` whenever the tracking ref exists, whatever `remote_state` says — killed by: `::test_a_deleted_origin_branch_is_recreated_by_push` (the fetch of an absent branch fails, exit 1).
+- Only a finished command's temporary ref is removed — mutation: delete every `refs/retro-proposals/` ref — killed by: `::test_only_a_finished_commands_fetch_ref_is_removed`.
 - The steps, in order, and what they drop — mutation: name only the first step — killed by: `::test_a_purge_fails_closed_in_fetch_resolve_and_push[fetch]` (both steps, in order, and the run-record note).
 
 - Satisfies Spec AC: AC60 "A purge fails closed", "The purge steps work", "No earlier fetch", "No text" (the refusal names no proposal text).
@@ -1036,14 +1040,43 @@ def test_a_purge_that_rewinds_origin_is_refused_before_the_push(tmp_path: Path) 
     result = proposals(b, "push", rc=1)
     assert STEPS[0] in result.stderr
     assert git(origin, "rev-parse", BRANCH) == git(a, "rev-parse", f"{leak}~1")
+
+
+def test_a_deleted_origin_branch_is_recreated_by_push(tmp_path: Path) -> None:
+    # A deleted branch is not a rewrite (owner, 2026-12-14: "Recreate it"): (d) doesn't apply.
+    origin, a, b, leak = two_clones(tmp_path)
+    assert git(b, "rev-parse", branchops.ORIGIN_REF) == leak            # an earlier fetch set the tracking ref
+    git(origin, "config", "receive.denyDeletes", "false")
+    git(a, "push", "-q", "origin", f":refs/heads/{BRANCH}")
+    git(origin, "config", "receive.denyDeletes", "true")
+    assert "push sends the local one" in proposals(b, "fetch").stdout
+    proposals(b, "push")
+    assert git(origin, "rev-parse", BRANCH) == git(b, "rev-parse", BRANCH)
+
+
+def test_only_a_finished_commands_fetch_ref_is_removed(tmp_path: Path) -> None:
+    import os
+    import subprocess
+    import sys
+    origin, a, b, leak = two_clones(tmp_path)
+    done = subprocess.run([sys.executable, "-c", "import os; print(os.getpid())"], capture_output=True, text=True)
+    dead = f"refs/retro-proposals/fetch-{done.stdout.strip()}-{'d' * 16}"
+    live = f"refs/retro-proposals/fetch-{os.getpid()}-{'e' * 16}"            # this test's own process is running
+    other = "refs/retro-proposals/not-a-fetch-ref"
+    for name in (dead, live, other):
+        git(b, "update-ref", name, leak)
+    proposals(b, "fetch")
+    refs = git(b, "for-each-ref", "--format=%(refname)", "refs/retro-proposals/").splitlines()
+    assert dead not in refs and live in refs and other in refs
 ```
 
-- [ ] **Step 2: run RED.** `uv run pytest -q tests/scripts/test_proposals_purge.py` — Expected: FAIL (`fetch` merges the old history back; `push` sends Q again; no purge steps are printed). `test_with_no_earlier_fetch_the_check_does_not_apply` passes already: a guard, not a RED test.
+- [ ] **Step 2: run RED.** `uv run pytest -q tests/scripts/test_proposals_purge.py` — Expected: FAIL (`fetch` merges the old history back; `push` sends Q again; no purge steps are printed). `test_with_no_earlier_fetch_the_check_does_not_apply` and `test_a_deleted_origin_branch_is_recreated_by_push` pass already: guards, not RED tests (the second keeps GREEN's new fetch from running against an absent branch).
 
 - [ ] **Step 3: GREEN** — `branchops.py` (P3-A10):
 
 ```python
 TEMP_PREFIX = "refs/retro-proposals/fetch-"
+TEMP_REF = re.compile(r"refs/retro-proposals/fetch-([1-9][0-9]*)-[0-9a-f]{16}")   # <pid>-<16 hex> (P3-A10)
 PURGE_REFUSAL = (
     "origin's retrospective-proposals history was rewritten (a purge, D16): the tip this clone last fetched is not "
     "an ancestor of origin's new tip. Nothing was written or pushed, and refs/remotes/origin/retrospective-proposals "
@@ -1056,7 +1089,7 @@ PURGE_REFUSAL = (
 def fetch_ref(root) -> str      # unchanged signature and return value
 ```
 
-`fetch_ref`: `temp = TEMP_PREFIX + secrets.token_hex(8)`; `git fetch --quiet --no-tags origin +<REF>:<temp>` (network); a failure is `BranchError(1, "fetch failed...")` as now; `new = ref(root, temp)`; `old = ref(root, ORIGIN_REF)`; in a `try`/`finally` that runs `git update-ref -d <temp>`: if `old` is not `None` and not `_ancestor(root, old, new)`, raise `BranchError(1, PURGE_REFUSAL)` (the remote-tracking ref isn't touched); else `git update-ref -m "proposals: fetch" <ORIGIN_REF> <new> <old or "">` (conditional; a failure is `BranchError(1, "origin's tracking ref moved during the fetch; run the command again")`); return `new`. `remove_leftover_worktrees` also deletes every ref under `refs/retro-proposals/` (`git for-each-ref --format=%(refname) refs/retro-proposals/`, then `git update-ref -d` each). `push`: when `ref(root, ORIGIN_REF)` is not `None`, call `fetch_ref(root)` and check origin's marker before `_checks_before_push`, so a rewritten `origin` is refused before the first `push_once` (the literal edit in the sweep table).
+`fetch_ref`: `temp = f"{TEMP_PREFIX}{os.getpid()}-{secrets.token_hex(8)}"`; `git fetch --quiet --no-tags origin +<REF>:<temp>` (network); a failure is `BranchError(1, "fetch failed...")` as now; `new = ref(root, temp)`; `old = ref(root, ORIGIN_REF)`; in a `try`/`finally` that runs `git update-ref -d <temp>`: if `old` is not `None` and not `_ancestor(root, old, new)`, raise `BranchError(1, PURGE_REFUSAL)` (the remote-tracking ref isn't touched); else `git update-ref -m "proposals: fetch" <ORIGIN_REF> <new> <old or "">` (conditional; a failure is `BranchError(1, "origin's tracking ref moved during the fetch; run the command again")`); return `new`. `remove_leftover_worktrees` also lists `git for-each-ref --format=%(refname) refs/retro-proposals/` and runs `git update-ref -d` on each name that fully matches `TEMP_REF` and whose pid is not running (`os.kill(pid, 0)` raises `ProcessLookupError`; `PermissionError` means it runs), so another command's ref in the same clone is never deleted mid-check; any other name is left alone (P3-A10). `push`: when `ref(root, ORIGIN_REF)` is not `None` and `remote_state(root)` is `"present"`, call `fetch_ref(root)` and check origin's marker before `_checks_before_push`, so a rewritten `origin` is refused before the first `push_once` (the literal edit in the sweep table). With `"absent"` (origin's branch deleted), skip the fetch and the check: it isn't a rewrite, and `push_once` recreates the branch from the local one (owner, "Recreate it", spec D31 at `442dc7f`). `fetch`'s `"absent"` path doesn't change: it never calls `fetch_ref` and still prints "origin has no proposals branch yet; push sends the local one". A plain `git fetch` or `git pull` that moved the tracking ref disarms the check: the accepted residual in P3-A10 and P3-R6.
 
 - [ ] **Step 4: run the task's tests and every test that fetches or pushes.** `uv run pytest -q tests/scripts/test_proposals_purge.py tests/scripts/test_proposals_fetch.py tests/scripts/test_proposals_push.py tests/scripts/test_proposals_stale.py tests/scripts/test_proposals_resolve.py tests/scripts/test_proposals_resolve_d31.py` then `uv run pytest -q` — Expected: PASS.
 
