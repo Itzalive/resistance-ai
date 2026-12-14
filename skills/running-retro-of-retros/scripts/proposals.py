@@ -16,6 +16,10 @@
   list [--state <s>]
            print one line per proposal (id, state, kind, item and change counts, target; never a body), then each
            problem and each rewritten history (K12) to stderr. Read-only
+  decide <id> <state> [--reason-file F]
+           a person's move of one proposal (A18, K13): only the moves in `store.PERSON_MOVES`; every move but
+           `accepted` needs a reason from a file (UTF-8, LF, cut at 2,000 characters, no secret, K18), kept in
+           `history`. Commits, pushes, and for `accepted` prints the issue draft's fields; files nothing
   push     check and print origin's push target (K8, no bypass), then push the local branch, never forced. A
            rejected push is fetched, merged (D9 as in fetch) and retried once; a push origin refuses is reported
            and not retried. With no origin the branch stays local (A20)
@@ -321,6 +325,68 @@ def cmd_list(root: Path, state: str | None) -> int:
     return 0
 
 
+# ---- decide ------------------------------------------------------------------------------------------------------
+
+def proposal_id(value: str) -> str:
+    """An argparse type: a proposal id, checked before the command finds the checkout or reads anything."""
+    if not store.ID.fullmatch(value):
+        raise argparse.ArgumentTypeError("not a proposal id (8 digits, a dash, 6 lowercase hex digits)")
+    return value
+
+
+def _reason(root: Path, path: str) -> str:
+    """A person's reason from a file (A19, P3-A1, P3-A6): UTF-8, CRLF and lone CR as LF, cut at REASON_LIMIT, and
+    refused if it holds a secret-shaped token (K18; the token is never printed)."""
+    try:
+        raw = Path(path).read_bytes().decode("utf-8")
+    except (OSError, UnicodeDecodeError) as error:
+        raise branchops.BranchError(2, f"the reason file can't be read as UTF-8 text ({type(error).__name__})") from None
+    text = raw.replace("\r\n", "\n").replace("\r", "\n")[:store.REASON_LIMIT]
+    if not store.clean(text, store.REASON_LIMIT):
+        raise branchops.BranchError(2, "the reason holds a control character other than newline and tab")
+    if checks.secret_tokens(text, _tree(root), _commits(root, [text])):
+        raise branchops.BranchError(2, "the reason holds a secret-shaped token (K18); nothing was written")
+    return text
+
+
+def _local_branch(root: Path) -> tuple[str, store.Branch]:
+    """The local branch's tip and its read, after the marker and newer-format checks every writer makes (AC28)."""
+    tip = branchops.ref(root, branchops.REF)
+    if tip is None:
+        raise branchops.BranchError(2, "there is no local proposals branch; run fetch first")
+    if not branchops.has_marker(root, tip):
+        raise branchops.no_marker("the local branch")
+    branch = store.read_branch(root, tip, branchops.tracker(root))
+    if branch.newer:
+        raise branchops.BranchError(2, "\n".join([*filter(None, map(store.newer_notice, branch.problems)),
+                                                  "nothing was written"]))
+    return tip, branch
+
+
+def cmd_decide(root: Path, pid: str, to: str, reason_file: str | None) -> int:
+    """A18, K13, D18: a person's move of one proposal, with a reason from a file (every state but `accepted`)."""
+    if to != "accepted" and reason_file is None:
+        raise branchops.BranchError(2, f"a move to {to} needs --reason-file <path>: its reason stays in history")
+    tip, branch = _local_branch(root)
+    found = branch.proposals.get(pid)
+    if found is None:
+        raise branchops.BranchError(2, f"no proposal {pid} on the local branch")
+    start = found.meta["state"]
+    if not store.allowed_person_move(start, to):
+        raise branchops.BranchError(2, f"{pid}: a move from {start} to {to} is not one a person can make")
+    text = _reason(root, reason_file) if reason_file is not None and to != "accepted" else None
+    meta = {**found.meta, "state": to,
+            "history": [*found.meta["history"], {"date": store.now(), "from": start, "to": to, "by": "person",
+                                                 "reason": text, "items_at": len(found.meta["items"])}]}
+    branchops.commit_proposals(root, [store.Proposal(meta, found.body)], f"decide {pid} {to}", before=tip)
+    say(f"{pid} {start} -> {to}")
+    branchops.push(root, before=None, report=say)
+    if to == "accepted":
+        say(f"issue draft: {pid} {meta['kind']} {meta['target']} items={len(meta['items'])} "
+            f"changes={len(meta['changes'])} branch path {branchops.BRANCH}:proposals/{pid}.md")
+    return 0
+
+
 def parser_for() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="proposals.py", description="The proposals branch's one writer (#132).")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -330,6 +396,10 @@ def parser_for() -> argparse.ArgumentParser:
     sub.add_parser("push", help="check the target and push the proposals branch, retrying once")
     listing = sub.add_parser("list", help="print each proposal's id, state, kind, counts and target")
     listing.add_argument("--state", choices=store.STATES, help="only proposals in this state")
+    decide = sub.add_parser("decide", help="move a proposal: accepted, rejected, deferred or archived")
+    decide.add_argument("id", type=proposal_id, help="the proposal's id")
+    decide.add_argument("state", choices=store.STATES, help="the state to move it to")
+    decide.add_argument("--reason-file", metavar="PATH", help="a file holding the reason (every move but accepted)")
     return parser
 
 
@@ -348,6 +418,8 @@ def main(argv: list[str] | None = None) -> int:
             return cmd_push(root)
         if args.command == "list":
             return cmd_list(root, args.state)
+        if args.command == "decide":
+            return cmd_decide(root, args.id, args.state, args.reason_file)
     except branchops.BranchError as error:
         say(*error.message.splitlines(), err=True)
         return error.code

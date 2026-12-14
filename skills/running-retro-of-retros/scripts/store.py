@@ -61,6 +61,11 @@ LISTED = ("added", "updated", "reopened", "held_back")   # run-file keys whose i
 RAN_BY = ("schedule", "person")       # a run file's `ran_by`, copied by record from run.json (D30, P2-A16)
 COUNT_NAMES = ("items", "changes", "texts", "groups")   # K2: the only names a skill-feedback count has (P2-A18)
 SUPERSEDES_MAX = 500
+# The moves a person may make with `decide` (spec section 1, A18, D18): from proposed or deferred to accepted,
+# rejected or deferred; from any state to archived. `rejected`, `accepted` and `archived` go nowhere else.
+PERSON_MOVES = frozenset({("proposed", "accepted"), ("proposed", "rejected"), ("proposed", "deferred"),
+                          ("deferred", "accepted"), ("deferred", "rejected"), ("deferred", "deferred")}
+                         | {(state, "archived") for state in STATES})
 
 
 @dataclass
@@ -86,6 +91,10 @@ class Branch:
     newer: bool = False
     marker: bool = False
     ok: bool = True
+
+
+def allowed_person_move(start: str, to: str) -> bool:
+    return (start, to) in PERSON_MOVES
 
 
 def now() -> str:

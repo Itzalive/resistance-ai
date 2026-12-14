@@ -535,6 +535,19 @@ def regenerate_index(root: Path | str, wt: Path | str) -> None:
     out(wt, "add", "--", "INDEX.md")
 
 
+def commit_proposals(root: Path | str, proposals: list[store.Proposal], message: str, *, before: str) -> str:
+    """Write `proposals` over the local branch's tip `before` in a worktree, regenerate INDEX.md and commit them
+    with `commit_checked` (the main checkout's tracker, P2-A14, P3-A6); the new commit. The caller pushes. The
+    local ref moves only if it is still `before` (a person's command never overwrites a concurrent write)."""
+    with worktree(root, before) as wt:
+        for proposal in proposals:
+            path = _real_file(wt, f"proposals/{proposal.meta['id']}.md", may_be_missing=True)
+            path.write_bytes(store.render_proposal(proposal))
+            out(wt, "add", "--", f"proposals/{proposal.meta['id']}.md")
+        regenerate_index(root, wt)
+        return commit_checked(wt, message, tracker=tracker(root))
+
+
 # --- D30: undoing one stale run commit -----------------------------------------------------------------------
 
 LAYOUT = (store.RUN_FILE,                                # what a record commit may touch (K5), matched whole
