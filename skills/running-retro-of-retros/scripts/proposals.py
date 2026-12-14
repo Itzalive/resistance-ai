@@ -25,6 +25,12 @@
            of each conflicting proposal and append the other side's moves to its `history` as `superseded`; labels
            and INDEX.md as in fetch. Every conflicting proposal needs a choice, else nothing is committed. Commits
            with the read check of what differs from both parents (P3-A6), then pushes
+  file <id> (--draft <out> | --issue <issue id>)
+           file an `accepted` proposal as a tracker issue, in two person-run calls around the tracker command in
+           `references/issues.md` (K6, K7, P3-A2): `--draft` writes the allowlist body (id, kind, target, counts,
+           the proposal's branch path) to <out> and the title to <out>.title; `--issue` records the id the tracker
+           printed (checked against its pattern), once, and pushes. Refuses with no tracker, with `tracker_comments`
+           not true, for a proposal not accepted or already filed. Runs no tracker command
   push     check and print origin's push target (K8, no bypass), then push the local branch, never forced. A
            rejected push is fetched, merged (D9 as in fetch) and retried once; a push origin refuses is reported
            and not retried. With no origin the branch stays local (A20)
@@ -436,6 +442,70 @@ def cmd_resolve(root: Path, choices: dict[str, str]) -> int:
     return 0
 
 
+# ---- file --------------------------------------------------------------------------------------------------------
+
+FILING_TRACKERS = ("github", "gitlab", "jira", "linear")   # the trackers `references/issues.md` files to
+
+
+def _filing(root: Path, pid: str) -> tuple[str, str, store.Proposal]:
+    """K6, K7, P3-A2: (the tracker, the local tip, the proposal) when `pid` may be filed: a tracker that takes issues
+    and `tracker_comments` true in the main checkout's config, an `accepted` proposal with no `issue` yet."""
+    config = gather.read_config(root)
+    tracker = config.get("issue_tracker")
+    if tracker not in FILING_TRACKERS:
+        raise branchops.BranchError(2, "issue_tracker in .claude/resistance-engine.json is unset, none or a tracker "
+                                       "that takes no filed issue; nothing is filed")
+    if config.get("tracker_comments") is not True:
+        raise branchops.BranchError(2, "tracker_comments is not true in .claude/resistance-engine.json; "
+                                       "nothing is filed")
+    tip, branch = _local_branch(root)
+    found = branch.proposals.get(pid)
+    if found is None:
+        raise branchops.BranchError(2, f"no proposal {pid} on the local branch")
+    if found.meta["issue"] is not None:
+        raise branchops.BranchError(2, f"{pid} is already filed as issue {found.meta['issue']}")
+    if found.meta["state"] != "accepted":
+        raise branchops.BranchError(2, f"{pid} is {found.meta['state']}; only an accepted proposal is filed")
+    return tracker, tip, found
+
+
+def issue_title(meta: dict) -> str:
+    return f"retro proposal {meta['id']}: {meta['kind']} for {meta['target']}"
+
+
+def issue_body(meta: dict) -> str:
+    """The allowlist (K6): the id, kind, target, counts and the proposal file's branch path; never a body or a name."""
+    return "".join(f"{line}\n" for line in (
+        f"id: {meta['id']}", f"kind: {meta['kind']}", f"target: {meta['target']}", f"items: {len(meta['items'])}",
+        f"changes: {len(meta['changes'])}", f"proposal: {branchops.BRANCH}:proposals/{meta['id']}.md"))
+
+
+def cmd_file(root: Path, pid: str, draft: str | None, issue: str | None) -> int:
+    """K6, K7, A19, P3-A2: `--draft <out>` writes the issue's title and body (the allowlist) for the person to file
+    with `references/issues.md`; `--issue <id>` records the id the tracker printed, once, and pushes. Neither runs a
+    tracker command."""
+    tracker, tip, found = _filing(root, pid)
+    if draft is not None:
+        for path in (Path(draft), Path(draft + ".title")):
+            if path.is_symlink():
+                raise branchops.BranchError(2, "the draft path is a symlink; nothing was written")
+        try:
+            Path(draft).write_text(issue_body(found.meta), encoding="utf-8")
+            Path(draft + ".title").write_text(issue_title(found.meta) + "\n", encoding="utf-8")
+        except OSError as error:
+            raise branchops.BranchError(2, f"the draft can't be written ({type(error).__name__})") from None
+        say(f"title: {issue_title(found.meta)}", f"body: {draft}")
+        return 0
+    if not re.fullmatch(store.ISSUE[tracker], issue or ""):
+        raise branchops.BranchError(2, f"not an issue id for {tracker}: it must match the pattern "
+                                       f"^{store.ISSUE[tracker]}$ (hosts.md); nothing was written")
+    branchops.commit_proposals(root, [store.Proposal({**found.meta, "issue": issue}, found.body)],
+                               f"file {pid} {issue}", before=tip)
+    say(f"{pid} filed as {issue}")
+    branchops.push(root, before=None, report=say)
+    return 0
+
+
 def parser_for() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="proposals.py", description="The proposals branch's one writer (#132).")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -453,6 +523,12 @@ def parser_for() -> argparse.ArgumentParser:
                              usage="proposals.py resolve (<id> --take local|origin)+")
     resolve.add_argument("choices", nargs=argparse.REMAINDER, action=_Choices,
                          metavar="<id> --take local|origin", help="one pair per conflicting proposal")
+    file = sub.add_parser("file", help="draft an accepted proposal's issue, or record the id the tracker printed",
+                          usage="proposals.py file <id> (--draft <out> | --issue <issue id>)")
+    file.add_argument("id", type=proposal_id, help="the proposal's id")
+    which = file.add_mutually_exclusive_group(required=True)
+    which.add_argument("--draft", metavar="OUT", help="write the issue body to OUT and its title to OUT.title")
+    which.add_argument("--issue", metavar="ID", help="record the new issue's id (the tracker's own pattern)")
     return parser
 
 
@@ -475,6 +551,8 @@ def main(argv: list[str] | None = None) -> int:
             return cmd_decide(root, args.id, args.state, args.reason_file)
         if args.command == "resolve":
             return cmd_resolve(root, args.choices)
+        if args.command == "file":
+            return cmd_file(root, args.id, args.draft, args.issue)
     except branchops.BranchError as error:
         say(*error.message.splitlines(), err=True)
         return error.code
