@@ -121,10 +121,13 @@ def test_a_part_s_fields_and_entries_are_checked(repo: Path, change: dict) -> No
     first = part_name(S_NAME, 1)
     data = {"version": 1, "run": S_NAME, "part": 1, "covered": [entry(A)], **change}
     commit_files(repo, {**S, first: store.render_part(data)}, "a bad part")
-    assert S_NAME not in store.read_branch(repo, BRANCH).runs
+    branch = store.read_branch(repo, BRANCH)
+    assert S_NAME not in branch.runs
+    assert any(p.startswith(first + ": ") for p in branch.problems)
 
 
-@pytest.mark.parametrize("covered, parts", [([], [[A], [A]]), ([A], [[A]])])   # part and part; run file and part
+@pytest.mark.parametrize("covered, parts", [([], [[A], [A]]), ([A], [[A]]),   # part and part; run file and part
+                                            ([A, A], [])])                    # a whole run file, no parts
 def test_a_change_listed_twice_skips_the_run(repo: Path, covered: list, parts: list) -> None:
     files = run("4" * 16, covered, parts)
     commit_files(repo, files, "A twice")
@@ -164,6 +167,7 @@ def test_a_missing_or_skipped_superseded_run_is_ignored(repo: Path, case: str) -
     branch = store.read_branch(repo, BRANCH)
     assert covered(repo) == {P_NAME: [A, C]}
     assert any(P_NAME in p and "supersedes" in p for p in branch.problems)
+    assert not any(S_NAME in p for p in branch.problems if "supersedes" in p)
 
 
 def test_a_schedule_run_cant_supersede(repo: Path) -> None:

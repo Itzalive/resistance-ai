@@ -608,10 +608,11 @@ def _blob(wt: Path, path: str, entry: tuple[str, str]) -> tuple[bytes | None, st
     return result.stdout, None
 
 
-def _run_problems(wt: Path, staged: dict[str, tuple[str, str]], changed: set[str], found: list[str]) -> list[str]:
+def _run_problems(wt: Path, staged: dict[str, tuple[str, str]], changed: set[str], failed: set[str]) -> list[str]:
     """D32, P2-A14 for whole runs: each run whose run file or part file the commit changes, re-read as
     `store.read_branch` assembles it on the staged tree. A staged run file the read skips, or staged part files with
-    no run file, is a problem, unless `found` already names that run's file or one of its parts."""
+    no run file, is a problem, unless the run file or one of its own parts is in `failed` (its own read already
+    failed and was reported)."""
     touched: set[str] = set()
     for path in changed:
         part = store.PART_FILE.fullmatch(path)
@@ -624,8 +625,7 @@ def _run_problems(wt: Path, staged: dict[str, tuple[str, str]], changed: set[str
     runs = store.read_branch(wt, out(wt, "write-tree")).runs
     problems: list[str] = []
     for name in sorted(touched):
-        stem = name.removesuffix(".md")
-        if any(p.startswith(stem) for p in found):
+        if name in failed or any(_part_of(p, name) for p in failed):
             continue
         if name in staged and name not in runs:
             problems.append(f"{name}: a read would skip this run whole (its part files or supersedes, D32)")
@@ -642,6 +642,7 @@ def commit_problems(wt: Path, tracker_name: str | None) -> list[str]:
     staged = _staged(wt)
     problems: list[str] = []
     folders: set[str] = set()
+    failed: set[str] = set()          # the changed paths whose own read failed
     changed = _changed_paths(wt)
     for path in sorted(changed):
         top = path.split("/", 1)[0]
@@ -661,7 +662,8 @@ def commit_problems(wt: Path, tracker_name: str | None) -> list[str]:
                 problem = store.parse_run(path, data)[1]
             if problem:
                 problems.append(problem)
-    problems += _run_problems(wt, staged, changed, problems)
+                failed.add(path)
+    problems += _run_problems(wt, staged, changed, failed)
     for folder in sorted(folders):
         files: dict[str, str] = {}
         for path, entry in staged.items():

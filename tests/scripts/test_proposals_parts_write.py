@@ -121,6 +121,22 @@ def test_a_stale_split_run_is_reverted_with_its_parts(pair) -> None:
     assert not set(mine) & set(branch_files(origin))
 
 
+def test_a_later_edit_to_the_run_s_own_part_does_not_stop_its_revert(pair) -> None:
+    # later_changes doesn't watch the run's own part files: the revert removes them whole (D32, P2-A22).
+    origin, a, b = pair
+    mine = split("1" * 16, [entries(1), entries(1, 1)])
+    commit_files(b, mine, "a split schedule record (its push failed)")
+    name = next(iter(mine))
+    second = store.part_file_name(name, 2)
+    commit_files(b, {second: store.render_part({"version": 1, "run": name, "part": 2,
+                                                "covered": [{**entries(1, 1)[0], "blob": "e" * 40}]})},
+                 "a later local edit to the run's own part")
+    commit_files(a, split("2" * 16, [entries(1, 1)]), "origin's run")
+    git(a, "push", "-q", "origin", BRANCH)
+    proposals(b, "push")
+    assert not set(mine) & set(branch_files(b)) and not set(mine) & set(branch_files(origin))
+
+
 @pytest.mark.parametrize("case", ["uncounted", "another-run"])
 def test_a_record_commit_with_an_uncounted_part_is_not_found(pair, case: str) -> None:
     origin, a, b = pair

@@ -80,7 +80,7 @@ def test_a_person_run_superseding_a_schedule_run_reads_and_counts_once(repo: Pat
 
 
 @pytest.mark.parametrize("case", ["person", "not-covered"])
-def test_supersedes_naming_a_missing_or_person_run_is_skipped(repo: Path, case: str) -> None:
+def test_supersedes_naming_a_person_run_or_sharing_nothing_is_skipped(repo: Path, case: str) -> None:
     if case == "person":
         runs = files((Q_NAME, Q), (P_NAME, {**P, "supersedes": [{"run": Q_NAME}]}))
     else:
