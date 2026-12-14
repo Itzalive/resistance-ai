@@ -115,6 +115,59 @@ def test_a_note_on_a_blob_is_a_failed_block_and_its_text_never_printed(repo) -> 
     assert "secret" not in result.stdout and "secret" not in result.stderr
 
 
+def test_a_note_on_an_annotated_tag_is_a_failed_block(repo) -> None:
+    # C1 round 2: the tag must not be peeled to its commit, or the time lookup misses it and every run stops.
+    r, revs = repo
+    git(r, "tag", "-a", "v1", "-m", "tag secret message", revs[0])
+    tag = git(r, "rev-parse", "v1")
+    note(r, tag, items=["t1"])
+    result = run_script(WINDOW, r, "select")
+    out = json.loads(result.stdout)
+    assert tag in out["failed_blocks"] and tag not in out["window"]
+    assert "secret" not in result.stdout and "secret" not in result.stderr
+
+
+def test_a_marker_naming_another_commit_is_a_failed_block(repo) -> None:
+    # K3: a note on X whose marker and block name Y passes summary.py, but is not X's retrospective.
+    r, revs = repo
+    note(r, revs[0], items=["item1"], change=revs[1])
+    out = select(r)
+    assert revs[0] in out["failed_blocks"] and revs[0] not in out["window"]
+
+
+def run_folders(r: Path) -> list[str]:
+    state = Path(git(r, "rev-parse", "--path-format=absolute", "--git-common-dir")) / "retro-of-retros"
+    replies = r / ".retro-of-retros" / "replies"
+    return [p.name for base in (state, replies) if base.exists() for p in base.iterdir()]
+
+
+def test_a_missing_commit_time_stops_select_and_removes_its_folders(repo, monkeypatch, capsys) -> None:
+    import candidates
+    import window
+    r, _ = repo
+    monkeypatch.chdir(r)
+    monkeypatch.setattr(candidates, "finished", lambda root, targets: {})
+    assert window.main(["select"]) == 2
+    err = capsys.readouterr().err
+    assert "time can't be read" in err and run_folders(r) == []
+
+
+def test_any_error_in_select_removes_its_folders_and_names_no_value(repo, monkeypatch, capsys) -> None:
+    import candidates
+    import window
+    r, _ = repo
+    monkeypatch.chdir(r)
+
+    def boom(root):
+        raise RuntimeError("secret value")
+
+    monkeypatch.setattr(candidates, "line_order", boom)
+    assert window.main(["select"]) == 2
+    captured = capsys.readouterr()
+    assert "RuntimeError" in captured.err and "secret" not in captured.err + captured.out
+    assert run_folders(r) == []
+
+
 def test_select_reports_what_cleanup_left_alone(repo) -> None:
     r, revs = repo
     stray = r / ".retro-of-retros" / "replies" / "not-a-nonce"

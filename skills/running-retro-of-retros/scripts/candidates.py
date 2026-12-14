@@ -29,6 +29,9 @@ import gather  # noqa: E402
 import summary  # noqa: E402
 
 
+GIT_TIMEOUT = 120   # seconds for the one batch-check over every note's target
+
+
 @dataclass
 class Noted:
     target: str
@@ -39,15 +42,16 @@ class Noted:
 
 
 def commits(root: Path, targets: list[str]) -> set[str]:
-    """The targets that are commits in this clone, from one `git cat-file --batch-check` (a blob, a tree or a commit
-    never fetched is not)."""
+    """The targets that are commits in this clone, from one `git cat-file --batch-check` on each plain id: a blob, a
+    tree, an annotated tag (never peeled) or a commit never fetched is not. Run as `gather.git` runs git (same
+    environment, failures read as none), with stdin, which `gather.git` can't pass, and a timeout."""
     if not targets:
         return set()
-    query = "".join(f"{t}^{{commit}}\n" for t in targets)
+    query = "".join(f"{t}\n" for t in targets)
     try:
         result = subprocess.run(["git", "-C", str(root), "cat-file", "--batch-check"], input=query,
-                                capture_output=True, text=True)
-    except OSError:
+                                capture_output=True, text=True, timeout=GIT_TIMEOUT)
+    except (OSError, subprocess.TimeoutExpired):
         return set()
     if result.returncode != 0:
         return set()
