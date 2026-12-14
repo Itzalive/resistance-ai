@@ -168,7 +168,8 @@ def test_any_error_in_select_removes_its_folders_and_names_no_value(repo, monkey
     assert run_folders(r) == []
 
 
-def test_select_stops_when_git_cannot_list_the_noted_commits(repo, monkeypatch, capsys) -> None:
+@pytest.mark.parametrize("fault", ["timeout", "exit-128", "short"])
+def test_select_stops_when_git_cannot_list_the_noted_commits(repo, monkeypatch, capsys, fault) -> None:
     # C1 round 3: a git fault must not read as every note being a failed block (nothing_new, exit 0).
     import candidates
     import window
@@ -177,9 +178,15 @@ def test_select_stops_when_git_cannot_list_the_noted_commits(repo, monkeypatch, 
     real = subprocess.run
 
     def run(args, *rest, **kwargs):
-        if "--batch-check" in args:
+        if "--batch-check" not in args:
+            return real(args, *rest, **kwargs)
+        if fault == "timeout":
             raise subprocess.TimeoutExpired(args, 1)
-        return real(args, *rest, **kwargs)
+        done = real(args, *rest, **kwargs)
+        if fault == "exit-128":      # a full listing, so only the exit code can catch it
+            return subprocess.CompletedProcess(args, 128, done.stdout, "")
+        rows = done.stdout.splitlines()[:-1]
+        return subprocess.CompletedProcess(args, 0, "".join(f"{row}\n" for row in rows), "")
 
     monkeypatch.setattr(candidates.subprocess, "run", run)
     assert window.main(["select"]) == 2
