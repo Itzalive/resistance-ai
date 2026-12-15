@@ -172,3 +172,12 @@ def test_steps_6_and_7_stop_on_the_scripts_failures_and_report_what_was_left_out
     step7 = BODY[BODY.index("\n7. "): BODY.index("\n8. ")]
     assert "exits 2 (\"a block can't be built\"): stop" in step6 and "fails twice exits 1: stop" in step6
     assert "names the grouper call that is next" in step7 and '`{"proposals", "candidates"}`' in step7
+
+
+def test_the_catch_up_reruns_with_the_same_since_and_the_arguments_name_it() -> None:
+    # C2 round 2: each later catch-up count must use the owner's start point too, and the Arguments say where it comes from
+    step2 = BODY[BODY.index("\n2. "): BODY.index("\n3. ")]
+    assert "run `window.py catch-up` again the same way" in step2
+    assert "Pass `--max-catch-up N` to each `window.py catch-up` when the arguments give it" in step2
+    arguments = BODY[BODY.index("## Arguments"): BODY.index("## The routine")]
+    assert "`--since <rev>`" in arguments and "step 2 passes it on" in arguments
