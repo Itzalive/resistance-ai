@@ -181,3 +181,10 @@ def test_the_catch_up_reruns_with_the_same_since_and_the_arguments_name_it() -> 
     assert "Pass `--max-catch-up N` to each `window.py catch-up` when the arguments give it" in step2
     arguments = BODY[BODY.index("## Arguments"): BODY.index("## The routine")]
     assert "`--since <rev>`" in arguments and "step 2 passes it on" in arguments
+
+
+def test_the_skill_says_to_run_outside_the_bash_sandbox() -> None:
+    # D34: the sandbox makes .git/worktrees read-only, and every write goes through a temporary worktree.
+    before = BODY[:BODY.index("\n1. ")]
+    assert "outside Claude Code's Bash sandbox" in before and "`.git/worktrees`" in before
+    assert "a schedule's session runs with the sandbox off" in before
