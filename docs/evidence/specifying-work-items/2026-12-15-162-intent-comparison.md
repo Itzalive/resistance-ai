@@ -60,4 +60,4 @@ D20 says. It did not send its last fixes to the same auditor for the one confirm
 - **Sign-off requests:** unchanged. Both sides end with six owner questions and the approval request on e10.
 - **Gaps:** the e05 branch run skipped the confirmation step, and both e05 runs became High. Neither case writes a
   design, so known issues reaching the design (D10) and the four kinds of decision (D8) are not exercised. That
-  needs a case that runs from an approved spec through `writing-plans`, filed as a follow-up.
+  needs a case that runs from an approved spec through `writing-plans`: #172.
