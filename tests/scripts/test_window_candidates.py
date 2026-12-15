@@ -272,3 +272,32 @@ def test_a_previous_run_that_covered_nothing_gives_no_trends(tmp_path: Path) -> 
     out = json.loads(run_script(WINDOW, repo, "select").stdout)
     assert out["window"] == [c] and out["previous"] == []
     assert out["rates"]["rejections"] == {"CODE_REVIEW": 1.0} and out["trends"] == {}
+
+
+def test_a_superseded_change_leaves_the_previous_rates_denominator(tmp_path: Path) -> None:
+    # D30: S (newest) covered c1 and c2; P supersedes S, so c2 is P's. The previous window is c1 alone: its rate
+    # divides c1's one rejection by 1 change, not by S's raw 2.
+    import store
+    from retro_support import WINDOW, commit_files, git, init_repo, proposals, run_script
+    repo = init_repo(tmp_path / "r")
+    c1 = merged_change(repo, "c1", review=[review_line(["one"])])
+    c2 = merged_change(repo, "c2")
+    c3 = merged_change(repo, "c3", review=[review_line(["now one"]), review_line(["now two"])])
+    for c in (c1, c2, c3):
+        add_note(repo, c, block(c, [c[:4]]))
+    proposals(repo, "fetch")
+    rows = git(repo, "notes", "--ref", "retrospectives", "list").splitlines()
+    blob = {target: b for b, target in (row.split() for row in rows)}
+
+    def run(nonce: str, date: str, cs: tuple[str, ...], **fields: object) -> tuple[str, str]:
+        return store.run_file_name(date, nonce), store.render_run(
+            {"version": 1, "nonce": nonce, "date": date,
+             "covered": [{"change": c, "target": c, "blob": blob[c]} for c in cs], **fields})
+
+    s_name, s = run("1" * 16, "2026-12-05T00:00:00Z", (c1, c2), ran_by="schedule")
+    p_name, p = run("2" * 16, "2026-12-01T00:00:00Z", (c2,), ran_by="person", supersedes=[{"run": s_name}])
+    commit_files(repo, {s_name: s, p_name: p}, "S and the person run that supersedes it")
+    out = json.loads(run_script(WINDOW, repo, "select").stdout)
+    assert out["window"] == [c3] and out["previous"] == [c1] and out["problems"] == []
+    assert out["rates"]["rejections"] == {"CODE_REVIEW": 2.0}
+    assert out["trends"]["rejections"] == {"CODE_REVIEW": 1.0}       # 2/1 - 1/1, not 2/1 - 1/2
