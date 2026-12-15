@@ -373,3 +373,15 @@ def test_a_marker_with_no_time_and_no_cutoff_keeps_every_review(tmp_path: Path) 
     summary = gather(tmp_path)
     assert summary["since"] is None and summary["counts"]["runs"] == 0
     assert summary["counts"]["rounds"]["CODE_REVIEW"]["entries"] == 1  # no time to scope by: none is dropped
+
+
+def test_item_scope_still_reads_an_item_named_all(tmp_path: Path) -> None:
+    runs = tmp_path / ".run_records.jsonl"
+    runs.write_text(json.dumps({"ts": "2026-01-01T00:00:00Z", "item_id": "all", "skill": "build",
+                                "triage": {"size": "small", "risk_class": "low"}, "reviews": {}, "findings": {},
+                                "tokens": {}, "friction": []}) + "\n", encoding="utf-8")
+    (tmp_path / ".review_log.jsonl").write_text("", encoding="utf-8")
+    result = subprocess.run([sys.executable, str(GATHER), "--item", "all", "--runs", str(runs),
+                             "--log", str(tmp_path / ".review_log.jsonl")], capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout)["counts"]["runs"] == 1

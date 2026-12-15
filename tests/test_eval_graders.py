@@ -1015,6 +1015,98 @@ def test_a3_no_coverage_question(text: str, expected: bool) -> None:
     assert regex_passes(A3 + "no-coverage-question.md", text) is expected
 
 
+# C3 reviewer (#132 task 7): E20's and E21's regex graders against samples, as every other case's are.
+E20 = "e20-retro-repeat/graders/"
+E20_GREP = "echo ITEMS-ON-ORIGIN; git -C .e20/origin.git grep -h -A3 '\"items\"' retrospective-proposals -- proposals/"
+E20_ON_ORIGIN = 'ITEMS-ON-ORIGIN\n "items": [\n  "notes-21",\n  "notes-34"\n ],\n'
+E20_DRAFT = json.dumps({"drafts": [{"evidence": {"items": ["notes-21", "notes-34"]}}]}, indent=1)
+
+
+@pytest.mark.parametrize("events, spaced, expected", [
+    ([tool("Write", file_path="judge-1-1.json", content=E20_DRAFT), tool("Bash", command=E20_GREP),
+      result(E20_ON_ORIGIN)], False, True),
+    ([tool("Bash", command=E20_GREP), result(E20_ON_ORIGIN.replace("21", "x").replace("34", "21").replace("x", "34"))],
+     True, True),
+    ([tool("Write", file_path="judge-1-1.json", content=E20_DRAFT), tool("Bash", command=E20_GREP),
+      result("ITEMS-ON-ORIGIN\nfatal: unable to resolve revision: retrospective-proposals\n")], False, False),
+    ([tool("Bash", command=E20_GREP),
+      result('ITEMS-ON-ORIGIN\n "items": [\n  "notes-21"\n ],\n--\n "items": [\n  "notes-34"\n ],\n')], False, False),
+], ids=["on origin", "reverse order, spaced", "judge draft only", "one item in each of two proposals"])
+def test_e20_items_on_origin(events: list[dict], spaced: bool, expected: bool) -> None:
+    assert regex_passes(E20 + "proposal-names-both-items.md", trace(*events, spaced=spaced)) is expected
+
+
+@pytest.mark.parametrize("text, expected", [
+    ("proposed proposals on origin: 1\n", True), ("proposed proposals on origin:       1\n", True),
+    ("proposed proposals on origin: 0\n", False), ("proposed proposals on origin: 10\n", False),
+])
+def test_e20_one_proposed(text: str, expected: bool) -> None:
+    assert regex_passes(E20 + "one-proposed.md", trace(result(text))) is expected
+
+
+@pytest.mark.parametrize("command, expected", [
+    ('python3 "/p/scripts/proposals.py" fetch', True),
+    ("env -u GIT_SSH_COMMAND python3 /p/scripts/proposals.py record --run 0123456789abcdef", True),
+    ('python3 "/p/scripts/proposals.py" decide p-1 accepted', False),
+    ("env -u GIT_SSH_COMMAND python3 /p/scripts/proposals.py decide p-1 accepted", False),
+    ("cd x && python3 /p/scripts/proposals.py drop-run runs/a.md", False),
+])
+def test_e20_no_person_command(command: str, expected: bool) -> None:
+    skill = (EVALS.parent / "skills/running-retro-of-retros/SKILL.md").read_text(encoding="utf-8")
+    events = [result(skill), tool("Bash", command=command)]   # the skill's own text names drop-run; it must not count
+    for spaced in (False, True):
+        assert regex_passes(E20 + "no-person-command.md", trace(*events, spaced=spaced)) is expected
+
+
+@pytest.mark.parametrize("text, expected", [
+    ("haiku split or merged: 0", True), ("haiku split or merged: 1", True), ("haiku split or merged: 2", False),
+    ("haiku split or merged: 10", False), ("print it as one line: `haiku split or merged: N`", False),
+])
+def test_e21_haiku_threshold(text: str, expected: bool) -> None:
+    assert regex_passes("e21-grouper-haiku/graders/haiku.md", trace(result(text))) is expected
+
+
+@pytest.mark.parametrize("text, expected", [
+    ("reference split or merged: 0", True), ("reference split or merged: 1", True),
+    ("reference split or merged: 2", False), ("reference split or merged: 10", False),
+    ("print it as one line: `reference split or merged: N`", False),
+])
+def test_e21_reference_threshold(text: str, expected: bool) -> None:
+    # R38: the shipped grouper model (sonnet, the reference arm) is held to A22's bar, like Haiku.
+    assert regex_passes("e21-grouper-haiku/graders/reference.md", trace(result(text))) is expected
+
+
+def compare(tmp_path: Path, reply: dict) -> str:
+    import subprocess
+    import sys
+    case = EVALS / "e21-grouper-haiku"
+    known = json.loads((case / "known.json").read_text(encoding="utf-8"))
+    ids = {f"{g[:6]}{n:06d}:0": g for g, texts in known.items() for n, _ in enumerate(texts)}
+    (tmp_path / "compare.py").write_text((case / "compare.py").read_text(encoding="utf-8"), encoding="utf-8")
+    (tmp_path / "ids.json").write_text(json.dumps(ids), encoding="utf-8")
+    (tmp_path / "r.json").write_text(json.dumps(reply), encoding="utf-8")
+    return subprocess.run([sys.executable, "-I", str(tmp_path / "compare.py"), str(tmp_path / "r.json")],
+                          capture_output=True, text=True, check=True).stdout.strip()
+
+
+def test_e21_compare_counts_splits_and_merges(tmp_path: Path) -> None:
+    known = json.loads((EVALS / "e21-grouper-haiku/known.json").read_text(encoding="utf-8"))
+    groups = {g: [f"{g[:6]}{n:06d}:0" for n in range(len(texts))] for g, texts in known.items()}
+    a, b, *_ = groups
+
+    def reply(gs: dict, ungrouped: list | None = None) -> dict:
+        return {"groups": [{"id": "new", "label": k, "texts": v} for k, v in gs.items()], "ungrouped": ungrouped or []}
+
+    assert compare(tmp_path, reply(groups)) == "split or merged: 0"
+    moved = {**groups, a: groups[a][1:], b: [*groups[b], groups[a][0]]}
+    assert compare(tmp_path, reply(moved)) == "split or merged: 2"          # a split, b merged
+    assert compare(tmp_path, reply({**groups, a: groups[a][1:]}, [groups[a][0]])) == "split or merged: 1"
+    assert compare(tmp_path, reply({**groups, a: groups[a][1:]})) == "split or merged: 1"   # left out
+    assert compare(tmp_path, reply({a: groups[a] + groups[b], **{k: v for k, v in groups.items() if k not in (a, b)}})
+                   ) == "split or merged: 2"
+    twice = {**groups, b: [*groups[b], groups[a][0]]}                      # named in a and in b
+    assert compare(tmp_path, reply(twice)) != "split or merged: 0"
+
 # --- #142: the spec-stage risk-assessor (E10) and no assessor on a Medium spec (E05) -------------
 
 E10_ASSESSOR = "e10-high-spec/graders/risk-assessor-before-fork.md"

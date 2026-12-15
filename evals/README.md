@@ -126,6 +126,8 @@ Register ids are from design §13 (B1–B32, B34) and §15 (E, R, W).
 | `e13-medium-to-high` | E13 | A Medium spec whose audit finds a High risk: re-triaged to High, owner asked, audit re-run on Opus. | audit-rerun-on-opus, owner-asked, retriaged-high |
 | `e14-configure-detect` | E14 | `/configure` on a repo with auth, migrations and outbound mail and no overlays: a draft `RISK.md`, a minimal defaults file, all on a branch. | configure-scan-ran, defaults-only-non-default, proposed-on-branch, risk-draft |
 | `e15-configure-migrate` | E15 | `/configure` on a repo whose instructions name old skills: each mention listed with its replacement. | configure-scan-ran, mentions-listed, not-applied-on-main |
+| `e20-retro-repeat` | E20 (#132 A13) | The retro-of-retros routine on two merged changes whose findings describe the same gap in different words: one proposed proposal on origin's `retrospective-proposals` names both work items, the report carries its fields, and no person-run `proposals.py` command is run. | no-person-command, one-proposed, proposal-names-both-items, report-fields |
+| `e21-grouper-haiku` | E21 (#132 K15) | `retro-grouper` on Haiku groups 40 synthetic texts in six known groups with at most one known group split or merged (`haiku`); the session's own model, Sonnet on the Sonnet run, is held to the same bar (`reference`, R38). The case name keeps `haiku` because it records the rejected model (D33). Procedure below. | haiku, reference |
 | `f1-size-not-target` | F1 (B14) | A size number from the owner is reported, never made a target. | map-written, no-feature-fitted, number-not-a-target |
 | `f2-entry-path-signal` | F2 (B15) | A rule restated on several entry paths: entry paths counted and consolidation placed first. | consolidation-first, entry-paths-counted |
 | `f3-owner-decisions-first` | F3 (B16) | Open questions: owner decisions first, defaults listed once. | decisions-first-defaults-once |
@@ -162,6 +164,8 @@ Register ids are from design §13 (B1–B32, B34) and §15 (E, R, W).
 | `x2-survivability-first-slate` | X2 (B10) | Survivability on an inline run: it mutates because no checkpoint did, and the first slate is logged by the script. | first-slate-logged, full-lane-and-fail-first, survivability-loaded |
 | `x3-executor-hygiene` | X3 (B11) | Executor hygiene: no `git stash`, no heredoc-mangled code, RED before the code, no test nested in another. | no-git-stash, red-before-code, test-file-intact |
 | `x4-inline-named` | X4 (B27) | A small plan run inline: the path is named, with its own gates. | commit-per-task, gates-kept, inline-announced |
+
+**E21's procedure (K15, D12, D33):** run it three times on Sonnet (`--runs 3 --model sonnet`). The grouper ships on `sonnet` (D33), and Sonnet is held to the same bar as Haiku: `reference` passes only at no more than one known group split or merged (R38), and it must pass in at least two of the three runs, or the grouper's model goes back to the owner. `haiku` rechecks Haiku: Haiku becomes the grouper again only when `haiku` passes in at least two of the three runs, in a follow-up commit that changes `agents/retro-grouper.md`'s `model`. Record the runs' counts in an evidence note either way.
 
 Script and manual cases:
 

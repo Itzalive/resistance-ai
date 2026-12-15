@@ -14,7 +14,8 @@
   --change   the log lines one finished change added, read from git (#80): for <rev>, its diff against its
              first parent (the empty tree for a root commit); for <base>...<head>, head against their merge
              base. A line both added and removed counts as neither. Prints the item scope's shape plus
-             `change`, `items`, `log_lines` and `removed`, with no `since` or `cutoff`. Needs run_logs
+             `change`, `items` (which leaves out the across-items marker id `all`), `log_lines` and `removed`,
+             with no `since` or `cutoff`. Needs run_logs
              "committed", and takes no --runs, --log, --item or --all. Exits 2 in a shallow clone that lacks
              <rev>'s first parent.
 
@@ -62,13 +63,30 @@ def checkout_root(cwd: Path | str, timeout: float | None = None) -> Path | None:
     return Path(top) if top else None
 
 
-def run_logs_mode(root: Path) -> tuple[str, str | None]:
-    """The run_logs mode set at root, and a warning when the value is not a known mode."""
+def read_config(root: Path) -> dict:
+    """The repository's .claude/resistance-engine.json as an object; {} when missing, unreadable or not an object."""
     try:
         config = json.loads((root / CONFIG).read_text(encoding="utf-8"))
     except (OSError, ValueError):
-        return "committed", None
-    if not isinstance(config, dict) or "run_logs" not in config:
+        return {}
+    return config if isinstance(config, dict) else {}
+
+
+def positive_int_setting(root: Path, key: str, default: int) -> tuple[int | None, str | None]:
+    """A whole-number setting of at least 1: (value, None), the default when unset, or (None, the refusal)."""
+    config = read_config(root)
+    if key not in config:
+        return default, None
+    value = config[key]
+    if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+        return None, f"{key} in .claude/resistance-engine.json must be a whole number of at least 1"
+    return value, None
+
+
+def run_logs_mode(root: Path) -> tuple[str, str | None]:
+    """The run_logs mode set at root, and a warning when the value is not a known mode."""
+    config = read_config(root)
+    if "run_logs" not in config:
         return "committed", None
     value = config["run_logs"]
     if value in MODES:
@@ -466,7 +484,8 @@ def gather_change(spec: str) -> tuple[dict | None, str | None]:
     return {
         "scope": f"change:{spec}",
         "change": change,
-        "items": list(dict.fromkeys(first_seen(runs) + first_seen(reviews))),
+        # The across-items marker's id is not a work item (K9); summary.py still accepts it in stored notes.
+        "items": [item for item in dict.fromkeys(first_seen(runs) + first_seen(reviews)) if item != "all"],
         "log_lines": len(run_texts) + len(review_texts),
         "removed": removed_runs + removed_reviews,
         "counts": summarise(runs, reviews),
