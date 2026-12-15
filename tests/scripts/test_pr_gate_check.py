@@ -46,8 +46,9 @@ def review(ts: str = AFTER, risk: str | None = "low", item: str = "47-x") -> dic
     return entry
 
 
-def survivability(item: str = "47-x") -> dict:
-    return {"ts": AFTER, "item_id": item, "skill": "survivability", "phase": "SURVIVABILITY", "verdict": "PASS"}
+def survivability(item: str = "47-x", round_: int = 1) -> dict:
+    return {"ts": AFTER, "item_id": item, "skill": "survivability", "phase": "SURVIVABILITY", "verdict": "PASS",
+            "round": round_}
 
 
 def run(cwd: Path, command: str = PR, tool: str = "Bash", raw: str | None = None) -> str:
@@ -522,3 +523,116 @@ def test_only_code_review_entries_count_as_reviews(repo: Path) -> None:
     assert stop(repo) is not None  # the last CODE_REVIEW sets the class, not a later entry of another phase
     log(repo, {**review(risk="medium"), "phase": "PLAN_REVIEW"})
     assert "no `CODE_REVIEW` entry" in run(repo)
+
+
+def test_a_survivability_entry_without_round_one_warns_before_a_pr(repo: Path) -> None:
+    # #161, merged into #144 point 6: an item with a later round but no round 1 skipped every round-1 check.
+    log(repo, review(risk="high"), survivability(round_=2))
+    assert "has no `SURVIVABILITY` entry" in run(repo)
+    log(repo, review(risk="high"), survivability(round_=2), survivability())
+    assert run(repo) == ""
+
+
+def stop_payload(repo: Path) -> str:
+    return json.dumps({"hook_event_name": "Stop", "cwd": str(repo), "transcript_path": ""})
+
+
+def test_stop_still_counts_any_survivability_round(repo: Path) -> None:
+    # The Stop half is unchanged by #144: any SURVIVABILITY entry for the item keeps it silent.
+    log(repo, review(risk="high"), survivability(round_=2))
+    result = subprocess.run([sys.executable, str(SCRIPT)], input=stop_payload(repo), capture_output=True, text=True,
+                            timeout=20, cwd=repo)
+    assert result.returncode == 0 and result.stdout.strip() == ""
+
+
+# #144 point 9: must-not-change tests recorded at a checkpoint are protected before a PR opens.
+RECORDED, LATER = "2026-01-01T10:30:00Z", "2026-01-01T10:45:00+00:00"
+
+
+def checkpoint(tests: list[str], ts: str = RECORDED, changes: list[dict] | None = None) -> dict:
+    entry = {"ts": ts, "item_id": "47-x", "skill": "executing-plans", "phase": "CHECKPOINT_REVIEW",
+             "verdict": "APPROVED", "mnc_tests": tests}
+    if changes is not None:
+        entry["mnc_changes"] = changes
+    return entry
+
+
+def change_test(repo: Path, name: str = "tests/test_app.py", when: str = LATER) -> None:
+    target = repo / name
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(target.read_text(encoding="utf-8") + "# edited\n" if target.exists() else "def test_x(): ...\n",
+                      encoding="utf-8")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-qm", "test: edit", when=when)
+
+
+def mnc_repo(repo: Path) -> Path:
+    change_test(repo, when=COMMIT_TIME)  # the test exists before the checkpoint records it
+    return repo
+
+
+def test_a_changed_must_not_change_test_warns(repo: Path) -> None:
+    mnc_repo(repo)
+    change_test(repo)
+    log(repo, checkpoint(["tests/test_app.py::test_x"]), review())
+    out = run(repo)
+    assert "`tests/test_app.py::test_x` is a must-not-change test" in out
+    assert "--mnc-change" in out
+
+
+def test_a_must_not_change_test_left_alone_is_silent(repo: Path) -> None:
+    mnc_repo(repo)
+    (repo / "app.py").write_text("x = 2\n", encoding="utf-8")
+    git(repo, "commit", "-qam", "feat: y", when=LATER)
+    log(repo, checkpoint(["tests/test_app.py::test_x"]), review())
+    assert run(repo) == ""
+
+
+def test_a_change_before_the_checkpoint_is_silent(repo: Path) -> None:
+    mnc_repo(repo)
+    log(repo, checkpoint(["tests/test_app.py::test_x"], ts="2026-01-01T11:30:00Z"),
+        review(ts="2026-01-01T11:30:00Z"))
+    assert run(repo) == ""
+
+
+@pytest.mark.parametrize("named", ["tests/test_app.py", "tests/test_app.py::test_x"])
+def test_a_logged_reason_silences_the_warning(repo: Path, named: str) -> None:
+    mnc_repo(repo)
+    change_test(repo)
+    reason = review()
+    reason["mnc_changes"] = [{"test": named, "reason": "spec amended in D4"}]
+    log(repo, checkpoint(["tests/test_app.py::test_x"]), reason)
+    assert run(repo) == ""
+
+
+def test_a_reason_for_another_test_does_not_count(repo: Path) -> None:
+    mnc_repo(repo)
+    change_test(repo)
+    log(repo, checkpoint(["tests/test_app.py::test_x"], changes=[{"test": "tests/other.py", "reason": "r"}]), review())
+    assert "must-not-change" in run(repo)
+
+
+def test_commits_on_the_default_branch_do_not_count(repo: Path) -> None:
+    # The fixture's branch is `feat`; a `main` holding the change makes it the base, so it isn't this branch's.
+    mnc_repo(repo)
+    change_test(repo)
+    git(repo, "branch", "main")
+    log(repo, checkpoint(["tests/test_app.py::test_x"]), review())
+    assert run(repo) == ""
+
+
+def test_an_unquotable_test_id_is_not_echoed(repo: Path) -> None:
+    mnc_repo(repo)
+    change_test(repo)
+    log(repo, checkpoint(["tests/test_app.py::test_x`; rm -rf /"]), review())
+    out = run(repo)
+    assert "a test is a must-not-change test" in out and "rm -rf" not in out
+
+
+def test_the_must_not_change_check_is_not_run_at_stop(repo: Path) -> None:
+    mnc_repo(repo)
+    change_test(repo)
+    log(repo, checkpoint(["tests/test_app.py::test_x"]), review())
+    result = subprocess.run([sys.executable, str(SCRIPT)], input=stop_payload(repo), capture_output=True, text=True,
+                            timeout=20, cwd=repo)
+    assert result.returncode == 0 and result.stdout.strip() == ""
