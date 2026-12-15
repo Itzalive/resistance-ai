@@ -48,13 +48,25 @@ Main's lower token count comes from skipping the self-review fork and the review
 is not a cheaper process done right. The branch ran the self-review and the audit again after the rise to High, as
 D20 says. It did not send its last fixes to the same auditor for the one confirmation `audit.md` asks for.
 
+## s7 and s9 (branch only, Sonnet)
+
+Two smaller cases ran once on the branch to check that the reshaped skill still meets their graders.
+
+| Case | Score | Graders passed | Cost |
+|---|---|---|---|
+| s7-amend-approved-spec | 1.0 | 10 / 10 | $1.19 |
+| s9-spec-check | 1.0 | 4 / 4 | $0.62 |
+
+s7 amended an approved spec: it kept the old decision row, added a superseding row, set the status to amended, logged
+the amendment's self-review and audit, and asked the owner to sign off. s9 ran `check-spec.py` on the spec it wrote.
+
 ## What this does and doesn't show
 
 - **Rounds:** on e10 the branch ran one audit round and one confirmation against main's three rounds and four
   self-reviews. That is the change the issue's Audit rule asks for. It cut review tokens by about 42%; counting the branch's Explore grounding pass too, which main's run didn't dispatch, all subagent tokens fell 29% (1,304,246 to 929,236).
 - **Spec size:** in this pair the intent-only spec came out longer than main's spec, by 12% (e10) and 17% (e05). The
   new template's Slices, Behaviour rules, Capability grounding and sized threat model did not shrink the document
-  in a single Opus or Sonnet run. The skill text itself is smaller (specifying-work-items: 10,686 to 8,946
+  in a single Opus or Sonnet run. The skill text itself is smaller (specifying-work-items: 10,686 to 9,106
   words), but the spec it produces is not. Whether a design document written from this spec is shorter than one
   written from main's is not measured: neither case reaches `writing-plans`.
 - **Sign-off requests:** unchanged. Both sides end with six owner questions and the approval request on e10.
