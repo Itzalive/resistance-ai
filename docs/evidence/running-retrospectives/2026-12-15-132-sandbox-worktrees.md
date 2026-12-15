@@ -20,3 +20,21 @@ So the normal sandbox, not only the eval harness's, blocks K5's worktrees, and a
 one command through. A path wildcard matches any prefix, including a path a sandboxed command could create in the
 repository, so D34's entries name the installed script by its exact absolute path and end in ` *` only after the
 subcommand.
+
+## The routine's sandboxed steps (code review at plan end)
+
+Same setup, a throwaway repository with a local bare `origin`, `allowUnsandboxedCommands: false`, one Python script
+doing what the sandboxed steps do (`window.py select`'s run folder and `info/exclude`, the catch-up's notes, `changes.py
+fetch`), with a worktree add as the control:
+
+| Step | Result |
+|---|---|
+| create `<common>/retro-of-retros/<nonce>/run.json` | ok |
+| append to `<common>/info/exclude` | ok |
+| `git notes --ref retrospectives add` | exit 0 |
+| `git fetch origin` (branches, then `refs/notes/*`) | exit 0, with a harmless warning that `.gitmodules` can't be read |
+| write a file under `.retro-of-retros/` in the working tree | ok |
+| control: `git worktree add --detach <common>/probe-wt-c HEAD` | exit 128, `.git/worktrees` read-only |
+
+So the sandbox allows every write the sandboxed steps make, and still refuses the worktree. A network `origin` wasn't
+probed: its host has to be in the sandbox's network allowlist, as for any `git fetch`.
