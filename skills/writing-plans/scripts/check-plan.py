@@ -132,7 +132,10 @@ def check(plan: str, spec: str | None) -> list[str]:
         for missing in sorted(spec_criteria(spec) - covered, key=lambda c: (c.startswith("MNC"), int(re.sub(r"\D", "", c)), c)):
             errors.append(f"coverage: {missing} is in the spec and in no task's **Covers:**")
     if spec is not None:
-        known = section(spec, "Known issues") or ""
+        # Numbered and decorated headings count ("## 12. `Known issues`"), as in check-spec.py.
+        match = re.search(r"^##\s+(?:\d+(?:\.\d+)*\.?\s*)?[*`_]*known issues\b[^\n]*\n(.*?)(?=^## |\Z)",
+                          spec, re.M | re.S | re.I)
+        known = match.group(1) if match else ""
         for ident in sorted(set(re.findall(r"\bK\d+\b", known)), key=lambda k: int(k[1:])):
             if not re.search(rf"\b{ident}\b", plan):
                 errors.append(f"known issue: {ident} is handed down by the spec and the design doesn't name it "

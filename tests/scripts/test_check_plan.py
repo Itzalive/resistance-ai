@@ -160,3 +160,20 @@ def test_suffixed_ids_and_subheadings_are_criteria(tmp_path: Path) -> None:
     spec = SPEC.replace("- AC3 Given ...\n", "- AC3 Given ...\n\n### Errors\n\n- AC3a Given ...\n")
     assert "coverage: AC3a" in run(tmp_path, GOOD, spec).stdout
     assert run(tmp_path, GOOD.replace("**Covers:** AC3\n", "**Covers:** AC3, AC3a\n"), spec).returncode == 0
+
+
+def test_a_known_issue_is_matched_as_a_whole_id(tmp_path: Path) -> None:
+    # Naming K10 does not name K1 (fault: substring match).
+    spec = SPEC + "\n## Known issues\n\n" + "".join(f"- K{n}: finding {n}.\n" for n in range(1, 11))
+    named = "".join(f"- K{n}: kept.\n" for n in range(2, 11))
+    plan = GOOD.replace("## Checkpoints", f"## Known issues\n\n{named}\n## Checkpoints")
+    result = run(tmp_path, plan, spec)
+    assert "known issue: K1 " in result.stdout and "known issue: K10" not in result.stdout, result.stdout
+
+
+@pytest.mark.parametrize("heading", ["## 12. Known issues", "## Known Issues", "## 12. `Known issues`"])
+def test_a_numbered_or_capitalised_known_issues_heading_is_read(tmp_path: Path, heading: str) -> None:
+    # Spec headings are numbered in this repo's specs ("## 5. Future work"); check-spec.py matches them, so
+    # check-plan.py must too, or the known-issues check silently passes.
+    result = run(tmp_path, GOOD, SPEC + f"\n{heading}\n\n- K1: wording.\n")
+    assert result.returncode == 1 and "known issue: K1" in result.stdout, result.stdout

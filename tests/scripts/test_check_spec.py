@@ -534,3 +534,48 @@ def test_awaiting_approval_is_not_approved(tmp_path: Path) -> None:
     # Plan register RA5: the marker counts only as the status's value, not anywhere on the line.
     text = OPEN.replace("Status: draft.", "Status: draft, awaiting `[SPEC-APPROVED]` from Sam.")
     assert run(tmp_path, text).returncode == 0, run(tmp_path, text).stdout
+
+
+# --- G1 checkpoint review: faults that survived the suite -----------------------------------------------------------
+
+
+def test_an_open_question_in_a_table_blocks_approval(tmp_path: Path) -> None:
+    # The open-questions check reads table rows as well as list items (fault: table rows dropped).
+    table = GOOD.replace("## Decision log", "## Open questions\n\n| Id | Question | Who |\n|---|---|---|\n"
+                         "| Q1 | May a tag hold a comma? | owner |\n\n## Decision log")
+    approved = table.replace("Status: draft.", "**Status:** `[SPEC-APPROVED]` Sam, 2026-12-08.")
+    result = run(tmp_path, approved)
+    assert any("Q1" in e and "open" in e for e in errors(result)), result.stdout
+    answered = approved.replace("| owner |", "| owner. Answered: no, D1. |")
+    assert run(tmp_path, answered).returncode == 0, run(tmp_path, answered).stdout
+
+
+@pytest.mark.parametrize("word", ["Answered", "Decided", "Resolved", "Withdrawn"])
+def test_each_closing_word_closes_an_open_question(tmp_path: Path, word: str) -> None:
+    text = OPEN.replace("(owner)", f"(owner) {word}: D1.").replace("Status: draft.", "Status: `[SPEC-APPROVED]` Sam.")
+    assert run(tmp_path, text).returncode == 0, run(tmp_path, text).stdout
+
+
+def test_a_status_line_below_the_header_does_not_count(tmp_path: Path) -> None:
+    moved = GOOD.replace("Status: draft. ", "").replace("## Non-goals\n", "## Non-goals\n\nStatus: draft.\n")
+    assert any("`Status:`" in e for e in errors(run(tmp_path, moved))), run(tmp_path, moved).stdout
+
+
+def test_a_bare_file_name_in_capability_grounding_is_checked(tmp_path: Path) -> None:
+    # A token with a known extension and no `/` is a path too (`README.md`, `RISK.md`).
+    text = GOOD.replace("`src/notes/store.py` filters", "`src/notes/store.py` and `RISK.md` filter")
+    assert any("RISK.md" in e for e in errors(run(tmp_path, text)))
+    (tmp_path / "RISK.md").touch()
+    assert run(tmp_path, text).returncode == 0, run(tmp_path, text).stdout
+
+
+@pytest.mark.parametrize("cited", ["src/notes/store.py:31-40", "src/notes/store.py:31–40"])
+def test_a_line_range_suffix_is_dropped(tmp_path: Path, cited: str) -> None:
+    text = GOOD.replace("`src/notes/store.py` filters", f"`{cited}` filters")
+    assert run(tmp_path, text).returncode == 0, run(tmp_path, text).stdout
+
+
+@pytest.mark.parametrize("glob", ["src/notes/?.py", "src/{api,store}.py", "src/[ab].py"])
+def test_every_glob_form_is_not_a_path(tmp_path: Path, glob: str) -> None:
+    text = GOOD.replace("(`src/notes/store.py` filters by owner)", f"(`src/notes/store.py` filters by owner; `{glob}`)")
+    assert run(tmp_path, text).returncode == 0, run(tmp_path, text).stdout
