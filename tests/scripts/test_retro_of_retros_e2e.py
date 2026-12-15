@@ -113,3 +113,34 @@ def test_a_scheduled_run_is_recorded_as_schedule(fixture, flags: tuple, ran_by: 
     run_text = next(v for k, v in branch_files(repo).items() if k.startswith("runs/"))
     front_matter = json.loads(run_text.split("\n---\n", 1)[0][4:])
     assert front_matter["ran_by"] == ran_by and front_matter["supersedes"] == []
+
+
+def test_the_proposal_and_run_land_on_origin_and_the_run_folders_go(fixture, tmp_path: Path) -> None:
+    # C3 reviewer: AC35's script-level cover must reach origin, not stop at the local branch (record skipping the
+    # push survived), and AC45 (D29) leaves no file of the run in `.retro-of-retros/` and one exclude line.
+    repo, targets = fixture
+    nonce = full_run(repo, targets)["select"]["nonce"]
+    assert not [p for p in (repo / ".retro-of-retros").rglob("*") if nonce in p.name]
+    full_run_again = proposals(repo, "fetch")   # a second run's start: the exclude line must not be appended again
+    assert full_run_again.returncode == 0
+    json.loads(run_script(WINDOW, repo, "select").stdout)
+    origin = branch_files(tmp_path / "origin.git")
+    props = [v for k, v in origin.items() if k.startswith("proposals/")]
+    assert len(props) == 1 and '"80"' in props[0] and '"93"' in props[0] and '"state": "proposed"' in props[0]
+    assert any(k.startswith("runs/") for k in origin)
+    common = Path(git(repo, "rev-parse", "--path-format=absolute", "--git-common-dir"))
+    assert (common / "info" / "exclude").read_text().splitlines().count("/.retro-of-retros/") == 1
+    assert not [p for p in common.iterdir() if p.name.startswith("retro-proposals-wt-")]
+    assert git(repo, "worktree", "list", "--porcelain").count("worktree ") == 1
+
+
+def test_the_temporary_worktree_lives_under_the_git_common_dir(fixture) -> None:
+    # C3 reviewer, K5 (audit round 1): the worktree's place is fixed so that fetch's start-up cleanup finds a killed
+    # run's leftover; a worktree made in the checkout survived every test.
+    import branchops
+    repo, _targets = fixture
+    proposals(repo, "fetch")
+    common = Path(git(repo, "rev-parse", "--path-format=absolute", "--git-common-dir"))
+    with branchops.worktree(repo) as wt:
+        assert wt.parent == common and wt.name.startswith("retro-proposals-wt-")
+    assert not wt.exists()

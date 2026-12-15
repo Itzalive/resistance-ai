@@ -4,4 +4,4 @@ target: trace
 match: not_contains
 ---
 
-proposals\.py\\?" (decide|file|sync|resolve|drop-run)
+"command":\s*"(?:[^"\\]|\\.)*?proposals\.py(?:\\")?\s+(decide|file|sync|resolve|drop-run)\b

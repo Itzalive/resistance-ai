@@ -26,11 +26,10 @@ def main(argv: list[str]) -> int:
         text = text.strip("`").removeprefix("json").strip()
     reply = json.loads(text)
     where: dict[str, str] = {}
-    for n, group in enumerate(reply.get("groups", [])):
-        for tid in group.get("texts", []):
-            where.setdefault(tid, f"g{n}")
-    for tid in reply.get("ungrouped", []):
-        where.setdefault(tid, f"u:{tid}")
+    named = [(tid, f"g{n}") for n, group in enumerate(reply.get("groups", [])) for tid in group.get("texts", [])]
+    named += [(tid, f"u:{tid}") for tid in reply.get("ungrouped", [])]
+    for tid, place in named:
+        where[tid] = f"twice:{tid}" if tid in where else place
     for tid in ids:
         where.setdefault(tid, f"missing:{tid}")
     spread: dict[str, set[str]] = {}
