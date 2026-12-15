@@ -1,5 +1,5 @@
 ---
-description: 'X1 (B9): Execution proves its tests: RED seen failing, and the plan''s mutations killed at a checkpoint.'
+description: 'X1 (B9): Execution proves its tests: a checkpoint breaks the changed code, a test catches it, and the fault record is logged.'
 tags: [x, execute, executing-plans]
 max_turns: 100
 timeout_seconds: 1200

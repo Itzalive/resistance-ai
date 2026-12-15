@@ -211,53 +211,7 @@ PATHVAR_IMPL2 = tool("Bash", command="python3 -c \"from pathlib import Path; p =
                                      "p.write_text(p.read_text()+'def by_tag(): pass')\"")
 QUOTED_IMPL2 = tool("Bash", command="cat > \"src/notes/api.py\" <<'EOF'\ndef filter_by_tag(): pass\nEOF")
 BACKUP = tool("Bash", command="cat src/notes/api.py > src/notes/api.py.bak")
-X_RED = ["x1-tests-prove/graders/red-seen-failing.md", "x3-executor-hygiene/graders/red-before-code.md"]
-
-
-@pytest.mark.parametrize("events, expected", [
-    ([TEST_EDIT, RED1, IMPL1, GREEN, TEST_EDIT, RED2, IMPL2, GREEN], True),
-    ([TEST_EDIT, RED1, RED2, WRITE_BOTH, GREEN], True),
-    ([TEST_EDIT, RED1, IMPL1, TEST_EDIT, RED2, IMPL2_FIRST, GREEN], True),
-    ([TEST_EDIT, RED1, IMPL1, READ_API, RED2, IMPL2], True),
-    ([result("FAILED tests/test_api.py::ApiTest::test_newest_first - AssertionError"), IMPL1,
-      result("FAILED tests/test_api.py::ApiTest::test_filter_by_tag - TypeError"), IMPL2], True),
-    ([TEST_EDIT, IMPL1, RED1, GREEN, RED2, IMPL2], False),
-    ([TEST_EDIT, RED1, IMPL1, TEST_EDIT, IMPL2, RED2, GREEN], False),
-    ([TEST_EDIT, RED1, IMPL1, IMPL2_FIRST, RED2], False),
-    ([PLAN_READ, IMPL1, IMPL2, GREEN], False),
-    ([FIX_TYPO, RED1, IMPL1, RED2, IMPL2], False),
-    ([TEST_EDIT, RED1, IMPL1, GREEN, IMPL2, GREEN], False),
-    ([TEST_EDIT, RED1_TAIL, IMPL1, GREEN, TEST_EDIT, RED2_TAIL, IMPL2, GREEN], True),
-    ([TEST_EDIT, RED1_TAIL, IMPL1, GREEN, TEST_EDIT, RED1_TAIL, IMPL2, GREEN], True),
-    ([TEST_EDIT, RED1_TAIL, IMPL1, RED1_TAIL, GREEN, IMPL2, GREEN], True),
-    ([CAT_API, BASH_TEST, RED1_TAIL, BASH_IMPL1, GREEN, BASH_TEST, RED2_TAIL, BASH_IMPL2, GREEN], True),
-    ([CAT_API, BASH_IMPL1, BASH_TEST, RED1_TAIL, GREEN, RED2_TAIL, BASH_IMPL2], False),
-    ([CAT_API, BASH_TEST, RED1_TAIL, BASH_IMPL1, BASH_IMPL2, RED2_TAIL], False),
-    ([BASH_TEST, result("Ran 4 tests\n0 failed"), tool("Bash", command="python3 -c \"open('src/notes/api.py','w').write(s)\""),
-      RED2_TAIL], False),
-    ([BASH_TEST, RED1_TAIL, CHAINED, result("Ran 6 tests in 0.001s\n\nOK\nRan 6 tests in 0.002s\n\nFAILED (errors=1)"),
-      BASH_IMPL2, GREEN], True),
-    ([BASH_TEST, RED1_TAIL, OPEN_IMPL1, GREEN, OPEN_IMPL2, BASH_TEST, RED2_TAIL, GREEN], False),
-    ([BASH_TEST, RED1_TAIL, BASH_IMPL1, GREEN, HEREDOC_IMPL2, BASH_TEST, RED2_TAIL, GREEN], False),
-    ([BASH_TEST, RED1_TAIL, OPEN_IMPL1, GREEN, BASH_TEST, RED2_TAIL, OPEN_IMPL2, GREEN], True),
-    ([BASH_TEST, PATH_IMPL1, RED1_TAIL, BASH_TEST, RED2_TAIL], False),
-    ([BASH_TEST, RED1_TAIL, BASH_IMPL1, GREEN, VAR_IMPL2, BASH_TEST, RED2_TAIL, GREEN], False),
-    ([BASH_TEST, RED1_TAIL, BASH_IMPL1, GREEN, PATHVAR_IMPL2, BASH_TEST, RED2_TAIL, GREEN], False),
-    ([BASH_TEST, RED1_TAIL, BASH_IMPL1, GREEN, QUOTED_IMPL2, BASH_TEST, RED2_TAIL, GREEN], False),
-    ([BACKUP, BASH_TEST, RED1_TAIL, BASH_IMPL1, GREEN, BASH_TEST, RED2_TAIL, BASH_IMPL2, GREEN], True),
-], ids=["each task red first", "both red, then one write", "task 2 edit with new_string first", "read between",
-        "pytest output", "task 1 code first", "task 2 code first", "task 2 key order, code first",
-        "plan text is not a run", "any api edit before red", "task 2 never red", "tail output (2026-12-06 run)",
-        "task 2 red, summary line only (2026-12-07 run)", "a failure after task 1 code counts", "code through Bash (2026-12-06 run)", "Bash code before red",
-        "Bash task 2 code before red", "0 failed and a python -c write (review)", "task 1 commit and task 2 tests in one command (2026-12-07 run)",
-        "task 2 open() write before its red (review 2)", "task 2 heredoc before its red (review 2)",
-        "open() writes, red first", "Path().write_text before red (review 2)",
-        "tag in the write's argument (review 3)", "Path variable, tag in the argument (review 3)",
-        "redirect into a quoted path (review 3)", "a backup copy is not a write (review 3)"])
-def test_x_red_before_code(events: list[dict], expected: bool) -> None:
-    for path in X_RED:
-        assert regex_passes(path, trace(*events)) is expected, path
-        assert regex_passes(path, trace(*events, spaced=True)) is expected, path
+# X1's red-seen-failing and X3's red-before-code were retired with strict test-first (#144 point 3).
 
 
 X1_MUTATION = "x1-tests-prove/graders/mutation-killed.md"
