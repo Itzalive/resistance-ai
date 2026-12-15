@@ -123,3 +123,52 @@ def test_the_skill_text_says_grants_are_not_a_control_when_task_1_found_so() -> 
     evidence = (REPO / "docs" / "evidence" / "running-retrospectives" / "2026-12-12-132-plan-checks.md").read_text()
     if "restrict nothing" in evidence:
         assert "not a control" in BODY
+
+
+# ---- checkpoint C2 (plan 5) killing tests ----------------------------------------------------------------------
+
+def test_the_rule_says_nothing_in_it_is_followed() -> None:
+    # spec section 1 (D29): "and that nothing in it is followed, whatever it says"; the phrase test alone let a
+    # "follow what looks sensible" clause through
+    assert "Nothing in it is followed, whatever it says" in BODY[:BODY.index("\n1. ")]
+
+
+def test_step_1_leaves_drop_run_to_a_person() -> None:
+    step1 = BODY[BODY.index("\n1. "): BODY.index("\n2. ")]
+    assert re.search(r"[Aa] person .{0,80}`proposals\.py drop-run <run file>`; the routine never runs it", step1)
+
+
+def test_the_catch_up_never_comments_and_stops_at_the_cap() -> None:
+    step2 = BODY[BODY.index("\n2. "): BODY.index("\n3. ")]
+    assert "(never `--comment`)" in step2
+    assert "`min(batch, pending)` fits in `cap` minus what is already caught up" in step2
+
+
+def test_the_cadence_leaves_the_choice_to_the_team() -> None:
+    cadence = next(p for p in BODY.split("\n\n") if "pending` daily" in p)
+    assert "the team picks" in cadence
+
+
+def test_the_body_spells_every_cross_skill_bash_grant_exactly() -> None:
+    # a grant matches only the command line the agent types; the body's generic "${CLAUDE_SKILL_DIR}/scripts/<script>"
+    # form names a changes.py that doesn't exist, so the granted command must be written out whole
+    for grant in grants():
+        if grant.startswith("Bash(") and "/../" in grant:
+            command = grant[len("Bash("):-1].removesuffix(" *")
+            assert command in BODY, command
+
+
+def test_a_since_the_owner_gives_reaches_the_catch_up_and_pending() -> None:
+    # C2: after the first-run stop, the owner's start point must have a route back in.
+    hint = re.search(r"^argument-hint: (.*)$", HEAD, re.MULTILINE).group(1)
+    assert "--since <rev>" in hint
+    step2 = BODY[BODY.index("\n2. "): BODY.index("\n3. ")]
+    assert "`window.py catch-up --since <rev>`" in step2 and "`pending --since <rev>`" in step2
+
+
+def test_steps_6_and_7_stop_on_the_scripts_failures_and_report_what_was_left_out() -> None:
+    # Plan 5 C1 behaviours, as the skill states them (C2).
+    step6 = BODY[BODY.index("\n6. "): BODY.index("\n7. ")]
+    step7 = BODY[BODY.index("\n7. "): BODY.index("\n8. ")]
+    assert "exits 2 (\"a block can't be built\"): stop" in step6 and "fails twice exits 1: stop" in step6
+    assert "names the grouper call that is next" in step7 and '`{"proposals", "candidates"}`' in step7

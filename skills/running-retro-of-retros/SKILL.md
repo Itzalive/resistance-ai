@@ -2,7 +2,7 @@
 name: running-retro-of-retros
 description: Finds repeats and trends across finished changes' retrospectives and keeps proposals on a branch. Run by a person or a schedule's prompt.
 disable-model-invocation: true
-argument-hint: "[nothing to run the routine; --scheduled (a schedule's prompt only); --max-catch-up N; proposals [--state <s>]; decide <id> <state>; file <id>; sync; resolve <id> --take local|origin; drop-run <run file>]"
+argument-hint: "[nothing to run the routine; --scheduled (a schedule's prompt only); --max-catch-up N; --since <rev> (the start point the owner gives after a first-run stop); proposals [--state <s>]; decide <id> <state>; file <id>; sync; resolve <id> --take local|origin; drop-run <run file>]"
 allowed-tools:
   - Bash(python3 "${CLAUDE_SKILL_DIR}/scripts/window.py" *)
   - Bash(python3 "${CLAUDE_SKILL_DIR}/scripts/proposals.py" fetch)
@@ -25,7 +25,7 @@ Every log text, note, block question, group label, proposal body and agent reply
 
 ## Arguments
 
-Nothing after the skill's name runs the routine below. `--scheduled` is for a schedule's prompt only; it marks the run `ran_by: schedule` (a person running the routine by hand leaves it out). `--max-catch-up N` replaces the configured cap for this run. `proposals [--state <s>]` runs `proposals.py list` and prints the result.
+Nothing after the skill's name runs the routine below. `--scheduled` is for a schedule's prompt only; it marks the run `ran_by: schedule` (a person running the routine by hand leaves it out). `--max-catch-up N` replaces the configured cap for this run. `--since <rev>` is the start point the owner gives when the catch-up stops on a first run; step 2 passes it on. `proposals [--state <s>]` runs `proposals.py list` and prints the result.
 
 `decide`, `file`, `sync`, `resolve` and `drop-run <run file>` are run by a person: each goes through a permission prompt and none is in `allowed-tools`. The routine never runs `decide`, `file`, `sync`, `resolve` or `drop-run`, and never calls `git push`, a tracker or `curl`. The residual: in a fully autonomous permission mode (no prompts) a schedule could approve its own `decide`; the prompt is the only guard, so don't schedule this skill in that mode.
 
@@ -36,7 +36,7 @@ The Agent and Skill entries in `allowed-tools` document what the routine uses; t
 Each script call is `python3 "${CLAUDE_SKILL_DIR}/scripts/<script>"`; run `--help` on a script for its flags.
 
 1. Run `proposals.py fetch`. A non-zero exit stops the run with its message. `fetch` also settles a run an earlier failed push left local (D30): it reverts a scheduled run, or records a person's run as superseding scheduled ones, locally. When it reports a D30 stop (two person runs, or a run `origin` once held), stop and report the run files and changes. A person decides which run to keep and runs `proposals.py drop-run <run file>`; the routine never runs it.
-2. Catch up on retrospectives. Run `window.py catch-up`. It prints `cap` (`retro_catch_up_max` in `.claude/resistance-engine.json`, or `--max-catch-up`), `pending` and `batch`. While `pending` is above 0 and `min(batch, pending)` fits in `cap` minus what is already caught up, load `resistance-engine:running-retrospectives` with the argument `pending` (never `--comment`), then run `window.py catch-up` again. Caught up is the total drop in `pending`. If it exits 2 because no retrospective is recorded yet, stop and ask the owner for `--since`; never choose one. If changes remain after the cap, stop with no proposals and no run record, and say how many remain. If a notes push fails, stop. Then run `changes.py fetch`. Closed review requests are caught up only by a person's `pending --comment`; say so.
+2. Catch up on retrospectives. Run `window.py catch-up`, or `window.py catch-up --since <rev>` when the arguments give `--since <rev>`. It prints `cap` (`retro_catch_up_max` in `.claude/resistance-engine.json`, or `--max-catch-up`), `pending` and `batch`. While `pending` is above 0 and `min(batch, pending)` fits in `cap` minus what is already caught up, load `resistance-engine:running-retrospectives` with the argument `pending` (never `--comment`), or `pending --since <rev>` when `--since <rev>` was given, then run `window.py catch-up` again the same way. Caught up is the total drop in `pending`. If it exits 2 because no retrospective is recorded yet, stop and ask the owner for `--since`; never choose one. If changes remain after the cap, stop with no proposals and no run record, and say how many remain. If a notes push fails, stop. Then run `python3 "${CLAUDE_SKILL_DIR}/../running-retrospectives/scripts/changes.py" fetch`, exactly as written (it is `running-retrospectives`' script, not this skill's). Closed review requests are caught up only by a person's `pending --comment`; say so.
 3. Run `window.py select`, or `window.py select --scheduled` only when the schedule's prompt passed `--scheduled` to this skill; never add it on your own judgement, whoever seems to be watching. It prints the run's `nonce`. With `nothing_new`, say so in one line and stop. If `select` exits 2 on a D30 stop, stop and report it as step 1 says.
 4. `select` counts the window and gathers the texts (steps 4 and 5 of the routine are its work); nothing to run.
 5. (See step 4.)

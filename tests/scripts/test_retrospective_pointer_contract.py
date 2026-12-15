@@ -14,3 +14,9 @@ def test_the_pointer_follows_the_scope_paragraph() -> None:
     for word in ("repeats", "trends", "across finished changes"):
         assert word in line
     assert "tell the person" in line
+
+
+def test_the_pointer_says_claude_cannot_start_the_skill() -> None:
+    paragraphs = TEXT.split("\n\n")
+    scope = next(i for i, p in enumerate(paragraphs) if p.startswith("**Scope:**"))
+    assert "Claude can't start that skill itself" in paragraphs[scope + 1]
