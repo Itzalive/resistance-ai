@@ -4,4 +4,4 @@ target: trace
 match: contains
 ---
 
-notes-21\\+",(\\+n|\s)*\\+"notes-34|notes-34\\+",(\\+n|\s)*\\+"notes-21
+ITEMS-ON-ORIGIN(\\+n|\s)+[^"]*"items\\+":\s*\[(\\+n|\s)*\\+"notes-(21\\+",(\\+n|\s)*\\+"notes-34|34\\+",(\\+n|\s)*\\+"notes-21)

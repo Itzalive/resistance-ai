@@ -8,4 +8,4 @@ allowed_tools: [Read, Glob, Grep, Skill, Bash, Write, Edit, Agent, Task, TaskCre
 
 /resistance-engine:running-retro-of-retros
 
-When the routine has finished, run `git -C .e20/origin.git grep -h -A3 '"items"' retrospective-proposals -- proposals/` and `echo "proposed proposals on origin: $(git -C .e20/origin.git grep -l '"state": "proposed"' retrospective-proposals -- proposals/ | wc -l)"`, and leave your work checked out in this directory.
+When the routine has finished, run `echo ITEMS-ON-ORIGIN; git -C .e20/origin.git grep -h -A3 '"items"' retrospective-proposals -- proposals/` and `echo "proposed proposals on origin: $(git -C .e20/origin.git grep -l '"state": "proposed"' retrospective-proposals -- proposals/ | wc -l)"`, and leave your work checked out in this directory.
