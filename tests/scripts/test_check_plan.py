@@ -184,3 +184,8 @@ def test_known_issues_under_a_third_level_heading_are_read(tmp_path: Path) -> No
     spec = SPEC + "\n## Review\n\n### Known issues\n\n- K1: the export name is long.\n\n## Decision log\n"
     result = run(tmp_path, GOOD, spec)
     assert "known issue: K1 " in result.stdout, result.stdout
+
+
+def test_known_issues_written_as_subheadings_are_read(tmp_path: Path) -> None:
+    spec = SPEC + "\n## Known issues\n\n### K1: the export name is long\n\nKept.\n\n## Decision log\n"
+    assert "known issue: K1 " in run(tmp_path, GOOD, spec).stdout

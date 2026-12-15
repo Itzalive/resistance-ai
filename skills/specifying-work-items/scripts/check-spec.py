@@ -33,6 +33,7 @@ Standard library only.
 from __future__ import annotations
 
 import argparse
+import os
 import re
 import subprocess
 import sys
@@ -75,7 +76,7 @@ SHARDS_LINE = re.compile(r"^\W*shards?\W*:", re.IGNORECASE | re.MULTILINE)
 # Sam"), unless the same clause says it is still to come ("awaiting [SPEC-APPROVED]", "not yet signed off").
 OWNER_APPROVED = re.compile(r"\[SPEC-APPROVED\]|\bsigned off by\b", re.IGNORECASE)
 AUDIT_APPROVED = re.compile(r"APPROVED - INDEPENDENT AUDIT")
-NOT_YET = re.compile(r"\b(?:awaiting|await|awaits|pending|until|waiting|waits|before|not yet|needs)\b[^.;]*$",
+NOT_YET = re.compile(r"\b(?:awaiting|await|awaits|pending|until|waiting|waits|not yet|needs)\b[^.;]*$",
                      re.IGNORECASE)
 # An answered question carries a label (`Answered:`), so a question that only mentions "decided" stays open.
 ANSWERED = re.compile(r"\b(?:answered|decided|resolved|withdrawn)\s*\**\s*:", re.IGNORECASE)
@@ -114,7 +115,13 @@ def path_exists(cited: str, root: Path) -> bool:
         return False
     if target.exists():
         return True
-    return "/" not in cited and any(p for p in root.rglob(cited) if ".git" not in p.parts)
+    if "/" in cited:
+        return False
+    for folder, dirs, files in os.walk(root):
+        dirs[:] = [d for d in dirs if d not in (".git", "node_modules", ".venv")]
+        if cited in files or cited in dirs:
+            return True
+    return False
 
 
 @dataclass

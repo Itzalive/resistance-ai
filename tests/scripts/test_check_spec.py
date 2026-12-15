@@ -635,3 +635,25 @@ def test_none_under_open_questions_is_not_a_question(tmp_path: Path) -> None:
     text = GOOD.replace("## Decision log", "## Open questions\n\n- None.\n\n## Decision log").replace(
         "Status: draft.", "Status: `[SPEC-APPROVED]` Sam.")
     assert run(tmp_path, text).returncode == 0, run(tmp_path, text).stdout
+
+
+def test_an_existing_file_outside_the_root_does_not_count(tmp_path: Path) -> None:
+    # Survivability M3: a path that leaves the root fails even when a file is there.
+    outside = tmp_path.parent / f"{tmp_path.name}-outside.py"
+    outside.touch()
+    text = GOOD.replace("`src/notes/store.py` filters", f"`src/../../{outside.name}` filters")
+    result = run(tmp_path, text)
+    assert any(outside.name in e for e in errors(result)), result.stdout
+
+
+def test_approved_before_planning_is_approved(tmp_path: Path) -> None:
+    # Code review round 2: "before" is not a not-yet word.
+    text = OPEN.replace("Status: draft.", "Status: approved before planning by Sam (`[SPEC-APPROVED]`).")
+    assert any("Q1" in e for e in errors(run(tmp_path, text)))
+
+
+def test_a_bare_name_found_only_in_node_modules_does_not_count(tmp_path: Path) -> None:
+    (tmp_path / "node_modules" / "pkg").mkdir(parents=True)
+    (tmp_path / "node_modules" / "pkg" / "guard.py").touch()
+    text = GOOD.replace("`src/notes/store.py` filters", "`guard.py` filters")
+    assert any("guard.py" in e for e in errors(run(tmp_path, text)))

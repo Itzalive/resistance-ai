@@ -133,7 +133,7 @@ def check(plan: str, spec: str | None) -> list[str]:
             errors.append(f"coverage: {missing} is in the spec and in no task's **Covers:**")
     if spec is not None:
         # Numbered and decorated headings count ("## 12. `Known issues`"), as in check-spec.py.
-        match = re.search(r"^#{2,3}\s+(?:\d+(?:\.\d+)*\.?\s*)?[*`_]*known issues\b[^\n]*\n(.*?)(?=^#{1,3} |\Z)",
+        match = re.search(r"^#{2,3}\s+(?:\d+(?:\.\d+)*\.?\s*)?[*`_]*known issues\b[^\n]*\n(.*?)(?=^#{1,2} |\Z)",
                           spec, re.M | re.S | re.I)
         known = match.group(1) if match else ""
         for ident in sorted(set(re.findall(r"\bK\d+\b", known)), key=lambda k: int(k[1:])):
