@@ -98,7 +98,7 @@ def test_plan_stage_assessment_is_wired() -> None:
     plans = _text("skills/writing-plans/SKILL.md")
     assert "assess the written plan's risk before any review" in plans
     assert "resistance-engine:risk-assessor" in plans
-    assert "## Risk register" in _text("skills/writing-plans/plan-document-reviewer-prompt.md")
+    assert "## Risk register" in _text("skills/writing-plans/scripts/check-plan.py")  # #144: was the alignment rubric
     assert "This runs on every change, with or without a plan." in _text("skills/reviewing-code/code-reviewer.md")
 
 

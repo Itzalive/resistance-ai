@@ -35,8 +35,8 @@ Then check the plan against the model (the overlay keys and the tool's flags are
 3. Write a copy of the dependency file with the planned dependencies added as edges,
    named as `<deps-file>` with `.planned.json` in place of `.json`, beside the
    dependency file. Do not commit it.
-4. Run `check` with `--deps` set to the copy, put the output in the alignment check's
-   evidence, and delete the copy.
+4. Run `check` with `--deps` set to the copy, put the output in the plan under
+   `## Planned dependencies`, and delete the copy.
 
 Reading the result:
 - **A breach that is not in the known gap rejects the plan.** Change the plan to respect

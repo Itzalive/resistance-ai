@@ -89,8 +89,6 @@ SCANNED: dict[str, tuple[str, ...] | None] = {
     "skills/specifying-work-items/SKILL.md": None,
     "skills/specifying-work-items/references/audit.md": None,
     "skills/writing-plans/SKILL.md": None,
-    "skills/writing-plans/references/alignment.md": None,
-    "skills/writing-plans/plan-document-reviewer-prompt.md": None,
     "skills/design/SKILL.md": None,
 }
 
@@ -118,8 +116,6 @@ def test_triaging_work_has_no_stale_sonnet_anywhere() -> None:
 DISPATCH = {
     "audit": ("skills/specifying-work-items/references/audit.md", "dispatch the `resistance-engine:auditor` agent"),
     "risk-assessor": ("skills/writing-plans/SKILL.md", "dispatch the `resistance-engine:risk-assessor` agent"),
-    "alignment": ("skills/writing-plans/references/alignment.md", "**Reviewer:**"),
-    "plan-reviewer-prompt": ("skills/writing-plans/plan-document-reviewer-prompt.md", "**Dispatch:**"),
 }
 
 PASSING = {
@@ -132,8 +128,6 @@ def test_paragraph_is_one_list_item() -> None:
     """The dispatch checks read one sentence's item, not the whole list or file."""
     item = paragraph("skills/writing-plans/SKILL.md", "dispatch the `resistance-engine:risk-assessor` agent")
     assert re.match(r"\d+\. ", item) and not re.search(r"\n\d+\. ", item), item[:80]
-    para = paragraph("skills/writing-plans/references/alignment.md", "**Reviewer:**")
-    assert para.startswith("**Reviewer:**"), para[:80]
 
 
 @pytest.mark.parametrize("site", sorted(DISPATCH))
@@ -155,10 +149,6 @@ def test_passing_mention_defers_to_triage(site: str) -> None:
     assert "`resistance-engine:triaging-work`'s \"Reviewer models\"" in " ".join(para.split()), path
 
 
-def test_plan_reviewer_prompt_model_line() -> None:
-    """The code block's `model:` line is what the dispatcher copies; it names the override too (rule 4, AC5)."""
-    line = next(l for l in text("skills/writing-plans/plan-document-reviewer-prompt.md").splitlines() if l.strip().startswith("model:"))
-    assert "opus" in line and "reviewer_models" in line, line
 
 
 def test_triage_reviewer_table() -> None:

@@ -40,7 +40,7 @@ SWI = "skills/specifying-work-items/SKILL.md"
 AUDIT = "skills/specifying-work-items/references/audit.md"
 RISK = "skills/assessing-risk/SKILL.md"
 PLANS = "skills/writing-plans/SKILL.md"
-PROMPT = "skills/writing-plans/plan-document-reviewer-prompt.md"
+SELF_REVIEW = "skills/writing-plans/references/self-review.md"
 REVIEW = "skills/reviewing-code/SKILL.md"
 REVIEWER = "skills/reviewing-code/code-reviewer.md"
 
@@ -73,9 +73,10 @@ def test_mnc4_plan_class_rise_stops_for_the_owner() -> None:
 
 
 def test_mnc5_plan_reviewer_rejects_missing_register_or_undecided_high() -> None:
-    """MNC5: the plan reviewer rejects a missing register or a High row with no owner decision."""
-    s = flat(text(PROMPT))
-    assert "Reject if it is missing, or if a High risk in it has no owner decision recorded." in s
+    """MNC5: a missing register fails check-plan.py, and the one-pass self-review flags an undecided High row
+    (#144 point 8 moved both out of the dropped alignment rubric)."""
+    assert "a Medium or High plan needs a `## Risk register`" in text("skills/writing-plans/scripts/check-plan.py")
+    assert "a High row with no owner decision recorded" in flat(text(SELF_REVIEW))
 
 
 def test_mnc6_plan_with_no_spec_gets_a_full_assessment() -> None:
@@ -362,9 +363,7 @@ def test_writing_plans_fits_compaction() -> None:
 
 
 def test_ac9_reviewer_accepts_carried_rows() -> None:
-    s = flat(text(PROMPT))
-    assert "Reject if it is missing, or if a High risk in it has no owner decision recorded." in s
-    assert "Spec rows carried by id count as recorded only when the spec's decision log holds the owner decision each carried High row cites; reject one that cites none, and a new High row with no decision of its own." in s
+    assert "a carried spec row counts only when the spec's decision log holds the decision it cites" in flat(text(SELF_REVIEW))
 
 
 def test_ac14_closed_risks_placeholder() -> None:
@@ -446,13 +445,11 @@ def test_c2_agent_inputs_closed_rule_and_read_only() -> None:
     assert "3. For each High risk, what the owner has to decide." in s
 
 
-ALIGNMENT = "skills/writing-plans/references/alignment.md"
-
-
 def test_ac15_alignment_marker() -> None:
-    s = flat(text(ALIGNMENT))
-    assert "On `[APPROVED - READY FOR EXECUTION]`, add `**Alignment:** [APPROVED - READY FOR EXECUTION]` to the plan's header, on a line of its own, in a commit after the approval." in s
-    assert "Code review takes the first commit that adds that line as the plan's baseline for Closed risks (`resistance-engine:assessing-risk`, closed risks); don't add it before the approval or edit it later." in s
+    # #144 point 7: no alignment audit, but step 10 still writes the marker code review takes as the baseline.
+    s = flat(step(PLANS, 10))
+    assert "add `**Alignment:** [APPROVED - READY FOR EXECUTION]` to the header, on a line of its own, in a commit of its own" in s
+    assert "code review takes the first commit that adds it as the plan's baseline for Closed risks, so don't add it earlier or edit it later" in s
 
 
 # --- C1 checkpoint of plan 2: survivors (#142 plan 2 C1) ------------------------------
@@ -485,7 +482,7 @@ def test_c1p2_spec_register_changed_rows_reopen_and_new_high() -> None:
     s = flat(text(SPEC_REGISTER))
     assert "A spec row the assessor reports as changed or dropped is scored again under a new id, so it isn't read as carried." in s
     assert "A Closed row it reopens re-triages the work." in s
-    assert "A new High row stops for the owner (step 9), and needs a recorded owner decision before the alignment check passes." in s
+    assert "A new High row stops for the owner (step 9), and needs a recorded owner decision before execution starts." in s
     assert "A risk the spec already closed is carried by reference: its must-not-change test runs first, like every other." in s
 
 

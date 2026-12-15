@@ -121,7 +121,7 @@ def test_checkpoint_reviewer_checks_refactor_and_redundant_tests() -> None:
 
 def test_plan_writer_decides_tests_per_task() -> None:
     guide = read(TESTING_PATH)
-    for heading in ("## 1. RED test code, or \"no test\" with the reason", "## 2. A REFACTOR step in every task",
+    for heading in ("## 1. What the tests prove, or \"no test\" with the reason", "## 2. A REFACTOR step in every task",
                     "## 3. Tests the task makes redundant"):
         assert heading in guide, heading
     assert "security, privacy or data rule is never removed" in guide
