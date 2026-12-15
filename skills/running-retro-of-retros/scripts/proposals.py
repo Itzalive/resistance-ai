@@ -86,8 +86,8 @@ SANDBOX_EXCLUDED = (("fetch", False), ("record", True), ("push", False), ("decid
 def sandbox_entries() -> list[str]:
     """This installation's `sandbox.excludedCommands` entries: the script's exact absolute path, quoted, with no
     wildcard in it (a path wildcard would match a copy a sandboxed command wrote), and ` *` only after the
-    subcommand."""
-    script = Path(__file__).resolve()
+    subcommand. The path is the one the skill ran, unresolved: a symlinked install must match the command text."""
+    script = os.path.abspath(__file__)
     return [f'python3 "{script}" {name}' + (" *" if takes_args else "") for name, takes_args in SANDBOX_EXCLUDED]
 
 
