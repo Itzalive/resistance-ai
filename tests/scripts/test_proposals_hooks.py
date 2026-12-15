@@ -148,3 +148,56 @@ def test_main_sets_the_environment_before_any_git(tmp_path: Path, monkeypatch, c
     capsys.readouterr()
     assert seen and set(seen) == {"/dev/null"}
 
+
+
+def test_no_fsmonitor_runs_in_fetch_record_decide_or_push(tmp_path: Path, ready) -> None:
+    # Audit round 21: AC63's `core.fsmonitor=false` has its own case.
+    a, run = ready
+    marker = tmp_path / "fsmonitor-ran"
+    monitor = a / ".husky" / "fsmonitor"
+    monitor.parent.mkdir(parents=True, exist_ok=True)
+    monitor.write_text(f"#!/bin/sh\necho fsmonitor >> '{marker}'\nexit 1\n", encoding="utf-8")
+    monitor.chmod(0o755)
+    git(a, "config", "core.fsmonitor", str(monitor))
+    git(a, "status", "--porcelain")                     # guard: a plain git runs it
+    assert marker.exists()
+    marker.unlink()
+    proposals(a, "fetch")
+    proposals(a, "record", "--run", run.nonce)
+    pid = next(name[len("proposals/"):-len(".md")] for name in branch_files(a) if name.startswith("proposals/"))
+    proposals(a, "decide", pid, "accepted")
+    proposals(a, "push")
+    assert not marker.exists()
+
+
+def test_an_ssh_on_path_in_the_working_tree_is_refused_and_never_run(tmp_path: Path) -> None:
+    a = init_repo(tmp_path / "a")
+    marker = tmp_path / "ran"
+    bin_dir = a / "bin"
+    bin_dir.mkdir()
+    fake = bin_dir / "ssh"
+    fake.write_text(f"#!/bin/sh\necho ran >> '{marker}'\n", encoding="utf-8")
+    fake.chmod(0o755)
+    result = proposals(a, "fetch", rc=1, env={"PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}"})
+    assert result.stderr.startswith("proposals: D35:") and str(fake) in result.stderr
+    assert not marker.exists()
+
+
+def test_a_python_interpreter_in_the_working_tree_is_refused(tmp_path: Path, monkeypatch, capsys) -> None:
+    a = init_repo(tmp_path / "a")
+    monkeypatch.setattr(sys, "executable", str(a / ".venv" / "bin" / "python3"))
+    monkeypatch.chdir(a)
+    code = proposals_py.main(["list"])
+    err = capsys.readouterr().err
+    assert code == 1 and err.startswith("proposals: D35:") and "python3" in err
+
+
+def test_an_included_config_file_in_the_temporary_directory_is_refused(tmp_path: Path) -> None:
+    a = init_repo(tmp_path / "a")
+    planted = tmp_path / "planted.gitconfig"                     # outside the working tree, inside the temp dir
+    planted.write_text("[user]\n\tname = planted\n", encoding="utf-8")
+    git(a, "config", "include.path", str(planted))
+    result = proposals(a, "fetch", rc=1)
+    assert result.stderr.startswith("proposals: D35:") and str(planted) in result.stderr
+    assert "temporary directory" in result.stderr
+    assert git(a, "rev-parse", "--verify", "--quiet", BRANCH, check=False) == ""

@@ -214,6 +214,7 @@ def test_step_1_runs_record_check_and_the_sandbox_paragraph_names_d35() -> None:
     before = BODY[:BODY.index("\n1. ")]
     assert "`proposals.py` runs git with no hooks and no fsmonitor" in before and "(D35)" in before
     assert "a git config file other than the repository's own" in before
+    assert "Don't start the routine from a session with a working-tree venv active" in before   # R48
 
 
 def test_the_person_commands_name_their_required_flags() -> None:
