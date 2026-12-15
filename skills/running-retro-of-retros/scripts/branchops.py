@@ -89,7 +89,8 @@ def no_hooks_env() -> None:
     `GIT_CONFIG_COUNT`/`GIT_CONFIG_KEY_<n>`/`GIT_CONFIG_VALUE_<n>` pairs (R46: the last pair wins, so they are added
     unless they are already the last ones; a count below 0 or unreadable counts as 0), and at the end of
     `GIT_CONFIG_PARAMETERS`, which an outer `git -c` passes down and which beats those pairs. No editor and no prompt
-    either: `GIT_EDITOR` and `GIT_SEQUENCE_EDITOR` are `true`, `GIT_TERMINAL_PROMPT` is 0."""
+    either: `GIT_EDITOR` and `GIT_SEQUENCE_EDITOR` are `true`, `GIT_TERMINAL_PROMPT` is 0. An inherited count above the
+    keys actually set makes every git fail on the missing key, which fails safe."""
     os.environ.update({"GIT_EDITOR": "true", "GIT_SEQUENCE_EDITOR": "true", "GIT_TERMINAL_PROMPT": "0"})
     try:
         count = max(int(os.environ.get("GIT_CONFIG_COUNT", "0")), 0)
