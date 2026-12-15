@@ -3,8 +3,8 @@
 
   window.py catch-up [--since <rev>] [--max-catch-up N]
   window.py select [--scheduled]
-  window.py group --run <nonce>          (plan 5)
-  window.py judge --run <nonce> --model <name>   (plan 5)
+  window.py group --run <nonce>
+  window.py judge --run <nonce> --model <name>   (refuses until group is done; plan 5 task 2)
 
 `select` starts the run's folders (runfolders.create), works out this window and the previous one from the notes and
 the proposals branch's run files (candidates.py), and writes `window.json` into the run's state folder; with nothing
@@ -12,8 +12,13 @@ new, or when it stops partway, it removes the folders again. It always reports w
 `window.json`'s `first_run` means no run file on the branch was read whole (a branch whose only run files are
 malformed or missing a part is a first run).
 
-Prints JSON of ids, counts and refusals; never a finding text, a note's prose or a block question. Exit codes:
-0 done, 1 git failed, 2 the routine can't go on as asked. Standard library only.
+`group` is the grouper's call loop (D29, K15): each run checks the reply to the call printed before, stores it or
+retries it once on `sonnet`, then prints the next call's block (relay.py) or, once every call is stored, merges the
+groups into `window.json` and prints `done`.
+
+Prints JSON of ids, counts and refusals; never a finding text, a note's prose or a block question, apart from the
+data block `group` prints. Exit codes: 0 done, 1 git failed or an agent call failed twice, 2 the routine can't go on
+as asked. Standard library only.
 """
 from __future__ import annotations
 
@@ -22,6 +27,7 @@ import json
 import os
 import subprocess
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -32,12 +38,15 @@ sys.path.insert(0, str(HERE))
 import branchops  # noqa: E402
 import candidates  # noqa: E402
 import gather  # noqa: E402
+import recordplan  # noqa: E402
+import relay  # noqa: E402
 import runfolders  # noqa: E402
 import store  # noqa: E402
 import summary  # noqa: E402
 
 CHANGES = RETRO / "changes.py"
 WINDOW_JSON = "window.json"
+GROUPER_MODELS = ("haiku", "sonnet")    # attempt 1, attempt 2 (K15)
 
 
 def fail(code: int, *lines: str) -> int:
@@ -124,12 +133,17 @@ def counted(root: Path, change_ids: list[str], block_of: dict[str, dict | None])
     return candidates.window_counts(per_change, candidates.reverts(root, change_ids))
 
 
+def cited(texts: set[str], items_of: dict[str, dict], text_changes: dict[str, list[str]]) -> tuple[list, list]:
+    """(items, changes) of some texts: the changes they came from, and those changes' items."""
+    changes = sorted({c for t in texts for c in text_changes.get(t, [])})
+    return list(dict.fromkeys(i for c in changes for i in items_of[c]["items"])), changes
+
+
 def group_entry(group: store.Group, items_of: dict[str, dict], text_changes: dict[str, list[str]]) -> dict:
     """A stored group as window.json holds it: its changes are those its texts came from, its items theirs."""
-    cited = sorted({c for t in group.texts for c in text_changes.get(t, [])})
+    items, changes = cited(group.texts, items_of, text_changes)
     return {"label": group.label, "texts": sorted(group.texts), "new": False, "changed": False,
-            "items": list(dict.fromkeys(i for c in cited for i in items_of[c]["items"])), "changes": cited,
-            "unjudged": group.unjudged}
+            "items": items, "changes": changes, "unjudged": group.unjudged}
 
 
 # The count keys select may print: anything else in a log line's friction kind or phase is the line's own text.
@@ -209,6 +223,169 @@ def select(root: Path, scheduled: bool = False) -> int:
     return 0
 
 
+# ---- the call loop (D29) -----------------------------------------------------------------------------------------
+
+class Stopped(Exception):
+    """A call failed on both attempts: the run stops, with nothing written to the branch."""
+
+
+def write_state(run: runfolders.Run, name: str, data: object) -> None:
+    """Write a file in the run's state folder through a temporary file and os.replace, never through a link."""
+    runfolders.load_state(run)                       # checks the run's folders are still safe
+    temp = run.state / f".{name}.{os.urandom(4).hex()}.tmp"
+    fd = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            json.dump(data, handle, indent=1, sort_keys=True)
+            handle.write("\n")
+        os.replace(temp, run.state / name)
+    except BaseException:
+        temp.unlink(missing_ok=True)
+        raise
+
+
+def read_state(run: runfolders.Run, name: str) -> object | None:
+    """A JSON file of the run's state folder (a regular file, never a link), or None when it is missing."""
+    text = runfolders.read_regular(run.state / name, name)
+    return None if text is None else json.loads(text)
+
+
+def call_loop(run: runfolders.Run, kind: str, blocks: list[relay.Block],
+              check: Callable[[str, list[str]], tuple[dict | None, str | None]]) -> tuple[int, int] | list[dict]:
+    """One step of a kind's call loop: check the reply to the last call printed, store it or retry, then name the
+    call to print next as (call, attempt), or return every stored reply in call order once all are stored.
+
+    A good reply is stored as `<kind>-<n>.json` in the state folder; a missing, unreadable or refused one is a
+    failed attempt: attempt 1 is followed by the same call as attempt 2, attempt 2 raises Stopped."""
+    calls = runfolders.load_state(run).get("calls", {}).get(kind, {})
+    stored: list[dict] = []
+    for n, call in enumerate(blocks, start=1):
+        copy = read_state(run, f"{kind}-{n}.json")
+        if copy is not None:
+            stored.append(copy)
+            continue
+        if str(n) not in calls:
+            runfolders.record_call(run, kind, n, sent=call.sent, attempt=1)
+            return n, 1
+        attempt = max(calls[str(n)]["attempts"])
+        try:
+            text = runfolders.read_reply(run, kind, n, attempt)
+        except runfolders.RunError as error:
+            text, problem = None, str(error)
+        else:
+            problem = "the reply is missing"
+        reply, problem = check(text, call.sent) if text is not None else (None, problem)
+        if reply is None:
+            if attempt == 2:
+                raise Stopped(f"stopped: {kind} call {n} failed twice ({problem}); nothing was written to the branch")
+            runfolders.record_call(run, kind, n, sent=call.sent, attempt=2)
+            return n, 2
+        write_state(run, f"{kind}-{n}.json", reply)
+        stored.append(reply)
+    return stored
+
+
+def merge_groups(window: dict, replies: list[dict], sent: list[str]) -> dict:
+    """Fold the grouper's stored replies into window.json's groups (D27, P5-A2); the counts `group` prints.
+
+    A reply group names an existing group or is new; a new group's id is `store.group_id` of its text ids. A text in
+    two groups goes to the lower group id, and a group beats `ungrouped`; each `ungrouped` text becomes a one-text
+    group labelled `ungrouped`. A sent text the replies leave out is unsent: it stays out of every group."""
+    groups = window["groups"]
+    claims: dict[str, set[str]] = {}
+    labels: dict[str, str] = {}
+    for reply in replies:
+        for g in reply["groups"]:
+            gid = g["id"] if g["id"] in groups else store.group_id(g["texts"])
+            if gid not in groups:
+                labels.setdefault(gid, g["label"])
+            for t in g["texts"]:
+                claims.setdefault(t, set()).add(gid)
+    for t in dict.fromkeys(t for reply in replies for t in reply["ungrouped"]):
+        if t not in claims:
+            gid = store.group_id([t])
+            if gid not in groups:
+                labels.setdefault(gid, relay.UNGROUPED)
+            claims[t] = {gid}
+    gained: dict[str, set[str]] = {}
+    for t, gids in claims.items():
+        gained.setdefault(min(gids), set()).add(t)
+    for gid, texts in sorted(gained.items()):
+        group = groups.get(gid) or {"label": labels[gid], "texts": [], "new": True, "unjudged": False}
+        group["texts"] = sorted(set(group["texts"]) | texts)
+        group["changed"] = True
+        group["items"], group["changes"] = cited(set(group["texts"]), window["changes"], window["text_changes"])
+        groups[gid] = group
+    window["unsent"] = sorted(set(sent) - set(claims))
+    return {"groups": len(groups), "new_groups": len([g for g in gained if g in labels]),
+            "unsent": len(window["unsent"])}
+
+
+def grouper_blocks(run: runfolders.Run, window: dict) -> list[relay.Block]:
+    """The grouper's blocks, built on the first call from the texts in no group and kept in the state folder."""
+    saved = read_state(run, "grouper-blocks.json")
+    if saved is not None:
+        return [relay.Block(**b) for b in saved]
+    grouped = {t for g in window["groups"].values() for t in g["texts"]}
+    existing = [{"id": gid, "label": g["label"], "items": len(g["items"]),
+                 "ungrouped": g["label"] == relay.UNGROUPED and len(g["texts"]) == 1}
+                for gid, g in window["groups"].items()]
+    blocks = relay.grouper_blocks(run.nonce, {t: v for t, v in window["texts"].items() if t not in grouped},
+                                  existing)
+    write_state(run, "grouper-blocks.json", [vars(b) for b in blocks])
+    return blocks
+
+
+def group(root: Path, nonce: str) -> int:
+    """`group --run <nonce>`: print the grouper's next call, or merge its replies and print done (ids and counts
+    only; the block is the printed JSON's only free text)."""
+    try:
+        run = runfolders.open_run(root, nonce)
+        state = runfolders.load_state(run)
+        if state.get("grouping_done"):
+            print(json.dumps({"done": True, **state["grouping"]}))
+            return 0
+        window = read_state(run, WINDOW_JSON)
+        if window is None or recordplan.check_window(window):
+            return fail(2, "window: the run's window.json is missing or fails its check; run select again")
+        blocks = grouper_blocks(run, window)
+        existing = set(window["groups"])
+        step = call_loop(run, "grouper", blocks, lambda text, sent: relay.check_grouper_reply(text, sent, existing))
+        if isinstance(step, tuple):
+            n, attempt = step
+            print(json.dumps({"call": n, "attempt": attempt, "model": GROUPER_MODELS[attempt - 1],
+                              "texts": len(blocks[n - 1].sent), "block": blocks[n - 1].text}))
+            return 0
+        counts = merge_groups(window, step, [t for b in blocks for t in b.sent])
+        left_out = max((b.left_out for b in blocks), default=0)
+        window["left_out"]["groups"] = left_out
+        write_state(run, WINDOW_JSON, window)
+        state = runfolders.load_state(run)
+        state["grouping_done"] = True
+        state["grouping"] = {**counts, "left_out": left_out}
+        runfolders.save_state(run, state)
+    except Stopped as error:
+        return fail(1, f"window: {error}")
+    except runfolders.RunError as error:
+        return fail(2, f"window: {error}")
+    except ValueError:
+        return fail(2, "window: a file in the run's state folder isn't JSON")
+    print(json.dumps({"done": True, **state["grouping"]}))
+    return 0
+
+
+def judge(root: Path, nonce: str, model: str) -> int:
+    """`judge --run <nonce> --model <name>`: refuses until `group` has printed done (plan 5 task 2 adds the rest)."""
+    try:
+        run = runfolders.open_run(root, nonce)
+        done = runfolders.load_state(run).get("grouping_done") is True
+    except runfolders.RunError as error:
+        return fail(2, f"window: {error}")
+    if not done:
+        return fail(2, "window: judge: grouping isn't done; run window.py group until it prints done")
+    return fail(2, "window: judge: not available in this version")
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="The retro of retros' mechanical steps.")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -217,12 +394,21 @@ def main(argv: list[str] | None = None) -> int:
     up.add_argument("--max-catch-up")
     choose = commands.add_parser("select", allow_abbrev=False)
     choose.add_argument("--scheduled", action="store_true")
+    grouping = commands.add_parser("group", allow_abbrev=False)
+    grouping.add_argument("--run", required=True)
+    judging = commands.add_parser("judge", allow_abbrev=False)
+    judging.add_argument("--run", required=True)
+    judging.add_argument("--model", required=True)
     args = parser.parse_args(argv)
     root = gather.checkout_root(Path.cwd())
     if root is None:
         return fail(2, "window: needs a git repository")
     if args.command == "select":
         return select(root, args.scheduled)
+    if args.command == "group":
+        return group(root, args.run)
+    if args.command == "judge":
+        return judge(root, args.run, args.model)
     return catch_up(root, args.since, args.max_catch_up)
 
 
