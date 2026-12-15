@@ -2,6 +2,8 @@
 
 Browser-based visual brainstorming companion for showing mockups, diagrams, and options.
 
+Contents: the offer, when to use it, how it works, starting a session, the loop, content fragments, CSS classes, browser events, cleaning up, reference.
+
 Script paths below (`scripts/...`) are relative to the skill's directory, the parent of this file's `references/` folder.
 
 ## The offer
