@@ -84,13 +84,11 @@ SCANNED: dict[str, tuple[str, ...] | None] = {
         "| Plan review |",
         "| Spec audit (`auditor`) |",
         "| Spec: `risk-assessor` |",
-        "| Plan: `risk-assessor` and alignment `auditor` |",
+        "| Plan: `risk-assessor` |",
     ),
     "skills/specifying-work-items/SKILL.md": None,
     "skills/specifying-work-items/references/audit.md": None,
     "skills/writing-plans/SKILL.md": None,
-    "skills/writing-plans/references/alignment.md": None,
-    "skills/writing-plans/plan-document-reviewer-prompt.md": None,
     "skills/design/SKILL.md": None,
 }
 
@@ -118,8 +116,6 @@ def test_triaging_work_has_no_stale_sonnet_anywhere() -> None:
 DISPATCH = {
     "audit": ("skills/specifying-work-items/references/audit.md", "dispatch the `resistance-engine:auditor` agent"),
     "risk-assessor": ("skills/writing-plans/SKILL.md", "dispatch the `resistance-engine:risk-assessor` agent"),
-    "alignment": ("skills/writing-plans/references/alignment.md", "**Reviewer:**"),
-    "plan-reviewer-prompt": ("skills/writing-plans/plan-document-reviewer-prompt.md", "**Dispatch:**"),
 }
 
 PASSING = {
@@ -132,8 +128,6 @@ def test_paragraph_is_one_list_item() -> None:
     """The dispatch checks read one sentence's item, not the whole list or file."""
     item = paragraph("skills/writing-plans/SKILL.md", "dispatch the `resistance-engine:risk-assessor` agent")
     assert re.match(r"\d+\. ", item) and not re.search(r"\n\d+\. ", item), item[:80]
-    para = paragraph("skills/writing-plans/references/alignment.md", "**Reviewer:**")
-    assert para.startswith("**Reviewer:**"), para[:80]
 
 
 @pytest.mark.parametrize("site", sorted(DISPATCH))
@@ -155,10 +149,6 @@ def test_passing_mention_defers_to_triage(site: str) -> None:
     assert "`resistance-engine:triaging-work`'s \"Reviewer models\"" in " ".join(para.split()), path
 
 
-def test_plan_reviewer_prompt_model_line() -> None:
-    """The code block's `model:` line is what the dispatcher copies; it names the override too (rule 4, AC5)."""
-    line = next(l for l in text("skills/writing-plans/plan-document-reviewer-prompt.md").splitlines() if l.strip().startswith("model:"))
-    assert "opus" in line and "reviewer_models" in line, line
 
 
 def test_triage_reviewer_table() -> None:
@@ -166,7 +156,7 @@ def test_triage_reviewer_table() -> None:
     assert "| Spec audit (`auditor`) | no spec | `opus` | `opus` |" in section
     assert "| Spec: `risk-assessor` | not run | not run | `opus` |" in section
     assert "| Epic, architecture, feature-map and feature audit (`auditor`) | `sonnet` | `sonnet` | `opus` |" in section
-    assert "| Plan: `risk-assessor` and alignment `auditor` | not run | `opus` | `opus` |" in section
+    assert "| Plan: `risk-assessor` | not run | `opus` | `opus` |" in section  # #170: the alignment auditor is gone
     assert "| Code review (`code-reviewer`) | `opus` | `opus` | `opus` |" in section
     assert "never the code reviewer's" in section
 
@@ -231,7 +221,8 @@ def test_design_doc_lines_say_the_whole_rule() -> None:
     ) in s1
     assert (
         "| Medium | Forked self-review, then independent audit on **Opus** for a work-item spec, **Sonnet** for epics, "
-        "architecture and features | Forked self-review, then alignment and risk register on Opus | Code review |"
+        "architecture and features | Risk register on Opus, then `check-plan.py`, then forked self-review (#144; the alignment "
+        "pass is gone) | Code review |"
     ) in s7
     assert "**Why Sonnet is enough for Medium epic, architecture and feature audits:**" in s7
     assert (
@@ -286,3 +277,23 @@ def test_e13_grader_body_is_whole() -> None:
         "class is High). A run with only the first Medium audit, or with no audit after the re-triage, fails."
     )
     assert not SONNET.search(grader)
+
+
+# #170: the plan alignment audit is gone (#144); survivability found both mutants below survived the suite.
+GONE_AUDIT = re.compile(r"alignment (check|`?auditor|audit|model|pass)", re.I)
+HISTORY = ("(entries before #144)", "are gone (#144)")
+
+
+def test_triage_plan_review_row_runs_writing_plans_gates_in_order() -> None:
+    row = next(line for line in text("skills/triaging-work/SKILL.md").splitlines() if line.startswith("| Plan review |"))
+    assert row == ("| Plan review | `check-plan.py` | The `risk-assessor` on Opus, then `check-plan.py`, then one "
+                   "self-review pass in a fork (`writing-plans` steps 9 and 10) | The same |")
+
+
+def test_no_skill_or_agent_names_the_removed_plan_alignment_audit() -> None:
+    root = Path(__file__).resolve().parents[2]
+    stale = [f"{path.relative_to(root)}:{n}"
+             for path in [*root.glob("skills/**/*.md"), *root.glob("skills/**/*.json"), *root.glob("agents/*.md")]
+             for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1)
+             if GONE_AUDIT.search(line) and not any(mark in line for mark in HISTORY)]
+    assert stale == []

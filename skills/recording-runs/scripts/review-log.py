@@ -10,7 +10,9 @@ The schema is documented in ../SKILL.md (the recording-runs skill). Standard lib
       INDEPENDENT_AUDIT, PLAN_REVIEW and CODE_REVIEW need --risk-class
       SURVIVABILITY also takes --mutation-lane LANE [--first-slate K/N]
       round 1 of lanes full and uncovered-only: --reason needs mutation_killed=K/T excluded=X low_risk=Y (T = N + X + Y)
-      SURVIVABILITY round 2+ needs the item's round 1 already in the log
+      SURVIVABILITY round 2+ needs the item's round 1 already in the log; a SURVIVABILITY PASS carries no critical finding
+      CHECKPOINT_REVIEW also takes --fault "POINT | FAULT | caught|added|accepted | TEST-OR-REASON" ... and
+      --mnc-test TEST-ID ...; CHECKPOINT_REVIEW and CODE_REVIEW take --mnc-change "TEST-ID | REASON" ...
 
   review-log.py run-record --from FILE|- [--log PATH]
       one record per run, written by the skill that ends it; plan fields only when a plan ran
@@ -95,6 +97,9 @@ KINDS = (
     "unsourced",
 )
 MUTATION_LANES = ("full", "uncovered-only", "skipped")
+# What happened to each fault a checkpoint put into changed code (#144 point 6): a test assertion caught it, a test
+# was added that catches it, or it survives with a recorded reason, which code review judges.
+FAULT_OUTCOMES = ("caught", "added", "accepted")
 LAYERS = ("self-review", "spec-audit", "plan-review", "checkpoint", "code-review", "survivability")
 # The review phases whose findings each layer counts: findings in a layer need a review of it.
 LAYER_PHASES = {
@@ -241,6 +246,41 @@ def round_one_checks(
     )
 
 
+def parse_fault(raw: str) -> dict[str, str]:
+    # Fields are split on a pipe with spaces round it, so a fault like `a || b` stays one field.
+    parts = [part.strip() for part in re.split(r"\s+\|\s+", raw.strip(), maxsplit=3)]
+    require(len(parts) == 4, f"--fault must be 'POINT | FAULT | OUTCOME | TEST-OR-REASON'; got {raw!r}")
+    point, fault, outcome, by = parts
+    return {
+        "point": non_empty("fault point", point),
+        "fault": non_empty("fault", fault),
+        "outcome": one_of("fault outcome", outcome, FAULT_OUTCOMES),
+        "by": non_empty("fault test or reason", by),
+    }
+
+
+def parse_mnc_change(raw: str) -> dict[str, str]:
+    test, sep, reason = (part.strip() for part in raw.partition("|"))
+    require(sep == "|", f"--mnc-change must be 'TEST-ID | REASON'; got {raw!r}")
+    return {"test": non_empty("mnc-change test", test), "reason": non_empty("mnc-change reason", reason)}
+
+
+def checkpoint_fields(args: argparse.Namespace, phase: str) -> dict[str, object]:
+    """The weak-test record and must-not-change ids a checkpoint logs, and reasons for changing such a test (#144)."""
+    require(phase == "CHECKPOINT_REVIEW" or not (args.fault or args.mnc_test),
+            "--fault and --mnc-test are only for phase CHECKPOINT_REVIEW")
+    require(phase in ("CHECKPOINT_REVIEW", "CODE_REVIEW") or not args.mnc_change,
+            "--mnc-change is only for phases CHECKPOINT_REVIEW and CODE_REVIEW")
+    fields: dict[str, object] = {}
+    if args.fault:
+        fields["faults"] = [parse_fault(raw) for raw in args.fault]
+    if args.mnc_test:
+        fields["mnc_tests"] = [non_empty("mnc-test", raw).strip() for raw in args.mnc_test]
+    if args.mnc_change:
+        fields["mnc_changes"] = [parse_mnc_change(raw) for raw in args.mnc_change]
+    return fields
+
+
 def survivability_fields(
     args: argparse.Namespace, phase: str, verdict: str, findings: list[dict[str, str]]
 ) -> dict[str, object]:
@@ -251,6 +291,8 @@ def survivability_fields(
         )
         return {}
     require(args.mutation_lane is not None, "SURVIVABILITY needs --mutation-lane")
+    require(verdict != "PASS" or all(finding["severity"] != "critical" for finding in findings),
+            "pass-over-failure: a SURVIVABILITY PASS can't carry a critical finding; log it as FAIL (#161)")
     fields: dict[str, object] = {"mutation_lane": one_of("--mutation-lane", args.mutation_lane, MUTATION_LANES)}
     if args.mutation_lane == "skipped":
         require(args.first_slate is None, "--first-slate is not allowed when the mutation lane was skipped")
@@ -295,6 +337,7 @@ def build_entry(args: argparse.Namespace) -> dict[str, object]:
     if args.risk_class is not None:
         entry["risk_class"] = one_of("risk_class", args.risk_class, RISK_CLASSES)
     entry.update(survivability_fields(args, phase, verdict, findings))
+    entry.update(checkpoint_fields(args, phase))
     if args.tokens is not None:
         entry["tokens"] = count("tokens", args.tokens)
     if args.reason is not None:
@@ -481,6 +524,9 @@ def parser() -> argparse.ArgumentParser:
     append.add_argument("--reason")
     append.add_argument("--mutation-lane", metavar="|".join(MUTATION_LANES))
     append.add_argument("--first-slate", metavar="K/N")
+    append.add_argument("--fault", action="append", default=[], metavar="POINT|FAULT|OUTCOME|TEST-OR-REASON")
+    append.add_argument("--mnc-test", action="append", default=[], metavar="TEST-ID")
+    append.add_argument("--mnc-change", action="append", default=[], metavar="TEST-ID|REASON")
     append.add_argument("--log", help="default: .review_log.jsonl in the log folder")
 
     run_record = commands.add_parser("run-record", help="append one run record")

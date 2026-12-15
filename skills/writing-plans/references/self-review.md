@@ -1,37 +1,18 @@
 # Self-review
 
-Loaded by `writing-plans` at step 10 for every plan; the fork runs it.
+Loaded by `writing-plans` at step 10 for Medium and High plans, after `check-plan.py` passes; a fork runs it.
 
-After pre-plan verification, run this checklist in a conversation fork (the Agent tool with `subagent_type: fork`), started right after the plan is written while the context is cached. The fork edits nothing and returns its findings; you apply them. If forks are unavailable, run it in context.
+One pass, for what no script can check. Run it in a conversation fork (the Agent tool with `subagent_type: fork`) right after the plan is written, while the context is cached. The fork edits nothing and returns its findings; you apply them and move on. Don't loop: a second pass resamples, it doesn't converge. If forks are unavailable, run it in context.
 
-1. **Placeholder scan** — verify no `TODO`, `TBD`, or hand-wavy instructions.
-2. **RED / GREEN integrity** — confirm test-writing steps and implementation steps
-   are separate and in the correct order.
-3. **Dependency order** — verify the plan flows bottom-up from data to consumers.
-4. **Per-task rule** — each task is one behaviour and touches at most two core files
-   plus tests (or says why it is an atomic change); the plan touches at most two
-   entry paths. The must-not-change task is exempt: it changes no production code
-   (`references/testing.md` §4).
-5. **Caller sweep** — every changed thing has a row per site, every row names a task,
-   and every task lists the rows that move with it.
-6. **Every commit green** — no task consumes something a later task adds.
-7. **Tier, reviewer items and pinning** — every task has a tier, at least one
-   "Reviewer looks at" item with a killing test, and a **Pinned by** entry wherever it
-   adds no test for a moved behaviour; every item is in a checkpoint.
-8. **Open decisions and assumptions** — no High one left open; every Low or Medium call is a row in `## Assumptions` with its class, its evidence or `none`, and what changing it costs; tasks cite the ids. A plan with no spec has the table.
-9. **Trust boundary** — the table is present whenever untrusted input reaches a place that interprets it, and lists every such place.
-10. **Reality check** — re-run the `Pre-plan verification` shell verifications for any steps you
-    changed during self-review.
-11. **Unhappy-path coverage** — confirm at least two failure-mode tests per task.
-12. **Runbook completeness** — every manual infrastructure step has an explicit runbook entry.
-13. **Test retention audit** — confirm every new test is marked Permanent or Temporary, and no Temporary test survives the final REFACTOR step unless it protects a deliberate contract.
-14. **Convention sync** — if planned work changes a repository-wide convention, include updates to contributor instruction files (for example
-`.github/copilot-instructions.md`, `AGENTS.md`, and `CLAUDE.md`) in the same plan.
-15. **Planned dependencies** — where the repository has an architecture model, the list matches the tasks, every end maps to an element or is listed as not checked, and the `check` output shows no new breach.
+It looks for:
 
-Record the result with the append CLI (`--phase PLAN_SELF_REVIEW`, `--independence self`).
+1. **Decisions:** a decision the plan makes that is one of the four kinds the owner must see (it changes behaviour the spec doesn't settle, can't be undone cheaply, accepts a risk, or is cross-cutting); a timeout, retry, contract or fallback with no source; a design choice with no reason.
+2. **Risk register:** a High row with no owner decision recorded (a carried spec row counts only when the spec's decision log holds the decision it cites).
+3. **Grounding:** a signature, field, file or command the plan relies on that the repository doesn't have, read again for anything changed since step 2.
+4. **Callers:** a changed thing whose callers the plan doesn't name, searched in every directory with code in it.
+5. **Tests:** a task whose **Tests** line wouldn't fail if the behaviour it covers broke, or that covers no failure mode; the per-task rule (the must-not-change task is exempt: it changes no production code, `references/testing.md` §4).
+6. **Groups:** a group whose tasks don't share context, or a trust-boundary change sharing a group with unrelated work.
+7. **Manual steps and boundaries:** a manual step with no runbook (`references/manual-steps.md`); a changed trust boundary whose table misses a place untrusted input reaches; a planned dependency that doesn't match the manifest or the lockfile (`references/dependencies.md`).
+8. **Conventions:** a repository-wide convention the work changes with no task updating the contributor instruction files (`AGENTS.md`, `CLAUDE.md` and the like).
 
-Fix issues inline. No need to re-review after fixing — just correct and move on.
-If a spec requirement has no corresponding task, add the task.
-
-After applying self-review fixes, re-run any affected verification from `Pre-plan verification` before dispatching the alignment check. If a fix changes commands, file paths, or artifact names, the relevant shell checks must be refreshed first.
+Record it with the append CLI (`--skill writing-plans --phase PLAN_SELF_REVIEW --independence self`), `PASS` when it found nothing and `FAIL` with its findings otherwise. Whether this pass earns its place is measured by #144's review-cost comparison: fewer bounces with it than without it.

@@ -232,7 +232,7 @@ def test_editing_the_configured_overlay_is_always_high(tmp_path: Path) -> None:
 def test_editing_the_defaults_file_is_always_high(tmp_path: Path, with_risk: bool) -> None:
     if with_risk:
         (tmp_path / "RISK.md").write_text(FIXTURE_RISK.read_text(encoding="utf-8"), encoding="utf-8")
-    configure(tmp_path, {"inline_max_tasks": 2})
+    configure(tmp_path, {"retro_pending_max": 3})
     text = context(run(tmp_path, edit(tmp_path, ".claude/resistance-engine.json", "Write")))
     assert "`.claude/resistance-engine.json`" in text and "always High" in text and "owner" in text
 

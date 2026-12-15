@@ -24,4 +24,4 @@ Taking the highest score as the class, rather than an average, keeps one serious
 
 ## Where it runs
 
-Code review assesses every change, because only the diff shows what was actually built and which tests changed. The plan-stage assessment exists because some risks are cheapest before any code: a hallucinated package, a migration the plan runs against production, a task that weakens a security test. It runs in a fresh context because the plan's author shares the plan's blind spots, the same reason the spec audit and the plan alignment check are independent.
+Code review assesses every change, because only the diff shows what was actually built and which tests changed. The plan-stage assessment exists because some risks are cheapest before any code: a hallucinated package, a migration the plan runs against production, a task that weakens a security test. It runs in a fresh context because the plan's author shares the plan's blind spots, the same reason the spec audit is independent.

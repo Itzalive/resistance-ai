@@ -93,10 +93,9 @@ def test_each_workflow_self_reviews_in_a_fork_then_dispatches_the_auditor(skill:
 def test_plan_reviews_use_the_agents() -> None:
     plans = text("skills/writing-plans/SKILL.md")
     assert "resistance-engine:risk-assessor" in plans
-    alignment = text("skills/writing-plans/references/alignment.md")
-    assert "resistance-engine:auditor" in alignment
+    # #144 point 7: the alignment auditor is gone; the one-pass self-review still runs in a fork.
+    assert not (REPO / "skills/writing-plans/references/alignment.md").exists()
     assert "subagent_type: fork" in text("skills/writing-plans/references/self-review.md")
-    assert "--risk-class" in alignment
 
 
 def test_triage_names_the_model_for_each_class() -> None:

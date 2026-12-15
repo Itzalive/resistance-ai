@@ -11,18 +11,19 @@ def section(text: str, heading: str) -> str:
     return text.split(heading, 1)[1].split("\n## ", 1)[0]
 
 
-def test_mutation_lane_skips_only_what_checkpoints_already_mutated() -> None:
+def test_mutation_lane_skips_only_what_checkpoints_already_covered() -> None:
+    # #144 point 6: the lane reads the checkpoints' fault records; an accepted fault with a reason is covered.
     selection = section(SKILL_PATH.read_text(encoding="utf-8"), "## Lane Selection")
 
-    assert "CHECKPOINT_REVIEW" in selection
+    assert "CHECKPOINT_REVIEW" in selection and "`faults`" in selection
     assert "every changed decision point" in selection
-    assert "after the last checkpoint" in selection
+    assert "changed after its checkpoint" in selection
     assert "uncovered-only" in selection
     assert "skipped" in selection
-    for path in ("inline fast path", "executing-plans", "no checkpoints"):
-        assert path in selection, path
+    assert "no checkpoint recorded `faults` for this work" in selection
+    assert "`accepted` with a reason" in selection and "code review judges the reason" in selection
     assert "chaos lane always runs" in selection
-    assert "Skip the lane only on those reports, not on a statement that checkpoints ran" in selection
+    assert "Skip only on recorded faults, not on a statement that checkpoints ran" in selection
 
 
 def test_first_slate_is_logged_and_survivors_mean_fail_then_hardened() -> None:

@@ -12,7 +12,12 @@ and prints hookSpecificOutput.additionalContext with:
      a commit of the logs alone doesn't make a review stale. Any verdict and any item counts: it checks
      that a review ran, not what it found.
   2. a warning when that CODE_REVIEW entry records the item as Medium or High risk and the log has no
-     SURVIVABILITY entry for the item (#109). The class is read from the entry, never guessed.
+     round-1 SURVIVABILITY entry for the item (#109, #161). The class is read from the entry, never guessed.
+  3. a warning for each must-not-change test a CHECKPOINT_REVIEW entry recorded (`mnc_tests`, #144) whose file a
+     commit on this branch changed after the entry, when no entry logged after the newest such commit gives a
+     reason for it (`mnc_changes`). A test id is `path` or `path::name`; the file is what is compared, and a reason
+     may name either. Commit times are committer dates, so a rebase re-dates the branch's commits. An error in this
+     check drops only this check's warnings.
 
 At `PreToolUse` it is advisory: it never blocks. Always exits 0. Silent for any other command, outside a git
 repository, with no log, and when the class is unknown. A command is matched where one starts (a line,
@@ -26,8 +31,8 @@ createPullRequest` warns. `gh pr create --help` warns too: a stray warning costs
 PR whose title mentions `--help`. The log's schema is in ../SKILL.md (the recording-runs skill).
 Standard library only.
 
-At `Stop` (the main agent's turn end, #109) it checks the survivability half only, and only after an
-APPROVED review: when the condition holds it prints a `block` decision once per item per session, so
+At `Stop` (the main agent's turn end, #109) it checks the survivability half only (any round counts there, and
+the must-not-change check doesn't run), and only after an APPROVED review: when the condition holds it prints a `block` decision once per item per session, so
 Claude continues one turn with the reason. Silent when `stop_hook_active` is set (no loop), when the
 last 2 MB of the transcript already hold the reason's first line for the item, and on any error.
 """
@@ -61,6 +66,7 @@ GH_API = re.compile(START + r"api\b([^;&|\n]*)", re.M)
 # A GraphQL mutation's query often spans lines, so it is read to the end of the command text.
 GRAPHQL_CREATE = re.compile(START + r"""api[ \t]+['"]?graphql\b[\s\S]*?\bcreatePullRequest\b""", re.M)
 ITEM = re.compile(r"[\w.#/-]{1,80}")  # an item id quoted back to the model; anything else is left out
+TEST_ID = re.compile(r"[\w.#/:\[\]-]{1,200}")  # a test id or path quoted back, on the same terms
 PULLS = re.compile(r"""(?:^|\s)['"]?/?repos/[^\s'"]+/pulls/?['"]?(?=\s|$)""")
 METHOD = re.compile(r"""(?:-X[ \t=]*|--method(?:[ \t]+|=))['"]?([A-Za-z]+)""")
 FIELDS = re.compile(r"(?:^|\s)(?:-[fF]|--field|--raw-field|--input)(?=\s|=)")
@@ -135,16 +141,19 @@ def reviews_since(log: list[dict], since: datetime) -> list[dict]:
             if e.get("phase") == "CODE_REVIEW" and (logged := when(e.get("ts"))) is not None and logged >= since]
 
 
-def survivability_gap(log: list[dict], reviews: list[dict], *, approved_only: bool = False) -> tuple[str, str] | None:
+def survivability_gap(log: list[dict], reviews: list[dict], *, approved_only: bool = False,
+                      round_one: bool = False) -> tuple[str, str] | None:
     """(item, risk) when the last review's item_id is a string, its class Medium or High (and its verdict APPROVED,
-    if asked), and no SURVIVABILITY entry has its item. Callers pass a non-empty `reviews`."""
+    if asked), and no SURVIVABILITY entry (a round-1 one, if asked) has its item. Callers pass a non-empty
+    `reviews`."""
     last = reviews[-1]
     item, risk = last.get("item_id"), last.get("risk_class")
     if risk not in GATED or not isinstance(item, str):
         return None
     if approved_only and last.get("verdict") != "APPROVED":
         return None
-    if any(e.get("phase") == "SURVIVABILITY" and e.get("item_id") == item for e in log):
+    if any(e.get("phase") == "SURVIVABILITY" and e.get("item_id") == item and (not round_one or e.get("round") == 1)
+           for e in log):
         return None
     return item, risk
 
@@ -167,6 +176,58 @@ def log_path(root: str, timeout: float | None = None) -> Path:
     return folder_for(Path(root), timeout=timeout)[0] / LOG
 
 
+def test_file(test_id: str) -> str:
+    return test_id.split("::", 1)[0].strip()
+
+
+def branch_changes(root: str, path: str, base: str | None) -> list[datetime]:
+    """Commit times of the commits on this branch (since `base`, when there is one) that change `path`."""
+    span = ["HEAD"] if base is None else ["HEAD", "--not", base]
+    out = git(root, "log", "--format=%cI", *span, "--", path)
+    return [moment for line in out.splitlines() if (moment := when(line.strip())) is not None]
+
+
+def mnc_warnings(root: str, log: list[dict]) -> list[str]:
+    """Must-not-change tests recorded at a checkpoint and changed afterwards on this branch with no logged reason."""
+    from log_paths import default_branch  # inside the fail-open path (R6)
+    base = default_branch(Path(root), 10)
+    if base is not None and git(root, "rev-parse", "--abbrev-ref", "HEAD") == base:
+        return []
+    if base is not None and git(root, "rev-parse", "-q", "--verify", f"refs/remotes/origin/{base}"):
+        base = f"origin/{base}"  # what was merged, even when the local branch is stale or absent
+    found, seen, changes = [], set(), {}
+    for entry in log:
+        recorded = when(entry.get("ts"))
+        tests = entry.get("mnc_tests")
+        if entry.get("phase") != "CHECKPOINT_REVIEW" or recorded is None or not isinstance(tests, list):
+            continue
+        for test in tests:
+            if not isinstance(test, str) or not (path := test_file(test)) or path in seen:
+                continue
+            if path not in changes:
+                changes[path] = branch_changes(root, path, base)
+            changed = [moment for moment in changes[path] if moment > recorded]
+            if not changed:
+                continue
+            latest = max(changed)  # a reason explains the changes before it, not ones made after it
+            explained = any(
+                (logged := when(other.get("ts"))) is not None and logged >= latest
+                and isinstance(other.get("mnc_changes"), list)
+                and any(isinstance(c, dict) and isinstance(c.get("test"), str) and test_file(c["test"]) == path
+                        for c in other["mnc_changes"])
+                for other in log)
+            if explained:
+                continue
+            seen.add(path)
+            name = f"`{test}`" if TEST_ID.fullmatch(test) else "a test"
+            found.append(f"resistance-engine: {name} is a must-not-change test recorded at a checkpoint, and a "
+                         "later commit on this branch changes its file with no reason logged since. Undo the change, "
+                         "or give the reason to a code review (`{RECORDED_REASONS}` in `resistance-engine:"
+                         "reviewing-code`) and log it on that review's entry with `--mnc-change \"<test> | "
+                         "<reason>\"`.")
+    return found
+
+
 def warnings(cwd: str) -> list[str]:
     root = git(cwd, "rev-parse", "--show-toplevel")
     if not root or not (path := log_path(root, 10)).is_file():
@@ -176,16 +237,20 @@ def warnings(cwd: str) -> list[str]:
         return []
     sha, stamp, since = found
     log = entries(path)
+    try:
+        found_mnc = mnc_warnings(root, log)
+    except Exception:  # the newer check must never cost the older warnings (code review, #144)
+        found_mnc = []
     reviews = reviews_since(log, since)
     if not reviews:
-        return [f"resistance-engine: this opens a pull request, but `{LOG}` has no `CODE_REVIEW` entry logged "
+        return found_mnc + [f"resistance-engine: this opens a pull request, but `{LOG}` has no `CODE_REVIEW` entry logged "
                 f"since the branch's last commit ({sha}, {stamp}). Every change gets code review "
                 "(`resistance-engine:reviewing-code`): run and log it before the PR opens, or say in the PR "
                 "why it didn't run."]
-    gap = survivability_gap(log, reviews)
+    gap = survivability_gap(log, reviews, round_one=True)
     if gap is None:
-        return []
-    return [f"resistance-engine: {gap_text(*gap)}: run and log it, or say in the PR why it didn't run."]
+        return found_mnc
+    return found_mnc + [f"resistance-engine: {gap_text(*gap)}: run and log it, or say in the PR why it didn't run."]
 
 
 def warned(transcript: object, marker: str) -> bool:

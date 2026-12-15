@@ -945,3 +945,74 @@ def test_round_order_refuses_cleanly_on_a_log_that_is_not_utf8(tmp_path: Path) -
 def test_usage_names_the_round_order_rule() -> None:
     assert "SURVIVABILITY round 2+ needs the item's round 1 already in the log" in CLI.read_text(encoding="utf-8")
 
+
+
+# #144 point 6 and point 9: the checkpoint's weak-test record and must-not-change ids.
+def checkpoint_args(**overrides: str) -> list[str]:
+    return append_args(**{"--skill": "executing-plans", "--phase": "CHECKPOINT_REVIEW", "--risk-class": None,
+                          **overrides})
+
+
+def test_checkpoint_records_faults_and_must_not_change_tests(tmp_path: Path) -> None:
+    result = run(tmp_path, *checkpoint_args(),
+                 "--fault", "src/a.py:12 retry limit | >= to > | caught | tests/test_a.py::test_stops_at_three",
+                 "--fault", "src/a.py:20 empty tag | drop the filter | added | tests/test_a.py::test_empty_tag",
+                 "--fault", "src/a.py:31 log text | reword | accepted | log wording, nothing reads it | really",
+                 "--mnc-test", "tests/test_a.py::test_lists_all", "--mnc-change", "tests/test_a.py | renamed helper")
+    assert result.returncode == 0, result.stderr
+    [entry] = read_log(tmp_path)
+    assert entry["faults"] == [
+        {"point": "src/a.py:12 retry limit", "fault": ">= to >", "outcome": "caught",
+         "by": "tests/test_a.py::test_stops_at_three"},
+        {"point": "src/a.py:20 empty tag", "fault": "drop the filter", "outcome": "added",
+         "by": "tests/test_a.py::test_empty_tag"},
+        {"point": "src/a.py:31 log text", "fault": "reword", "outcome": "accepted",
+         "by": "log wording, nothing reads it | really"},
+    ]
+    assert entry["mnc_tests"] == ["tests/test_a.py::test_lists_all"]
+    assert entry["mnc_changes"] == [{"test": "tests/test_a.py", "reason": "renamed helper"}]
+
+
+def test_a_fault_with_an_unspaced_pipe_stays_one_field(tmp_path: Path) -> None:
+    # Code review #144: a mutation such as `a || b` holds pipes; only a pipe with spaces round it separates.
+    result = run(tmp_path, *checkpoint_args(), "--fault", "src/a.py:3 guard | a && b to a || b | caught | t.py::test_g")
+    assert result.returncode == 0, result.stderr
+    assert read_log(tmp_path)[-1]["faults"][0]["fault"] == "a && b to a || b"
+
+
+@pytest.mark.parametrize("fault", ["a | b | caught", "a | b | killed | t", " | b | caught | t", "a | b | accepted | "])
+def test_checkpoint_refuses_a_malformed_fault(tmp_path: Path, fault: str) -> None:
+    result = run(tmp_path, *checkpoint_args(), "--fault", fault)
+    assert result.returncode == 2
+    assert not (tmp_path / ".review_log.jsonl").exists()
+
+
+@pytest.mark.parametrize("flag, value", [("--fault", "a | b | caught | t"), ("--mnc-test", "tests/t.py")])
+def test_checkpoint_fields_are_refused_on_other_phases(tmp_path: Path, flag: str, value: str) -> None:
+    result = run(tmp_path, *append_args(**{"--phase": "CODE_REVIEW", "--skill": "reviewing-code"}), flag, value)
+    assert result.returncode == 2
+    assert "only for phase CHECKPOINT_REVIEW" in result.stderr
+
+
+def test_a_must_not_change_reason_needs_its_test_and_text(tmp_path: Path) -> None:
+    ok = run(tmp_path, *append_args(**{"--phase": "CODE_REVIEW", "--skill": "reviewing-code"}),
+             "--mnc-change", "tests/t.py::test_x | spec amended in D4")
+    assert ok.returncode == 0, ok.stderr
+    bad = run(tmp_path, *append_args(**{"--phase": "CODE_REVIEW", "--skill": "reviewing-code"}),
+              "--mnc-change", "tests/t.py::test_x")
+    assert bad.returncode == 2
+    audit = run(tmp_path, *append_args(), "--mnc-change", "tests/t.py | x")
+    assert audit.returncode == 2 and "CHECKPOINT_REVIEW and CODE_REVIEW" in audit.stderr
+
+
+@pytest.mark.parametrize("round_", ["1", "2"])
+def test_survivability_pass_refuses_any_critical_finding(tmp_path: Path, round_: str) -> None:
+    # #161, merged into #144 point 6: a chaos-lane real bug under PASS was accepted.
+    if round_ == "2":
+        (tmp_path / ".review_log.jsonl").write_text(json.dumps(
+            {"item_id": "re-11", "phase": "SURVIVABILITY", "round": 1}) + "\n", encoding="utf-8")
+    result = run(tmp_path, *append_args(**{"--skill": "survivability", "--phase": "SURVIVABILITY", "--round": round_,
+                                           "--verdict": "PASS", "--risk-class": None}),
+                 "--mutation-lane", "skipped", "--finding", "critical:real-bug:timeout not handled")
+    assert result.returncode == 2
+    assert "review-log: pass-over-failure:" in result.stderr

@@ -34,26 +34,35 @@ def test_per_task_two_stage_review_is_gone() -> None:
         assert "code-quality-reviewer-prompt.md" not in text, path
 
 
-def test_executor_tier_comes_from_the_plan_with_escalation() -> None:
-    tiers = section(read(SUBAGENTS_PATH), "## Tiered executors")
+def test_one_executor_per_group_with_no_fixed_tiers() -> None:
+    # #144 point 4: one executor subagent per checkpoint group; fixed executor tiers are dropped.
+    loop = section(read(SUBAGENTS_PATH), "## The loop")
+    assert "Dispatch one executor for the group" in loop
+    assert "stops on a failure it can't fix" in loop
+    for path in (SKILL_PATH, SUBAGENTS_PATH, IMPLEMENTER_PATH):
+        assert "**Tier:**" not in read(path) and "escalate one tier" not in read(path), path
+    assert "since a subagent can't start one" in section(read(SKILL_PATH), "## Choose the path")
+    assert "a second failed attempt at the same task gets a stronger model" in read(SKILL_PATH)  # kept without tiers
 
-    assert "**Tier:**" in tiers
-    assert "fast" in tiers and "standard" in tiers and "strong" in tiers
-    assert "Two failed attempts" in tiers
-    assert "one tier up" in tiers
 
-
-def test_checkpoint_reviewer_mutates_every_reviewer_looks_at_item() -> None:
+def test_checkpoint_finds_weak_tests_by_breaking_code_and_reading_criteria() -> None:
+    # #144 point 5: faults counted only on an assertion, targeted faults, survivors get a test or a reason,
+    # and a fresh reviewer reads the tests against the acceptance criteria.
     checkpoint_text = read(CHECKPOINT_PATH)
-
-    assert "Reviewer looks at" in checkpoint_text
     assert "git archive HEAD | tar -x" in checkpoint_text
-    assert "killed" in checkpoint_text and "survived" in checkpoint_text
+    assert "Read the tests against the acceptance criteria" in checkpoint_text
+    assert "Judge the executor's fault record" in checkpoint_text
     assert "verified test code" in checkpoint_text
     assert "deviation" in checkpoint_text
+    finding = section(read(SKILL_PATH), "## Finding weak tests")
+    for rule in ("only when a test fails on an assertion", "from the code's contract, not from the test",
+                 "gets a test, or a recorded reason it doesn't matter", "reads the tests against the acceptance criteria",
+                 "**Left to judgement:**", "**Why**"):
+        assert rule in finding, rule
     subagents = read(SUBAGENTS_PATH)
-    assert "same reviewer" in section(subagents, "## Checkpoint reviews")
+    assert "same reviewer" in section(subagents, "## Handling findings")
     assert "--skill executing-plans --phase CHECKPOINT_REVIEW" in subagents
+    assert "--fault" in subagents and "--mnc-test" in subagents and "--mnc-change" in subagents
 
 
 def test_plan_end_runs_suites_then_code_review_then_survivability() -> None:
@@ -71,9 +80,12 @@ def test_implementer_prompt_carries_executor_hygiene_rules() -> None:
     hygiene = section(implementer_text, "## Hygiene rules")
     assert "git stash" in hygiene
     assert "heredoc" in hygiene
-    assert "RED" in hygiene
     assert "between" in hygiene
     assert "after committing" in hygiene
+    # #144 point 3: strict RED is dropped; work moves forward only.
+    assert "RED before GREEN" not in implementer_text
+    job = section(implementer_text, "## Your Job")
+    assert "Work forward only" in job and "never rebase" in job
 
 
 def test_coordinator_rules_and_inline_fast_path_are_named() -> None:
@@ -84,15 +96,15 @@ def test_coordinator_rules_and_inline_fast_path_are_named() -> None:
     assert "Resume" in coordinator
 
     choose = section(skill_text, "## Choose the path")
-    assert "three tasks or fewer" in choose and "no trust-boundary change" in choose
+    assert "**one group**" in choose and "no trust-boundary change" in choose  # #144: was three tasks or fewer
     for ref in ("references/inline.md", "references/subagents.md", "references/implementer-prompt.md",
                 "references/checkpoint-reviewer-prompt.md"):
         assert f"]({ref})" in skill_text, ref
 
     fast_path = section(read(INLINE_PATH), "## Inline fast path")
-    assert "three tasks or fewer" in fast_path
+    assert "**one group**" in fast_path
     assert "no trust-boundary change" in fast_path
-    assert "mutation" in fast_path
+    assert "break the changed code" in fast_path and "checkpoint reviewer" in fast_path
 
 
 def test_skill_is_a_build_stage_and_triages_first() -> None:
@@ -109,7 +121,7 @@ def test_executor_refactors_and_prunes_tests_but_keeps_safety_tests() -> None:
     assert "REFACTOR step, even when the tests already pass" in job
     assert "redundant" in job
     assert "security, privacy or data rule" in job
-    assert job.index("RED tests") < job.index("GREEN step") < job.index("REFACTOR step")
+    assert job.index("must-not-change tests") < job.index("REFACTOR step") < job.index("Then commit")
 
 
 def test_checkpoint_reviewer_checks_refactor_and_redundant_tests() -> None:
@@ -121,7 +133,7 @@ def test_checkpoint_reviewer_checks_refactor_and_redundant_tests() -> None:
 
 def test_plan_writer_decides_tests_per_task() -> None:
     guide = read(TESTING_PATH)
-    for heading in ("## 1. RED test code, or \"no test\" with the reason", "## 2. A REFACTOR step in every task",
+    for heading in ("## 1. What the tests prove, or \"no test\" with the reason", "## 2. A REFACTOR step in every task",
                     "## 3. Tests the task makes redundant"):
         assert heading in guide, heading
     assert "security, privacy or data rule is never removed" in guide
@@ -148,7 +160,7 @@ def test_executing_a_plan_covers_plan_end_without_asking() -> None:
 
 def test_inline_path_is_named_before_the_first_task_and_keeps_the_gates() -> None:
     choose = section(read(SKILL_PATH), "## Choose the path")
-    assert "Before the first task, say which path" in choose
+    assert "Before the first group, say which path" in choose
     fast_path = section(read(INLINE_PATH), "## Inline fast path")
     assert "not the gates" in fast_path
     assert "Say that you are taking the inline fast path" not in fast_path
@@ -164,13 +176,11 @@ def test_ship_runs_survivability_when_no_entry_covers_the_branch() -> None:
     assert "Low" in before
 
 
-def test_red_is_run_on_its_own_before_code_inline_and_in_executors() -> None:
-    # GREEN on 0347524: 2 of 3 inline X1 runs wrote task 2's test, ran it and wrote the code in one Bash
-    # heredoc, so the failure was not seen before the code (#47 step 10 A4).
+def test_code_is_written_with_the_edit_tools_inline_and_in_executors() -> None:
+    # The RED-on-its-own rule went with strict test-first (#144 point 3); the heredoc rule stays.
     fast_path = section(read(INLINE_PATH), "## Inline fast path")
-    assert "a command of their own" in fast_path and "edit and write tools" in fast_path
-    hygiene = section(read(IMPLEMENTER_PATH), "## Hygiene rules")
-    assert "a command of their own" in hygiene
+    assert "edit and write tools" in fast_path
+    assert "heredoc" in section(read(IMPLEMENTER_PATH), "## Hygiene rules")
 
 
 def test_spec_holes_name_the_amendment_path_and_mnc_tests_must_pass() -> None:
@@ -183,10 +193,9 @@ def test_spec_holes_name_the_amendment_path_and_mnc_tests_must_pass() -> None:
     assert "Low and Medium ones become rows in the plan's `## Assumptions`" in subagents
     implementer = " ".join((REPO_ROOT / "skills/executing-plans/references/implementer-prompt.md")
                            .read_text(encoding="utf-8").split())
-    assert "A must-not-change test (`MNC`) is the exception: it records today's behaviour, so it must pass" in implementer
+    assert "A must-not-change test is the exception to \"any order\": it records today's behaviour, so it must pass before any production change" in implementer
     assert "If one fails, stop and report PLAN_HOLE" in implementer
     assert "the coordinator decides what happens to it" in implementer
-    assert "Must-not-change tests pass instead (see step 1)." in implementer
     assert ("a High one, or any test of a security, privacy or data rule, goes to the owner and the spec; a Low or Medium "
             "one gets an `## Assumptions` row with the observed behaviour, and the plan, never the executor, rewrites the "
             "test to it") in skill

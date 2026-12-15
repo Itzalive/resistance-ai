@@ -57,7 +57,7 @@ Every spec must pass every item below before planning.
       - Static source inspection (which imports, files, or symbols exist) — a Scope concern
       - Project, package, or dependency manifest entries — a Scope concern
       - Dependency-injection or wiring checks with no named, scoped integration test
-- [ ] Does the spec preserve enough detail for RED tests to be written mechanically?
+- [ ] Does each acceptance criterion state behaviour precisely enough that a test can check it?
 - [ ] For work on existing code, does `## Must not change` list `MNC1`…`n` in `Given / When / Then`, each a
       current behaviour with concrete values that the grounding report confirms today's code has ("None" for work
       with no existing code)?

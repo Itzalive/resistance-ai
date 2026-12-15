@@ -108,7 +108,7 @@ the `/` menu, and the phases load them.
 | `planning-features` | The features and their order: decisions first, risky questions early, then value to cost | `[FEATURES-APPROVED]` |
 | `specifying-features` | One feature: questions answered, feature ACs, architecture delta, shard map, eval plan, costing | `[FEATURE-APPROVED]` |
 | `specifying-work-items` | One work item (a shard of a feature), specified just in time | `[SPEC-APPROVED]` (High) |
-| `writing-plans` and `executing-plans` | The plan, its tasks, reviews and survivability | plan alignment check |
+| `writing-plans` and `executing-plans` | The design document, its groups, checkpoints and survivability | `check-plan.py`, checkpoints |
 
 Risk sets how much process work gets. `triaging-work` (model-only) runs at step 1 of every phase: it takes
 the risk class, then the size, and records which phase and stage the work enters at and which gates
@@ -150,13 +150,18 @@ The defaults file's keys, their defaults and the skills that read them are in
 | `test_command` | the command `AGENTS.md` or `CLAUDE.md` names |
 | `issue_tracker` | the tracker the instructions name (`github`, `gitlab`, `jira`, `linear`, `beads`, `none`) |
 | `epics_dir`, `specs_dir`, `plans_dir` | `docs/epics`, `docs/specs`, `docs/plans` |
-| `inline_max_tasks` | 3 |
 | `overlays.risk`, `overlays.spec_design`, `overlays.plan_writing`, `overlays.architecture_design` | `RISK.md`, `SPEC_DESIGN.md`, `PLAN_WRITING.md`, `ARCHITECTURE_DESIGN.md` at the root |
 | `reviewer_models` (`low`, `medium`, `high`) | `opus` for High and for the Medium work-item spec audit and plan review, `sonnet` for Low and Medium epic, architecture and feature audits; code review is always Opus |
 | `friction_threshold` | none; no skill reads it yet |
 
 An edit to `.claude/resistance-engine.json` is flagged High by the `RISK.md` hook, like an
 edit to `RISK.md`: moving the risk overlay changes which work is High.
+
+## Upgrading past #144
+
+The `inline_max_tasks` key is removed (#170): a plan now runs inline when it is one checkpoint
+group with no trust-boundary change. A `.claude/resistance-engine.json` that still sets it fails
+`configure`'s check with `inline_max_tasks: unknown key`; delete the line.
 
 ## Upgrading to 0.9
 
@@ -192,9 +197,9 @@ Hooks, phases and plugin agents are Claude Code features: the pi package still l
 - `skills/writing-plans/SKILL.md` is self-sufficient by default
 - the `specifying-work-items` default also carries sharding, source-of-truth sync, empirical
   verification, self-review, and independent audit requirements (sync in SKILL.md, the rest in `references/`)
-- the self-contained `writing-plans` default also carries shell-read spec ingestion,
-  topological TDD, rule-based sizing, the caller and test sweep, tier tags and
-  checkpoints, pre-plan verification, runbook rules, and alignment check requirements
+- the self-contained `writing-plans` default also carries grounding in the repository,
+  rule-based sizing, callers and blast radius, checkpoint groups, runbook rules, and
+  the `check-plan.py` checks (#144)
 - repo-root `SPEC_DESIGN.md`, `PLAN_WRITING.md`, `SPEC_REVIEW_MANIFEST.md`,
   `SPEC_RUBRIC.md`, and `RISK.md` are optional overlays only
 - overlays may tighten or extend the shipped defaults, but may not weaken them

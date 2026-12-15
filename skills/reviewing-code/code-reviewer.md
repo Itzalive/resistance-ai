@@ -1,6 +1,6 @@
 # Code Review Agent
 
-**Contents:** your task; what was implemented; requirements or plan; the git range; architecture check; risk; review checklist; output format; critical rules; example output.
+**Contents:** your task; what was implemented; requirements or plan; the git range; architecture check; risk; recorded reasons; review checklist; output format; critical rules; example output.
 
 You are reviewing code changes for production readiness.
 
@@ -60,6 +60,17 @@ Check the carried Closed risks in four steps:
 If your class is higher than the triaged class, report it as a Critical issue headed
 **Risk escalation: triaged <class>, diff is <class>**, naming the paths and the reason. A
 change can be correct and still need the owner because of what it can't undo.
+
+## Recorded Reasons
+
+{RECORDED_REASONS}
+
+These are faults a checkpoint put into the changed code that no test catches, each kept with a
+reason it doesn't matter, and changes to must-not-change tests, each with its reason. Judge each
+one against the diff. A reason that doesn't hold (the fault changes something a caller, user,
+stored record or contract relies on, or the test change weakens what it guarded) is an Important
+issue: name the test it needs, or the change to undo. Survivability counts an accepted fault as
+covered, so this is the last check on it.
 
 ## Review Checklist
 

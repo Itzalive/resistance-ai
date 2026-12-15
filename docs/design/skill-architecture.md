@@ -45,6 +45,14 @@ From the owner, 2026-12-04 and 2026-12-05:
 - **#2, #3, #4 and #7 are closed as superseded** (section 18).
 - **Operations work after `ship`** is a suite of skills, not a phase (section 17).
 
+**Reversed by #144 (owner confirmed direction 2026-12-12, decisions 2026-12-15).** Plans become design documents. The sections below keep the earlier text, marked where it no longer holds:
+
+- **Complete code in plans, for cheap executors** (RETRO §5, section 5 and section 13's "Keep" list) is reversed. A plan holds the approach and its decisions with reasons, tasks as outcomes with the acceptance criteria they cover, callers, and checkpoint groups; exact text only where it is the contract. Plans had grown to 40–76% code, and reviewing that code found plan defects, not bugs.
+- **Strict test-first** (Q5; the RED rules in `executing-plans`' implementer prompt and `writing-plans/references/testing.md`) and "fails on the base commit" are reversed. Code and tests are written in any order and committed forward only; must-not-change tests still come first and pass on today's code. Each checkpoint finds weak tests instead: it breaks the changed code (assertion failures only, targeted faults where the tool's miss), gives every surviving fault a test or a recorded reason, and a fresh reviewer reads the tests against the acceptance criteria. The owner's other testing rules stay: when not to write a test, the refactor step, removing unneeded tests.
+- **A self-review before every independent review** (2026-12-05, "Cheap check before expensive check" above) is reversed for plans: `check-plan.py` checks what a script can, and Medium and High keep one forked pass, no looping. The separate alignment audit is dropped.
+- **One executor per task with tiers, and the inline threshold of three tasks,** are reversed: one executor per checkpoint group; a one-group plan with no trust-boundary change runs inline.
+- **Survivability:** a fault a checkpoint accepted with a recorded reason counts as covered (owner, 2026-12-15), and code review judges every such reason.
+
 ## 2. The problem in numbers
 
 Measured on `main` at 0.8.0 (`python3 skills/writing-skills/scripts/check-skill.py skills/*/`, `wc -c`):
@@ -174,7 +182,7 @@ Otherwise it is a reference file of the skill that uses it. Conditional parts of
   - a REFACTOR step in every task;
   - which existing tests the task makes redundant and removes.
 
-  The plan carries these decisions to the executors (RETRO §5: complete RED test code in plans is the contract cheap executors rely on).
+  The plan carries these decisions to the executors (RETRO §5: complete RED test code in plans is the contract cheap executors rely on). *Reversed by #144: the plan says what each test must prove, not its code, and strict RED is dropped (section 1).*
 - **`executing-plans`' implementer prompt holds the short rules for doing it:**
   - run RED and see it fail before writing the code;
   - do the refactor step, even when the tests already pass;
@@ -310,9 +318,9 @@ Which reviews run at which class (this changes `triaging-work`'s gate table from
 
 | Class | Spec (and epic, architecture, features) | Plan | Code |
 |---|---|---|---|
-| Low | No spec | Self-review, if a plan is written | Code review |
-| Medium | Forked self-review, then independent audit on **Opus** for a work-item spec, **Sonnet** for epics, architecture and features | Forked self-review, then alignment and risk register on Opus | Code review |
-| High | `risk-assessor` on Opus, then forked self-review, then independent audit on **Opus** | Forked self-review, then alignment and risk register on Opus | Code review |
+| Low | No spec | `check-plan.py`, if a plan is written (#144) | Code review |
+| Medium | Forked self-review, then independent audit on **Opus** for a work-item spec, **Sonnet** for epics, architecture and features | Risk register on Opus, then `check-plan.py`, then forked self-review (#144; the alignment pass is gone) | Code review |
+| High | `risk-assessor` on Opus, then forked self-review, then independent audit on **Opus** | Risk register on Opus, then `check-plan.py`, then forked self-review (#144; the alignment pass is gone) | Code review |
 
 **Choosing the model:**
 - One `auditor` agent serves both classes. The calling skill sets the model per call (`sonnet` or `opus`) from the recorded class.
@@ -547,8 +555,8 @@ rejected audits with no review-log entries.
 | Section | Goes to | Condition |
 |---|---|---|
 | When to use, coordinator rules, executor status, plan end | SKILL.md | always |
-| Inline fast path and the current `executing-plans` | `references/inline.md` | plan at or under the inline threshold |
-| The process, tiered executors, checkpoint reviews, the two prompt files | `references/subagents.md`, `references/implementer-prompt.md`, `references/checkpoint-reviewer-prompt.md` | above the threshold |
+| Inline fast path and the current `executing-plans` | `references/inline.md` | plan at or under the inline threshold (*#144: a one-group plan*) |
+| The process, tiered executors (*#144: one executor per group, no tiers*), checkpoint reviews, the two prompt files | `references/subagents.md`, `references/implementer-prompt.md`, `references/checkpoint-reviewer-prompt.md` | above the threshold |
 | Parallel shards in child sessions | `references/child-sessions.md` | section 8's conditions hold |
 | Red Flags, Example Workflow, Integration | dropped | |
 
@@ -775,7 +783,7 @@ Sources:
 - the independent audit;
 - the final code review on every change;
 - mutation checking somewhere before finishing;
-- complete RED test code in plans.
+- ~~complete RED test code in plans~~ (reversed by #144, section 1).
 
 The rewrite cuts the ceremony around these, not the gates.
 
@@ -921,7 +929,7 @@ A phase puts a change's stages in order and carries its gates. Operations work s
 | Q2 | ~~PR hook?~~ Decided: advisory for 0.9.x; blocking after a release with no false positives. | — |
 | Q3 | ~~Merge review skills?~~ Decided: yes, `reviewing-code`. | — |
 | Q4 | ~~Drop candidates?~~ Decided: drop `using-git-worktrees` outright; drop `verification-before-completion` and `dispatching-parallel-agents` if their cases hold. | — |
-| Q5 | ~~Names?~~ Decided: `systematic-debugging` → `debugging`. `test-driven-development` becomes `writing-plans/references/testing.md` (deciding tests per task) plus short rules in `executing-plans`' implementer prompt (doing them), rewritten around B30–B32. | — |
+| Q5 | ~~Names?~~ Decided: `systematic-debugging` → `debugging`. `test-driven-development` becomes `writing-plans/references/testing.md` (deciding tests per task) plus short rules in `executing-plans`' implementer prompt (doing them), rewritten around B30–B32. *Test-first itself reversed by #144 (section 1): find weak tests at each checkpoint instead.* | — |
 | Q6 | ~~Child sessions before #52?~~ Decided 2026-12-05: on hold until #52 shows the plugin loads in cloud child sessions. | — |
 | Q7 | ~~Contract tests?~~ Decided: they pin structure; evals own behaviour. | — |
 | Q8 | ~~Friction threshold?~~ Decided: more than two review rounds, a rejection, re-triage, an owner override, a hook escalation, or surviving mutants; the retrospective tunes it. | — |

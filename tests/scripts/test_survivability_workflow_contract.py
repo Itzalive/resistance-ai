@@ -13,8 +13,9 @@ def test_executing_plans_runs_review_then_survivability_then_ship() -> None:
     assert review < survivability < ship
 
 
-def test_subagent_process_diagram_runs_survivability_before_ship() -> None:
+def test_subagent_path_leaves_plan_end_to_the_skill() -> None:
+    # #144 dropped the process diagram; the one plan-end order is SKILL.md's, pinned above.
     text = Path("skills/executing-plans/references/subagents.md").read_text(encoding="utf-8")
 
-    assert '"Use resistance-engine:reviewing-code" -> "Use resistance-engine:survivability";' in text
-    assert '"Use resistance-engine:survivability" -> "Use resistance-engine:ship";' in text
+    assert "plan end are in SKILL.md" in text
+    assert "resistance-engine:survivability" not in text and "resistance-engine:ship" not in text

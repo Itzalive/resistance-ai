@@ -48,6 +48,9 @@ Load this skill when another skill requires review outcomes to be appended to
 | `findings` | yes | List of `{severity, kind, text}`; may be empty only on `APPROVED` or `PASS` |
 | `tokens` | no | Tokens spent on this review round |
 | `reason` | no | Short raw note from the reviewer, such as the approval note |
+| `faults` | no, `CHECKPOINT_REVIEW` only | The weak-test record: `{point, fault, outcome, by}` per fault put into changed code; `outcome` is `caught` or `added` (`by` names the test) or `accepted` (`by` is the reason) |
+| `mnc_tests` | no, `CHECKPOINT_REVIEW` only | The must-not-change test ids the checkpoint's tasks wrote (`path` or `path::name`) |
+| `mnc_changes` | no, `CHECKPOINT_REVIEW` or `CODE_REVIEW` | `{test, reason}` for each later change to a recorded must-not-change test |
 
 **`skill`:** `specifying-epics`, `specifying-work-items`, `writing-plans`,
 `executing-plans`, `reviewing-code`, `survivability`, `ship`,
@@ -68,7 +71,7 @@ entries.
 | `FEATURE_REVIEW` | Feature spec self-review (`specifying-features`) | `self` |
 | `CODE_SELF_REVIEW` | Self-check of a change before its code review (`reviewing-code` step 1d) | `self` |
 | `INDEPENDENT_AUDIT` | Epic, architecture, feature plan, feature or spec independent audit | `fresh-context` or `cross-family` |
-| `PLAN_REVIEW` | Plan alignment check | `fresh-context` or `cross-family` |
+| `PLAN_REVIEW` | Plan alignment check (entries before #144) | `fresh-context` or `cross-family` |
 | `CHECKPOINT_REVIEW` | Review during execution (per task or checkpoint) | `fresh-context` or `cross-family` |
 | `CODE_REVIEW` | Final code review | `fresh-context` or `cross-family` |
 | `SURVIVABILITY` | Survivability gate | any |
@@ -134,7 +137,15 @@ survivors that fail round 1, so `0/0` is allowed when none was killed and none f
 and a `0/0` PASS needs `empty_slate=<why>`).
 They are stored as `mutation_lane` and `first_slate: {killed, total}`. Round 1 with
 failing survivors must be `FAIL`; the hardened rerun is round 2, and the CLI refuses
-a later round until the item's round 1 is in the log.
+a later round until the item's round 1 is in the log. No `SURVIVABILITY` PASS carries a
+`critical` finding.
+
+A checkpoint records how it looked for weak tests with one `--fault "POINT | FAULT |
+OUTCOME | TEST-OR-REASON"` per fault (`caught`, `added` or `accepted`; the fields are split on ` | `, a pipe with
+spaces round it, so `a || b` stays one field), and the
+must-not-change tests its tasks wrote with one `--mnc-test <id>` each. A later change to
+one of those tests is explained with `--mnc-change "<id> | <reason>"` on a checkpoint or
+code review entry.
 
 ## Run record (one per run)
 
@@ -234,7 +245,8 @@ ends.
 The plugin's `PreToolUse` hook runs [`scripts/pr-gate-check.py`](scripts/pr-gate-check.py) on each call that opens a pull request (`gh pr create`, a `gh api` POST to `repos/<owner>/<repo>/pulls` or a `graphql` `createPullRequest`, an MCP `create_pull_request` tool). It reads `.review_log.jsonl` in the log folder, by the same rule as `review-log.py` (under `main-checkout`, a worktree's PR is checked against the main checkout's log), so it sees only what was logged there, and adds a warning to the call when:
 
 - no `CODE_REVIEW` entry, of any verdict or item, was logged since the branch's last commit that changes anything but the two logs and `.gitattributes`;
-- that entry records the item as Medium or High and the log has no `SURVIVABILITY` entry for the item.
+- that entry records the item as Medium or High and the log has no round-1 `SURVIVABILITY` entry for the item;
+- a commit on this branch changed the file of a must-not-change test a `CHECKPOINT_REVIEW` entry recorded, after that entry, and no entry logged after the newest such commit gives an `--mnc-change` reason for it. Commit the change before logging its reason: a reason logged first doesn't cover it.
 
 It is advisory: it never blocks the call, and it says nothing outside a git repository, with no log, or when the class is unknown. When it warns, run the missing step and log it, or say in the PR why it didn't run.
 
