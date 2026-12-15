@@ -8,7 +8,7 @@ user-invocable: false
 
 **Before you start:** if the work has no triage record (the spec or epic header, the plan's **Risk** line, the work item or the PR description), load `resistance-engine:triaging-work` first. If triage says the work starts somewhere else, go there.
 
-Survivability proves two things before a branch ships: the tests catch faults in the changed logic, and the system degrades safely under realistic disruption. Run the sections below in order. The gate passes only when no surviving mutant is a High or Medium weak test (see the triage in the mutation lane) and every chaos probe degrades safely and restores; otherwise the work goes back to implementation, and `ship` waits.
+Survivability proves two things before a branch ships: the tests catch faults in the changed logic, and the system degrades safely under realistic disruption. Run the sections below in order. The gate passes only when no surviving mutant is a High or Medium weak test (see the triage in the mutation lane; a fault a checkpoint accepted with a recorded reason counts as covered) and every chaos probe degrades safely and restores; otherwise the work goes back to implementation, and `ship` waits.
 
 ## When it runs
 
@@ -28,18 +28,18 @@ If any item is missing, stop. No experiment runs without a measurable baseline.
 
 ## Lane Selection
 
-The chaos lane always runs. The mutation lane runs only where no earlier mutation has already proved the tests.
+The chaos lane always runs. The mutation lane runs only where no checkpoint already covered the code.
 
-Checkpoint reviews in `executing-plans` mutate each "Reviewer looks at" item on a scratch copy and log it as `CHECKPOINT_REVIEW`. Mutating the same decision points again is redundant; skipping the lane where no checkpoint mutated is where survivors were missed. So:
+Each `CHECKPOINT_REVIEW` entry in `.review_log.jsonl` records, per changed decision point, the faults put in and what happened to each (`faults`: `caught`, `added` or `accepted`). So:
 
 1. List every changed decision point in the branch diff (see the definition in the mutation lane below).
-2. Map each one to a checkpoint mutation that covered it, from the checkpoint reports and their `CHECKPOINT_REVIEW` entries. A decision point counts as covered only if that mutation was killed, and the code has not changed since. Any decision point changed after the last checkpoint (for example a code-review fix) is uncovered.
+2. Map each one to the checkpoint `faults` that name it. It is covered when every fault there was `caught` or `added`, or `accepted` with a reason (#144: a surviving fault accepted at a checkpoint counts as covered; code review judges the reason), and the code has not changed since. Any decision point changed after its checkpoint, such as by a code-review fix, is uncovered.
 3. Choose the lane:
-   - **`skipped`**: checkpoints mutated every changed decision point. Name the checkpoints that covered them in `--reason`.
-   - **`uncovered-only`**: some were covered. Run the mutation slate on the uncovered decision points only, with the same bounds.
-   - **`full`**: run the full slate on the inline fast path, under `executing-plans`' inline path without checkpoints, on any plan with no checkpoints, and whenever the checkpoint reports are missing or don't show killed/survived per item.
+   - **`skipped`**: every changed decision point is covered. Name the checkpoints in `--reason`.
+   - **`uncovered-only`**: some are. Run the slate on the uncovered ones only, with the same bounds.
+   - **`full`**: no checkpoint recorded `faults` for this work (an older run, or a harness with no fresh-context reviewer), or the records don't name the decision points.
 
-Skip the lane only on those reports, not on a statement that checkpoints ran: a checkpoint that didn't report per item may not have mutated the decision point at all.
+Skip only on recorded faults, not on a statement that checkpoints ran.
 
 ## Mutation Probe Lane
 

@@ -21,7 +21,7 @@ Put the steps below in your task list before you start, and tick each one off. T
    - **Small**, a **Low work item**, or an approved spec from `design`: go to step 2.
    - **Trivial** and not High: go to step 4.
 
-2. **Plan.** Load `resistance-engine:writing-plans`, Small changes included: a Small plan is short, and it is where the callers and the tests are decided. Its self-review runs for every plan; its risk assessor and alignment check run for Medium and High.
+2. **Plan.** Load `resistance-engine:writing-plans`, Small changes included: a Small plan is short, and it is where the callers and the tests are decided. Its script checks run for every plan; its risk assessor and one self-review pass run for Medium and High.
 
 3. **Execute.** Load `resistance-engine:executing-plans`. Its plan end runs the full suites, code review (`reviewing-code`), survivability unless the class is Low, and `ship`. Steps 4 to 7 below are for a change with no plan.
 

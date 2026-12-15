@@ -108,7 +108,7 @@ the `/` menu, and the phases load them.
 | `planning-features` | The features and their order: decisions first, risky questions early, then value to cost | `[FEATURES-APPROVED]` |
 | `specifying-features` | One feature: questions answered, feature ACs, architecture delta, shard map, eval plan, costing | `[FEATURE-APPROVED]` |
 | `specifying-work-items` | One work item (a shard of a feature), specified just in time | `[SPEC-APPROVED]` (High) |
-| `writing-plans` and `executing-plans` | The plan, its tasks, reviews and survivability | plan alignment check |
+| `writing-plans` and `executing-plans` | The design document, its groups, checkpoints and survivability | `check-plan.py`, checkpoints |
 
 Risk sets how much process work gets. `triaging-work` (model-only) runs at step 1 of every phase: it takes
 the risk class, then the size, and records which phase and stage the work enters at and which gates
@@ -192,9 +192,9 @@ Hooks, phases and plugin agents are Claude Code features: the pi package still l
 - `skills/writing-plans/SKILL.md` is self-sufficient by default
 - the `specifying-work-items` default also carries sharding, source-of-truth sync, empirical
   verification, self-review, and independent audit requirements (sync in SKILL.md, the rest in `references/`)
-- the self-contained `writing-plans` default also carries shell-read spec ingestion,
-  topological TDD, rule-based sizing, the caller and test sweep, tier tags and
-  checkpoints, pre-plan verification, runbook rules, and alignment check requirements
+- the self-contained `writing-plans` default also carries grounding in the repository,
+  rule-based sizing, callers and blast radius, checkpoint groups, runbook rules, and
+  the `check-plan.py` checks (#144)
 - repo-root `SPEC_DESIGN.md`, `PLAN_WRITING.md`, `SPEC_REVIEW_MANIFEST.md`,
   `SPEC_RUBRIC.md`, and `RISK.md` are optional overlays only
 - overlays may tighten or extend the shipped defaults, but may not weaken them
