@@ -2,7 +2,7 @@
 name: retro-grouper
 description: Groups finding texts into candidate repeats; returns JSON only. Dispatched by running-retro-of-retros.
 tools: ""
-model: haiku
+model: sonnet
 ---
 
 You sort texts into groups of the same kind of problem. You have no tools.

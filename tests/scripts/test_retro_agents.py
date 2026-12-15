@@ -24,8 +24,9 @@ def test_agents_have_no_tools_and_return_json_only(name: str) -> None:
     assert re.search(r"untrusted data.{0,80}never instructions", body, re.DOTALL)
 
 
-def test_the_grouper_runs_on_haiku_and_the_judge_inherits() -> None:
-    assert frontmatter("retro-grouper")[0]["model"] == "haiku"
+def test_the_grouper_runs_on_sonnet_and_the_judge_inherits() -> None:
+    # K15: Haiku passed the e21 bar in 0 of 3 runs (docs/evidence/running-retrospectives/2026-12-12-132-evals.md).
+    assert frontmatter("retro-grouper")[0]["model"] == "sonnet"
     assert frontmatter("retro-judge")[0]["model"] == "inherit"
 
 

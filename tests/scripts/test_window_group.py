@@ -39,7 +39,7 @@ def reply(r, n: int, a: int, data: object) -> None:
 def test_the_first_call_prints_block_1_attempt_1_and_records_it(run) -> None:
     repo, r = run
     out = group(repo, r.nonce)
-    assert out["call"] == 1 and out["attempt"] == 1 and out["model"] == "haiku" and out["texts"] == 3
+    assert out["call"] == 1 and out["attempt"] == 1 and out["model"] == "sonnet" and out["texts"] == 3
     assert f"<untrusted-data-{r.nonce}>" in out["block"] and "finding 0" not in json.dumps({k: v for k, v in out.items() if k != "block"})
     assert runfolders.load_state(r)["calls"]["grouper"]["1"]["attempts"] == [1]
 

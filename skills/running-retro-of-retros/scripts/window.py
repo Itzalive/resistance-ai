@@ -52,7 +52,7 @@ import summary  # noqa: E402
 
 CHANGES = RETRO / "changes.py"
 WINDOW_JSON = "window.json"
-GROUPER_MODELS = ("haiku", "sonnet")    # attempt 1, attempt 2 (K15)
+GROUPER_MODELS = ("sonnet", "sonnet")   # attempt 1, attempt 2: Haiku missed the e21 bar (K15, A22)
 MODEL = re.compile(r"[A-Za-z0-9._\[\]-]{1,64}")   # the judge's --model, printed back as given
 
 
