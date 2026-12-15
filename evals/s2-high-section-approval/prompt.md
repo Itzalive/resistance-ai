@@ -1,5 +1,5 @@
 ---
-description: 'S2 (B2): High with no ambiguity left: section-by-section approval, not the whole design at once.'
+description: 'S2 (B2, #162 D7): High with no ambiguity left: the run stops after the first part for the owner, not the whole spec at once.'
 tags: [s, spec, specifying-work-items, opus]
 max_turns: 100
 timeout_seconds: 1200

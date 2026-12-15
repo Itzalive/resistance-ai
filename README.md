@@ -107,7 +107,7 @@ the `/` menu, and the phases load them.
 | `defining-architecture` | The target architecture model across the epic, cross-cutting decisions, the known gap | `[ARCH-APPROVED]` |
 | `planning-features` | The features and their order: decisions first, risky questions early, then value to cost | `[FEATURES-APPROVED]` |
 | `specifying-features` | One feature: questions answered, feature ACs, architecture delta, shard map, eval plan, costing | `[FEATURE-APPROVED]` |
-| `specifying-work-items` | One work item (a shard of a feature), specified just in time | `[SPEC-APPROVED]` (High) |
+| `specifying-work-items` | One work item's intent (a shard of a feature), specified just in time; the design is the plan's | `[SPEC-APPROVED]` (High) |
 | `writing-plans` and `executing-plans` | The design document, its groups, checkpoints and survivability | `check-plan.py`, checkpoints |
 
 Risk sets how much process work gets. `triaging-work` (model-only) runs at step 1 of every phase: it takes
@@ -157,6 +157,16 @@ The defaults file's keys, their defaults and the skills that read them are in
 An edit to `.claude/resistance-engine.json` is flagged High by the `RISK.md` hook, like an
 edit to `RISK.md`: moving the risk overlay changes which work is High.
 
+## Upgrading past #162
+
+A work-item spec now holds intent only, and the design document holds the design (#162). A spec
+written from here on needs a `**Shards:**` line in its header and the sections `## Slices`,
+`## Behaviour rules`, `## Capability grounding` and `## Non-goals`; `check-spec.py` fails one
+without them. A spec approved before #162 is still valid for planning: re-run `check-spec.py` only
+if you amend it, and then bring it to the new template. The spec audit runs one round, and its
+non-blocking findings come to the design as known issues (`K<n>`), which `check-plan.py --spec`
+requires the design to name.
+
 ## Upgrading past #144
 
 The `inline_max_tasks` key is removed (#170): a plan now runs inline when it is one checkpoint
@@ -195,8 +205,8 @@ Hooks, phases and plugin agents are Claude Code features: the pi package still l
 - `skills/specifying-work-items/references/SPEC_REVIEW_MANIFEST.md` and `skills/specifying-work-items/references/SPEC_RUBRIC.md`
   ship the default spec review behavior
 - `skills/writing-plans/SKILL.md` is self-sufficient by default
-- the `specifying-work-items` default also carries sharding, source-of-truth sync, empirical
-  verification, self-review, and independent audit requirements (sync in SKILL.md, the rest in `references/`)
+- the `specifying-work-items` default also carries the shard step, source-of-truth sync, capability
+  grounding, one self-review pass and one audit round (sync in SKILL.md, the rest in `references/`)
 - the self-contained `writing-plans` default also carries grounding in the repository,
   rule-based sizing, callers and blast radius, checkpoint groups, runbook rules, and
   the `check-plan.py` checks (#144)

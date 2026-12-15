@@ -1,8 +1,6 @@
 # Visual Companion Guide
 
-Browser-based visual brainstorming companion for showing mockups, diagrams, and options.
-
-Contents: the offer, when to use it, how it works, starting a session, the loop, content fragments, CSS classes, browser events, cleaning up, reference.
+A browser companion for mockups, diagrams and options. Contents: the offer, when to use it, how it works, starting, the loop, fragments, CSS classes, events, cleaning up, reference.
 
 Script paths below (`scripts/...`) are relative to the skill's directory, the parent of this file's `references/` folder.
 
@@ -12,7 +10,7 @@ Some of what we're working on might be easier to explain if I can show it to you
 
 Send this offer as its own message, so the person can answer it on its own: don't combine it with clarifying questions, context summaries, or any other content.
 
-Accepting the companion does not waive repository inspection, blocker handling, or section-approval gates. Use it only for clearly visual questions, and then continue through the normal adversarial flow. Read the rest of this file before using the companion.
+Accepting the companion does not waive repository inspection, blocker handling, or approval gates. Use it only for clearly visual questions. Read the rest of this file before using the companion.
 
 ## When to Use
 

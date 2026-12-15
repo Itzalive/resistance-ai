@@ -53,6 +53,16 @@ From the owner, 2026-12-04 and 2026-12-05:
 - **One executor per task with tiers, and the inline threshold of three tasks,** are reversed: one executor per checkpoint group; a one-group plan with no trust-boundary change runs inline.
 - **Survivability:** a fault a checkpoint accepted with a recorded reason counts as covered (owner, 2026-12-15), and code review judges every such reason.
 
+**Reversed by #162 (owner, 2026-12-15).** The work-item spec holds intent; the design is the plan document. Its decisions are in `docs/plans/2026-12-15-162-intent-above-design.md` (D1–D21). The sections below keep the earlier text, marked where it no longer holds:
+
+- **Section-by-section approval of a High spec** (section 10's row, section 9's `specifying-work-items` notes) is reversed. A High spec still stops after the assumptions surface for the High questions; the rest of the intent is written in one pass and the owner approves it once.
+- **Spec audit rounds until clean, with a circuit breaker** (section 9, "From the G1 re-run") are reversed. One round: only blocking findings that touch intent or the High shard's contract go back, the same auditor confirms the fixes once, and every other finding becomes a known issue (`K<n>`) that the design must name (`check-plan.py --spec`).
+- **The full CIA pillars at High** (#105, section 9) are reversed. The threat model is sized to the attacker: who it is, the controls already in place, the gaps they leave. Each gap's control and test are in the design.
+- **Repository-grounded verification of code-level grounding in the spec** (signatures, schema fields, configuration, dependencies; section 9's table) is reversed. The spec carries capability grounding; code-level grounding is the design's (`writing-plans` step 2). Mechanics and trust-rule places moved to the design too.
+- **The shard step ran only on a trigger** is reversed. It always runs, writes a `**Shards:**` line that `check-spec.py` requires, and adds size and mixed-risk triggers; the High part is its own shard, goes first and owns the interface contract. A second design document for one spec is a missed shard (`check-plan.py`).
+- **Every plan-time High decision went back to the spec, because a High design decision amended the spec,** is reversed. Only a decision that changes behaviour amends it. A can't-undo, risk-accepting or cross-cutting decision is the owner's, signed off in the design, and raises the plan's Risk line; a cross-cutting one also becomes a `defining-architecture` record.
+- **Skill text only grows** is reversed by rule: a new rule deletes what it replaces, and the PR names what each added rule removed (`writing-skills`).
+
 ## 2. The problem in numbers
 
 Measured on `main` at 0.8.0 (`python3 skills/writing-skills/scripts/check-skill.py skills/*/`, `wc -c`):
@@ -647,9 +657,9 @@ build on this.
 | Triage recorded before the next stage | `triaging-work` | every change | Text: step 1 of every phase and stage. The router re-states it after compaction. | Judgment; the record is the evidence |
 | Risk class and lenses | `assessing-risk` | every change | Text | Judgment |
 | Edit under a `RISK.md` High path | `assessing-risk`, reviewer | every edit | **Hook**, `PostToolUse` Edit/Write, advisory, running `assessing-risk/scripts/risk-paths.py` (#56) | A glob match; it must fire whatever tier was chosen |
-| Self-review against the manifest | each review workflow, in context | Medium, High (specs and similar); every written plan | Text; runs in a **conversation fork** | Judgment; cheap first pass |
+| Self-review against the manifest | each review workflow, in context | Medium, High (specs and similar); every written plan | Text; runs in a **conversation fork**, one pass (#144 for plans, #162 for work-item specs) | Judgment; cheap first pass |
 | Spec structure: required sections, criteria in Given / When / Then, complete assumption entries, a threat model where the lenses need one, cited decision ids | `specifying-work-items` step 11, before the self-review fork | every spec | **Script** `specifying-work-items/scripts/check-spec.py`; errors exit 1 and are fixed before the fork, long sentences are advice. A repo overlay adds sections with `--require`. As built (step 10, B1d, #114) | Mechanical; frees the fork and the auditor from structural misses |
-| Spec section-by-section approval | `specifying-work-items` High only; `specifying-epics` always | High | Text; epics become High-only | Owner decision |
+| Spec approval of the intent, once (#162) | `specifying-work-items` High only; `specifying-epics` always | High | Text; epics become High-only | Owner decision |
 | Independent audit | review workflows | Medium (Opus for the work-item spec; Sonnet for epic, architecture and feature audits), High (Opus) | Text dispatches the `auditor` agent with the class's model. **Script** (`recording-runs`) checks the log entry, including model and class. | Audit is judgment; the record is mechanical |
 | `[EPIC-APPROVED]`, `[ARCH-APPROVED]`, `[FEATURES-APPROVED]`, `[FEATURE-APPROVED]`, `[SPEC-APPROVED]` | each next stage's entry, in text | High (spec); every run (epic, architecture, features) | **Script** `check-approval` that each stage runs at entry | A file check. defining-architecture RED B looked for approval in the wrong file. |
 | Plan Risk line and register fields | `writing-plans`, reviewer | written plans | **Script** for presence and shape; text for content | Shape is mechanical |

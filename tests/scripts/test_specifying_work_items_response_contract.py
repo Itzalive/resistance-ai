@@ -183,7 +183,8 @@ def test_specifying_work_items_visual_companion_preserves_gates() -> None:
         in visual_companion
     )
     assert (
-        "accepting the companion does not waive repository inspection, blocker handling, or section-approval gates."
+        # #162 D7: a High spec has no section approvals now; the companion waives no approval gate.
+        "accepting the companion does not waive repository inspection, blocker handling, or approval gates."
         in visual_companion.lower()
     )
 
@@ -508,3 +509,24 @@ def test_the_design_phase_approves_a_high_intent_once() -> None:
     row = next(line for line in design.splitlines() if line.strip().startswith("| High |"))
     assert "section by section" not in row.lower()
     assert "approves the whole intent once (`[SPEC-APPROVED]`)" in row
+
+
+def test_the_design_record_names_what_162_reversed() -> None:
+    # #162 hand-off: reversed decisions are recorded in the design record, as #144's were.
+    doc = " ".join(Path("docs/design/skill-architecture.md").read_text(encoding="utf-8").split())
+    block = doc.split("**Reversed by #162", 1)[1].split("## 2. ", 1)[0]
+    for reversed_rule in ("Section-by-section approval of a High spec", "audit rounds until clean",
+                          "full CIA pillars", "code-level grounding", "shard step ran only on a trigger",
+                          "a High design decision amended the spec"):
+        assert reversed_rule in block, reversed_rule
+    row = next(line for line in Path("docs/design/skill-architecture.md").read_text(encoding="utf-8").splitlines()
+               if line.startswith("| Spec approval"))
+    assert "section" not in row.lower()
+
+
+def test_the_readme_says_how_to_upgrade_past_162() -> None:
+    # #162 D18: a minor release with an upgrade note.
+    readme = Path("README.md").read_text(encoding="utf-8")
+    note = " ".join(readme.split("\n## Upgrading past #162", 1)[1].split("\n## ", 1)[0].split())
+    for change in ("`**Shards:**` line", "`## Capability grounding`", "approved before #162", "known issues"):
+        assert change in note, change
