@@ -198,3 +198,28 @@ def test_writing_plans_still_holds_the_rule_both_point_to() -> None:
     section = _text("skills/writing-plans/SKILL.md").split("## Open decisions and assumptions", 1)[1]
     assert "with no spec, the work goes back to `design`" in section
     assert "Medium ones are listed for the owner as *applied unless you object*" in section
+
+
+def test_security_threat_model_is_split_between_intent_and_design() -> None:
+    # #162 D5, D16: sized to the attacker; the spec holds attacker, controls and gaps, the design each gap's
+    # control and test.
+    depth = " ".join(_text(SKILL_DIR / "lenses" / "security.md").split("## Depth", 1)[1].split("\n## ", 1)[0].split())
+    assert "For High, write a threat model sized to the attacker." in depth
+    assert "The spec (with no spec, the plan or PR) says who the attacker is, the controls already in place and the gaps they leave" in depth
+    assert "the design document gives each gap the control that closes it (file and symbol) and the test that proves it" in depth
+    assert "confidentiality, integrity and availability" not in depth
+    assert "a control you expect but can't find is a finding" in depth
+
+
+def test_retriage_a_planned_high_design_decision_is_signed_off_in_the_design() -> None:
+    # #162 D17: the owner's sign-off in the design is the High gate; only a behaviour change amends the spec.
+    retriage = " ".join(_text("skills/triaging-work/SKILL.md").split("## Re-triage", 1)[1].split("\n## ", 1)[0].split())
+    assert ("A High decision found while planning that can't be undone cheaply, accepts a risk or binds other work "
+            "is signed off by the owner in the design, and the plan's **Risk** line rises to High") in retriage
+    assert "only a decision that changes behaviour goes back to the spec as an amendment" in retriage
+
+
+def test_specifying_row_assesses_the_intent() -> None:
+    # #162 D1: the spec is the intent; the design is the plan's.
+    row = next(line for line in _text(SKILL).splitlines() if line.startswith("| Specifying |"))
+    assert row.startswith("| Specifying | Each assumption and the intent |")
