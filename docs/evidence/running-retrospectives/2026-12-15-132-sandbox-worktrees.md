@@ -38,3 +38,22 @@ fetch`), with a worktree add as the control:
 
 So the sandbox allows every write the sandboxed steps make, and still refuses the worktree. A network `origin` wasn't
 probed: its host has to be in the sandbox's network allowlist, as for any `git fetch`.
+
+## What else a sandboxed command can write, and what an entry covers (D35)
+
+Same setup, `permissions.allow: ["Bash"]`, the entry `python3 "<abs>/w.py" excluded *` (`w.py` adds a worktree):
+
+| Command or write | Result |
+|---|---|
+| append to `.git/config` | refused |
+| append to `.git/config.worktree` | refused |
+| create `.git/hooks/x` | refused |
+| append to `.git/info/attributes` | allowed |
+| append to `.gitattributes`, or a new `.gitconfig-local` in the working tree | allowed |
+| `python3 "<abs>/w.py" excluded plain` | exit 0: unsandboxed, as the entry says |
+| `FOO=1 python3 "<abs>/w.py" excluded envprefix` | exit 128: a variable set in front keeps it sandboxed |
+| `true && python3 "<abs>/w.py" excluded chained` | exit 128: a chained command stays sandboxed |
+| `python3 "<abs>/w.py" other control` | exit 128 |
+
+So config that names a program can only come from a writable file through an `include.path` the person set, and an
+entry can't be stretched to carry variables or a second command (R45, R47).
