@@ -299,3 +299,58 @@ def test_select_entries_carry_changes_unjudged_and_a_300_character_excerpt() -> 
     meta = {"id": "20261201-abcdef", "state": "proposed", "kind": "rule", "target": "a", "items": ["1"],
             "changes": [c1]}
     assert window_py.proposal_entry(store.Proposal(meta, "b" * 400))["excerpt"] == "b" * 300
+
+
+# ---- checkpoint C1 round 2 additions -----------------------------------------------------------------------------
+
+def _texts(r, ids, **over) -> None:
+    _window(r, texts={t: "x" for t in ids}, text_changes={t: [] for t in ids}, **over)
+
+
+def test_new_group_ids_follow_reply_order_and_every_group_claims_all_its_texts(tmp_path: Path) -> None:
+    import store
+    repo = init_repo(tmp_path / "r")
+    r = runfolders.create(repo)
+    t0, t1, t3 = "000000000000:0", "000000000001:0", "000000000003:0"
+    # group_id: t1 < t3 < t0, so b (id from t3 alone) is below a (id from t0) and c (t1 alone) would be lowest
+    _texts(r, (t0, t1, t3), groups={})
+    group(repo, r.nonce)
+    reply(r, 1, 1, {"groups": [{"id": "new", "label": "a", "texts": [t0, t1]},
+                               {"id": "new", "label": "b", "texts": [t0, t3]},
+                               {"id": "new", "label": "c", "texts": [t1]}], "ungrouped": []})
+    out = group(repo, r.nonce)
+    groups = json.loads((r.state / "window.json").read_text())["groups"]
+    ids = {g["label"]: gid for gid, g in groups.items()}
+    assert ids == {"a": store.group_id([t0, t1]), "b": store.group_id([t3])} and out["new_groups"] == 2
+    assert groups[ids["a"]]["texts"] == [t1] and groups[ids["b"]]["texts"] == [t0, t3]
+
+
+def test_a_new_group_left_with_no_text_is_not_stored(tmp_path: Path) -> None:
+    import store
+    repo = init_repo(tmp_path / "r")
+    r = runfolders.create(repo)
+    t8, t9 = "000000000008:0", "000000000009:0"     # group_id(t8) < group_id(t9): s takes t9 from p
+    _texts(r, (t8, t9), groups={})
+    group(repo, r.nonce)
+    reply(r, 1, 1, {"groups": [{"id": "new", "label": "p", "texts": [t9]},
+                               {"id": "new", "label": "s", "texts": [t8, t9]}], "ungrouped": []})
+    out = group(repo, r.nonce)
+    groups = json.loads((r.state / "window.json").read_text())["groups"]
+    assert list(groups) == [store.group_id([t8])] and groups[store.group_id([t8])]["texts"] == [t8, t9]
+    assert out["new_groups"] == 1
+
+
+def test_texts_an_existing_group_lists_dont_change_a_new_groups_id(tmp_path: Path) -> None:
+    import store
+    repo = init_repo(tmp_path / "r")
+    r = runfolders.create(repo)
+    ta, t0, t1 = "00000000000a:0", "000000000000:0", "000000000001:0"
+    _texts(r, (ta, t0, t1), groups={"g-00000001": {"label": "old", "texts": [ta], "new": False, "changed": False,
+                                                   "items": [], "changes": [], "unjudged": False}})
+    group(repo, r.nonce)
+    reply(r, 1, 1, {"groups": [{"id": "g-00000001", "label": "old", "texts": [t0]},
+                               {"id": "new", "label": "n", "texts": [t0, t1]}], "ungrouped": []})
+    group(repo, r.nonce)
+    groups = json.loads((r.state / "window.json").read_text())["groups"]
+    assert groups[store.group_id([t0, t1])]["label"] == "n" and groups[store.group_id([t0, t1])]["texts"] == [t1]
+    assert groups["g-00000001"]["texts"] == [t0, ta]

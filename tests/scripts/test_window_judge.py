@@ -238,3 +238,15 @@ def test_a_block_that_cant_be_built_is_named_not_called_bad_json(tmp_path: Path,
     assert window_py.judge(repo, r.nonce, "opus") == 2
     err = capsys.readouterr().err
     assert "judge: a block can't be built: a group can't fit in a block" in err and "isn't JSON" not in err
+
+
+# ---- checkpoint C1 round 2 additions -----------------------------------------------------------------------------
+
+def test_each_call_names_the_proposals_left_out(tmp_path: Path) -> None:
+    repo, r = setup(tmp_path, 1)
+    proposals = [{"id": f"20261201-{i:06x}", "state": "proposed", "kind": "rule", "target": "a", "items": 1,
+                  "changes": 1, "excerpt": "e" * 300} for i in range(400)]
+    _rewrite(r, lambda w: w.update(proposals=proposals))
+    call = judge(repo, r)
+    sent = len(json.loads(call["block"].split("\n", 1)[1].rsplit("\n", 1)[0])["proposals"])
+    assert call["left_out"]["proposals"] == 400 - sent > 0

@@ -140,3 +140,12 @@ def test_a_reply_group_naming_an_existing_group_keeps_its_id() -> None:
                                    {"id": "g-99999999", "label": "y", "texts": ["0123456789ab:2"]}], "ungrouped": []})
     got, _ = relay.check_grouper_reply(reply, ["0123456789ab:1", "0123456789ab:2"], {"g-00000001"})
     assert [g["id"] for g in got["groups"]] == ["g-00000001", "new"]
+
+
+# ---- checkpoint C1 round 2 additions -----------------------------------------------------------------------------
+
+def test_judge_candidates_stop_at_the_first_entry_that_doesnt_fit() -> None:
+    lens = {**{f"gap-{i:02d}": _cand(20) for i in range(38)}, "gap-zz": _cand(20, questions=["q" * 500] * 5)}
+    got, left_out = relay.judge_candidates({"lens_gaps": lens, "missed": {"m-a": _cand(1)}, "friction": {}})
+    assert list(got["lens_gaps"]) == [f"gap-{i:02d}" for i in range(38)] and got["missed"] == {}   # m-a would fit
+    assert left_out == 2 and all("changes_total" not in e for e in got["lens_gaps"].values())   # 20 ids: not cut
