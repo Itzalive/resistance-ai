@@ -156,10 +156,15 @@ def test_a_script_the_sandbox_can_write_gets_no_entries(tmp_path: Path, blocked,
     the working tree (`--plugin-dir .`, evals) or from a temporary directory would run unsandboxed whatever it held."""
     a = init_repo(tmp_path / "a")
     with_origin(a, tmp_path)
-    base = a if where == "working tree" else Path(tempfile.gettempdir()) / "plugin-copy"
+    if where == "working tree":            # `a` is under the real temporary directory: move that elsewhere
+        monkeypatch.setattr(tempfile, "gettempdir", lambda: str(tmp_path / "elsewhere-tmp"))
+        base = a
+    else:
+        base = Path(tempfile.gettempdir()) / "plugin-copy"
     monkeypatch.setattr(proposals_py, "__file__", str(base / "skills/running-retro-of-retros/scripts/proposals.py"))
     code, out, err = fetch_in_process(a, monkeypatch, capsys)
     assert code == 1 and out == ""
     assert "D34" in err and "sandbox can write" in err and "no entries" in err
+    assert f"proposals.py is in the {where}," in err
     assert "[" not in err and "excludedCommands entries (" not in err
     assert git(a, "rev-parse", "--verify", "--quiet", BRANCH, check=False) == ""

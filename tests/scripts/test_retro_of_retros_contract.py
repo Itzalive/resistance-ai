@@ -190,6 +190,7 @@ def test_the_skill_says_only_proposals_py_runs_outside_the_sandbox() -> None:
     assert "only `proposals.py`'s writing commands" in before.lower()
     assert "exact absolute path" in before and "no wildcard in the path" in before
     assert "`proposals.py fetch` prints" in before
+    assert "none when the script is in the working tree or the temporary directory" in before
     assert "a plugin update changes the path" in before.lower()
     assert "everything else stays sandboxed" in before.lower()
     assert "never turn the sandbox off" in before.lower()
@@ -200,3 +201,4 @@ def test_the_skill_says_only_proposals_py_runs_outside_the_sandbox() -> None:
     step1 = BODY[BODY.index("\n1. "):BODY.index("\n2. ")]
     assert "names D34" in step1 and "stop and report the printed entries" in step1
     assert "never edits settings" in step1
+    assert "or the reason it printed none" in step1
