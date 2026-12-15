@@ -241,3 +241,37 @@ def test_a_negative_or_unreadable_count_counts_as_none(monkeypatch) -> None:
         assert [(os.environ[f"GIT_CONFIG_KEY_{n}"], os.environ[f"GIT_CONFIG_VALUE_{n}"]) for n in (0, 1)] == \
             list(branchops.NO_HOOKS)
         assert "GIT_CONFIG_KEY_-1" not in os.environ
+
+
+# --- survivability round 1: two weak tests ----------------------------------------------------------------------
+
+def test_a_working_tree_file_named_config_is_still_refused(tmp_path: Path) -> None:
+    # Only the repository's own config files are allowed, not any file that happens to be named `config` (R45).
+    a = init_repo(tmp_path / "a")
+    planted = a / ".husky" / "config"
+    planted.parent.mkdir()
+    planted.write_text("[user]\n\tname = planted\n", encoding="utf-8")
+    git(a, "config", "include.path", "../.husky/config")
+    result = proposals(a, "fetch", rc=1)
+    assert result.stderr.startswith("proposals: D35:") and ".husky/config" in result.stderr
+    assert git(a, "rev-parse", "--verify", "--quiet", BRANCH, check=False) == ""
+
+
+def test_a_git_reached_through_a_symlink_from_outside_is_refused(tmp_path: Path) -> None:
+    # The resolved path counts too: a PATH folder outside every writable place that links into the tree (R44).
+    a = init_repo(tmp_path / "a")
+    marker = tmp_path / "ran"
+    planted = a / "bin" / "git"
+    planted.parent.mkdir()
+    planted.write_text(f"#!/bin/sh\necho ran >> '{marker}'\n", encoding="utf-8")
+    planted.chmod(0o755)
+    outside = Path.home() / ".cache" / f"retro-test-{os.getpid()}-{tmp_path.name}"
+    outside.mkdir(parents=True)
+    try:
+        (outside / "git").symlink_to(planted)
+        result = proposals(a, "list", rc=1, env={"PATH": f"{outside}{os.pathsep}{os.environ['PATH']}"})
+        assert result.stderr.startswith("proposals: D35:") and "working tree" in result.stderr
+        assert not marker.exists()
+    finally:
+        (outside / "git").unlink(missing_ok=True)
+        outside.rmdir()
