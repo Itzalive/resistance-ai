@@ -2,12 +2,16 @@
 """The one writer of the `retrospective-proposals` branch (#132 A19).
 
   proposals.py fetch
-  proposals.py record --run <nonce>
+  proposals.py record (--run <nonce> | --check)
   proposals.py push
 
-  fetch    first check that a worktree can be created under the git common directory; when the sandbox makes
-           `.git/worktrees` read-only, exit 1 before anything else and print this installation's exact
-           `sandbox.excludedCommands` entries (D34, AC62). Then remove worktrees a killed run left; check and
+  Every git this script starts runs with no repository hooks and no fsmonitor (D35, AC63): the writing commands
+  run outside the sandbox. Every command that writes through a worktree (all but list, `sync --list` and
+  `file --draft`) first checks that a worktree can be created under the git common directory; when the sandbox
+  makes `.git/worktrees` read-only, it exits 1 before anything else and prints this installation's exact
+  `sandbox.excludedCommands` entries (D34, AC62, AC64).
+
+  fetch    remove worktrees a killed run left; check and
            print origin's push target (K8); create the branch's orphan root when origin has none (K4), else fetch
            origin's branch and merge it into the local one, never resetting it (K5). A conflict in a
            proposal file stops and resolves nothing (D9); a group label conflict keeps origin's and INDEX.md is
@@ -15,7 +19,9 @@
   record   write the run's outcome as one commit on the local branch, then push it (K3, K5). It reads only the
            stored copies in the run's state folder (`run.json`, `window.json`, `judge-<n>.json`), never the replies
            folder (D29); `ran_by` comes from `run.json`, never from an argument (D30). Every string from a reply is
-           checked (`recordplan`, `checks`), and the commit re-reads what it writes (P2-A14). Prints counts and ids
+           checked (`recordplan`, `checks`), and the commit re-reads what it writes (P2-A14). Prints counts and ids.
+           `--check` runs only the worktree check (step 1, AC64: it runs unsandboxed only through record's own
+           entry), reads no run and writes nothing
   list [--state <s>]
            print one line per proposal (id, state, kind, item and change counts, target; never a body), then each
            problem and each rewritten history (K12) to stderr. Read-only
@@ -56,7 +62,9 @@ import json
 import os
 import re
 import secrets
+import shutil
 import stat
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -108,38 +116,116 @@ def worktrees_writable(root: Path) -> bool:
     return True
 
 
-def writable_install(root: Path) -> str | None:
-    """Where the sandbox could rewrite this script, or None. An exact-path entry would then run whatever a sandboxed
-    command wrote there, unsandboxed: the working tree (`--plugin-dir .`, evals) or the temporary directory."""
-    script = Path(os.path.abspath(__file__))
-    places = [("the working tree", branchops.out(root, "rev-parse", "--show-toplevel")),
-              ("the temporary directory", tempfile.gettempdir()),
-              ("the temporary directory", "/tmp")]          # TMPDIR may point elsewhere; /tmp stays writable
+def writable_place(path: str | Path, tree: str | Path | None) -> str | None:
+    """Which place the sandbox can write holds `path` (unresolved or resolved), or None: the working tree `tree`,
+    the temporary directory, or /tmp (TMPDIR may point elsewhere; /tmp stays writable)."""
+    places = [("the working tree", tree)] if tree else []
+    places += [("the temporary directory", tempfile.gettempdir()), ("the temporary directory", "/tmp")]
+    path = Path(os.path.abspath(path))
     for name, place in places:
         place = Path(os.path.abspath(place))
-        if any(path.is_relative_to(place) or path.is_relative_to(place.resolve())
-               for path in (script, script.resolve())):
+        if any(p.is_relative_to(place) or p.is_relative_to(place.resolve()) for p in (path, path.resolve())):
             return name
     return None
 
 
-def cmd_fetch(root: Path) -> int:
-    if not worktrees_writable(root):     # AC62: before any fetch, merge or other write
-        place = writable_install(root)
+def writable_install(root: Path) -> str | None:
+    """Where the sandbox could rewrite this script, or None. An exact-path entry would then run whatever a sandboxed
+    command wrote there, unsandboxed: the working tree (`--plugin-dir .`, evals) or the temporary directory."""
+    return writable_place(os.path.abspath(__file__), branchops.out(root, "rev-parse", "--show-toplevel"))
+
+
+def _tree_without_git(cwd: Path) -> Path | None:
+    """The working tree holding `cwd`, found by its `.git` entry: no git runs before git itself is checked."""
+    for folder in (cwd, *cwd.parents):
+        if os.path.lexists(folder / ".git"):
+            return folder
+    return None
+
+
+def _rev_parse(cwd: Path, *args: str) -> str | None:
+    result = subprocess.run(["git", "rev-parse", "--path-format=absolute", *args], cwd=cwd, capture_output=True,
+                            text=True, encoding="utf-8", errors="replace", check=False)
+    return result.stdout.strip() or None if result.returncode == 0 else None
+
+
+def _config_files(cwd: Path) -> list[str]:
+    """Every config file git reads here (`--includes`), absolute. A relative origin is relative to the directory git
+    works in: the top of the working tree, or the git directory of a bare repository."""
+    result = subprocess.run(["git", "config", "--list", "--show-origin", "--includes", "-z"], cwd=cwd,
+                            capture_output=True, text=True, encoding="utf-8", errors="replace", check=False)
+    base = _rev_parse(cwd, "--show-toplevel") or _rev_parse(cwd, "--absolute-git-dir") or str(cwd)
+    fields = result.stdout.split("\0")
+    files = {field[len("file:"):] for field in fields[0::2] if field.startswith("file:")}
+    return sorted(os.path.join(base, f) for f in files)
+
+
+def unsafe_tools(cwd: Path) -> list[str]:
+    """D35, AC65: what a sandboxed command could have written that this unsandboxed process would run or read: the
+    interpreter (`sys.executable`, `sys.prefix`), the `git` and `ssh` on PATH, and every config file git reads, when
+    one is in the working tree, the temporary directory or /tmp. The repository's own `config` and `config.worktree`
+    in its git and common directories are allowed (the sandbox denies writes there), and so are the files that
+    GIT_CONFIG_GLOBAL and GIT_CONFIG_SYSTEM name (the person's environment, which a sandboxed command can't set).
+    The tools are checked first, so a planted git never runs."""
+    tree = _tree_without_git(cwd)
+    found = []
+    for what, path in (("the Python interpreter", sys.executable), ("the Python prefix", sys.prefix),
+                       ("git", shutil.which("git")), ("ssh", shutil.which("ssh"))):
+        place = writable_place(path, tree) if path else None
         if place is not None:
-            say("D34: the Bash sandbox makes `.git/worktrees` read-only, so no write to the proposals branch can run; "
-                "nothing was fetched or written",
-                f"this proposals.py is in {place}, which the sandbox can write, so it gets no entries: an exact-path "
-                "entry would run unsandboxed whatever a sandboxed command wrote there; run the routine from an "
-                "installed plugin", err=True)
-            return 1
-        say("D34: the Bash sandbox makes `.git/worktrees` read-only, so no write to the proposals branch can run; "
-            "nothing was fetched or written",
-            "a person adds these sandbox.excludedCommands entries (this installation's exact path; a plugin update "
-            "changes it), then runs the routine again:",
-            json.dumps(sandbox_entries()), err=True)
-        return 1
+            found.append(f"{what} ({path}) is in {place}")
+    if found:
+        return found
+    own = [d for d in (_rev_parse(cwd, "--absolute-git-dir"), _rev_parse(cwd, "--git-common-dir")) if d]
+    allowed = {os.path.realpath(os.path.join(d, name)) for d in own for name in ("config", "config.worktree")}
+    allowed |= {os.path.realpath(os.environ[name]) for name in ("GIT_CONFIG_GLOBAL", "GIT_CONFIG_SYSTEM")
+                if os.environ.get(name)}
+    for path in _config_files(cwd):
+        if os.path.realpath(path) in allowed:
+            continue
+        place = writable_place(path, tree)
+        if place is not None:
+            found.append(f"the git config file {path} is in {place}")
+    return found
+
+
+def sandbox_refused(root: Path) -> bool:
+    """D34, AC62, AC64: True, after printing why and this installation's entries (or why it gets none), when the
+    sandbox stops a worktree from being made. Every writing command runs it first, before any fetch, merge, read of
+    a run or other write."""
+    if worktrees_writable(root):
+        return False
+    first = ("D34: the Bash sandbox makes `.git/worktrees` read-only, so no write to the proposals branch can run; "
+             "nothing was fetched or written")
+    place = writable_install(root)
+    if place is not None:
+        say(first, f"this proposals.py is in {place}, which the sandbox can write, so it gets no entries: an "
+                   "exact-path entry would run unsandboxed whatever a sandboxed command wrote there; run the routine "
+                   "from an installed plugin", err=True)
+        return True
+    say(first, "a person adds these sandbox.excludedCommands entries (this installation's exact path; a plugin update "
+               "changes it), then runs the routine again:", json.dumps(sandbox_entries()), err=True)
+    return True
+
+
+def writes(args: argparse.Namespace) -> bool:
+    """Whether the command writes through a worktree, so probes first: every command in SANDBOX_EXCLUDED but
+    `sync --list` and `file --draft`, which only read the local branch."""
+    if args.command == "sync":
+        return not args.list
+    if args.command == "file":
+        return args.draft is None
+    return args.command in dict(SANDBOX_EXCLUDED)
+
+
+def cmd_fetch(root: Path) -> int:
     say(*branchops.fetch(root))
+    return 0
+
+
+def cmd_record_check(root: Path) -> int:
+    """AC64: step 1's check that record's own entry is in place (the probe ran in `main`); reads no run."""
+    say("record: the sandbox lets proposals.py record write")
     return 0
 
 
@@ -643,8 +729,12 @@ def parser_for() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="proposals.py", description="The proposals branch's one writer (#132).")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("fetch", help="create, recognise and merge the proposals branch")
-    record = sub.add_parser("record", help="write the run's outcome as one commit and push it")
-    record.add_argument("--run", required=True, metavar="NONCE", help="the run's nonce (16 lowercase hex digits)")
+    record = sub.add_parser("record", help="write the run's outcome as one commit and push it",
+                            usage="proposals.py record (--run NONCE | --check)")
+    run_or_check = record.add_mutually_exclusive_group(required=True)
+    run_or_check.add_argument("--run", metavar="NONCE", help="the run's nonce (16 lowercase hex digits)")
+    run_or_check.add_argument("--check", action="store_true",
+                              help="only check that the sandbox lets record write (D34, AC64); reads no run")
     sub.add_parser("push", help="check the target and push the proposals branch, retrying once")
     listing = sub.add_parser("list", help="print each proposal's id, state, kind, counts and target")
     listing.add_argument("--state", choices=store.STATES, help="only proposals in this state")
@@ -673,16 +763,24 @@ def parser_for() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
+    branchops.no_hooks_env()            # D35, AC63: before any git, so every child git inherits it
     args = parser_for().parse_args(argv)
+    unsafe = unsafe_tools(Path.cwd())   # AC65: before any other git, for every command
+    if unsafe:
+        say(f"D35: {unsafe[0]}, which the sandbox can write; this unsandboxed script would run or read it, so "
+            "nothing was run or written", *unsafe[1:], err=True)
+        return 1
     root = gather.checkout_root(Path.cwd())
     if root is None:
         say("not inside a git checkout", err=True)
         return 2
     try:
+        if writes(args) and sandbox_refused(root):     # AC62, AC64: before any other step
+            return 1
         if args.command == "fetch":
             return cmd_fetch(root)
         if args.command == "record":
-            return cmd_record(root, args.run)
+            return cmd_record_check(root) if args.check else cmd_record(root, args.run)
         if args.command == "push":
             return cmd_push(root)
         if args.command == "list":

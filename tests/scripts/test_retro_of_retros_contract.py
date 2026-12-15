@@ -23,8 +23,9 @@ def test_the_skill_is_user_only_with_a_short_description() -> None:
 def test_grants_are_exactly_section_1s_list() -> None:
     g = grants()
     assert any("scripts/window.py" in x for x in g)
-    for sub in ("fetch", "record", "list", "push"):
+    for sub in ("fetch", "record", "list"):
         assert any(f'scripts/proposals.py" {sub}' in x for x in g), sub
+    assert not any('scripts/proposals.py" push' in x for x in g)    # D35: no step runs it; a person's command
     assert any("changes.py\" fetch)" in x or "changes.py fetch)" in x for x in g)
     assert "Skill(resistance-engine:running-retrospectives)" in g
     assert "Agent(resistance-engine:retro-grouper)" in g and "Agent(resistance-engine:retro-judge)" in g
@@ -33,7 +34,7 @@ def test_grants_are_exactly_section_1s_list() -> None:
     for banned in ("decide", "file", "sync", "resolve", "drop-run", "git push", "gh ", "glab", "curl", "Bash(*)",
                    "proposals.py\" *"):
         assert banned not in joined, banned
-    assert len(g) == 11
+    assert len(g) == 10
 
 
 def test_the_untrusted_rule_comes_before_the_first_step() -> None:
@@ -202,6 +203,17 @@ def test_the_skill_says_only_proposals_py_runs_outside_the_sandbox() -> None:
     assert "names D34" in step1 and "stop and report the printed entries" in step1
     assert "never edits settings" in step1
     assert "or the reason it printed none" in step1
+
+
+def test_step_1_runs_record_check_and_the_sandbox_paragraph_names_d35() -> None:
+    # D35, AC63, AC64, AC65: a missing record entry stops at step 1, before any paid step; git runs with no hooks.
+    step1 = BODY[BODY.index("\n1. "):BODY.index("\n2. ")]
+    assert step1.index("`proposals.py fetch`") < step1.index("`proposals.py record --check`")
+    assert "A non-zero exit from either stops the run" in step1
+    assert "names D35" in step1
+    before = BODY[:BODY.index("\n1. ")]
+    assert "`proposals.py` runs git with no hooks and no fsmonitor" in before and "(D35)" in before
+    assert "a git config file other than the repository's own" in before
 
 
 def test_the_person_commands_name_their_required_flags() -> None:

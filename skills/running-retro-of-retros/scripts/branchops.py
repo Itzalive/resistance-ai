@@ -79,6 +79,30 @@ class BranchError(Exception):
         self.message = message
 
 
+NO_HOOKS = (("core.hooksPath", "/dev/null"), ("core.fsmonitor", "false"))
+
+
+def no_hooks_env() -> None:
+    """D35, AC63: every git this process starts runs no repository hook and no fsmonitor. The writing commands run
+    outside the sandbox (D34), so a hook a sandboxed command wrote (a working-tree `core.hooksPath`, as husky sets)
+    would run unsandboxed. Set in `os.environ` as `GIT_CONFIG_COUNT`/`GIT_CONFIG_KEY_<n>`/`GIT_CONFIG_VALUE_<n>`,
+    which beat every config file and reach each child git whichever module starts it; appended after the pairs
+    already there (R46: the later pair wins over an inherited `core.hooksPath`), and never twice. No editor and no
+    prompt either: `GIT_EDITOR` and `GIT_SEQUENCE_EDITOR` are `true`, `GIT_TERMINAL_PROMPT` is 0."""
+    os.environ.update({"GIT_EDITOR": "true", "GIT_SEQUENCE_EDITOR": "true", "GIT_TERMINAL_PROMPT": "0"})
+    try:
+        count = int(os.environ.get("GIT_CONFIG_COUNT", "0"))
+    except ValueError:
+        count = 0
+    have = {(os.environ.get(f"GIT_CONFIG_KEY_{n}"), os.environ.get(f"GIT_CONFIG_VALUE_{n}")) for n in range(count)}
+    for key, value in NO_HOOKS:
+        if (key, value) not in have:
+            os.environ[f"GIT_CONFIG_KEY_{count}"] = key
+            os.environ[f"GIT_CONFIG_VALUE_{count}"] = value
+            count += 1
+    os.environ["GIT_CONFIG_COUNT"] = str(count)
+
+
 def git_argv(root: Path | str, *args: str, network: bool = False, input: str | None = None,
              binary: bool = False) -> subprocess.CompletedProcess:
     """The only way branchops and proposals run git. A network call goes through `changes.run` (a timeout, no
@@ -1199,7 +1223,7 @@ def _d30_after(root: Path, merged: str, recorded: frozenset[str], note: Callable
 def push_once(root: Path | str) -> str:
     """One push of the local branch to origin's, never forced: "ok", "rejected" (not a fast-forward: fetch, merge,
     retry) or "refused" (the remote declined it: reported, never retried). A failed transport is BranchError(1)."""
-    result = git_argv(root, "push", "--porcelain", "origin", f"{REF}:{REF}", network=True)
+    result = git_argv(root, "push", "--porcelain", "--no-verify", "origin", f"{REF}:{REF}", network=True)   # D35
     if result.returncode == 0:
         return "ok"
     for line in result.stdout.splitlines():

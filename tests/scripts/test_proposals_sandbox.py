@@ -13,8 +13,10 @@ import pytest
 from retro_support import hermetic_git  # noqa: F401  (autouse)
 from retro_support import (BRANCH, PROPOSALS, clone, commit_files, git, init_repo, meta, proposal_text, proposals,
                            with_origin)
+from test_proposals_record import ready  # noqa: F401  (fixture: a checkout with an origin and a judged run)
 
 import proposals as proposals_py  # noqa: E402
+import runfolders  # noqa: E402
 
 SCRIPT = PROPOSALS.resolve()
 ENTRIES = [f'python3 "{SCRIPT}" {sub}' for sub in
@@ -172,3 +174,88 @@ def test_a_script_the_sandbox_can_write_gets_no_entries(tmp_path: Path, blocked,
     assert f"proposals.py is in the {where}," in err
     assert "[" not in err and "excludedCommands entries (" not in err
     assert git(a, "rev-parse", "--verify", "--quiet", BRANCH, check=False) == ""
+
+
+# --- D35, AC64: record --check at step 1; every writing command probes first ------------------------------------
+
+PID = "20261212-abcdef"
+RUN_FILE = "runs/20261212T100000Z-abcdef-retro-of-retros.md"
+
+
+def run_in_process(repo: Path, monkeypatch, capsys, *argv: str) -> tuple[int, str, str]:
+    monkeypatch.chdir(repo)
+    code = proposals_py.main(list(argv))
+    captured = capsys.readouterr()
+    return code, captured.out, captured.err
+
+
+def test_record_check_passes_where_a_worktree_can_be_made_and_needs_no_run(tmp_path: Path) -> None:
+    a = init_repo(tmp_path / "a")
+    with_origin(a, tmp_path)
+    result = proposals(a, "record", "--check")
+    assert result.stdout == "proposals: record: the sandbox lets proposals.py record write\n"
+    assert git(a, "rev-parse", "--verify", "--quiet", BRANCH, check=False) == ""
+    assert probes(a) == [] and not (a / ".retro-of-retros").exists()
+
+
+def test_record_check_reads_no_run(tmp_path: Path, monkeypatch, capsys) -> None:
+    a = init_repo(tmp_path / "a")
+
+    def never(*args, **kwargs):
+        raise AssertionError("record --check read a run")
+
+    for name in ("open_run", "load_state", "read_regular", "finish"):
+        monkeypatch.setattr(runfolders, name, never)
+    code, out, _ = run_in_process(a, monkeypatch, capsys, "record", "--check")
+    assert code == 0 and "lets proposals.py record write" in out
+
+
+def test_record_needs_run_or_check(tmp_path: Path) -> None:
+    a = init_repo(tmp_path / "a")
+    assert proposals(a, "record", rc=2).returncode == 2
+    assert proposals(a, "record", "--check", "--run", "0123456789abcdef", rc=2).returncode == 2
+
+
+def test_a_blocked_record_check_exits_1_with_the_entries(tmp_path: Path, blocked, monkeypatch, capsys) -> None:
+    a = init_repo(tmp_path / "a")
+    with_origin(a, tmp_path)
+    code, out, err = run_in_process(a, monkeypatch, capsys, "record", "--check")
+    assert code == 1 and out == "" and "D34" in err and "read-only" in err
+    assert printed_entries(err) == ENTRIES
+    assert git(a, "rev-parse", "--verify", "--quiet", BRANCH, check=False) == ""
+
+
+def test_a_blocked_record_writes_nothing_and_keeps_the_run(ready, blocked, monkeypatch, capsys) -> None:
+    repo, run = ready
+    before = git(repo, "rev-parse", BRANCH)
+    code, out, err = run_in_process(repo, monkeypatch, capsys, "record", "--run", run.nonce)
+    assert code == 1 and out == "" and printed_entries(err) == ENTRIES
+    assert git(repo, "rev-parse", BRANCH) == before and run.state.is_dir()
+
+
+def test_a_blocked_decide_writes_nothing(tmp_path: Path, blocked, monkeypatch, capsys) -> None:
+    a = init_repo(tmp_path / "a")
+    proposals(a, "fetch")                    # a subprocess and git's own mkdir: the in-process block doesn't reach
+    commit_files(a, {f"proposals/{PID}.md": proposal_text(meta(id=PID))}, "add")
+    before = git(a, "rev-parse", BRANCH)
+    code, out, err = run_in_process(a, monkeypatch, capsys, "decide", PID, "accepted")
+    assert code == 1 and out == "" and printed_entries(err) == ENTRIES
+    assert git(a, "rev-parse", BRANCH) == before
+
+
+@pytest.mark.parametrize("argv", [["push"], ["decide", PID, "rejected"], ["resolve", PID, "--take", "local"],
+                                  ["sync", "--closed", PID], ["file", PID, "--issue", "7"], ["drop-run", RUN_FILE],
+                                  ["record", "--run", "0123456789abcdef"]])
+def test_every_writing_command_probes_before_anything_else(tmp_path: Path, blocked, monkeypatch, capsys,
+                                                           argv: list[str]) -> None:
+    # A bare checkout with no proposals branch: each command would stop on something else (exit 2) without the probe.
+    a = init_repo(tmp_path / "a")
+    code, out, err = run_in_process(a, monkeypatch, capsys, *argv)
+    assert code == 1 and out == "" and printed_entries(err) == ENTRIES
+
+
+@pytest.mark.parametrize("argv", [["list"], ["sync", "--list"], ["file", PID, "--draft", "out"]])
+def test_commands_that_only_read_skip_the_probe(tmp_path: Path, blocked, monkeypatch, capsys, argv: list[str]) -> None:
+    a = init_repo(tmp_path / "a")
+    _code, _out, err = run_in_process(a, monkeypatch, capsys, *argv)
+    assert "D34" not in err and blocked == []
