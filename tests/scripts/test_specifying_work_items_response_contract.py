@@ -501,3 +501,10 @@ def test_the_skill_shrinks() -> None:
     words = sum(len(f.read_text(encoding="utf-8").split()) for f in Path("skills/specifying-work-items").rglob("*.md"))
     assert words < 9_000, words
 
+
+def test_the_design_phase_approves_a_high_intent_once() -> None:
+    # #162 D7: the design phase's High row no longer says section by section.
+    design = Path("skills/design/SKILL.md").read_text(encoding="utf-8")
+    row = next(line for line in design.splitlines() if line.strip().startswith("| High |"))
+    assert "section by section" not in row.lower()
+    assert "approves the whole intent once (`[SPEC-APPROVED]`)" in row

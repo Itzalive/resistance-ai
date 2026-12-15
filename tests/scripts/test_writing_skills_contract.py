@@ -242,3 +242,10 @@ def test_render_graphs_explains_how_to_install_graphviz_when_none_is_found(tmp_p
     )
     assert result.returncode == 3
     assert "npm ci --ignore-scripts" in result.stderr
+
+
+def test_a_new_rule_deletes_what_it_replaces() -> None:
+    # #162 point 6 (D15): skill text must not only grow.
+    text = " ".join(SKILL.read_text(encoding="utf-8").split())
+    assert "A new rule deletes what it replaces" in text
+    assert "the PR names what each added rule removed" in text

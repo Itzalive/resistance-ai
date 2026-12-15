@@ -14,7 +14,7 @@ For each row of the plan's **Checkpoints** table, in order:
 ## Handling findings
 
 - Weak tests and slips: apply the reviewer's verified test or fix as a commit on top (the coordinator rules in SKILL.md), then send the fix commit to the same reviewer to confirm. A fault the fix now catches is logged as `added`.
-- Plan holes: go back to the plan and record the change. High spec holes: go back to the spec as an amendment, and the tasks that depend on it wait for its sign-off; Low and Medium ones become rows in the plan's `## Assumptions`.
+- Plan holes: go back to the plan and record the change. High spec holes: go back to the spec as an amendment, and the tasks that depend on it wait for its sign-off; other High decisions go to the owner and are recorded in the plan; Low and Medium ones become rows in the plan's `## Assumptions`.
 - Real bugs: fix them, with a test that fails on the bug, as the next commit; the same reviewer re-checks.
 
 **Use the same reviewer for later rounds** of a checkpoint: it verifies its own findings at a fraction of a fresh reviewer's cost. Start a new reviewer only for the next group.

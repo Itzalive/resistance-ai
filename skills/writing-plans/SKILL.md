@@ -21,7 +21,7 @@ Why no code (#144): plans that carried every edit and test word for word were 40
 
 Load each reference at the step that names it, not before.
 
-1. Read the approved spec (or, with no spec, the request) in full before writing anything.
+1. Read the approved spec (or, with no spec, the request) in full before writing anything, and carry each of its known issues (`K<n>`) into the design's `## Known issues`, fixed or kept with the reason.
 2. Ground the design in the repository: what already exists (the target file, section, feature or an earlier plan), the signatures, schema fields, config wiring and dependencies the design relies on, the test commands, and that no existing file already serves the planned purpose. Read them; don't recall them.
 3. List open decisions and classify each by the four kinds under *Open decisions and assumptions*. For a feature's later work item, each spec rule clashing with earlier items' code is an open decision.
 4. Count entry paths and apply the sizing rule; propose a split before writing tasks if it fails.
@@ -32,17 +32,15 @@ Load each reference at the step that names it, not before.
 9. For Medium and High, assess the written plan's risk before any review: dispatch the `resistance-engine:risk-assessor` agent (`model`: `opus` for Medium and High, or `reviewer_models` in `.claude/resistance-engine.json` per class) with the plan's path, the spec's path or "none", the spec's risk register when it has one, the triage line and the repository path; [references/spec-register.md](references/spec-register.md) says how its rows carry. Put its register under `## Risk register`, set **Risk**, and apply its Medium and Low mitigations. If the class is higher than triage recorded, stop for the owner on the High risks before review. A Low plan's **Risk** line is the triage class.
 10. Run `python3 "${CLAUDE_SKILL_DIR}/scripts/check-plan.py" <plan> --spec <spec>` (without `--spec` when there is none) and fix what it reports. For Medium and High, then run one self-review pass in a fork with [references/self-review.md](references/self-review.md) for what no script can check. Then add `**Alignment:** [APPROVED - READY FOR EXECUTION]` to the header, on a line of its own, in a commit of its own: code review takes the first commit that adds it as the plan's baseline for Closed risks, so don't add it earlier or edit it later. Hand the plan to `executing-plans` (when `build` loaded this skill, its next step does that).
 
-The plan-review passes that only read (a self-review on every plan, and a separate alignment audit) are gone (#144): they found plan defects, not bugs, and what they checked mechanically is the script's job now.
-
 ## Scope: one plan or several
 
-Keep changes in one plan only when they share an acceptance surface, a verification path and a dependency chain; otherwise split them before writing tasks. If the spec needs workarounds, data-model hacks or mock setups it doesn't define, ask the owner whether a simpler spec would do, rather than absorbing the complexity.
+Keep changes in one plan only when they share an acceptance surface, a verification path and a dependency chain; otherwise split them before writing tasks. If the spec needs workarounds, data-model hacks or mock setups it doesn't define, ask the owner whether a simpler spec would do, rather than absorbing the complexity. With a spec, a design that needs more than one document is a missed shard: take it back to `specifying-work-items`' shard step rather than writing a second plan.
 
 ## Open decisions and assumptions
 
 You make the design decisions. Before writing tasks, list every question the spec leaves open (with no spec, that the request leaves open): defaults, what an empty value means, id composition, ordering and concurrency rules, what happens at each threshold. For each, name the gates or thresholds it crosses and what happens at each. Then classify it:
 
-- **High:** a decision that changes behaviour the spec doesn't settle, can't be undone cheaply (`resistance-engine:assessing-risk`'s irreversible-change floors), accepts a risk, or binds work beyond this plan (cross-cutting). Stop. Take it to the owner with a recommendation, then amend the spec (`specifying-work-items`, "Amending an approved spec") so the spec stays the single source of truth; with no spec, the work goes back to `design` (`resistance-engine:triaging-work`). Write tasks after the amendment's sign-off.
+- **High:** a decision that changes behaviour the spec doesn't settle, can't be undone cheaply (`resistance-engine:assessing-risk`'s irreversible-change floors), accepts a risk, or binds work beyond this plan (cross-cutting). Stop and take it to the owner with a recommendation; with no spec, the work goes back to `design` (`resistance-engine:triaging-work`). Only a decision that changes behaviour goes on to amend the spec (`specifying-work-items`, "Amending an approved spec"), since the spec holds the intent. Write tasks after the amendment's sign-off. The other three kinds are design decisions: the owner decides them in the design, the plan records the decision and the sign-off under `## Approach` and they don't amend the spec; raise the plan's **Risk** line to High. A cross-cutting one also becomes a decision record (`resistance-engine:defining-architecture`).
 - **Low or Medium:** every other decision. Make it, record it with its reason, and cite it in the tasks that rely on it: a design choice goes under `## Approach`, with the alternative it rejected; an unverified call goes in `## Assumptions`. Medium ones are listed for the owner as *applied unless you object*, in the plan and in the hand-off.
 - If nothing was left open, say so in the plan header (`**Open decisions:** none`).
 - Cite the spec's decision ids (`D2`, or the latest row superseding it) in the tasks that apply them, not restating them.
@@ -66,7 +64,7 @@ Size the plan by rule, never by a number: a size number becomes a target, and pa
 - **Per task:** one behaviour per task, and at most two core files plus their tests, unless the task is an atomic change that must update every caller together to keep the build green (say so in the task).
 - **Per plan:** at most two entry paths per plan. An entry path is a distinct way the behaviour is reached (a request handler, a CLI command, a scheduled job, a tool call); in a library or front end, count each public surface instead (an exported API, a screen or route, a published event). Count them before writing any task.
 
-If the plan touches more than two entry paths, or runs well past about eight tasks, propose a split along the spec's own seams before writing tasks (for example one plan with no trust-boundary change and one carrying all of it). Report the task count in the header; it is never a target. The thresholds are defaults from field use: a repo-root `PLAN_WRITING.md` may set its own from the repo's run records, and still may not make them targets.
+If the plan touches more than two entry paths, or runs well past about eight tasks, propose a split along the spec's own seams before writing tasks (for example one plan with no trust-boundary change and one carrying all of it); with a spec, that split goes back to its shard step. Report the task count in the header; it is never a target. The thresholds are defaults from field use: a repo-root `PLAN_WRITING.md` may set its own from the repo's run records, and still may not make them targets.
 
 ## The document
 

@@ -250,3 +250,36 @@ def test_must_not_change_tests_come_first_and_pass() -> None:
     assert "must-not-change task is exempt: it changes no production code" in " ".join(read(REFS / "self-review.md").split())
     assert "is green on its own commit, and the one-behaviour and negative-test rules" in testing
     assert "A failing test of a security, privacy or data rule is High whatever its first class" in testing
+
+
+def test_only_a_behaviour_decision_amends_the_spec() -> None:
+    # #162 point 4 (D8, D17): the other three kinds are the owner's decision in the design, not a spec amendment.
+    section = " ".join(read(SKILL_PATH).split("## Open decisions and assumptions")[1].split("\n## Sizing")[0].split())
+    high = section.split("**High:**")[1].split("**Low or Medium:**")[0]
+    assert "Only a decision that changes behaviour goes on to amend the spec" in high
+    assert "The other three kinds are design decisions: the owner decides them in the design" in high
+    assert "raise the plan's **Risk** line to High" in high
+    assert "and they don't amend the spec" in high
+    assert "A cross-cutting one also becomes a decision record (`resistance-engine:defining-architecture`)" in high
+
+
+def test_a_second_design_for_one_spec_goes_back_to_the_shard_step() -> None:
+    # #162 point 3 (D6): with a spec, a design that needs more than one document is a missed shard.
+    scope = " ".join(read(SKILL_PATH).split("## Scope: one plan or several")[1].split("\n## ")[0].split())
+    assert ("With a spec, a design that needs more than one document is a missed shard: take it back to "
+            "`specifying-work-items`' shard step") in scope
+    sizing = " ".join(read(SKILL_PATH).split("## Sizing by rule")[1].split("\n## ")[0].split())
+    assert "with a spec, that split goes back to its shard step" in sizing
+
+
+def test_known_issues_are_carried_into_the_design() -> None:
+    # #162 Audit rule (D10): the spec's known issues are handed to the design, which check-plan enforces.
+    step = read(SKILL_PATH).split("\n1. ", 1)[1].split("\n2. ", 1)[0]
+    assert "carry each of its known issues (`K<n>`) into the design's `## Known issues`" in step
+
+
+def test_trust_rule_places_are_found_by_the_design() -> None:
+    # #162 D3: the intent states the trust rule; the design finds every place it applies.
+    boundary = " ".join(read(REFS / "trust-boundary.md").split())
+    assert "the places it applies are the design's to find" in boundary
+    assert "A trust rule the spec doesn't state at all is a spec gap: take it back to the spec as an amendment." in boundary

@@ -190,6 +190,9 @@ def test_spec_holes_name_the_amendment_path_and_mnc_tests_must_pass() -> None:
             "that depend on it resume after its sign-off") in skill
     subagents = (REPO_ROOT / "skills/executing-plans/references/subagents.md").read_text(encoding="utf-8")
     assert "High spec holes: go back to the spec as an amendment" in subagents
+    # #162 D8: a High decision of the other three kinds is the owner's, in the design.
+    assert "a High decision of the other three kinds goes to the owner and is recorded in the design" in skill
+    assert "other High decisions go to the owner and are recorded in the plan" in subagents
     assert "Low and Medium ones become rows in the plan's `## Assumptions`" in subagents
     implementer = " ".join((REPO_ROOT / "skills/executing-plans/references/implementer-prompt.md")
                            .read_text(encoding="utf-8").split())
