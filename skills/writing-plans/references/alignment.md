@@ -47,6 +47,8 @@ The reviewer must confirm:
   requires, misses callers, or breaks the per-task rule.
 - `[REJECTED - SPEC INCOMPLETE]` — the spec fails the work item or leaves a decision open.
 
+On `[APPROVED - READY FOR EXECUTION]`, add `**Alignment:** [APPROVED - READY FOR EXECUTION]` to the plan's header, on a line of its own, in a commit after the approval. Code review takes the first commit that adds that line as the plan's baseline for Closed risks (`resistance-engine:assessing-risk`, closed risks); don't add it before the approval or edit it later.
+
 Record the result with the append CLI described in the `resistance-engine:recording-runs` skill:
 `--skill writing-plans --phase PLAN_REVIEW`, verdict `APPROVED` or `REJECTED`, the round
 number, the auditor's model, `--independence fresh-context` and `--risk-class`. Put the reviewer's status line in

@@ -38,7 +38,7 @@ Process exists to manage risk, so risk decides how much of it a change gets: whe
 |---|---|---|---|
 | Spec | None | `specifying-work-items` only when the work has behaviour decisions (not when they surface while planning with no spec: step 2); written in one pass with defaults applied | `specifying-work-items`, whatever the size, with the threat model the lenses call for |
 | Owner | Reads the Low entries in the PR | Reads the *applied unless you object* list at the spec, the plan's `## Assumptions` or the PR; work doesn't wait | Answers the High questions and approves the spec before anything irreversible |
-| Spec review | — | Self-review in a fork, then the `auditor` on Opus (`APPROVED - INDEPENDENT AUDIT`) | Self-review in a fork, then the `auditor` on Opus |
+| Spec review | — | Self-review in a fork, then the `auditor` on Opus (`APPROVED - INDEPENDENT AUDIT`) | The `risk-assessor` on Opus, then self-review in a fork, then the `auditor` on Opus |
 | Plan | `writing-plans` unless Trivial | `writing-plans` | `writing-plans`, with the trust-boundary table when a lens found untrusted input reaching an interpreter |
 | Plan review | Self-review in a fork | Self-review in a fork, then the `risk-assessor` and the alignment `auditor` on Opus | The same on Opus |
 | Tests | Decided per task in the plan (`writing-plans`' testing guide); for a Trivial change, `build`'s step 4. A test only where it proves behaviour; none for docs, comments or config | The same | The same |
@@ -54,11 +54,12 @@ Self-review runs in a conversation fork (the Agent tool with `subagent_type: for
 | Review | Low | Medium | High |
 |---|---|---|---|
 | Spec audit (`auditor`) | no spec | `opus` | `opus` |
+| Spec: `risk-assessor` | not run | not run | `opus` |
 | Epic, architecture, feature-map and feature audit (`auditor`) | `sonnet` | `sonnet` | `opus` |
 | Plan: `risk-assessor` and alignment `auditor` | not run | `opus` | `opus` |
 | Code review (`code-reviewer`) | `opus` | `opus` | `opus` |
 
-Use these aliases, never model IDs. Where `.claude/resistance-engine.json` sets `reviewer_models.<class>` (`low`, `medium` or `high`), that model replaces the audit, risk-assessor and alignment model for its class, never the code reviewer's. Log every independent review with `--risk-class`, so findings can be compared by model and class.
+Use these aliases, never model IDs. Where `.claude/resistance-engine.json` sets `reviewer_models.<class>` (`low`, `medium` or `high`), that model replaces the audit, risk-assessor (spec and plan) and alignment model for its class, never the code reviewer's. Log every independent review with `--risk-class`, so findings can be compared by model and class.
 
 When an audit finds a risk above the recorded class, re-triage (below) and run the audit again with the new class's model.
 

@@ -48,6 +48,7 @@ An amendment to an approved spec (SKILL.md, "Amending an approved spec") gets it
 
 - the amended sections, against the manifest and rubric;
 - every section that cites a superseded decision id, which must now follow the new row;
+- for a High spec, the `risk-assessor`'s new or changed rows in `## Risk` (SKILL.md, "Amending an approved spec");
 - the decision log: each superseded row unchanged, each new row naming what it supersedes.
 
 It doesn't re-grade sections the amendment leaves alone. A new auditor is fine: it reads the diff, not the earlier rounds. Log each round as above with `--reason "amendment D<n>"` (the new row's id), so the retrospective can count amendments apart from first audits.
@@ -58,7 +59,7 @@ The auditor reports `Risk: higher` with its evidence, or you find a High risk yo
 
 1. Re-triage: update the triage line in the spec header to High, citing the evidence (the `RISK.md` area or the floor).
 2. Write the High questions into the spec as open questions, with the threat model the lenses call for.
-3. Run the self-review again, then a new audit on `opus` (`--risk-class high`), on the spec with those questions still open. An audit changes nothing irreversible, so it doesn't wait for the owner, and the owner then answers against an audited spec.
+3. Dispatch the `risk-assessor` on the spec as SKILL.md step 11 says, then run the self-review again, then a new audit on `opus` (`--risk-class high`), on the spec with those questions still open. An audit changes nothing irreversible, so it doesn't wait for the owner, and the owner then answers against an audited spec.
 4. Hand back with the High questions and the audit verdict. The spec waits for the owner's answers and `[SPEC-APPROVED]`; answers that change the spec go back through both reviews.
 
 ## Before handing back

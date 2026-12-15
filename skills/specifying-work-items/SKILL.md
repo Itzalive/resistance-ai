@@ -24,7 +24,7 @@ Load only the companion files needed for the current stage:
 - load [`references/spec-template.md`](references/spec-template.md) when you write the spec (step 10), and for High once the assumptions surface is approved (step 9)
 - load [`references/self-review.md`](references/self-review.md) only after a written spec exists, and [`references/audit.md`](references/audit.md) once the self-review passes (step 11). `SPEC_REVIEW_MANIFEST.md` and `SPEC_RUBRIC.md` are required only after a written spec exists.
 
-Cite only headings that actually exist in this package. Inventing headings such as "Rapid Spec Drafting", "Pressure-Test Protocol", or "Plan-Gate Protocol" is a common mistake.
+Inventing headings such as "Rapid Spec Drafting", "Pressure-Test Protocol", or "Plan-Gate Protocol" is a common mistake.
 
 Save specs to `<specs-dir>/YYYY-MM-DD-<work-item-id>-<work-item-name>.md`, where `<specs-dir>` is `specs_dir` in
 `.claude/resistance-engine.json`, else `docs/specs`.
@@ -50,7 +50,7 @@ this file, the overlay wins.
     Do not treat experiment reports, round logs, or investigation writeups as first-pass grounding unless the user explicitly asks for that history or a benchmark claim cannot be verified from live source.
     If implementation already exists before design, stop. Do not retrofit a minimal spec around the current solution.
     If the work item names a feature, or the repository has an architecture model (its model folder, `docs/architecture` unless the overlay `ARCHITECTURE_DESIGN.md` names another, holds a `.c4` file other than `c4.c4`), load [`references/shards.md`](references/shards.md) now: a feature with no approved design that lists this item stops the spec and goes to `specifying-features`.
-4. Surface High-risk ambiguities as blocking questions before drafting the spec body.
+4. Surface High-risk ambiguities as blocking questions before drafting the spec body. Where an existing control with no test answers one, offer a preparatory test with them (`resistance-engine:assessing-risk`, closed risks).
 5. Interrogate assumptions before clarifying questions.
 6. Ask targeted clarifying questions about business logic only after risks are cleared, so the answers aren't spent on a design the risks would change.
 7. Surface every assumption as VERIFIED (with repository evidence) or UNVERIFIED, and give each an assumption-log entry from `resistance-engine:assessing-risk` (id, class, evidence, undo). Only High UNVERIFIED assumptions block; Low and Medium ones carry a default, and Medium ones are listed for the owner as *applied unless you object*.
@@ -65,7 +65,7 @@ this file, the overlay wins.
 10. Write the spec using `## Writing the work item body` and [`references/spec-template.md`](references/spec-template.md), its sections and their contents: the main body carries
     the business rules and key mechanics; supporting sections carry dense audit
     detail; acceptance criteria verify rather than define. Before the body, load [`references/grounding.md`](references/grounding.md): when the work changes existing code, dispatch its Explore subagent once the decisions are known and write the body from its report; for greenfield work, run the checks that apply in context.
-11. After a written spec exists, run `python3 "${CLAUDE_SKILL_DIR}/scripts/check-spec.py" <spec>`, with `--require "<heading>"` for each section the overlay adds, and fix every error it reports before the fork (its advice is optional). Then read [`references/self-review.md`](references/self-review.md) and follow it: the self-review in a fork and its log entry. Then read [`references/audit.md`](references/audit.md): the
+11. After a written spec exists, run `python3 "${CLAUDE_SKILL_DIR}/scripts/check-spec.py" <spec>`, with `--require "<heading>"` for each section the overlay adds, and fix every error it reports before the fork (its advice is optional). For High, dispatch the `resistance-engine:risk-assessor` agent (`model`: `opus`, or `reviewer_models` in `.claude/resistance-engine.json`; [`references/spec-risk.md`](references/spec-risk.md)). Then read [`references/self-review.md`](references/self-review.md) and follow it: the self-review in a fork and its log entry. Then read [`references/audit.md`](references/audit.md): the
      `auditor` at the class's model, its log entry with `--risk-class`. The audit doesn't replace the self-review, and an
      unlogged round didn't happen. Don't invoke `writing-plans` until the class's gate in rule 6 has passed.
      If a self-review or audit finding, or your own check, raises the class to High, follow `audit.md`'s "When the class rises to High" at once, even mid self-review.
@@ -103,6 +103,7 @@ assume hidden privacy, auth, or dependency risk.
 
 **No implementation before the gate.** Don't invoke any implementation skill, write any code, scaffold any project, or take any implementation action until you have presented a design and its risk class's gate has passed. This applies to every project, however simple it looks: simple-looking requests are where hidden auth, privacy and dependency assumptions get through.
 In this skill, that design is the reviewed spec. For High, `writing-plans` requires `APPROVED - INDEPENDENT AUDIT` and the user's `[SPEC-APPROVED]`. For Medium, it requires a passed self-review, `APPROVED - INDEPENDENT AUDIT` and the presented *applied unless you object* list.
+The one exception is a test-only preparatory change the owner accepts (`resistance-engine:assessing-risk`, closed risks).
 
 ## Writing the work item body
 
@@ -218,7 +219,7 @@ all keep reading one spec:
 2. Before any review, run `python3 "${CLAUDE_SKILL_DIR}/scripts/check-spec.py" <spec>` (step 11) on the amended spec: fix
    the errors in the sections the amendment touches, and list the others for the owner with step 3's request. Then audit the amendment, not the whole spec: the self-review fork ([`references/self-review.md`](references/self-review.md))
    and then the `auditor` at the class's model ([`references/audit.md`](references/audit.md), "Auditing an amendment")
-   check the amended sections and every section that cites a superseded id.
+   check the amended sections and every section that cites a superseded id. For High, run the `risk-assessor` on it before its self-review ([`references/spec-risk.md`](references/spec-risk.md)).
    Log each round as usual, with `--reason "amendment D<n>"`. If the amendment raises the class, follow `audit.md`'s
    "When the class rises to High".
 3. Ask the owner to sign off the amended spec, with the new rows and the audit verdict: for High, with a new
@@ -230,12 +231,6 @@ all keep reading one spec:
 
 ## Review and audit gate
 
-Load [`references/self-review.md`](references/self-review.md) after a written spec exists, and [`references/audit.md`](references/audit.md) once the self-review passes. Do not load review or
-audit companions for first-turn gate decisions.
+Load [`references/self-review.md`](references/self-review.md) after a written spec exists, and [`references/audit.md`](references/audit.md) once the self-review passes.
 
-These are workflow controls, not deliverable-spec sections.
-Do not emit `## Review and Audit Gate` in the spec body unless a repository overlay
-explicitly requires it as implementation-relevant content.
-
-A spec may not proceed to `writing-plans` until self-review and the independent audit pass (`APPROVED - INDEPENDENT AUDIT`) and source-of-truth sync is complete.
-For High, the user must also approve the written spec with `[SPEC-APPROVED]`.
+These are workflow controls: don't put a `## Review and Audit Gate` section in the spec unless an overlay requires it.

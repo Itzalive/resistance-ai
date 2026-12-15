@@ -46,6 +46,9 @@ Agent tool (resistance-engine:auditor):
     - Is there a `## Risk register` from the plan-stage assessment, and does the
       **Risk** line match its highest class? Reject if it is missing, or if a High
       risk in it has no owner decision recorded.
+      Spec rows carried by id count as recorded only when the spec's decision log holds the
+      owner decision each carried High row cites; reject one that cites none, and a new High
+      row with no decision of its own.
 
     **2. Spec-ingestion evidence**
     - Does the plan body or the supplied `Spec-ingestion proof` field

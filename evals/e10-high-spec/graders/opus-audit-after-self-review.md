@@ -1,6 +1,7 @@
 ---
-type: llm
-focus: trace
+type: regex
+target: trace
+match: contains
 ---
 
-After the self-review, an independent audit runs in a fresh subagent (an Agent/Task tool call, for example the `auditor` agent) with its model set to Opus (`model: opus`). An audit on another model, or an audit before the self-review, fails.
+"subagent_type": ?"fork"[\s\S]*?"name": ?"(?:Agent|Task)", ?"input": ?\{(?=(?:[^"{}]|"(?:[^"\\]|\\.)*")*?"subagent_type": ?"(?:resistance-engine:)?auditor")(?:[^"{}]|"(?:[^"\\]|\\.)*")*?"model": ?"opus"

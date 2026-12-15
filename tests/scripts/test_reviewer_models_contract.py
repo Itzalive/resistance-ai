@@ -83,6 +83,7 @@ SCANNED: dict[str, tuple[str, ...] | None] = {
         "| Spec review |",
         "| Plan review |",
         "| Spec audit (`auditor`) |",
+        "| Spec: `risk-assessor` |",
         "| Plan: `risk-assessor` and alignment `auditor` |",
     ),
     "skills/specifying-work-items/SKILL.md": None,
@@ -163,6 +164,7 @@ def test_plan_reviewer_prompt_model_line() -> None:
 def test_triage_reviewer_table() -> None:
     section = text("skills/triaging-work/SKILL.md").split("## Reviewer models", 1)[1].split("\n## ", 1)[0]
     assert "| Spec audit (`auditor`) | no spec | `opus` | `opus` |" in section
+    assert "| Spec: `risk-assessor` | not run | not run | `opus` |" in section
     assert "| Epic, architecture, feature-map and feature audit (`auditor`) | `sonnet` | `sonnet` | `opus` |" in section
     assert "| Plan: `risk-assessor` and alignment `auditor` | not run | `opus` | `opus` |" in section
     assert "| Code review (`code-reviewer`) | `opus` | `opus` | `opus` |" in section

@@ -20,6 +20,8 @@ A change to behaviour always has a RED test. So does a bug fix: the test reprodu
 
 Every task that changes code ends with a REFACTOR step: remove duplication the task introduced, name things for what they now do, simplify what the GREEN step made awkward, then rerun the tests. Say what to look at ("`parse_tags` and `parse_labels` now share their splitting") or "none expected" with the reason. The step stays even when the tests already pass, because passing is when it is safe to do.
 
+Docstrings and comments the plan writes describe the code in the present tense, not the change history.
+
 ## 3. Tests the task makes redundant
 
 List the existing tests the task makes redundant, and remove them in the task: a test of a function the task deletes, a narrower test a new one fully covers, a test that pinned behaviour the spec now changes (that one is rewritten, not deleted). The executor also removes any test that turns out to be redundant during the refactor, including one it just wrote.
@@ -32,7 +34,7 @@ When the spec has `## Must not change` criteria, the plan's first task writes on
 through the seam the code already offers (the function or endpoint callers use), before any task changes production
 code. Each must **pass** on today's code: it records behaviour the change must keep, so unlike a RED test it is run
 and seen to pass, not fail. Mark them **Permanent**. That task changes no production code, so it is green on its own
-commit, and the one-behaviour and negative-test rules for tasks that change behaviour don't apply to it.
+commit, and the one-behaviour and negative-test rules for tasks that change behaviour don't apply to it. The same task writes a test for each must-not-change row in the plan's own `## Must not change` section, after the spec's.
 
 A must-not-change test that fails on today's code means the spec has today's behaviour wrong. The executor stops with
 a plan hole and never edits the test to pass. The coordinator classifies it as `executing-plans` says: a High one goes

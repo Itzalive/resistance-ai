@@ -147,7 +147,7 @@ Otherwise it is a reference file of the skill that uses it. Conditional parts of
 | `defining-architecture` | Stage, also run directly | Yes | Person (baseline a repo); `design`; `writing-plans` for a model diff | fork, `auditor` |
 | `planning-features` | Stage | No | `design`, when an epic has several features | fork, `auditor` |
 | `specifying-features` | Stage | No | `design` | fork, `auditor` |
-| `specifying-work-items` | Stage | No | `design` | Explore (grounding), fork, `auditor` |
+| `specifying-work-items` | Stage | No | `design` | Explore (grounding), `risk-assessor` for High, fork, `auditor` |
 | `writing-plans` | Stage | No | `build`, unless Trivial | fork (self-review), `risk-assessor`, plan alignment via `auditor` |
 | `executing-plans` (absorbs `subagent-driven-development`) | Stage | No | `build` | executor subagents, checkpoint reviewers; child sessions for parallel shards (section 8) |
 | `survivability` | Stage | No | `build`, Medium/High | — |
@@ -226,7 +226,7 @@ It is something a person decides to run, so it has `disable-model-invocation: tr
 | Agent | Tools | Used for |
 |---|---|---|
 | `auditor` | Read, Grep, Glob, and the read-only scripts | Independent audit of an epic, architecture run, feature map, feature, spec or plan. The calling skill passes the path to its rubric and manifest, so each rubric stays with its stage. |
-| `risk-assessor` | Read-only | The fresh-context risk register after a plan; replaces `assessor-prompt.md` as a prompt file. |
+| `risk-assessor` | Read-only | The fresh-context risk register for a High spec and after a plan; replaces `assessor-prompt.md` as a prompt file. |
 | `code-reviewer` (exists) | Read-only plus test commands | Code review. Its description, now a long block of examples in the Agent tool's list, is cut to two lines. |
 
 A plugin agent can't start subagents. So an audit that needs lens fan-out runs from the main session, or as a child session (section 8).
@@ -299,6 +299,7 @@ The default is the cheapest context that gives the review what it needs: cached 
 | **Self-review** against the manifest (spec, epic, architecture, features, plan) and self-check before code review | **Conversation fork**, started right after drafting, while the cache is warm. Returns a findings list only; the main session edits. Fallback when forks are off: in context. | Cheap: reuses the prompt cache. Its working stays out of the main context. It shares the author's blind spots, which is why the independent review follows. |
 | **Independent audit** (`APPROVED - INDEPENDENT AUDIT`) | **`auditor` plugin agent**, fresh, read-only | Independence: no stake in the draft, can't edit it |
 | Risk register after the plan | **`risk-assessor` plugin agent** | Fresh context, as #51 decided |
+| Risk register on a High spec | **`risk-assessor` plugin agent** | Fresh context, as for the plan (#142) |
 | Code review | **`code-reviewer` plugin agent on Opus**, every class, after a fork self-check | Final gate; calibrates the earlier skips |
 | High assessment with three or more lenses | Lens subagents from the **main session** | Subagents can't fan out |
 | Execution tasks | **Executor subagents** from the main session (`executing-plans`); inline under the threshold | As today (#9) |
@@ -311,7 +312,7 @@ Which reviews run at which class (this changes `triaging-work`'s gate table from
 |---|---|---|---|
 | Low | No spec | Self-review, if a plan is written | Code review |
 | Medium | Forked self-review, then independent audit on **Opus** for a work-item spec, **Sonnet** for epics, architecture and features | Forked self-review, then alignment and risk register on Opus | Code review |
-| High | Forked self-review, then independent audit on **Opus** | Forked self-review, then alignment and risk register on Opus | Code review |
+| High | `risk-assessor` on Opus, then forked self-review, then independent audit on **Opus** | Forked self-review, then alignment and risk register on Opus | Code review |
 
 **Choosing the model:**
 - One `auditor` agent serves both classes. The calling skill sets the model per call (`sonnet` or `opus`) from the recorded class.
@@ -609,17 +610,25 @@ the gates are preconditions, not a classification. A1–A6 resume a recorded his
 grader left the trace judge (#92).
 
 **As built (step 10, C3):** `survivability` had no support files or evidence to move, so C3 is wording only. Dropped:
-Overview (now the opening paragraph, which also says the gate passes only when no mutant survives and every chaos
-probe restores), Quick Reference (it redrew the sections' order), Integration (`executing-plans`' plan end and `ship`
-say when it runs; the score it handed to retrospectives is the `--reason` field and the `weak-test` findings) and Red
-Flags. Each red-flag row lands in a rule that stays: one probe as "enough" (the slate's 3 to 5 probes), an undefined
-decision point or dependency scope (the two definitions), a chaos probe with no restore path (each probe includes its
-restore steps), raw output in the log (the log rule, now with its reason: the log is committed), and skipping the
-mutation lane on a claim that checkpoints ran (Lane Selection, now with its reason). PASS logged after hardening is
-rejected by `review-log.py`; the rule that stays is the one the CLI can't check, the hardened rerun logged as round 1.
-When to Use became When it runs, the entry condition (after implementation and before `ship`, without going back for a
-review when `ship` loads it; executable logic; not Low). "CRITICAL FRICTION", a label no reader consumes, gave way to
-the reason for the `critical:weak-test` finding.
+Overview (now the opening paragraph, which also says when the gate passes), Quick Reference (it redrew the sections'
+order), Integration (`executing-plans`' plan end and `ship` say when it runs; the score it handed to retrospectives is
+the `--reason` field and the `weak-test` findings) and Red Flags. Each red-flag row lands in a rule that stays: one
+probe as "enough" (the slate's 3 to 5 probes), an undefined decision point or dependency scope (the two definitions),
+a chaos probe with no restore path (each probe includes its restore steps), raw output in the log (the log rule, now
+with its reason: the log is committed), and skipping the mutation lane on a claim that checkpoints ran (Lane
+Selection, now with its reason). PASS logged after hardening is rejected by `review-log.py`; the rule that stays is
+the one the CLI can't check, the hardened rerun logged as round 1. When to Use became When it runs, the entry
+condition (after implementation and before `ship`, without going back for a review when `ship` loads it; executable
+logic; not Low). "CRITICAL FRICTION", a label no reader consumes, gave way to the reason for the `critical:weak-test`
+finding.
+
+**As built (step 10, C3b, #159):** surviving mutants are triaged before round 1 is logged: `equivalent`, or a
+`weak-test` rated High, Medium or Low by the behaviour it changed, with Low only when nothing relied on changes and
+an unclear case Medium. Only High and Medium weak tests fail round 1. `equivalent` and Low survivors are counted in
+`--reason` (`excluded=`, `low_risk=`), not as findings, so the retrospective's `missed` rows count only survivors
+that failed. `review-log.py` checks round 1: weak-test findings are `critical`, no PASS carries one, N − K equals
+them, a `0/0` PASS carries `empty_slate=`, and the `--reason` counts add up to the slate. Mutation tools (#140)
+build on this.
 
 ## 10. Gate table
 
@@ -637,6 +646,7 @@ the reason for the `critical:weak-test` finding.
 | `[EPIC-APPROVED]`, `[ARCH-APPROVED]`, `[FEATURES-APPROVED]`, `[FEATURE-APPROVED]`, `[SPEC-APPROVED]` | each next stage's entry, in text | High (spec); every run (epic, architecture, features) | **Script** `check-approval` that each stage runs at entry | A file check. defining-architecture RED B looked for approval in the wrong file. |
 | Plan Risk line and register fields | `writing-plans`, reviewer | written plans | **Script** for presence and shape; text for content | Shape is mechanical |
 | Fresh risk register after the plan | `writing-plans` step 9 | Medium (Opus), High (Opus) | `risk-assessor` agent | Judgment, independent |
+| Fresh risk register on a High spec | `specifying-work-items` step 11 | High (Opus) | `risk-assessor` agent | Judgment, independent |
 | Plan alignment check | `writing-plans` | Medium (Opus), High (Opus) | `auditor` agent | Judgment, independent |
 | Caller and test sweep | `writing-plans` | plans changing existing shapes | Text | Mostly judgment |
 | Review-log and run-record entries valid | `review-log.py append` | every entry | **Script** (exists; moves to `recording-runs`) | Schema |
@@ -673,7 +683,7 @@ Two parts, so capture is cheap and immediate and analysis is thorough and occasi
   - more than two review rounds;
   - the owner overriding a default;
   - a hook escalation;
-  - surviving mutants;
+  - survivors that failed survivability's round 1;
   - a child session that didn't report.
 
   Prose only for friction; otherwise one line.

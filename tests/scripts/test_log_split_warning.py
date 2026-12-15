@@ -51,3 +51,32 @@ def test_an_explicit_log_skips_the_split_warning(repo: Path, worktree: Path) -> 
                  "--independence", "self", "--log", "here.jsonl")
     assert result.returncode == 0 and result.stderr == "", "an explicit --log is used as given (spec rule 1, MNC3)"
     assert items(worktree / "here.jsonl") == ["x"]
+
+
+def survivability_round_two(cwd: Path, item: str = "x") -> subprocess.CompletedProcess[str]:
+    return cli(cwd, "append", "--item-id", item, "--skill", "survivability", "--phase", "SURVIVABILITY",
+               "--round", "2", "--verdict", "PASS", "--orchestrator", "m", "--reviewer-model", "m",
+               "--independence", "self", "--mutation-lane", "full", "--first-slate", "2/4",
+               "--reason", "FAIL -> hardened")
+
+
+def test_round_order_names_the_other_log_that_holds_round_one(repo: Path, worktree: Path) -> None:
+    line = json.dumps({"item_id": "x", "phase": "SURVIVABILITY", "round": 1, "verdict": "FAIL"})
+    (repo / ".review_log.jsonl").write_text(line + "\n", encoding="utf-8")
+
+    result = survivability_round_two(worktree)
+
+    assert result.returncode == 2
+    assert "review-log: round-order:" in result.stderr
+    assert str(repo / ".review_log.jsonl") in result.stderr
+    assert "log the first slate as round 1" not in result.stderr
+    assert items(worktree / ".review_log.jsonl") == []
+
+
+def test_round_order_with_no_round_one_anywhere_says_log_it_or_merge(repo: Path, worktree: Path) -> None:
+    result = survivability_round_two(worktree)
+
+    assert result.returncode == 2
+    assert "log the first slate as round 1" in result.stderr
+    assert "merge that branch in" in result.stderr
+

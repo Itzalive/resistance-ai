@@ -243,6 +243,7 @@ def survivability_args(**overrides: str) -> list[str]:
 
 
 def test_survivability_entry_records_first_slate_and_lane(tmp_path: Path) -> None:
+    seed_round_one(tmp_path)
     result = run(
         tmp_path,
         *survivability_args(**{"--round": "2"}),
@@ -255,16 +256,25 @@ def test_survivability_entry_records_first_slate_and_lane(tmp_path: Path) -> Non
     )
 
     assert result.returncode == 0, result.stderr
-    [entry] = read_log(tmp_path)
+    [_, entry] = read_log(tmp_path)
     assert entry["mutation_lane"] == "uncovered-only"
     assert entry["first_slate"] == {"killed": 3, "total": 5}
 
 
 def test_survivability_round_one_with_survivors_cannot_pass(tmp_path: Path) -> None:
-    result = run(tmp_path, *survivability_args(), "--mutation-lane", "full", "--first-slate", "4/6")
+    result = run(
+        tmp_path,
+        *survivability_args(),
+        "--mutation-lane",
+        "full",
+        "--first-slate",
+        "4/6",
+        "--reason",
+        "mutation_killed=4/6 chaos_passed=1/1 excluded=0 low_risk=0",
+    )
 
     assert result.returncode == 2
-    assert "FAIL" in result.stderr
+    assert "review-log: slate-findings:" in result.stderr
     assert not (tmp_path / ".review_log.jsonl").exists()
 
 
@@ -276,8 +286,12 @@ def test_survivability_round_one_with_survivors_logs_fail(tmp_path: Path) -> Non
         "full",
         "--first-slate",
         "4/6",
+        "--reason",
+        "mutation_killed=4/6 chaos_passed=1/1 excluded=0 low_risk=0",
         "--finding",
         "critical:weak-test:retry boundary >= to > survived in writer.py:88",
+        "--finding",
+        "critical:weak-test:dropped tag filter survived in store.py:31",
     )
 
     assert result.returncode == 0, result.stderr
@@ -306,7 +320,7 @@ def test_survivability_requires_first_slate_unless_lane_skipped(tmp_path: Path) 
 
 
 def test_first_slate_rejects_malformed_or_impossible_counts(tmp_path: Path) -> None:
-    for bad in ("5", "6/5", "a/b", "0/0"):
+    for bad in ("5", "6/5", "a/b", "3/³", "²/3"):
         result = run(tmp_path, *survivability_args(), "--mutation-lane", "full", "--first-slate", bad)
         assert result.returncode == 2, bad
         assert "first-slate" in result.stderr, bad
@@ -320,7 +334,16 @@ def test_lane_fields_are_rejected_outside_survivability(tmp_path: Path) -> None:
 
 
 def test_survivability_round_one_with_all_killed_passes(tmp_path: Path) -> None:
-    result = run(tmp_path, *survivability_args(), "--mutation-lane", "full", "--first-slate", "5/5")
+    result = run(
+        tmp_path,
+        *survivability_args(),
+        "--mutation-lane",
+        "full",
+        "--first-slate",
+        "5/5",
+        "--reason",
+        "mutation_killed=5/5 chaos_passed=1/1 excluded=0 low_risk=0",
+    )
 
     assert result.returncode == 0, result.stderr
     [entry] = read_log(tmp_path)
@@ -527,3 +550,398 @@ def test_cutoff_is_refused_outside_a_retrospective_marker(tmp_path: Path, entry:
 def test_cutoff_needs_two_non_negative_counts(tmp_path: Path, cutoff: object) -> None:
     result = run(tmp_path, "run-record", "--from", "-", stdin=json.dumps({**MARKER, "cutoff": cutoff}))
     assert result.returncode == 2 and "cutoff" in result.stderr
+
+
+def test_mnc1_round_one_pass_needs_every_mutant_killed(tmp_path: Path) -> None:
+    rejected = run(tmp_path, *survivability_args(), "--mutation-lane", "full", "--first-slate", "2/3")
+    accepted = run(
+        tmp_path,
+        *survivability_args(),
+        "--mutation-lane",
+        "full",
+        "--first-slate",
+        "3/3",
+        "--reason",
+        "mutation_killed=3/3 chaos_passed=0/0 excluded=0 low_risk=0",
+    )
+
+    assert rejected.returncode == 2
+    assert accepted.returncode == 0, accepted.stderr
+    [entry] = read_log(tmp_path)
+    assert entry["first_slate"] == {"killed": 3, "total": 3}
+
+
+def test_mnc2_skipped_lane_rejects_a_slate(tmp_path: Path) -> None:
+    result = run(tmp_path, *survivability_args(), "--mutation-lane", "skipped", "--first-slate", "3/3")
+
+    assert result.returncode == 2
+    assert "skipped" in result.stderr
+
+
+def test_mnc3_round_one_fail_with_one_finding_per_survivor(tmp_path: Path) -> None:
+    findings = [arg for n in range(3) for arg in ("--finding", f"critical:weak-test:guard {n} in writer.py:{n + 10}")]
+    accepted = run(
+        tmp_path,
+        *survivability_args(**{"--verdict": "FAIL"}),
+        "--mutation-lane",
+        "full",
+        "--first-slate",
+        "0/3",
+        "--reason",
+        "mutation_killed=0/3 chaos_passed=0/0 excluded=0 low_risk=0",
+        *findings,
+    )
+    rejected = run(
+        tmp_path,
+        *survivability_args(**{"--verdict": "FAIL"}),
+        "--mutation-lane",
+        "full",
+        "--first-slate",
+        "4/3",
+        *findings,
+    )
+
+    assert accepted.returncode == 0, accepted.stderr
+    assert rejected.returncode == 2
+    assert "first-slate" in rejected.stderr
+
+
+def test_mnc5_every_kind_is_accepted_on_an_audit(tmp_path: Path) -> None:
+    kinds = (
+        "missed-caller", "weak-test", "plan-hole", "spec-hole", "real-bug",
+        "slip", "wording", "model-drift", "deps-defect", "unsourced",
+    )
+    findings = [arg for kind in kinds for arg in ("--finding", f"important:{kind}:example")]
+    result = run(tmp_path, *append_args(**{"--verdict": "REJECTED"}), *findings)
+
+    assert result.returncode == 0, result.stderr
+    [entry] = read_log(tmp_path)
+    assert [f["kind"] for f in entry["findings"]] == list(kinds)
+
+
+def round_one(tmp_path: Path, verdict: str, slate: str, reason: str, *findings: str, lane: str = "full"):
+    finding_args = [arg for finding in findings for arg in ("--finding", finding)]
+    return run(
+        tmp_path,
+        *survivability_args(**{"--verdict": verdict}),
+        "--mutation-lane",
+        lane,
+        "--first-slate",
+        slate,
+        "--reason",
+        reason,
+        *finding_args,
+    )
+
+
+def test_round_one_rejects_non_critical_weak_test(tmp_path: Path) -> None:
+    for severity in ("important", "minor"):
+        result = round_one(
+            tmp_path,
+            "PASS",
+            "3/3",
+            "mutation_killed=3/4 chaos_passed=0/0 excluded=0 low_risk=1",
+            f"{severity}:weak-test:retry boundary in writer.py:88",
+        )
+        assert result.returncode == 2, severity
+        assert "review-log: severity:" in result.stderr, severity
+
+    seed_round_one(tmp_path)
+    round_two = run(
+        tmp_path,
+        *survivability_args(**{"--round": "2"}),
+        "--mutation-lane",
+        "full",
+        "--first-slate",
+        "3/3",
+        "--finding",
+        "minor:weak-test:retry boundary in writer.py:88",
+    )
+    assert round_two.returncode == 0, round_two.stderr
+
+
+def test_round_one_pass_with_a_failing_survivor_is_rejected(tmp_path: Path) -> None:
+    result = round_one(
+        tmp_path,
+        "PASS",
+        "3/3",
+        "mutation_killed=3/3 chaos_passed=0/0 excluded=0 low_risk=0",
+        "critical:weak-test:retry boundary in writer.py:88",
+    )
+
+    approved = round_one(
+        tmp_path,
+        "APPROVED",
+        "3/3",
+        "mutation_killed=3/3 chaos_passed=0/0 excluded=0 low_risk=0",
+        "critical:weak-test:retry boundary in writer.py:88",
+    )
+
+    assert result.returncode == 2
+    assert "review-log: pass-over-failure:" in result.stderr
+    assert approved.returncode == 2
+    assert "review-log: pass-over-failure:" in approved.stderr
+    assert not (tmp_path / ".review_log.jsonl").exists()
+
+
+def test_round_one_findings_must_match_the_slate(tmp_path: Path) -> None:
+    reason = "mutation_killed=3/5 chaos_passed=1/1 excluded=0 low_risk=0"
+    one = "critical:weak-test:retry boundary in writer.py:88"
+    two = "critical:weak-test:dropped tag filter in store.py:31"
+    chaos = "critical:real-bug:timeout leaves the lock held"
+
+    too_few = round_one(tmp_path, "FAIL", "3/5", reason, one)
+    too_many = round_one(tmp_path, "FAIL", "3/5", reason, one, two, "critical:weak-test:third in store.py:40")
+    exact = round_one(tmp_path, "FAIL", "3/5", reason, one, two)
+    with_chaos = round_one(tmp_path, "FAIL", "3/5", reason, one, two, chaos)
+
+    assert too_few.returncode == 2
+    assert "review-log: slate-findings:" in too_few.stderr
+    assert too_many.returncode == 2
+    assert "review-log: slate-findings:" in too_many.stderr
+    assert exact.returncode == 0, exact.stderr
+    assert with_chaos.returncode == 0, with_chaos.stderr
+    assert len(read_log(tmp_path)) == 2
+
+
+def test_skipped_lane_rejects_a_weak_test_finding(tmp_path: Path) -> None:
+    result = run(
+        tmp_path,
+        *survivability_args(**{"--verdict": "FAIL"}),
+        "--mutation-lane",
+        "skipped",
+        "--finding",
+        "critical:weak-test:retry boundary in writer.py:88",
+    )
+
+    assert result.returncode == 2
+    assert "review-log: slate-findings:" in result.stderr
+
+    important = run(
+        tmp_path,
+        *survivability_args(**{"--verdict": "FAIL"}),
+        "--mutation-lane",
+        "skipped",
+        "--finding",
+        "important:weak-test:retry boundary in writer.py:88",
+    )
+    assert important.returncode == 2
+    assert "review-log: severity:" in important.stderr
+
+
+def test_empty_slate_fail_with_a_chaos_bug_is_accepted(tmp_path: Path) -> None:
+    reason = "mutation_killed=0/2 chaos_passed=0/1 excluded=2 low_risk=0"
+    accepted = round_one(tmp_path, "FAIL", "0/0", reason, "critical:real-bug:timeout leaves the lock held")
+    weak = round_one(tmp_path, "FAIL", "0/0", reason, "critical:weak-test:retry boundary in writer.py:88")
+
+    assert accepted.returncode == 0, accepted.stderr
+    [entry] = read_log(tmp_path)
+    assert entry["first_slate"] == {"killed": 0, "total": 0}
+    assert weak.returncode == 2
+    assert "review-log: slate-findings:" in weak.stderr
+
+
+def test_empty_slate_pass_needs_a_reason(tmp_path: Path) -> None:
+    counts = "mutation_killed=0/1 chaos_passed=1/1 excluded=0 low_risk=1"
+    for bad in (counts, f"{counts} empty_slate=", f"{counts} empty_slate= nothing"):
+        result = round_one(tmp_path, "PASS", "0/0", bad)
+        assert result.returncode == 2, bad
+        assert "review-log: empty-slate:" in result.stderr, bad
+
+    approved = round_one(tmp_path, "APPROVED", "0/0", counts)
+    assert approved.returncode == 2
+    assert "review-log: empty-slate:" in approved.stderr
+
+    full = round_one(tmp_path, "PASS", "0/0", f"{counts} empty_slate=only-log-wording-changed")
+    uncovered = round_one(
+        tmp_path,
+        "PASS",
+        "0/0",
+        "empty_slate=nothing changed is mutable mutation_killed=0/0 chaos_passed=1/1 excluded=0 low_risk=0",
+        lane="uncovered-only",
+    )
+    assert full.returncode == 0, full.stderr
+    assert uncovered.returncode == 0, uncovered.stderr
+
+
+def test_empty_slate_is_rejected_on_the_skipped_lane(tmp_path: Path) -> None:
+    result = run(tmp_path, *survivability_args(), "--mutation-lane", "skipped", "--first-slate", "0/0")
+
+    assert result.returncode == 2
+    assert "skipped" in result.stderr
+
+
+def test_reason_counts_must_add_up(tmp_path: Path) -> None:
+    finding = "critical:weak-test:retry boundary in writer.py:88"
+    good = round_one(tmp_path, "FAIL", "3/4", "mutation_killed=3/6 chaos_passed=0/0 excluded=1 low_risk=1", finding)
+    for bad in (
+        "mutation_killed=3/5 chaos_passed=0/0 excluded=1 low_risk=1",
+        "mutation_killed=2/6 chaos_passed=0/0 excluded=1 low_risk=1",
+        "mutation_killed=3/7 chaos_passed=0/0 excluded=1 low_risk=1",
+        "mutation_killed=4/6 chaos_passed=0/0 excluded=1 low_risk=1",
+    ):
+        result = round_one(tmp_path, "FAIL", "3/4", bad, finding)
+        assert result.returncode == 2, bad
+        assert "review-log: reason-counts:" in result.stderr, bad
+
+    assert good.returncode == 0, good.stderr
+
+
+def test_reason_counts_are_each_given_once(tmp_path: Path) -> None:
+    finding = "critical:weak-test:retry boundary in writer.py:88"
+    for bad in (
+        "mutation_killed=3/6 chaos_passed=0/0 excluded=1",
+        "mutation_killed=3/6 excluded=1 low_risk=1 equivalent writer.py:9: excluded=1 in a comment",
+        "mutation_killed=3/6 excluded=one low_risk=1",
+        "mutation_killed=3/6 myexcluded=1 low_risk=1",
+        "chaos_passed=0/0 excluded=1 low_risk=1",
+    ):
+        result = round_one(tmp_path, "FAIL", "3/4", bad, finding)
+        assert result.returncode == 2, bad
+        assert "review-log: reason-counts:" in result.stderr, bad
+
+
+def test_reason_counts_apply_only_to_round_one_with_a_slate(tmp_path: Path) -> None:
+    seed_round_one(tmp_path)
+    round_two = run(
+        tmp_path,
+        *survivability_args(**{"--round": "2"}),
+        "--mutation-lane",
+        "full",
+        "--first-slate",
+        "3/4",
+        "--reason",
+        "FAIL -> hardened",
+    )
+    skipped = run(
+        tmp_path,
+        *survivability_args(),
+        "--mutation-lane",
+        "skipped",
+        "--reason",
+        "C1 and C2 covered every decision point",
+    )
+
+    assert round_two.returncode == 0, round_two.stderr
+    assert skipped.returncode == 0, skipped.stderr
+
+
+def test_reason_fields_need_a_boundary_on_each_side(tmp_path: Path) -> None:
+    finding = "critical:weak-test:retry boundary in writer.py:88"
+    for bad in (
+        "mutation_killed=3/6x excluded=1 low_risk=1",
+        "mutation_killed=3/6 excluded=1x low_risk=1",
+        "mutation_killed=3/6 excluded=1 low_risk=1x",
+        "premutation_killed=3/6 excluded=1 low_risk=1",
+        "mutation_killed=3/6 excluded=1 mylow_risk=1",
+    ):
+        result = round_one(tmp_path, "FAIL", "3/4", bad, finding)
+        assert result.returncode == 2, bad
+        assert "review-log: reason-counts:" in result.stderr, bad
+
+
+def test_empty_slate_reason_needs_a_boundary_before_it(tmp_path: Path) -> None:
+    counts = "mutation_killed=0/1 chaos_passed=1/1 excluded=0 low_risk=1"
+    result = round_one(tmp_path, "PASS", "0/0", f"{counts} not_empty_slate=yes")
+
+    assert result.returncode == 2
+    assert "review-log: empty-slate:" in result.stderr
+
+
+def test_round_one_without_a_reason_is_rejected_with_its_token(tmp_path: Path) -> None:
+    full = run(tmp_path, *survivability_args(), "--mutation-lane", "full", "--first-slate", "5/5")
+    empty = run(tmp_path, *survivability_args(), "--mutation-lane", "full", "--first-slate", "0/0")
+
+    assert full.returncode == 2
+    assert "review-log: reason-counts:" in full.stderr
+    assert empty.returncode == 2
+    assert "review-log: empty-slate:" in empty.stderr
+
+
+def test_round_one_reports_the_first_failing_check_in_the_spec_order(tmp_path: Path) -> None:
+    no_counts = "nothing mutable changed"
+    findings = round_one(tmp_path, "FAIL", "3/5", no_counts, "critical:weak-test:retry boundary in writer.py:88")
+    empty = round_one(tmp_path, "PASS", "0/0", no_counts)
+
+    assert findings.returncode == 2
+    assert "review-log: slate-findings:" in findings.stderr
+    assert empty.returncode == 2
+    assert "review-log: empty-slate:" in empty.stderr
+
+
+def test_round_two_on_the_skipped_lane_skips_the_round_one_checks(tmp_path: Path) -> None:
+    seed_round_one(tmp_path)
+    result = run(
+        tmp_path,
+        *survivability_args(**{"--round": "2", "--verdict": "FAIL"}),
+        "--mutation-lane",
+        "skipped",
+        "--finding",
+        "important:weak-test:retry boundary in writer.py:88",
+    )
+
+    assert result.returncode == 0, result.stderr
+
+
+def seed_round_one(
+    tmp_path: Path, item_id: str = "re-11", phase: str = "SURVIVABILITY", round_number: int = 1
+) -> None:
+    entry = {"item_id": item_id, "skill": "survivability", "phase": phase, "round": round_number, "verdict": "FAIL"}
+    with (tmp_path / ".review_log.jsonl").open("a", encoding="utf-8") as log:
+        log.write(json.dumps(entry) + "\n")
+
+
+def test_a_later_survivability_round_needs_round_one_in_the_log(tmp_path: Path) -> None:
+    later = [
+        *survivability_args(**{"--round": "2"}),
+        "--mutation-lane",
+        "full",
+        "--first-slate",
+        "2/4",
+        "--reason",
+        "FAIL -> hardened",
+    ]
+
+    alone = run(tmp_path, *later)
+    assert alone.returncode == 2
+    assert "review-log: round-order:" in alone.stderr
+    assert not (tmp_path / ".review_log.jsonl").exists()
+
+    seed_round_one(tmp_path, item_id="another-item")
+    other_item = run(tmp_path, *later)
+    assert other_item.returncode == 2
+    assert "review-log: round-order:" in other_item.stderr
+
+    seed_round_one(tmp_path, phase="CODE_REVIEW")
+    other_phase = run(tmp_path, *later)
+    assert other_phase.returncode == 2
+    assert "review-log: round-order:" in other_phase.stderr
+
+    seed_round_one(tmp_path, round_number=2)
+    only_round_two = run(tmp_path, *later)
+    assert only_round_two.returncode == 2
+    assert "review-log: round-order:" in only_round_two.stderr
+
+    seed_round_one(tmp_path)
+    after = run(tmp_path, *later)
+    assert after.returncode == 0, after.stderr
+    assert [entry["round"] for entry in read_log(tmp_path)] == [1, 1, 2, 1, 2]
+
+
+def test_round_order_refuses_cleanly_on_a_log_that_is_not_utf8(tmp_path: Path) -> None:
+    (tmp_path / ".review_log.jsonl").write_bytes(b"\xff\xfe not utf-8\n")
+
+    result = run(
+        tmp_path,
+        *survivability_args(**{"--round": "2"}),
+        "--mutation-lane",
+        "skipped",
+    )
+
+    assert result.returncode == 2
+    assert "review-log: round-order:" in result.stderr
+
+
+def test_usage_names_the_round_order_rule() -> None:
+    assert "SURVIVABILITY round 2+ needs the item's round 1 already in the log" in CLI.read_text(encoding="utf-8")
+
