@@ -973,6 +973,13 @@ def test_checkpoint_records_faults_and_must_not_change_tests(tmp_path: Path) -> 
     assert entry["mnc_changes"] == [{"test": "tests/test_a.py", "reason": "renamed helper"}]
 
 
+def test_a_fault_with_an_unspaced_pipe_stays_one_field(tmp_path: Path) -> None:
+    # Code review #144: a mutation such as `a || b` holds pipes; only a pipe with spaces round it separates.
+    result = run(tmp_path, *checkpoint_args(), "--fault", "src/a.py:3 guard | a && b to a || b | caught | t.py::test_g")
+    assert result.returncode == 0, result.stderr
+    assert read_log(tmp_path)[-1]["faults"][0]["fault"] == "a && b to a || b"
+
+
 @pytest.mark.parametrize("fault", ["a | b | caught", "a | b | killed | t", " | b | caught | t", "a | b | accepted | "])
 def test_checkpoint_refuses_a_malformed_fault(tmp_path: Path, fault: str) -> None:
     result = run(tmp_path, *checkpoint_args(), "--fault", fault)

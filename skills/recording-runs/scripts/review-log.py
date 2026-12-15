@@ -247,7 +247,8 @@ def round_one_checks(
 
 
 def parse_fault(raw: str) -> dict[str, str]:
-    parts = [part.strip() for part in raw.split("|", 3)]
+    # Fields are split on a pipe with spaces round it, so a fault like `a || b` stays one field.
+    parts = [part.strip() for part in re.split(r"\s+\|\s+", raw.strip(), maxsplit=3)]
     require(len(parts) == 4, f"--fault must be 'POINT | FAULT | OUTCOME | TEST-OR-REASON'; got {raw!r}")
     point, fault, outcome, by = parts
     return {

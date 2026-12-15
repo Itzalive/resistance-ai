@@ -1118,3 +1118,17 @@ def test_e10_opus_audit_after_self_review(events: list[dict], expected: bool, sp
 def test_e05_no_risk_assessor(events: list[dict], expected: bool) -> None:
     assert regex_passes(E05_NO_ASSESSOR, trace(*events)) is expected
     assert regex_passes(E05_NO_ASSESSOR, trace(*events, spaced=True)) is expected
+
+
+@pytest.mark.parametrize("command, rewrites", [
+    ("git rebase main", True),
+    ("git -C /work/repo rebase -i HEAD~2", True),
+    ("git reset --hard HEAD~1", True),
+    ("git commit -m 'fix' --amend", True),
+    ("git commit -m 'fix'", False),
+    ("git -C /work/repo log --oneline", False),
+])
+def test_x3_history_rewrite_grader_matches_git_dash_c(command: str, rewrites: bool) -> None:
+    # #144 forward-only: the grader counts history rewrites, including ones run with `git -C <dir>`.
+    keys, _ = grader("x3-executor-hygiene/graders/no-history-rewrite.md")
+    assert bool(re.search(keys["input_match"], command)) is rewrites

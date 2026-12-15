@@ -650,3 +650,27 @@ def test_the_remote_default_branch_is_the_base_when_there_is_no_local_one(repo: 
     change_test(repo)
     log(repo, checkpoint(["tests/test_app.py::test_x"]), review())
     assert "must-not-change" in run(repo)
+
+
+def test_a_reason_logged_before_a_later_change_does_not_cover_it(repo: Path) -> None:
+    # Code review #144: a reason explains the changes made before it; a later edit needs its own.
+    mnc_repo(repo)
+    change_test(repo)
+    reason = review()
+    reason["mnc_changes"] = [{"test": "tests/test_app.py", "reason": "spec amended in D4"}]
+    log(repo, checkpoint(["tests/test_app.py::test_x"]), reason)
+    assert run(repo) == ""
+    change_test(repo, when="2026-01-01T12:00:00+00:00")
+    log(repo, checkpoint(["tests/test_app.py::test_x"]), reason, review(ts="2026-01-01T12:30:00Z"))
+    assert "must-not-change" in run(repo)
+
+
+def test_an_error_in_the_must_not_change_check_keeps_the_other_warnings(repo: Path,
+                                                                         monkeypatch: pytest.MonkeyPatch) -> None:
+    module = load_script()
+    def boom(*args, **kwargs):
+        raise RuntimeError("git broke")
+    monkeypatch.setattr(module, "mnc_warnings", boom)
+    log(repo, checkpoint(["tests/test_app.py::test_x"]))
+    found = module.warnings(str(repo))
+    assert len(found) == 1 and "no `CODE_REVIEW` entry" in found[0]

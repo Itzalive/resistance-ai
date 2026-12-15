@@ -23,7 +23,7 @@ For each row of the plan's **Checkpoints** table, in order:
 
 Log every round with the append CLI in `resistance-engine:recording-runs`: `--skill executing-plans --phase CHECKPOINT_REVIEW`, the round, the reviewer model and `--independence`, one `--finding` per finding with its kind (`weak-test`, `slip`, `plan-hole`, `spec-hole`, `real-bug`, `missed-caller`), and the record:
 
-- one `--fault "<decision point> | <fault> | caught|added|accepted | <test, or the reason>"` per fault in the final record: the executor's and the reviewer's, after fixes;
+- one `--fault "<decision point> | <fault> | <caught, added or accepted> | <test, or the reason>"` per fault in the final record: the executor's and the reviewer's, after fixes;
 - one `--mnc-test <id>` per must-not-change test the group wrote.
 
 A later change to a recorded must-not-change test is logged with `--mnc-change "<id> | <reason>"`: the PR check warns about one with no reason, and code review judges the reason.

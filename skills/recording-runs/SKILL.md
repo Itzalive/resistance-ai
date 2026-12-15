@@ -141,7 +141,8 @@ a later round until the item's round 1 is in the log. No `SURVIVABILITY` PASS ca
 `critical` finding.
 
 A checkpoint records how it looked for weak tests with one `--fault "POINT | FAULT |
-OUTCOME | TEST-OR-REASON"` per fault (`caught`, `added` or `accepted`), and the
+OUTCOME | TEST-OR-REASON"` per fault (`caught`, `added` or `accepted`; the fields are split on ` | `, a pipe with
+spaces round it, so `a || b` stays one field), and the
 must-not-change tests its tasks wrote with one `--mnc-test <id>` each. A later change to
 one of those tests is explained with `--mnc-change "<id> | <reason>"` on a checkpoint or
 code review entry.

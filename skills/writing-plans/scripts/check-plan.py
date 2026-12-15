@@ -9,7 +9,9 @@ Errors (exit 1):
   - a placeholder (TBD, TODO, "implement later");
   - no `### Task N:` heading, or a task with no **Covers:** line;
   - a task that is in no checkpoint group, or in more than one, or a group naming a task that doesn't exist;
-  - with --spec: an acceptance criterion (AC or MNC id) of the spec that no task's **Covers:** names;
+  - with --spec: an AC or MNC id from the spec's acceptance-criteria and must-not-change sections (the whole spec
+    when it has neither) that no task's **Covers:** names and no `**Covered elsewhere:**` line lists;
+  - `**Spec:** none` with no `## Assumptions` table;
   - a Medium or High plan with no `## Risk register`, or a changed trust boundary with no `## Trust-boundary table`.
 Exit 2 when a file can't be read. Standard library only.
 """
@@ -31,6 +33,13 @@ RANGE = re.compile(r"(\d+)\s*[–-]\s*(\d+)|(\d+)")
 
 def criteria(text: str) -> set[str]:
     return {f"{kind}{number}" for kind, number in CRITERION.findall(text)}
+
+
+def spec_criteria(spec: str) -> set[str]:
+    """Ids defined where the spec states them, so an id cited in prose or the decision log doesn't count."""
+    parts = re.findall(r"^(#{2,4}) [^\n]*(?:acceptance|must[ -]not[ -]change)[^\n]*\n(.*?)(?=^#{2,4} |\Z)",
+                       spec, re.M | re.S | re.I)
+    return criteria("\n".join(body for _, body in parts)) if parts else criteria(spec)
 
 
 def section(text: str, heading: str) -> str | None:
@@ -59,7 +68,7 @@ def checkpoint_groups(text: str) -> dict[str, list[int]] | None:
     if body is None:
         return None
     groups = {}
-    for line in body.splitlines():
+    for line in body.split("\n### ", 1)[0].splitlines():  # a task heading ends the groups table
         cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
         if len(cells) < 2 or not line.lstrip().startswith("|") or set(cells[0]) <= set("-: ") or cells[0] == "Group":
             continue
@@ -109,9 +118,13 @@ def check(plan: str, spec: str | None) -> list[str]:
             if len(where) != 1:
                 errors.append(f"Task {number}: in {len(where)} checkpoint groups ({', '.join(where) or 'none'}); "
                               "each task is in exactly one")
+    for elsewhere in re.findall(r"^\*\*Covered elsewhere:\*\*(.*)$", plan, re.M):
+        covered |= criteria(elsewhere)  # covered by another plan of the same spec, named on the line
     if spec is not None:
-        for missing in sorted(criteria(spec) - covered, key=lambda c: (c.rstrip("0123456789"), int(c.lstrip("ACMN")))):
+        for missing in sorted(spec_criteria(spec) - covered, key=lambda c: (c.rstrip("0123456789"), int(c.lstrip("ACMN")))):
             errors.append(f"coverage: {missing} is in the spec and in no task's **Covers:**")
+    if re.search(r"^\*\*Spec:\*\*\s*none\b", plan, re.M | re.I) and section(plan, "Assumptions") is None:
+        errors.append("assumptions: a plan with no spec needs a `## Assumptions` table")
     risk = re.search(r"^\*\*Risk:\*\*\s*(\w+)", plan, re.M)
     if risk and risk.group(1).lower() in ("medium", "high") and section(plan, "Risk register") is None:
         errors.append("risk: a Medium or High plan needs a `## Risk register`")

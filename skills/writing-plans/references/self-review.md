@@ -12,6 +12,7 @@ It looks for:
 4. **Callers:** a changed thing whose callers the plan doesn't name, searched in every directory with code in it.
 5. **Tests:** a task whose **Tests** line wouldn't fail if the behaviour it covers broke, or that covers no failure mode; the per-task rule (the must-not-change task is exempt: it changes no production code, `references/testing.md` §4).
 6. **Groups:** a group whose tasks don't share context, or a trust-boundary change sharing a group with unrelated work.
-7. **Conventions:** a repository-wide convention the work changes with no task updating the contributor instruction files (`AGENTS.md`, `CLAUDE.md` and the like).
+7. **Manual steps and boundaries:** a manual step with no runbook (`references/manual-steps.md`); a changed trust boundary whose table misses a place untrusted input reaches; a planned dependency that doesn't match the manifest or the lockfile (`references/dependencies.md`).
+8. **Conventions:** a repository-wide convention the work changes with no task updating the contributor instruction files (`AGENTS.md`, `CLAUDE.md` and the like).
 
 Record it with the append CLI (`--skill writing-plans --phase PLAN_SELF_REVIEW --independence self`), `PASS` when it found nothing and `FAIL` with its findings otherwise. Whether this pass earns its place is measured by #144's review-cost comparison: fewer bounces with it than without it.

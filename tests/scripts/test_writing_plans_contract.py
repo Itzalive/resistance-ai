@@ -164,6 +164,7 @@ def test_low_and_medium_decisions_are_assumptions_with_their_cost_of_change() ->
     section = read(SKILL_PATH).split("## Open decisions and assumptions")[1].split("\n## Sizing")[0]
     assert "Every plan with no spec has one" in section
     assert "**If it changes**" in section
+    assert "## Assumptions" in read(SKILL_PATH.parent / "scripts" / "check-plan.py")  # checked, not just asked for
 
 
 # Rules the wording pass kept (A2 code review): pinned so a later edit can't drop them silently.

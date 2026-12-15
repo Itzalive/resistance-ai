@@ -81,7 +81,7 @@ Task tool (general-purpose):
     **Criteria read:** [criterion — test — checks the stated behaviour? yes | no, why]
 
     **Fault record:** the final record, the executor's rows and yours, one per line:
-    `<decision point> | <fault> | caught | added | accepted | <test and assertion, or reason>`;
+    `<decision point> | <fault> | <caught, added or accepted> | <test and assertion, or reason>`;
     mark each row you judged unrealistic or unsound and why
 
     **Verified tests for survivors:** [code, file, insertion point; each run against

@@ -26,7 +26,7 @@ This skill reads the format `writing-plans` writes: the **Checkpoints** table of
 
 Before the first group, say which path you are taking and why the plan qualifies (its group count and trust boundary), so the owner can object before work starts.
 
-- **Inline:** a plan that is **one group** with **no trust-boundary change**, or a harness with no subagents. Load [references/inline.md](references/inline.md). The old task-count cut-off, `inline_max_tasks` in `.claude/resistance-engine.json`, no longer applies (#144).
+- **Inline:** a plan that is **one group** with **no trust-boundary change**, or a harness with no subagents. Load [references/inline.md](references/inline.md). The old task-count cut-off, `inline_max_tasks` in `.claude/resistance-engine.json`, no longer applies (#144, #170).
 - **Subagents:** every other plan: one executor subagent per group, dispatched with [references/implementer-prompt.md](references/implementer-prompt.md), then a checkpoint reviewer with [references/checkpoint-reviewer-prompt.md](references/checkpoint-reviewer-prompt.md). Load [references/subagents.md](references/subagents.md) for the loop and the checkpoint. The inline path uses the checkpoint prompt too.
 
 The main session dispatches every executor and reviewer, since a subagent can't start one. One executor at a time in a shared checkout.

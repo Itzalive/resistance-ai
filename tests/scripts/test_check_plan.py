@@ -101,3 +101,34 @@ def test_no_tasks_and_no_checkpoints(tmp_path: Path) -> None:
 def test_an_unreadable_file_exits_2(tmp_path: Path) -> None:
     result = subprocess.run([sys.executable, str(SCRIPT), str(tmp_path / "missing.md")], capture_output=True, text=True)
     assert result.returncode == 2
+
+
+def test_ids_cited_outside_the_criteria_sections_are_not_required(tmp_path: Path) -> None:
+    # Code review #144: an id in the decision log or prose isn't a criterion of this spec.
+    spec = SPEC + "\n## Decision log\n\nD1 drops AC9 from the earlier draft; see MNC7 of the epic.\n"
+    assert run(tmp_path, GOOD, spec).returncode == 0
+
+
+def test_a_spec_with_no_criteria_section_is_read_whole(tmp_path: Path) -> None:
+    result = run(tmp_path, GOOD, "AC1 AC2 AC3 AC4 MNC1\n")
+    assert result.returncode == 1 and "coverage: AC4" in result.stdout
+
+
+def test_covered_elsewhere_counts_as_covered(tmp_path: Path) -> None:
+    spec = SPEC.replace("- AC3 Given ...\n", "- AC3 Given ...\n- AC4 Given ...\n")
+    assert "coverage: AC4" in run(tmp_path, GOOD, spec).stdout
+    plan = GOOD.replace("## Approach\n", "**Covered elsewhere:** AC4 (plan 2 of this spec)\n\n## Approach\n")
+    assert run(tmp_path, plan, spec).returncode == 0
+
+
+def test_a_table_inside_a_task_is_not_a_checkpoint_group(tmp_path: Path) -> None:
+    plan = GOOD.replace("**Covers:** AC3\n", "**Covers:** AC3\n\n| Caller | What changes |\n|---|---|\n| G9 | 1 |\n")
+    assert run(tmp_path, plan, SPEC).returncode == 0
+
+
+def test_a_plan_with_no_spec_needs_assumptions(tmp_path: Path) -> None:
+    plan = GOOD.replace("**Spec:** docs/specs/tags.md — decisions applied: D1", "**Spec:** none")
+    result = run(tmp_path, plan)
+    assert result.returncode == 1 and "needs a `## Assumptions` table" in result.stdout
+    plan = plan.replace("## Checkpoints", "## Assumptions\n\n| Id | Assumption |\n|---|---|\n| A1 | x |\n\n## Checkpoints")
+    assert run(tmp_path, plan).returncode == 0

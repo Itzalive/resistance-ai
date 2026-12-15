@@ -42,6 +42,7 @@ def test_one_executor_per_group_with_no_fixed_tiers() -> None:
     for path in (SKILL_PATH, SUBAGENTS_PATH, IMPLEMENTER_PATH):
         assert "**Tier:**" not in read(path) and "escalate one tier" not in read(path), path
     assert "since a subagent can't start one" in section(read(SKILL_PATH), "## Choose the path")
+    assert "a second failed attempt at the same task gets a stronger model" in read(SKILL_PATH)  # kept without tiers
 
 
 def test_checkpoint_finds_weak_tests_by_breaking_code_and_reading_criteria() -> None:

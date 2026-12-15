@@ -14,8 +14,10 @@ and prints hookSpecificOutput.additionalContext with:
   2. a warning when that CODE_REVIEW entry records the item as Medium or High risk and the log has no
      round-1 SURVIVABILITY entry for the item (#109, #161). The class is read from the entry, never guessed.
   3. a warning for each must-not-change test a CHECKPOINT_REVIEW entry recorded (`mnc_tests`, #144) whose file a
-     commit on this branch changed after the entry, when no later entry logs a reason for it (`mnc_changes`).
-     A test id is `path` or `path::name`; the file is what is compared, and a reason may name either.
+     commit on this branch changed after the entry, when no entry logged after the newest such commit gives a
+     reason for it (`mnc_changes`). A test id is `path` or `path::name`; the file is what is compared, and a reason
+     may name either. Commit times are committer dates, so a rebase re-dates the branch's commits. An error in this
+     check drops only this check's warnings.
 
 At `PreToolUse` it is advisory: it never blocks. Always exits 0. Silent for any other command, outside a git
 repository, with no log, and when the class is unknown. A command is matched where one starts (a line,
@@ -29,8 +31,8 @@ createPullRequest` warns. `gh pr create --help` warns too: a stray warning costs
 PR whose title mentions `--help`. The log's schema is in ../SKILL.md (the recording-runs skill).
 Standard library only.
 
-At `Stop` (the main agent's turn end, #109) it checks the survivability half only, and only after an
-APPROVED review: when the condition holds it prints a `block` decision once per item per session, so
+At `Stop` (the main agent's turn end, #109) it checks the survivability half only (any round counts there, and
+the must-not-change check doesn't run), and only after an APPROVED review: when the condition holds it prints a `block` decision once per item per session, so
 Claude continues one turn with the reason. Silent when `stop_hook_active` is set (no loop), when the
 last 2 MB of the transcript already hold the reason's first line for the item, and on any error.
 """
@@ -193,7 +195,7 @@ def mnc_warnings(root: str, log: list[dict]) -> list[str]:
         return []
     if base is not None and git(root, "rev-parse", "-q", "--verify", f"refs/remotes/origin/{base}"):
         base = f"origin/{base}"  # what was merged, even when the local branch is stale or absent
-    found, seen = [], set()
+    found, seen, changes = [], set(), {}
     for entry in log:
         recorded = when(entry.get("ts"))
         tests = entry.get("mnc_tests")
@@ -202,11 +204,14 @@ def mnc_warnings(root: str, log: list[dict]) -> list[str]:
         for test in tests:
             if not isinstance(test, str) or not (path := test_file(test)) or path in seen:
                 continue
-            changed = [moment for moment in branch_changes(root, path, base) if moment > recorded]
+            if path not in changes:
+                changes[path] = branch_changes(root, path, base)
+            changed = [moment for moment in changes[path] if moment > recorded]
             if not changed:
                 continue
+            latest = max(changed)  # a reason explains the changes before it, not ones made after it
             explained = any(
-                (logged := when(other.get("ts"))) is not None and logged >= recorded
+                (logged := when(other.get("ts"))) is not None and logged >= latest
                 and isinstance(other.get("mnc_changes"), list)
                 and any(isinstance(c, dict) and isinstance(c.get("test"), str) and test_file(c["test"]) == path
                         for c in other["mnc_changes"])
@@ -216,9 +221,10 @@ def mnc_warnings(root: str, log: list[dict]) -> list[str]:
             seen.add(path)
             name = f"`{test}`" if TEST_ID.fullmatch(test) else "a test"
             found.append(f"resistance-engine: {name} is a must-not-change test recorded at a checkpoint, and a "
-                         "later commit on this branch changes its file. Log the reason with "
-                         "`review-log.py append ... --mnc-change \"<test> | <reason>\"` so code review can check "
-                         "it, or undo the change.")
+                         "later commit on this branch changes its file with no reason logged since. Undo the change, "
+                         "or give the reason to a code review (`{RECORDED_REASONS}` in `resistance-engine:"
+                         "reviewing-code`) and log it on that review's entry with `--mnc-change \"<test> | "
+                         "<reason>\"`.")
     return found
 
 
@@ -231,7 +237,10 @@ def warnings(cwd: str) -> list[str]:
         return []
     sha, stamp, since = found
     log = entries(path)
-    found_mnc = mnc_warnings(root, log)
+    try:
+        found_mnc = mnc_warnings(root, log)
+    except Exception:  # the newer check must never cost the older warnings (code review, #144)
+        found_mnc = []
     reviews = reviews_since(log, since)
     if not reviews:
         return found_mnc + [f"resistance-engine: this opens a pull request, but `{LOG}` has no `CODE_REVIEW` entry logged "

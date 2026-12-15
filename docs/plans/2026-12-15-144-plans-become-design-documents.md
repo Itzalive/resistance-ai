@@ -35,7 +35,7 @@ Mechanical plan checks are a script (`check-plan.py`), as `check-spec.py` is for
 | Id | Assumption | Class | Evidence | If it changes |
 |---|---|---|---|---|
 | A1 | Merging the work-item spec into the design document is #162's work, not this issue's | Medium | #162 lists `specifying-work-items` as shrinking under its own v1; the hand-off's file list omits it | `specifying-work-items` and the triage gates change in #162; nothing here is undone |
-| A2 | `triaging-work`'s gate table and `configure`'s `inline_max_tasks` stay as they are | Medium | both are `RISK.md` High paths, out of scope | the owner updates them; `executing-plans` already says the key no longer applies |
+| A2 | `triaging-work`'s gate table and `configure`'s `inline_max_tasks` stay as they are | Medium | both are `RISK.md` High paths, out of scope | the owner updates them (#170); `executing-plans` already says the key no longer applies |
 | A3 | Scope the PR-time must-not-change check to commits on the branch, not on the default branch | Low | `log_paths.default_branch` | a merged item's test, changed later on main, would otherwise warn on every PR |
 
 ## Risk register
