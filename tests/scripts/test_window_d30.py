@@ -138,7 +138,7 @@ def test_select_refuses_after_an_unresolved_d30_stop(repo, tmp_path: Path) -> No
     before = exclude.read_bytes() if exclude.exists() else None
     result = run_script(WINDOW, r, "select", rc=2)
     assert p_name in result.stderr and q_name in result.stderr and "drop-run" in result.stderr
-    # P2-A17: refused before runfolders.create, so no base folder, no exclude line and no cleanup of an old run.
+    # P2-A17: refused before runfolders.create (which also runs the old-run cleanup), so no base folder or exclude line.
     assert not base.exists() and not (r / ".retro-of-retros").exists()
     assert (exclude.read_bytes() if exclude.exists() else None) == before
 
