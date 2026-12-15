@@ -297,3 +297,13 @@ def test_step_4_split_with_a_spec_is_a_shard_question() -> None:
     # #162 point 3 (D6): step 4's split is the sizing rule's, which sends a spec's split to the shard step.
     step = read(SKILL_PATH).split("\n4. ", 1)[1].split("\n5. ", 1)[0]
     assert step == "Count entry paths and apply the sizing rule; propose a split before writing tasks if it fails."
+
+
+def test_a_design_decision_names_its_owner_and_waits_for_sign_off() -> None:
+    # #162 D8: recorded with the owner's name and date; tasks wait for it; known issues have a heading.
+    text = read(SKILL_PATH)
+    section = " ".join(text.split("## Open decisions and assumptions")[1].split("\n## Sizing")[0].split())
+    assert "the plan records the decision with the owner's name and date under `## Approach`" in section
+    assert "write the tasks that rely on it after that sign-off" in section
+    assert "(`resistance-engine:defining-architecture`), with its obligations" in section
+    assert "- **`## Known issues`** (when the spec hands any down)" in text
