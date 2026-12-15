@@ -206,7 +206,9 @@ def test_security_threat_model_is_split_between_intent_and_design() -> None:
     depth = " ".join(_text(SKILL_DIR / "lenses" / "security.md").split("## Depth", 1)[1].split("\n## ", 1)[0].split())
     assert "For High, write a threat model sized to the attacker." in depth
     # Checkpoint G4: D5 and D16 keep a gap per pillar; the design half has a home with no plan.
-    assert ("The spec (with no spec, the plan or PR) says who the attacker is, the controls already in place, and the gap "
+    # Code review: a Medium spec raised to High at plan time keeps the threat model's intent half in the plan.
+    assert ("The spec (with no spec, or when the class rose to High after the spec was approved, the plan; with no plan, "
+            "the PR) says who the attacker is, the controls already in place, and the gap "
             "each of confidentiality, integrity and availability is left with (or \"none\")") in depth
     assert ("the design (the plan; with no plan, the PR) gives each gap the control that closes it (file and symbol) and "
             "the test that proves it") in depth
@@ -263,3 +265,9 @@ def test_assessing_risk_high_depth_still_runs_security_review() -> None:
     depth = next(line for line in _text(SKILL).splitlines() if line.startswith("Depth follows the class."))
     assert ("For High, write the full analysis the lens asks for (for the security lens, a threat model), and for a "
             "High diff under the security lens also run Claude Code's `security-review` skill where available.") in depth
+
+
+def test_retriage_puts_the_new_threat_model_in_the_design() -> None:
+    # Code review of #162: D17's sign-off in the design carries the threat model the raised class needs.
+    retriage = " ".join(_text("skills/triaging-work/SKILL.md").split("## Re-triage", 1)[1].split("\n## ", 1)[0].split())
+    assert "rises to High, with the threat model the new class needs in the design;" in retriage
