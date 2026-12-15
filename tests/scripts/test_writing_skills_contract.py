@@ -248,4 +248,10 @@ def test_a_new_rule_deletes_what_it_replaces() -> None:
     # #162 point 6 (D15): skill text must not only grow.
     text = " ".join(SKILL.read_text(encoding="utf-8").split())
     assert "A new rule deletes what it replaces" in text
-    assert "the PR names what each added rule removed" in text
+    assert "the PR names what each added rule removed, or why none could" in text
+
+
+def test_a_new_rule_needs_a_failure_seen_in_a_run() -> None:
+    # #162 point 6 (D15): the rule names what it removes and answers a failure that was seen.
+    text = " ".join(SKILL.read_text(encoding="utf-8").split())
+    assert "Don't add rules for failures you didn't see, except the steps the skill exists to carry." in text

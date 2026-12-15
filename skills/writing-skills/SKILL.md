@@ -41,7 +41,7 @@ How to write scenarios, run them and grade them: [testing-skills-with-subagents.
 
 ### GREEN: write the smallest skill that fixes what failed
 
-Address the failures you recorded. Don't add rules for failures you didn't see, except the steps the skill exists to carry. A new rule deletes what it replaces, and the PR names what each added rule removed. Then run the same scenarios with the skill and check the agent now does the task right.
+Address the failures you recorded. Don't add rules for failures you didn't see, except the steps the skill exists to carry. A new rule deletes what it replaces, and the PR names what each added rule removed, or why none could. Then run the same scenarios with the skill and check the agent gets it right.
 
 ### REFACTOR: when a run still fails
 
@@ -158,7 +158,7 @@ Rules for references:
 Saving tokens:
 - Point to `--help` rather than listing a tool's flags.
 - Name another skill rather than repeating its steps.
-- Cut what is obvious from the command or the code.
+- Cut what the command or the code makes obvious.
 
 Run `python3 "${CLAUDE_SKILL_DIR}/scripts/check-skill.py" <skill-dir>` to check these limits and the other mechanical rules in this skill: name, description length, unknown frontmatter fields, broken links, nested references, unlinked files, missing contents lists and emphatic wording. Errors exit 1; `--strict` fails on warnings too. A contract test can run it over the skills it covers.
 

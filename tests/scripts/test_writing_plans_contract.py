@@ -283,3 +283,17 @@ def test_trust_rule_places_are_found_by_the_design() -> None:
     boundary = " ".join(read(REFS / "trust-boundary.md").split())
     assert "the places it applies are the design's to find" in boundary
     assert "A trust rule the spec doesn't state at all is a spec gap: take it back to the spec as an amendment." in boundary
+
+
+def test_the_other_three_kinds_never_amend() -> None:
+    # #162 point 4 (D8, D17): after "The other three kinds", nothing sends them to the spec.
+    section = " ".join(read(SKILL_PATH).split("## Open decisions and assumptions")[1].split("\n## Sizing")[0].split())
+    high = section.split("**High:**")[1].split("**Low or Medium:**")[0]
+    tail = high.split("The other three kinds are design decisions")[1]
+    assert "amendment" not in tail and "amend the spec" not in tail.replace("don't amend the spec", "")
+
+
+def test_step_4_split_with_a_spec_is_a_shard_question() -> None:
+    # #162 point 3 (D6): step 4's split is the sizing rule's, which sends a spec's split to the shard step.
+    step = read(SKILL_PATH).split("\n4. ", 1)[1].split("\n5. ", 1)[0]
+    assert step == "Count entry paths and apply the sizing rule; propose a split before writing tasks if it fails."

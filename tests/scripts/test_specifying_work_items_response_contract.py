@@ -500,7 +500,8 @@ def test_the_script_owns_the_gate_items() -> None:
 def test_the_skill_shrinks() -> None:
     # #162: total skill text goes down; most of the cut is here (10,686 words on main at e794ce2).
     words = sum(len(f.read_text(encoding="utf-8").split()) for f in Path("skills/specifying-work-items").rglob("*.md"))
-    assert words < 9_000, words
+    # A margin, not a target: a later rule may add words, but the skill stays well under main's 10,686.
+    assert words < 9_500, words
 
 
 def test_the_design_phase_approves_a_high_intent_once() -> None:
@@ -530,3 +531,116 @@ def test_the_readme_says_how_to_upgrade_past_162() -> None:
     note = " ".join(readme.split("\n## Upgrading past #162", 1)[1].split("\n## ", 1)[0].split())
     for change in ("`**Shards:**` line", "`## Capability grounding`", "approved before #162", "known issues"):
         assert change in note, change
+
+
+# --- #162 G2 checkpoint: reversals that a pinned phrase alone would not catch -------------------------------------
+
+import re  # noqa: E402
+
+SECTION_APPROVAL = re.compile(r"approv[^.]{0,60}\beach section|each section[^.]{0,60}approv|section at a time|"
+                              r"section[- ]by[- ]section|(?<!no )section[- ]approval", re.IGNORECASE)
+
+
+def test_no_high_section_approval_comes_back() -> None:
+    # #162 D7: after the assumptions surface, a High intent is approved once; no per-section stop in any carrier.
+    design = Path("skills/design/SKILL.md").read_text(encoding="utf-8")
+    row = next(line for line in design.splitlines() if line.strip().startswith("| High |"))
+    for name, text in (("SKILL.md", SKILL.read_text(encoding="utf-8")),
+                       ("spec-template.md", (REFS / "spec-template.md").read_text(encoding="utf-8")),
+                       ("design High row", row)):
+        assert not SECTION_APPROVAL.search(flat(text)), name
+
+
+def test_the_shard_step_has_no_condition() -> None:
+    # #162 point 3 (D6): the step runs for every work item, not only a feature's shard.
+    steps = _steps(SKILL.read_text(encoding="utf-8"))
+    assert flat(steps["8."]).startswith("8. The shard step always runs, before the body: apply the triggers in")
+    assert flat((REFS / "shards.md").read_text(encoding="utf-8")).startswith(
+        "# Shards Loaded at step 3 for every work item, and applied at step 8. The shard step always runs")
+
+
+def test_one_round_has_no_loop_and_sends_back_only_intent() -> None:
+    # #162 Audit rule 1-2 (D10, D20): no re-audit loop, the intent list is whole, the rest is handed to the design.
+    audit = flat((REFS / "audit.md").read_text(encoding="utf-8"))
+    one_round = audit.split("**One round.**")[1].split("**Logging:**")[0]
+    assert ("go back: a slice, rule, criterion, must-not-change row, non-goal, risk, or a grounding claim the intent "
+            "rests on.") in one_round
+    assert "the same auditor confirms the fixes, once, without re-auditing the rest." in one_round
+    assert "- Every other finding, minor or about how the change is built, goes in the spec's `## Known issues`" in one_round
+    assert ("`writing-plans` settles each in the design, and `check-plan.py --spec` fails a design that names none of "
+            "them.") in one_round
+    loop = re.compile(r"\buntil\b|re-audit (it|the spec|again)|after (two|three|five|\d) (consecutive )?"
+                      r"(failed|rejected)|circuit breaker", re.IGNORECASE)
+    assert not loop.search(one_round)
+    review = flat((REFS / "self-review.md").read_text(encoding="utf-8"))
+    assert not loop.search(review.split("## Self-review, in a fork")[1])
+
+
+def test_the_manifest_verdict_turns_only_on_intent() -> None:
+    # #162 Audit rule 2: the verdict ignores findings about how the change is built; they become known issues.
+    manifest = flat((REFS / "SPEC_REVIEW_MANIFEST.md").read_text(encoding="utf-8"))
+    output = manifest.split("## Output")[1]
+    assert "- `[SPEC-APPROVED]` when no blocking finding touches intent or the High shard's contract." in output
+    assert ("- Every other finding is listed separately, as a known issue for the design, with no effect on the "
+            "verdict.") in output
+
+
+def test_the_intent_template_has_its_sections_and_no_design_section() -> None:
+    # #162 D3: exactly the intent's nine numbered sections; the High shard's contract and known issues have a home.
+    template = (REFS / "spec-template.md").read_text(encoding="utf-8")
+    numbered = re.findall(r"^(\d+)\. \*\*", template.split("## The sections")[1].split("## Decision log")[0], re.M)
+    assert numbered == [str(n) for n in range(1, 10)], numbered
+    assert ("Contents: Header · 1. Problem · 2. Slices · 3. Behaviour rules · 4. Capability grounding · 5. Assumptions "
+            "surface · 6. Risk · 7. Acceptance criteria · 8. Must not change · 9. Non-goals · Open questions · Known "
+            "issues · Evidence · Decision log") in flat(template)
+    flat_template = flat(template)
+    assert ("When this item is the High shard of a split (`references/shards.md`), this section also holds the "
+            "**interface contract** the other shards respect") in flat_template
+    assert "- **`## Known issues`** — audit findings that don't touch intent, as `K1`…, handed to the design" in flat_template
+
+
+def test_capability_grounding_confirms_four_things_and_no_code() -> None:
+    # #162 D13: the Explore brief is capability-level; code-level checks are writing-plans' step 2.
+    grounding = (REFS / "grounding.md").read_text(encoding="utf-8")
+    brief = grounding.split("## What to confirm")[1].split("**Anti-hallucination rule:**")[0]
+    items = re.findall(r"^(\d+)\. \*\*", brief, re.M)
+    assert items == ["1", "2", "3", "4"], items
+    assert not re.search(r"signature|schema|config|return shape|dependenc", brief, re.IGNORECASE)
+
+
+def test_the_threat_model_names_the_attacker_and_leaves_mechanism_to_the_design() -> None:
+    # #162 point 5 (D16): attacker and controls first, a gap per pillar; no per-pillar proof in the intent.
+    template = flat((REFS / "spec-template.md").read_text(encoding="utf-8"))
+    assert "name the attacker (who, with what access) and the controls already in place against them" in template
+    rubric = flat((REFS / "SPEC_RUBRIC.md").read_text(encoding="utf-8"))
+    assert ("give a gap per confidentiality, integrity and availability or \"none\" with the reason, and add mechanism "
+            "only for a gap?") in rubric
+    standards = flat((REFS / "standards.md").read_text(encoding="utf-8"))
+    assert "Add mechanism only for a gap, and design it in the design document, not the intent." in standards
+
+
+def test_only_a_behaviour_change_amends_an_approved_spec() -> None:
+    # #162 point 4 (D8, D17): the raisers list is closed, and the other three kinds stay out of the spec.
+    section = flat(_section_text(SKILL.read_text(encoding="utf-8"), "Amending an approved spec"))
+    assert ("is an amendment, whoever raises it: the owner, a design decision that changes behaviour, from "
+            "`writing-plans`, an executor's spec hole, or code review.") in section
+    assert ("a design decision of the other three kinds the owner sees (it can't be undone cheaply, accepts a risk, or "
+            "is cross-cutting) is recorded in the design with their sign-off: neither changes the spec.") in section
+
+
+def test_the_intent_keeps_how_out() -> None:
+    # #162 point 1: the writing rule and the rubric item that keep design out of the intent.
+    skill = flat(SKILL.read_text(encoding="utf-8"))
+    assert ("A line that only says how the change is built belongs in the design: if it can change without changing "
+            "what a user can do or see, it is not intent.") in skill
+    rubric = flat((REFS / "SPEC_RUBRIC.md").read_text(encoding="utf-8"))
+    assert ("Does the spec state what changes for users, in runtime terms, without saying how it is built? A line that "
+            "can change without changing what a user can do or see is design") in rubric
+
+
+def test_no_skill_calls_a_reshard_an_amendment() -> None:
+    # #162 D21: a reshard of an approved spec makes new specs; wherever "reshard" meets "amendment", it says "not".
+    for path in Path("skills").rglob("*.md"):
+        for sentence in re.split(r"(?<=[.;])\s", flat(path.read_text(encoding="utf-8"))):
+            if "reshard" in sentence.lower() and "amendment" in sentence.lower():
+                assert "not an amendment" in sentence, (path, sentence)

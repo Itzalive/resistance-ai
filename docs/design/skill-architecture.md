@@ -312,7 +312,7 @@ The default is the cheapest context that gives the review what it needs: cached 
 | Part | Context | Why |
 |---|---|---|
 | Owner conversation: discovery, decisions, High questions, approvals | **Main** (or the child session doing the work) | Needs the person |
-| Checking the spec against the code (repository-grounded verification) | **Explore subagent**, read-only. It returns evidence, and the main session writes the evidence appendix (#10). | Heavy reading kept out of the main context. Fresh eyes on the code. |
+| Checking the spec against the code (capability grounding since #162; code-level grounding is the design's) | **Explore subagent**, read-only. It returns evidence, and the main session writes the evidence appendix (#10). | Heavy reading kept out of the main context. Fresh eyes on the code. |
 | Drafting a spec, epic, feature map or plan | **Main** | Needs the decisions and their nuance |
 | **Self-review** against the manifest (spec, epic, architecture, features, plan) and self-check before code review | **Conversation fork**, started right after drafting, while the cache is warm. Returns a findings list only; the main session edits. Fallback when forks are off: in context. | Cheap: reuses the prompt cache. Its working stays out of the main context. It shares the author's blind spots, which is why the independent review follows. |
 | **Independent audit** (`APPROVED - INDEPENDENT AUDIT`) | **`auditor` plugin agent**, fresh, read-only | Independence: no stake in the draft, can't edit it |
