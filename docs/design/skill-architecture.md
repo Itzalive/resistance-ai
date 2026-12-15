@@ -318,9 +318,9 @@ Which reviews run at which class (this changes `triaging-work`'s gate table from
 
 | Class | Spec (and epic, architecture, features) | Plan | Code |
 |---|---|---|---|
-| Low | No spec | Self-review, if a plan is written | Code review |
-| Medium | Forked self-review, then independent audit on **Opus** for a work-item spec, **Sonnet** for epics, architecture and features | Forked self-review, then alignment and risk register on Opus | Code review |
-| High | `risk-assessor` on Opus, then forked self-review, then independent audit on **Opus** | Forked self-review, then alignment and risk register on Opus | Code review |
+| Low | No spec | `check-plan.py`, if a plan is written (#144) | Code review |
+| Medium | Forked self-review, then independent audit on **Opus** for a work-item spec, **Sonnet** for epics, architecture and features | Risk register on Opus, then `check-plan.py`, then forked self-review (#144; the alignment pass is gone) | Code review |
+| High | `risk-assessor` on Opus, then forked self-review, then independent audit on **Opus** | Risk register on Opus, then `check-plan.py`, then forked self-review (#144; the alignment pass is gone) | Code review |
 
 **Choosing the model:**
 - One `auditor` agent serves both classes. The calling skill sets the model per call (`sonnet` or `opus`) from the recorded class.

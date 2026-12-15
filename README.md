@@ -157,6 +157,12 @@ The defaults file's keys, their defaults and the skills that read them are in
 An edit to `.claude/resistance-engine.json` is flagged High by the `RISK.md` hook, like an
 edit to `RISK.md`: moving the risk overlay changes which work is High.
 
+## Upgrading past #144
+
+The `inline_max_tasks` key is removed (#170): a plan now runs inline when it is one checkpoint
+group with no trust-boundary change. A `.claude/resistance-engine.json` that still sets it fails
+`configure`'s check with `inline_max_tasks: unknown key`; delete the line.
+
 ## Upgrading to 0.9
 
 0.9.0 hides the stage skills from the `/` menu and merges, renames or drops seven skills;

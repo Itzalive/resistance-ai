@@ -221,7 +221,8 @@ def test_design_doc_lines_say_the_whole_rule() -> None:
     ) in s1
     assert (
         "| Medium | Forked self-review, then independent audit on **Opus** for a work-item spec, **Sonnet** for epics, "
-        "architecture and features | Forked self-review, then alignment and risk register on Opus | Code review |"
+        "architecture and features | Risk register on Opus, then `check-plan.py`, then forked self-review (#144; the alignment "
+        "pass is gone) | Code review |"
     ) in s7
     assert "**Why Sonnet is enough for Medium epic, architecture and feature audits:**" in s7
     assert (

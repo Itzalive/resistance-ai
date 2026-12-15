@@ -40,7 +40,7 @@ Process exists to manage risk, so risk decides how much of it a change gets: whe
 | Owner | Reads the Low entries in the PR | Reads the *applied unless you object* list at the spec, the plan's `## Assumptions` or the PR; work doesn't wait | Answers the High questions and approves the spec before anything irreversible |
 | Spec review | — | Self-review in a fork, then the `auditor` on Opus (`APPROVED - INDEPENDENT AUDIT`) | The `risk-assessor` on Opus, then self-review in a fork, then the `auditor` on Opus |
 | Plan | `writing-plans` unless Trivial | `writing-plans` | `writing-plans`, with the trust-boundary table when a lens found untrusted input reaching an interpreter |
-| Plan review | `check-plan.py` | `check-plan.py`, the `risk-assessor` on Opus, then one self-review pass in a fork | The same |
+| Plan review | `check-plan.py` | The `risk-assessor` on Opus, then `check-plan.py`, then one self-review pass in a fork (`writing-plans` steps 9 and 10) | The same |
 | Tests | Decided per task in the plan (`writing-plans`' testing guide); for a Trivial change, `build`'s step 4. A test only where it proves behaviour; none for docs, comments or config | The same | The same |
 | Code review | `reviewing-code`, every change: a fork self-check, then the `code-reviewer` on Opus | The same | The same, plus Claude Code's `security-review` where the security lens is loaded |
 | Survivability | Skipped | `survivability` | `survivability`, both lanes in full |
