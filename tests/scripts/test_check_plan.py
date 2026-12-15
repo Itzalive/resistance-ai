@@ -132,3 +132,10 @@ def test_a_plan_with_no_spec_needs_assumptions(tmp_path: Path) -> None:
     assert result.returncode == 1 and "needs a `## Assumptions` table" in result.stdout
     plan = plan.replace("## Checkpoints", "## Assumptions\n\n| Id | Assumption |\n|---|---|\n| A1 | x |\n\n## Checkpoints")
     assert run(tmp_path, plan).returncode == 0
+
+
+def test_suffixed_ids_and_subheadings_are_criteria(tmp_path: Path) -> None:
+    # Code review round 2: `AC5a` ids and criteria under a `###` subheading were silently not required.
+    spec = SPEC.replace("- AC3 Given ...\n", "- AC3 Given ...\n\n### Errors\n\n- AC3a Given ...\n")
+    assert "coverage: AC3a" in run(tmp_path, GOOD, spec).stdout
+    assert run(tmp_path, GOOD.replace("**Covers:** AC3\n", "**Covers:** AC3, AC3a\n"), spec).returncode == 0

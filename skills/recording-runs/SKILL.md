@@ -246,7 +246,7 @@ The plugin's `PreToolUse` hook runs [`scripts/pr-gate-check.py`](scripts/pr-gate
 
 - no `CODE_REVIEW` entry, of any verdict or item, was logged since the branch's last commit that changes anything but the two logs and `.gitattributes`;
 - that entry records the item as Medium or High and the log has no round-1 `SURVIVABILITY` entry for the item;
-- a commit on this branch changed the file of a must-not-change test a `CHECKPOINT_REVIEW` entry recorded, after that entry, and no later entry logs an `--mnc-change` reason for it.
+- a commit on this branch changed the file of a must-not-change test a `CHECKPOINT_REVIEW` entry recorded, after that entry, and no entry logged after the newest such commit gives an `--mnc-change` reason for it. Commit the change before logging its reason: a reason logged first doesn't cover it.
 
 It is advisory: it never blocks the call, and it says nothing outside a git repository, with no log, or when the class is unknown. When it warns, run the missing step and log it, or say in the PR why it didn't run.
 

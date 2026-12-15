@@ -24,7 +24,7 @@ import sys
 from pathlib import Path
 
 HEADER_FIELDS = ("**Risk:**", "**Trust boundary:**", "**Open decisions:**")
-CRITERION = re.compile(r"\b(AC|MNC)[-_ ]?(\d+)\b")
+CRITERION = re.compile(r"\b(AC|MNC)[-_ ]?(\d+[a-z]?)\b")  # AC5a and AC5b are criteria too
 TASK = re.compile(r"^### Task (\d+)\b", re.M)
 FENCE = re.compile(r"^\s*(```|~~~)")
 PLACEHOLDER = re.compile(r"\bTBD\b|\bTODO\b|implement later", re.I)
@@ -37,9 +37,12 @@ def criteria(text: str) -> set[str]:
 
 def spec_criteria(spec: str) -> set[str]:
     """Ids defined where the spec states them, so an id cited in prose or the decision log doesn't count."""
-    parts = re.findall(r"^(#{2,4}) [^\n]*(?:acceptance|must[ -]not[ -]change)[^\n]*\n(.*?)(?=^#{2,4} |\Z)",
-                       spec, re.M | re.S | re.I)
-    return criteria("\n".join(body for _, body in parts)) if parts else criteria(spec)
+    bodies = []
+    for match in re.finditer(r"^(#{2,4}) [^\n]*(?:acceptance|must[ -]not[ -]change)[^\n]*\n", spec, re.M | re.I):
+        level = len(match.group(1))  # the section runs to the next heading at its level or above, past subheadings
+        end = re.compile(rf"^#{{1,{level}}} ", re.M).search(spec, match.end())
+        bodies.append(spec[match.end():end.start() if end else len(spec)])
+    return criteria("\n".join(bodies)) if bodies else criteria(spec)
 
 
 def section(text: str, heading: str) -> str | None:
@@ -121,7 +124,7 @@ def check(plan: str, spec: str | None) -> list[str]:
     for elsewhere in re.findall(r"^\*\*Covered elsewhere:\*\*(.*)$", plan, re.M):
         covered |= criteria(elsewhere)  # covered by another plan of the same spec, named on the line
     if spec is not None:
-        for missing in sorted(spec_criteria(spec) - covered, key=lambda c: (c.rstrip("0123456789"), int(c.lstrip("ACMN")))):
+        for missing in sorted(spec_criteria(spec) - covered, key=lambda c: (c.startswith("MNC"), int(re.sub(r"\D", "", c)), c)):
             errors.append(f"coverage: {missing} is in the spec and in no task's **Covers:**")
     if re.search(r"^\*\*Spec:\*\*\s*none\b", plan, re.M | re.I) and section(plan, "Assumptions") is None:
         errors.append("assumptions: a plan with no spec needs a `## Assumptions` table")
