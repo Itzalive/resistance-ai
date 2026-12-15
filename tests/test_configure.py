@@ -16,7 +16,7 @@ CHECK = SKILL / "scripts" / "check-defaults.py"
 SCAN = SKILL / "scripts" / "find-old-names.py"
 
 KEYS = {"test_command", "issue_tracker", "code_host", "tracker_comments", "epics_dir", "specs_dir", "plans_dir", "reviewer_models",
-        "inline_max_tasks", "friction_threshold", "run_logs", "overlays",
+        "friction_threshold", "run_logs", "overlays",
         "retro_catch_up_max", "retro_pending_max"}
 OVERLAY_DEFAULTS = {"risk": "RISK.md", "spec_design": "SPEC_DESIGN.md", "plan_writing": "PLAN_WRITING.md",
                     "architecture_design": "ARCHITECTURE_DESIGN.md"}
@@ -63,7 +63,6 @@ def test_defaults_match_what_the_skills_say_today() -> None:
     assert keys["epics_dir"]["default"] == "docs/epics"
     assert keys["specs_dir"]["default"] == "docs/specs"
     assert keys["plans_dir"]["default"] == "docs/plans"
-    assert keys["inline_max_tasks"]["default"] == 3
     assert keys["tracker_comments"]["default"] is False
     assert keys["code_host"]["default"] is None  # no review-request command runs until the owner sets one
 
@@ -83,7 +82,7 @@ def test_reviewer_models_is_read_by_triage() -> None:
 def test_a_file_of_non_default_values_passes(tmp_path: Path) -> None:
     result = check(tmp_path, {"test_command": "python3 -m unittest discover -s tests -q",
                               "issue_tracker": "github", "code_host": "azure-devops", "tracker_comments": True,
-                              "inline_max_tasks": 2,
+                              "retro_pending_max": 3,
                               "overlays": {"risk": "docs/RISK.md"},
                               "reviewer_models": {"high": "opus"}})
     assert result.returncode == 0, result.stdout + result.stderr
@@ -106,9 +105,9 @@ def test_unknown_keys_are_errors(tmp_path: Path, data: dict, needle: str) -> Non
 
 @pytest.mark.parametrize("data, needle", [
     ({"test_command": ["make", "test"]}, "test_command"),
-    ({"inline_max_tasks": "3"}, "inline_max_tasks"),
-    ({"inline_max_tasks": True}, "inline_max_tasks"),
-    ({"inline_max_tasks": -1}, "inline_max_tasks"),
+    ({"friction_threshold": "3"}, "friction_threshold"),
+    ({"friction_threshold": True}, "friction_threshold"),
+    ({"friction_threshold": -1}, "friction_threshold"),
     ({"friction_threshold": 2.5}, "friction_threshold"),
     ({"overlays": "RISK.md"}, "overlays"),
     ({"overlays": {"risk": 3}}, "overlays.risk"),
@@ -132,7 +131,7 @@ def test_paths_must_stay_inside_the_repo(tmp_path: Path, path: str) -> None:
         assert "inside the repository" in result.stdout
 
 
-@pytest.mark.parametrize("data", [{"specs_dir": "docs/specs"}, {"inline_max_tasks": 3},
+@pytest.mark.parametrize("data", [{"specs_dir": "docs/specs"}, {"retro_pending_max": 5},
                                   {"overlays": {"risk": "RISK.md"}}, {"overlays": {}},
                                   {"tracker_comments": False}])
 def test_values_equal_to_the_default_are_errors(tmp_path: Path, data: dict) -> None:
@@ -170,13 +169,12 @@ def test_retro_keys_at_their_default_are_errors(tmp_path: Path, data: dict) -> N
 
 
 def test_integer_keys_without_a_minimum_still_take_0(tmp_path: Path) -> None:
-    assert check(tmp_path, {"inline_max_tasks": 0}).returncode == 0
     assert check(tmp_path, {"friction_threshold": 0}).returncode == 0
 
 
 def test_the_integer_message_names_the_key_minimum(tmp_path: Path) -> None:
     assert "retro_pending_max: must be a whole number, 1 or more, not 0" in check(tmp_path, {"retro_pending_max": 0}).stdout
-    assert "inline_max_tasks: must be a whole number, 0 or more, not -1" in check(tmp_path, {"inline_max_tasks": -1}).stdout
+    assert "friction_threshold: must be a whole number, 0 or more, not -1" in check(tmp_path, {"friction_threshold": -1}).stdout
 
 
 def test_the_about_line_says_an_integer_key_can_set_a_minimum() -> None:
@@ -189,7 +187,7 @@ def test_existing_keys_keep_their_types_and_defaults() -> None:
         "test_command": ("string", None), "issue_tracker": ("enum", None), "code_host": ("enum", None),
         "tracker_comments": ("boolean", False), "epics_dir": ("path", "docs/epics"),
         "specs_dir": ("path", "docs/specs"), "plans_dir": ("path", "docs/plans"),
-        "reviewer_models": ("object", {}), "inline_max_tasks": ("integer", 3),
+        "reviewer_models": ("object", {}),
         "friction_threshold": ("integer", None), "run_logs": ("enum", "committed"), "overlays": ("object", {})}
 
 
@@ -285,7 +283,7 @@ def _readers() -> list[tuple[str, str]]:
 
 def test_every_key_with_a_reader_names_one() -> None:
     keyed = {k for k, _ in _readers()}
-    assert keyed == {"test_command", "issue_tracker", "code_host", "tracker_comments", "epics_dir", "specs_dir", "plans_dir", "inline_max_tasks",
+    assert keyed == {"test_command", "issue_tracker", "code_host", "tracker_comments", "epics_dir", "specs_dir", "plans_dir",
                      "retro_catch_up_max", "retro_pending_max", "run_logs", "overlays.risk", "overlays.spec_design", "overlays.plan_writing",
                      "overlays.architecture_design"}
 
@@ -294,3 +292,10 @@ def test_every_key_with_a_reader_names_one() -> None:
 def test_each_named_reader_reads_the_key_from_the_defaults_file(key: str, skill: str) -> None:
     texts = [p.read_text(encoding="utf-8") for p in (REPO / "skills" / skill).rglob("*.md")]
     assert any("resistance-engine.json" in t and f"`{key}`" in t for t in texts), (key, skill)
+
+
+def test_the_retired_inline_max_tasks_key_is_unknown(tmp_path: Path) -> None:
+    # #170, the owner's choice: removed outright, so a file that still sets it fails until the line is deleted.
+    result = check(tmp_path, {"inline_max_tasks": 2})
+    assert result.returncode == 1
+    assert "inline_max_tasks: unknown key" in result.stdout

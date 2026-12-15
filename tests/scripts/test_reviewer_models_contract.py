@@ -84,7 +84,7 @@ SCANNED: dict[str, tuple[str, ...] | None] = {
         "| Plan review |",
         "| Spec audit (`auditor`) |",
         "| Spec: `risk-assessor` |",
-        "| Plan: `risk-assessor` and alignment `auditor` |",
+        "| Plan: `risk-assessor` |",
     ),
     "skills/specifying-work-items/SKILL.md": None,
     "skills/specifying-work-items/references/audit.md": None,
@@ -156,7 +156,7 @@ def test_triage_reviewer_table() -> None:
     assert "| Spec audit (`auditor`) | no spec | `opus` | `opus` |" in section
     assert "| Spec: `risk-assessor` | not run | not run | `opus` |" in section
     assert "| Epic, architecture, feature-map and feature audit (`auditor`) | `sonnet` | `sonnet` | `opus` |" in section
-    assert "| Plan: `risk-assessor` and alignment `auditor` | not run | `opus` | `opus` |" in section
+    assert "| Plan: `risk-assessor` | not run | `opus` | `opus` |" in section  # #170: the alignment auditor is gone
     assert "| Code review (`code-reviewer`) | `opus` | `opus` | `opus` |" in section
     assert "never the code reviewer's" in section
 

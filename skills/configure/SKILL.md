@@ -46,7 +46,6 @@ Put the steps in your task list and tick each off.
    | `code_host` | none (no review-request commands run) | review requests are on GitHub, GitLab or Azure DevOps, and the owner wants a change's retrospective commented on its request |
    | `tracker_comments` | `false` | the owner wants a change's retrospective commented on its work item in `issue_tracker` when no review request takes it |
    | `epics_dir`, `specs_dir`, `plans_dir` | `docs/epics`, `docs/specs`, `docs/plans` | epics, specs or plans already live elsewhere |
-   | `inline_max_tasks` | 3 | the owner wants a different inline cut-off |
    | `retro_catch_up_max` | 25 | runs of `running-retro-of-retros` should catch up fewer or more per-change retrospectives before stopping (at least 1) |
    | `retro_pending_max` | 5 | `running-retrospectives pending` should list a different batch size when no `--max` is given (at least 1) |
    | `overlays.risk`, `.spec_design`, `.plan_writing`, `.architecture_design` | `RISK.md`, `SPEC_DESIGN.md`, `PLAN_WRITING.md`, `ARCHITECTURE_DESIGN.md` at the root | an overlay lives at another path |

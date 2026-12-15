@@ -288,7 +288,7 @@ def test_ac10_triage_tables() -> None:
     high = row.rstrip(" |").split(" | ")[-1]
     assert high.index("`risk-assessor` on Opus") < high.index("self-review") < high.index("`auditor` on Opus")
     assert "| Spec: `risk-assessor` | not run | not run | `opus` |" in body
-    assert "the audit, risk-assessor (spec and plan) and alignment model for its class" in flat(body)
+    assert "the audit and risk-assessor (spec and plan) model for its class" in flat(body)  # #170: no alignment model
 
 
 def test_ac11_design_high_row() -> None:
@@ -299,7 +299,7 @@ def test_ac11_design_high_row() -> None:
 def test_ac11_schema_and_readme() -> None:
     schema = json.loads(text("skills/configure/schema.json"))
     blob = json.dumps(schema)
-    assert "that class's audits, spec and plan risk-assessor and alignment check" in blob
+    assert "that class's audits and its spec and plan risk-assessor" in blob  # #170: no alignment check
     assert "`risk-assessor` (the risk register for a High spec and after a plan)" in flat(text("README.md"))
 
 

@@ -91,7 +91,7 @@ def test_mnc4_a_marker_and_a_build_run_count_one_run(tmp_path: Path) -> None:
 
 def test_mnc9_a_config_that_sets_no_new_key_is_still_valid(tmp_path: Path) -> None:
     path = tmp_path / "resistance-engine.json"
-    path.write_text(json.dumps({"inline_max_tasks": 2, "run_logs": "main-checkout", "issue_tracker": "github"}),
-                    encoding="utf-8")
+    # #170: `inline_max_tasks` was removed outright (the owner's choice), so it left this sample config.
+    path.write_text(json.dumps({"run_logs": "main-checkout", "issue_tracker": "github"}), encoding="utf-8")
     result = subprocess.run([sys.executable, str(CHECK), str(path)], capture_output=True, text=True)
     assert result.returncode == 0 and result.stdout.strip() == "OK", result.stdout
