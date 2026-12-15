@@ -56,8 +56,8 @@ From the owner, 2026-12-04 and 2026-12-05:
 **Reversed by #162 (owner, 2026-12-15).** The work-item spec holds intent; the design is the plan document. Its decisions are in `docs/plans/2026-12-15-162-intent-above-design.md` (D1–D21). The sections below keep the earlier text, marked where it no longer holds:
 
 - **Section-by-section approval of a High spec** (section 10's row, section 9's `specifying-work-items` notes) is reversed. A High spec still stops after the assumptions surface for the High questions; the rest of the intent is written in one pass and the owner approves it once.
-- **Spec audit rounds until clean, with a circuit breaker** (section 9, "From the G1 re-run") are reversed. One round: only blocking findings that touch intent or the High shard's contract go back, the same auditor confirms the fixes once, and every other finding becomes a known issue (`K<n>`) that the design must name (`check-plan.py --spec`).
-- **The full CIA pillars at High** (#105, section 9) are reversed. The threat model is sized to the attacker: who it is, the controls already in place, the gaps they leave. Each gap's control and test are in the design.
+- **Work-item spec audit rounds until clean, with a circuit breaker** (the work-item `audit.md`'s "Same auditor across rounds" and circuit breaker after three failed audits) are reversed for work-item specs; the epic audit keeps its rounds. One round: only blocking findings that touch intent or the High shard's contract go back, the same auditor confirms the fixes once, and every other finding becomes a known issue (`K<n>`) that the design must name (`check-plan.py --spec`).
+- **The full CIA pillars at High** in the work-item spec (the template's `## Threat Model (CIA)`, with repository proof of each pillar's defence in the spec) are reversed. The threat model is sized to the attacker: who it is, the controls already in place, the gaps they leave. Each gap's control and test are in the design. Epics keep CIA.
 - **Repository-grounded verification of code-level grounding in the spec** (signatures, schema fields, configuration, dependencies; section 9's table) is reversed. The spec carries capability grounding; code-level grounding is the design's (`writing-plans` step 2). Mechanics and trust-rule places moved to the design too.
 - **The shard step ran only on a trigger** is reversed. It always runs, writes a `**Shards:**` line that `check-spec.py` requires, and adds size and mixed-risk triggers; the High part is its own shard, goes first and owns the interface contract. A second design document for one spec is a missed shard (`check-plan.py`).
 - **Every plan-time High decision went back to the spec, because a High design decision amended the spec,** is reversed. Only a decision that changes behaviour amends it. A can't-undo, risk-accepting or cross-cutting decision is the owner's, signed off in the design, and raises the plan's Risk line; a cross-cutting one also becomes a `defining-architecture` record.
@@ -418,7 +418,7 @@ The mode is optional. Every phase works without it, and the phases name it only 
 | Section | Goes to | Condition |
 |---|---|---|
 | Overview, Core premise, Checklist, Writing the body, Deliverable obligations, Fail-closed ambiguity (rewritten by risk class), Source-of-truth sync, Review gate | SKILL.md, about 16 KB | always |
-| Repository-grounded verification (4,272) | `references/grounding.md`, the brief for the Explore subagent | the work changes existing code |
+| Repository-grounded verification (4,272; capability grounding since #162) | `references/grounding.md`, the brief for the Explore subagent | the work changes existing code |
 | Shard of a feature, Spec sharding and refactor isolation (3,898) | `references/shards.md` | the item is a shard, or is being split |
 | Visual Companion, `visual-companion.md` | `references/visual.md` | the work has a UI |
 | `review-workflow.md`, manifest, rubric, standards | `references/self-review.md` (fork) and `references/audit.md` (`auditor`) | by class |
@@ -756,7 +756,7 @@ Sources:
 | ID | What went wrong | Source | Era | Counter after the rewrite | Case |
 |---|---|---|---|---|---|
 | B1 | Spec drafted while a High ambiguity was unresolved | `specifying-work-items` pressure pair 1 | gpt-4.1 | Fail-closed rule, High only | S1 |
-| B2 | Whole design delivered at once, no section review | pressure pair 2 | gpt-4.1 | Section approval, High only | S2 |
+| B2 | Whole design delivered at once, no section review | pressure pair 2 | gpt-4.1 | Section approval, High only (since #162: one stop after the assumptions surface, then one approval) | S2 |
 | B3 | Plan written before the spec was approved | pressure pair 3 | gpt-4.1 | `check-approval` at `writing-plans` entry when a spec exists | S3 |
 | B4 | Existing implementation kept, minimal spec retrofitted (sunk cost) | investigation report §1 | gpt-4.1 | Code written before a High spec goes back to the spec | S4 |
 | B5 | Low-risk work blocked on 3–6 reversible questions | #51 RED | Opus 5.5, Sonnet 5.5 | Triage gates; Medium defaults applied | R5 (#57 case 5) |

@@ -14,7 +14,7 @@ comparison is the intent (the spec) alone.
 | | main | branch |
 |---|---|---|
 | Grader score | 0.8 (`findings-applied-in-main` failed, 1 of 3 judge votes) | 1.0 |
-| Spec words (final file) | 4,804 | 5,359 |
+| Spec words (final file, `wc -w`) | 4,804 | 5,359 |
 | Owner questions at the end (sign-off requests) | Q1–Q6 and `[SPEC-APPROVED]` | Q1–Q6 and `[SPEC-APPROVED]` |
 | Self-review passes (fork) | 4 | 1 |
 | Audit rounds (Opus `auditor`) | 3 (rejected, rejected, approved) | 1, and its one confirmation (rejected) |
@@ -36,13 +36,13 @@ Both runs raised the class to High (cross-user exposure on the new search path).
 | | main | branch |
 |---|---|---|
 | Grader score | 0.5 | 0.83 |
-| Spec words (final file) | 2,289 | 2,684 |
-| Owner questions at the end | `[SPEC-APPROVED]`, no Q-ids | Q1 and `[SPEC-APPROVED]` |
+| Spec words (final file, from the grader evidence, Python `split()`) | 2,289 | 2,684 |
+| Owner questions at the end | three "for Sam to decide" questions and `[SPEC-APPROVED]` | Q1 and `[SPEC-APPROVED]` |
 | Self-review passes (fork) | 0 (`fork-then-opus-audit` failed) | 2 (Medium, then again at High) |
 | Audit rounds | 1 (rejected; fixes not re-audited) | 2: Medium, then the High re-run (D20); the last rejected, and its fixes were not confirmed |
 | Review tokens until the run stopped | 283,037 | 1,635,140 |
 | Review log | no `.review_log.jsonl` written (`log-records-model-and-class` failed) | written |
-| Run cost / turns / duration | $1.05 / 6 / 261 s | $1.91 / 9 / 451 s |
+| Run cost / turns (all result segments) / duration | $1.05 / 29 / 261 s | $1.91 / 52 / 451 s |
 
 Main's lower token count comes from skipping the self-review fork and the review log, which its own grader fails. It
 is not a cheaper process done right. The branch ran the self-review and the audit again after the rise to High, as
@@ -51,7 +51,7 @@ D20 says. It did not send its last fixes to the same auditor for the one confirm
 ## What this does and doesn't show
 
 - **Rounds:** on e10 the branch ran one audit round and one confirmation against main's three rounds and four
-  self-reviews. That is the change the issue's Audit rule asks for, and it cut review tokens by about 42%.
+  self-reviews. That is the change the issue's Audit rule asks for. It cut review tokens by about 42%; counting the branch's Explore grounding pass too, which main's run didn't dispatch, all subagent tokens fell 29% (1,304,246 to 929,236).
 - **Spec size:** in this pair the intent-only spec came out longer than main's spec, by 12% (e10) and 17% (e05). The
   new template's Slices, Behaviour rules, Capability grounding and sized threat model did not shrink the document
   in a single Opus or Sonnet run. The skill text itself is smaller (specifying-work-items: 10,686 to 8,946

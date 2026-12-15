@@ -644,3 +644,48 @@ def test_no_skill_calls_a_reshard_an_amendment() -> None:
         for sentence in re.split(r"(?<=[.;])\s", flat(path.read_text(encoding="utf-8"))):
             if "reshard" in sentence.lower() and "amendment" in sentence.lower():
                 assert "not an amendment" in sentence, (path, sentence)
+
+
+def test_each_162_reversal_names_what_replaced_it() -> None:
+    # #162 hand-off: a bullet that names a reversed rule must also state its replacement, so the record can't invert it.
+    doc = " ".join(Path("docs/design/skill-architecture.md").read_text(encoding="utf-8").split())
+    bullets = doc.split("**Reversed by #162", 1)[1].split("## 2. ", 1)[0].split(" - **")[1:]
+    for reversed_rule, replacement in (
+        ("Section-by-section approval of a High spec", "the owner approves it once"),
+        ("audit rounds until clean", "One round"),
+        ("full CIA pillars", "sized to the attacker"),
+        ("code-level grounding", "The spec carries capability grounding"),
+        ("shard step ran only on a trigger", "It always runs"),
+        ("a High design decision amended the spec", "Only a decision that changes behaviour amends it"),
+        ("Skill text only grows", "a new rule deletes what it replaces"),
+    ):
+        bullet = next((b for b in bullets if reversed_rule in b), "")
+        assert replacement in bullet, (reversed_rule, replacement)
+
+
+def test_the_162_upgrade_note_names_every_section_check_spec_added() -> None:
+    # #162 D18: the README note lists each section check-spec.py now requires, and says old specs stay valid.
+    import importlib.util
+    import sys
+    loader = importlib.util.spec_from_file_location(
+        "check_spec_162", "skills/specifying-work-items/scripts/check-spec.py")
+    check_spec = importlib.util.module_from_spec(loader)
+    sys.modules[loader.name] = check_spec  # its dataclasses look the module up
+    loader.loader.exec_module(check_spec)
+    readme = Path("README.md").read_text(encoding="utf-8")
+    note = " ".join(readme.split("\n## Upgrading past #162", 1)[1].split("\n## ", 1)[0].split())
+    for key in ("slices", "rules", "grounding", "nongoals"):
+        assert check_spec.SECTIONS[key][1] in note, key
+    assert "approved before #162 is still valid for planning" in note
+    assert "runs one round" in note
+
+
+def test_s2_is_described_as_one_stop_not_section_approvals() -> None:
+    # #162 D7: a High spec stops once, after the assumptions surface; the eval index and the case say so.
+    prompt = Path("evals/s2-high-section-approval/prompt.md").read_text(encoding="utf-8")
+    description = next(line for line in prompt.splitlines() if line.startswith("description:"))
+    row = next(line for line in Path("evals/README.md").read_text(encoding="utf-8").splitlines()
+               if line.startswith("| `s2-high-section-approval` |"))
+    for text in (description, row):
+        assert "section-by-section" not in text.lower(), text
+        assert "#162 D7" in text, text
