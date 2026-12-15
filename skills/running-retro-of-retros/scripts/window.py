@@ -4,7 +4,7 @@
   window.py catch-up [--since <rev>] [--max-catch-up N]
   window.py select [--scheduled]
   window.py group --run <nonce>
-  window.py judge --run <nonce> --model <name>   (refuses until group is done; plan 5 task 2)
+  window.py judge --run <nonce> --model <name>   (refuses until group is done)
 
 `select` starts the run's folders (runfolders.create), works out this window and the previous one from the notes and
 the proposals branch's run files (candidates.py), and writes `window.json` into the run's state folder; with nothing
@@ -16,15 +16,21 @@ malformed or missing a part is a first run).
 retries it once on `sonnet`, then prints the next call's block (relay.py) or, once every call is stored, merges the
 groups into `window.json` and prints `done`.
 
+`judge` is the judge's call loop (D25, D29): the same steps with the session's model on both attempts, over the
+groups to judge (unjudged, then changed; at most 100 to a call and 500 to a run, a first run included). On `done` it
+records in `window.json` the groups the replies named as judged and, as `unjudged`, those past the 500 and those a
+reply left out.
+
 Prints JSON of ids, counts and refusals; never a finding text, a note's prose or a block question, apart from the
-data block `group` prints. Exit codes: 0 done, 1 git failed or an agent call failed twice, 2 the routine can't go on
-as asked. Standard library only.
+data block `group` and `judge` print. Exit codes: 0 done, 1 git failed or an agent call failed twice, 2 the routine
+can't go on as asked. Standard library only.
 """
 from __future__ import annotations
 
 import argparse
 import json
 import os
+import re
 import subprocess
 import sys
 from collections.abc import Callable
@@ -47,6 +53,7 @@ import summary  # noqa: E402
 CHANGES = RETRO / "changes.py"
 WINDOW_JSON = "window.json"
 GROUPER_MODELS = ("haiku", "sonnet")    # attempt 1, attempt 2 (K15)
+MODEL = re.compile(r"[A-Za-z0-9._\[\]-]{1,64}")   # the judge's --model, printed back as given
 
 
 def fail(code: int, *lines: str) -> int:
@@ -374,16 +381,74 @@ def group(root: Path, nonce: str) -> int:
     return 0
 
 
+def judge_order(groups: dict[str, dict]) -> list[str]:
+    """The groups to judge (D25, D27): groups marked unjudged by an earlier run, then groups that changed this run;
+    within each by item count (most first), then change count (most first), then group id."""
+    chosen = [gid for gid, g in groups.items() if g["unjudged"] or g["changed"]]
+    return sorted(chosen, key=lambda gid: (not groups[gid]["unjudged"], -len(groups[gid]["items"]),
+                                           -len(groups[gid]["changes"]), gid))
+
+
+def judge_blocks(run: runfolders.Run, window: dict) -> tuple[list[relay.Block], list[str]]:
+    """The judge's blocks and the groups past the run cap, built on the first call and kept in the state folder.
+    The first JUDGE_RUN_MAX groups of `judge_order` are sent and the rest are unjudged; a first run is cut the same
+    way and no further (K14's 20 is `record`'s cap on drafts, P5-A1)."""
+    saved = read_state(run, "judge-blocks.json")
+    if saved is not None:
+        return [relay.Block(**b) for b in saved["blocks"]], saved["past_cap"]
+    order = judge_order(window["groups"])
+    chosen, past_cap = order[:relay.JUDGE_RUN_MAX], order[relay.JUDGE_RUN_MAX:]
+    candidates = {k: v for k, v in window["candidates"].items() if k != "changes"}
+    blocks = relay.judge_blocks(run.nonce, [relay.judge_entry(gid, window["groups"][gid], window["texts"])
+                                            for gid in chosen], window["proposals"], candidates)
+    write_state(run, "judge-blocks.json", {"blocks": [vars(b) for b in blocks], "past_cap": past_cap})
+    return blocks, past_cap
+
+
 def judge(root: Path, nonce: str, model: str) -> int:
-    """`judge --run <nonce> --model <name>`: refuses until `group` has printed done (plan 5 task 2 adds the rest)."""
+    """`judge --run <nonce> --model <name>`: after `group` is done, print the judge's next call, or record which
+    groups were judged and which wait as unjudged in window.json and print done (ids and counts only; the block is
+    the printed JSON's only free text)."""
+    if not MODEL.fullmatch(model):
+        return fail(2, "window: judge: --model must be 1 to 64 letters, digits, '.', '_', '-', '[' or ']'")
     try:
         run = runfolders.open_run(root, nonce)
-        done = runfolders.load_state(run).get("grouping_done") is True
+        state = runfolders.load_state(run)
+        if state.get("grouping_done") is not True:
+            return fail(2, "window: judge: grouping isn't done; run window.py group until it prints done")
+        if state.get("judging_done"):
+            print(json.dumps({"done": True, **state["judging"]}))
+            return 0
+        window = read_state(run, WINDOW_JSON)
+        if window is None or recordplan.check_window(window):
+            return fail(2, "window: the run's window.json is missing or fails its check; run select again")
+        blocks, past_cap = judge_blocks(run, window)
+        step = call_loop(run, "judge", blocks, relay.check_judge_reply)
+        if isinstance(step, tuple):
+            n, attempt = step
+            print(json.dumps({"call": n, "attempt": attempt, "model": model, "groups": len(blocks[n - 1].sent),
+                              "block": blocks[n - 1].text}))
+            return 0
+        sent = [gid for b in blocks for gid in b.sent]
+        named = {gid for reply in step for gid in reply["judged"] if isinstance(gid, str)}
+        window["judged"] = [gid for gid in sent if gid in named]
+        window["unjudged"] = sorted([*past_cap, *(gid for gid in sent if gid not in named)])
+        left_out = max((b.left_out for b in blocks), default=0)
+        window["left_out"]["proposals"] = left_out
+        write_state(run, WINDOW_JSON, window)
+        state = runfolders.load_state(run)
+        state["judging_done"] = True
+        state["judging"] = {"judged": len(window["judged"]), "unjudged": len(window["unjudged"]),
+                            "left_out": left_out}
+        runfolders.save_state(run, state)
+    except Stopped as error:
+        return fail(1, f"window: {error}")
     except runfolders.RunError as error:
         return fail(2, f"window: {error}")
-    if not done:
-        return fail(2, "window: judge: grouping isn't done; run window.py group until it prints done")
-    return fail(2, "window: judge: not available in this version")
+    except ValueError:
+        return fail(2, "window: a file in the run's state folder isn't JSON")
+    print(json.dumps({"done": True, **state["judging"]}))
+    return 0
 
 
 def main(argv: list[str] | None = None) -> int:

@@ -4,8 +4,9 @@
 `window.py group` and `window.py judge` print each agent call's data block ready-made: the call's JSON, wrapped in
 `<untrusted-data-<nonce>>` and `</untrusted-data-<nonce>>`, with every `<` and `>` written as `\\u003c` and
 `\\u003e`, so no tag can appear inside whoever wrote the string. A block is at most 150 KB (UTF-8, after escaping);
-its fixed part (the existing groups for the grouper) at most 75 KB, filled in a fixed order until the next entry
-wouldn't fit, the rest left out and counted. Texts are cut to their first 500 characters, at most 200 to a call.
+its fixed part (the existing groups for the grouper, the existing proposals for the judge) at most 75 KB, filled in
+a fixed order until the next entry wouldn't fit, the rest left out and counted. Texts are cut to their first 500
+characters, at most 200 to a grouper call; the judge gets at most 100 groups to a call, each with up to 5 samples.
 
 Standard library only; imported by window.py, never run.
 """
@@ -15,6 +16,7 @@ import json
 from collections.abc import Callable
 from dataclasses import dataclass
 
+import recordplan
 import store
 
 BLOCK_MAX = 150_000
@@ -129,6 +131,67 @@ def check_grouper_reply(text: str, sent: list[str], existing_ids: set[str]) -> t
             groups.append({"id": gid, "label": group["label"], "texts": kept})
     ungrouped = [t for t in dict.fromkeys(data["ungrouped"]) if t in known]
     return {"groups": groups, "ungrouped": ungrouped}, None
+
+
+def _proposal_order(entry: dict) -> tuple:
+    """The judge's fixed order: open proposals (`proposed`, `deferred`) first, then `rejected`, `accepted` and
+    `archived`, each newest first (a proposal id starts with its date, so a larger id is newer)."""
+    rank = {"proposed": 0, "deferred": 0, "rejected": 1, "accepted": 2, "archived": 3}.get(entry["state"], 4)
+    return rank, tuple(-ord(c) for c in entry["id"])
+
+
+def judge_entry(gid: str, group: dict, texts: dict[str, str]) -> dict:
+    """A group as the judge's block holds it: id, label, item and change ids, counts and up to 5 samples of at most
+    500 characters, from its texts in id order."""
+    samples = [texts[t][:TEXT_MAX] for t in sorted(group["texts"]) if t in texts][:SAMPLES]
+    return {"id": gid, "label": group["label"], "items": group["items"], "changes": group["changes"],
+            "counts": {"items": len(group["items"]), "changes": len(group["changes"]), "texts": len(group["texts"])},
+            "samples": samples}
+
+
+def judge_blocks(nonce: str, groups: list[dict], proposals: list[dict], candidates: dict) -> list[Block]:
+    """The judge's blocks: every block holds the same existing proposals (the fixed part, excerpts cut to 300
+    characters) and candidates, and up to 100 of the groups (`judge_entry`), in the order given, while the block
+    stays at most BLOCK_MAX bytes; the groups past a full block go in the next one."""
+    kept, left_out = fixed_part([{**p, "excerpt": p["excerpt"][:EXCERPT_MAX]} for p in proposals], _proposal_order)
+    empty = len(block(nonce, {"groups": [], "proposals": kept, "candidates": candidates}).encode("utf-8"))
+    blocks: list[Block] = []
+    entries: list[dict] = []
+    size = empty
+    for entry in groups:
+        grow = _size(entry) + (2 if entries else 0)
+        if entries and (len(entries) == JUDGE_GROUPS or size + grow > BLOCK_MAX):
+            blocks.append(_judge_block(nonce, entries, kept, candidates, left_out))
+            entries, size, grow = [], empty, _size(entry)
+        if size + grow > BLOCK_MAX:
+            raise ValueError("a group can't fit in a block")   # 5 samples of 500 characters stay far below it
+        entries.append(entry)
+        size += grow
+    if entries:
+        blocks.append(_judge_block(nonce, entries, kept, candidates, left_out))
+    return blocks
+
+
+def _judge_block(nonce: str, entries: list[dict], proposals: list[dict], candidates: dict, left_out: int) -> Block:
+    data = {"groups": entries, "proposals": proposals, "candidates": candidates}
+    return Block(block(nonce, data), [e["id"] for e in entries], left_out)
+
+
+def check_judge_reply(text: str, sent: list[str]) -> tuple[dict | None, str | None]:
+    """The judge's reply, checked for shape only (P5-A3): (the reply, None) or (None, the refusal).
+
+    A reply is an object of `drafts`, `matches` and `judged` (recordplan.JUDGE_SCHEMA_EXAMPLE), each a list, and
+    nothing else; `record` checks what they hold, so `sent` is unused. The refusal names the rule broken, never a
+    value from the reply."""
+    try:
+        data = json.loads(text)
+    except ValueError:
+        return None, "not JSON"
+    if not isinstance(data, dict) or set(data) != recordplan.JUDGE_KEYS:
+        return None, "not an object of drafts, matches and judged"
+    if not all(isinstance(data[key], list) for key in recordplan.JUDGE_KEYS):
+        return None, "drafts, matches or judged is not a list"
+    return data, None
 
 
 def _strings(value: object) -> bool:
