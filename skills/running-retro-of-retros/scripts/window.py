@@ -236,6 +236,10 @@ class Stopped(Exception):
     """A call failed on both attempts: the run stops, with nothing written to the branch."""
 
 
+class BlockError(Exception):
+    """relay couldn't build a block; the message is relay's reason, which names no value."""
+
+
 def write_state(run: runfolders.Run, name: str, data: object) -> None:
     """Write a file in the run's state folder through a temporary file and os.replace, never through a link."""
     runfolders.load_state(run)                       # checks the run's folders are still safe
@@ -295,17 +299,29 @@ def call_loop(run: runfolders.Run, kind: str, blocks: list[relay.Block],
 def merge_groups(window: dict, replies: list[dict], sent: list[str]) -> dict:
     """Fold the grouper's stored replies into window.json's groups (D27, P5-A2); the counts `group` prints.
 
-    A reply group names an existing group or is new; a new group's id is `store.group_id` of its text ids. A text in
-    two groups goes to the lower group id, and a group beats `ungrouped`; each `ungrouped` text becomes a one-text
-    group labelled `ungrouped`. A sent text the replies leave out is unsent: it stays out of every group."""
+    A reply group names an existing group or is new. New groups are taken in reply order (replies in call order,
+    groups in list order, P5-A8): a new group's id is `store.group_id` of its text ids that no earlier new group
+    listed, so two new groups never share an id; a new group with no such text gets no id and claims nothing (its
+    texts stay with the earlier groups). Every group with an id claims all its texts; a text in two groups goes to
+    the lower group id, and a group beats `ungrouped`; each `ungrouped` text becomes a one-text group labelled
+    `ungrouped`. A group left with no text is not stored. A sent text the replies leave out is unsent: it stays out
+    of every group."""
     groups = window["groups"]
     claims: dict[str, set[str]] = {}
     labels: dict[str, str] = {}
+    listed: set[str] = set()                 # the texts earlier new groups listed
     for reply in replies:
         for g in reply["groups"]:
-            gid = g["id"] if g["id"] in groups else store.group_id(g["texts"])
-            if gid not in groups:
-                labels.setdefault(gid, g["label"])
+            if g["id"] in groups:
+                gid = g["id"]
+            else:
+                own = [t for t in g["texts"] if t not in listed]
+                listed.update(g["texts"])
+                if not own:
+                    continue
+                gid = store.group_id(own)
+                if gid not in groups:
+                    labels.setdefault(gid, g["label"])
             for t in g["texts"]:
                 claims.setdefault(t, set()).add(gid)
     for t in dict.fromkeys(t for reply in replies for t in reply["ungrouped"]):
@@ -337,8 +353,11 @@ def grouper_blocks(run: runfolders.Run, window: dict) -> list[relay.Block]:
     existing = [{"id": gid, "label": g["label"], "items": len(g["items"]),
                  "ungrouped": g["label"] == relay.UNGROUPED and len(g["texts"]) == 1}
                 for gid, g in window["groups"].items()]
-    blocks = relay.grouper_blocks(run.nonce, {t: v for t, v in window["texts"].items() if t not in grouped},
-                                  existing)
+    try:
+        blocks = relay.grouper_blocks(run.nonce, {t: v for t, v in window["texts"].items() if t not in grouped},
+                                      existing)
+    except ValueError as error:
+        raise BlockError(str(error)) from None
     write_state(run, "grouper-blocks.json", [vars(b) for b in blocks])
     return blocks
 
@@ -373,6 +392,8 @@ def group(root: Path, nonce: str) -> int:
         runfolders.save_state(run, state)
     except Stopped as error:
         return fail(1, f"window: {error}")
+    except BlockError as error:
+        return fail(2, f"window: group: a block can't be built: {error}")
     except runfolders.RunError as error:
         return fail(2, f"window: {error}")
     except ValueError:
@@ -383,26 +404,41 @@ def group(root: Path, nonce: str) -> int:
 
 def judge_order(groups: dict[str, dict]) -> list[str]:
     """The groups to judge (D25, D27): groups marked unjudged by an earlier run, then groups that changed this run;
-    within each by item count (most first), then change count (most first), then group id."""
+    within each by item count (most first), then group id (spec step 7)."""
     chosen = [gid for gid, g in groups.items() if g["unjudged"] or g["changed"]]
-    return sorted(chosen, key=lambda gid: (not groups[gid]["unjudged"], -len(groups[gid]["items"]),
-                                           -len(groups[gid]["changes"]), gid))
+    return sorted(chosen, key=lambda gid: (not groups[gid]["unjudged"], -len(groups[gid]["items"]), gid))
 
 
-def judge_blocks(run: runfolders.Run, window: dict) -> tuple[list[relay.Block], list[str]]:
-    """The judge's blocks and the groups past the run cap, built on the first call and kept in the state folder.
-    The first JUDGE_RUN_MAX groups of `judge_order` are sent and the rest are unjudged; a first run is cut the same
-    way and no further (K14's 20 is `record`'s cap on drafts, P5-A1)."""
+def judge_blocks(run: runfolders.Run, window: dict) -> tuple[list[relay.Block], list[str], int]:
+    """The judge's blocks, the groups past the run cap and the candidates left out, built on the first call and
+    kept in the state folder. The first JUDGE_RUN_MAX groups of `judge_order` are sent and the rest are unjudged; a
+    first run is cut the same way and no further (K14's 20 is `record`'s cap on drafts, P5-A1). The candidates are
+    cut by `relay.judge_candidates` (P5-A9)."""
     saved = read_state(run, "judge-blocks.json")
     if saved is not None:
-        return [relay.Block(**b) for b in saved["blocks"]], saved["past_cap"]
+        return [relay.Block(**b) for b in saved["blocks"]], saved["past_cap"], saved["candidates_left_out"]
     order = judge_order(window["groups"])
     chosen, past_cap = order[:relay.JUDGE_RUN_MAX], order[relay.JUDGE_RUN_MAX:]
-    candidates = {k: v for k, v in window["candidates"].items() if k != "changes"}
-    blocks = relay.judge_blocks(run.nonce, [relay.judge_entry(gid, window["groups"][gid], window["texts"])
-                                            for gid in chosen], window["proposals"], candidates)
-    write_state(run, "judge-blocks.json", {"blocks": [vars(b) for b in blocks], "past_cap": past_cap})
-    return blocks, past_cap
+    candidates, candidates_left_out = relay.judge_candidates(window["candidates"])
+    try:
+        blocks = relay.judge_blocks(run.nonce, [relay.judge_entry(gid, window["groups"][gid], window["texts"])
+                                                for gid in chosen], window["proposals"], candidates)
+    except ValueError as error:
+        raise BlockError(str(error)) from None
+    write_state(run, "judge-blocks.json", {"blocks": [vars(b) for b in blocks], "past_cap": past_cap,
+                                           "candidates_left_out": candidates_left_out})
+    return blocks, past_cap, candidates_left_out
+
+
+def grouper_call_left(run: runfolders.Run) -> str:
+    """The grouper call `group` would print next, from the same state its call loop reads, starting nothing."""
+    saved = read_state(run, "grouper-blocks.json")
+    if saved is None:
+        return "grouper call 1 is next"
+    for n in range(1, len(saved) + 1):
+        if read_state(run, f"grouper-{n}.json") is None:
+            return f"grouper call {n} of {len(saved)} is next"
+    return "every grouper call is stored"
 
 
 def judge(root: Path, nonce: str, model: str) -> int:
@@ -415,26 +451,28 @@ def judge(root: Path, nonce: str, model: str) -> int:
         run = runfolders.open_run(root, nonce)
         state = runfolders.load_state(run)
         if state.get("grouping_done") is not True:
-            return fail(2, "window: judge: grouping isn't done; run window.py group until it prints done")
+            return fail(2, f"window: judge: grouping isn't done: {grouper_call_left(run)}; "
+                           f"run window.py group --run {run.nonce} until it prints done")
         if state.get("judging_done"):
             print(json.dumps({"done": True, **state["judging"]}))
             return 0
         window = read_state(run, WINDOW_JSON)
         if window is None or recordplan.check_window(window):
             return fail(2, "window: the run's window.json is missing or fails its check; run select again")
-        blocks, past_cap = judge_blocks(run, window)
+        blocks, past_cap, candidates_left_out = judge_blocks(run, window)
         step = call_loop(run, "judge", blocks, relay.check_judge_reply)
         if isinstance(step, tuple):
             n, attempt = step
             print(json.dumps({"call": n, "attempt": attempt, "model": model, "groups": len(blocks[n - 1].sent),
+                              "left_out": {"proposals": blocks[n - 1].left_out, "candidates": candidates_left_out},
                               "block": blocks[n - 1].text}))
             return 0
         sent = [gid for b in blocks for gid in b.sent]
         named = {gid for reply in step for gid in reply["judged"] if isinstance(gid, str)}
         window["judged"] = [gid for gid in sent if gid in named]
         window["unjudged"] = sorted([*past_cap, *(gid for gid in sent if gid not in named)])
-        left_out = max((b.left_out for b in blocks), default=0)
-        window["left_out"]["proposals"] = left_out
+        left_out = {"proposals": max((b.left_out for b in blocks), default=0), "candidates": candidates_left_out}
+        window["left_out"].update(left_out)
         write_state(run, WINDOW_JSON, window)
         state = runfolders.load_state(run)
         state["judging_done"] = True
@@ -443,6 +481,8 @@ def judge(root: Path, nonce: str, model: str) -> int:
         runfolders.save_state(run, state)
     except Stopped as error:
         return fail(1, f"window: {error}")
+    except BlockError as error:
+        return fail(2, f"window: judge: a block can't be built: {error}")
     except runfolders.RunError as error:
         return fail(2, f"window: {error}")
     except ValueError:

@@ -6,7 +6,8 @@
 `\\u003e`, so no tag can appear inside whoever wrote the string. A block is at most 150 KB (UTF-8, after escaping);
 its fixed part (the existing groups for the grouper, the existing proposals for the judge) at most 75 KB, filled in
 a fixed order until the next entry wouldn't fit, the rest left out and counted. Texts are cut to their first 500
-characters, at most 200 to a grouper call; the judge gets at most 100 groups to a call, each with up to 5 samples.
+characters, at most 200 to a grouper call; the judge gets at most 100 groups to a call, each with up to 5 samples,
+and candidates of at most 37.5 KB (P5-A9), so a judge block's fixed part and candidates stay within 112.5 KB.
 
 Standard library only; imported by window.py, never run.
 """
@@ -27,6 +28,10 @@ SAMPLES = 5
 GROUPER_TEXTS = 200        # K15
 JUDGE_GROUPS = 100         # D25
 JUDGE_RUN_MAX = 500        # D25
+CANDIDATES_MAX = 37_500    # the judge's candidates, after escaping (P5-A9)
+CANDIDATE_CHANGES = 20     # change ids kept on a candidate (P5-A9)
+CANDIDATE_QUESTIONS = 5    # questions kept on a lens gap (P5-A9)
+CANDIDATE_KINDS = ("lens_gaps", "missed", "friction")
 NEW = "new"                # a grouper reply's id for a group it starts (P5-A2)
 UNGROUPED = "ungrouped"    # the fixed label of a one-text group from the reply's `ungrouped` list (D27)
 REPLY_KEYS = frozenset({"groups", "ungrouped"})
@@ -147,6 +152,40 @@ def judge_entry(gid: str, group: dict, texts: dict[str, str]) -> dict:
     return {"id": gid, "label": group["label"], "items": group["items"], "changes": group["changes"],
             "counts": {"items": len(group["items"]), "changes": len(group["changes"]), "texts": len(group["texts"])},
             "samples": samples}
+
+
+def _candidate(entry: dict) -> dict:
+    """A candidate as the judge's block holds it: its first 20 change ids (sorted), with `changes_total` when cut,
+    and a lens gap's first 5 questions cut to 500 characters each."""
+    out = dict(entry)
+    ids = sorted(entry["changes"])
+    out["changes"] = ids[:CANDIDATE_CHANGES]
+    if len(ids) > CANDIDATE_CHANGES:
+        out["changes_total"] = len(ids)
+    if "questions" in entry:
+        out["questions"] = [q[:TEXT_MAX] for q in entry["questions"][:CANDIDATE_QUESTIONS]]
+    return out
+
+
+def judge_candidates(candidates: dict) -> tuple[dict, int]:
+    """The candidates sent to the judge, at most CANDIDATES_MAX bytes after escaping (P5-A9), and how many were left
+    out. Filled in a fixed order until the next entry wouldn't fit: lens gaps, then missed entries, then friction
+    classes; within each, `repeat` entries first, then by number of changes (most first), then key."""
+    out: dict[str, dict] = {kind: {} for kind in CANDIDATE_KINDS}
+    size = _size(out)
+    total = sum(len(candidates.get(kind, {})) for kind in CANDIDATE_KINDS)
+    kept = 0
+    for kind in CANDIDATE_KINDS:
+        entries = candidates.get(kind, {})
+        for key in sorted(entries, key=lambda k: (not entries[k].get("repeat"), -len(entries[k]["changes"]), k)):
+            entry = _candidate(entries[key])
+            grow = _size(key) + 2 + _size(entry) + (2 if out[kind] else 0)   # `"key": entry`, ", " between
+            if size + grow > CANDIDATES_MAX:
+                return out, total - kept
+            out[kind][key] = entry
+            size += grow
+            kept += 1
+    return out, total - kept
 
 
 def judge_blocks(nonce: str, groups: list[dict], proposals: list[dict], candidates: dict) -> list[Block]:
