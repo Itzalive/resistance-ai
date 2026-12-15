@@ -205,16 +205,19 @@ def test_security_threat_model_is_split_between_intent_and_design() -> None:
     # control and test.
     depth = " ".join(_text(SKILL_DIR / "lenses" / "security.md").split("## Depth", 1)[1].split("\n## ", 1)[0].split())
     assert "For High, write a threat model sized to the attacker." in depth
-    assert "The spec (with no spec, the plan or PR) says who the attacker is, the controls already in place and the gaps they leave" in depth
-    assert "the design document gives each gap the control that closes it (file and symbol) and the test that proves it" in depth
-    assert "confidentiality, integrity and availability" not in depth
+    # Checkpoint G4: D5 and D16 keep a gap per pillar; the design half has a home with no plan.
+    assert ("The spec (with no spec, the plan or PR) says who the attacker is, the controls already in place, and the gap "
+            "each of confidentiality, integrity and availability is left with (or \"none\")") in depth
+    assert ("the design (the plan; with no plan, the PR) gives each gap the control that closes it (file and symbol) and "
+            "the test that proves it") in depth
     assert "a control you expect but can't find is a finding" in depth
 
 
 def test_retriage_a_planned_high_design_decision_is_signed_off_in_the_design() -> None:
     # #162 D17: the owner's sign-off in the design is the High gate; only a behaviour change amends the spec.
     retriage = " ".join(_text("skills/triaging-work/SKILL.md").split("## Re-triage", 1)[1].split("\n## ", 1)[0].split())
-    assert ("A High decision found while planning that can't be undone cheaply, accepts a risk or binds other work "
+    assert ("A High decision found while planning a change that has a spec, that can't be undone cheaply, accepts a "
+            "risk or binds other work "
             "is signed off by the owner in the design, and the plan's **Risk** line rises to High") in retriage
     assert "only a decision that changes behaviour goes back to the spec as an amendment" in retriage
 
@@ -223,3 +226,40 @@ def test_specifying_row_assesses_the_intent() -> None:
     # #162 D1: the spec is the intent; the design is the plan's.
     row = next(line for line in _text(SKILL).splitlines() if line.startswith("| Specifying |"))
     assert row.startswith("| Specifying | Each assumption and the intent |")
+
+
+def _section(path: str | Path, heading: str) -> str:
+    return " ".join(_text(path).split(f"## {heading}", 1)[1].split("\n## ", 1)[0].split())
+
+
+def test_security_high_depth_keeps_every_obligation_beside_the_threat_model() -> None:
+    # #162 D16 changed only the threat model's shape; the rest of the High paragraph is unchanged.
+    depth = _section(SKILL_DIR / "lenses" / "security.md", "Depth")
+    paragraphs = [p.strip() for p in _text(SKILL_DIR / "lenses" / "security.md").split("## Depth", 1)[1]
+                  .split("\n## ", 1)[0].split("\n\n") if p.strip()]
+    assert [p.split(",", 1)[0] for p in paragraphs] == ["For Low and Medium", "For High"]  # no third depth
+    assert "Name a control only if you found it in the code; a control you expect but can't find is a finding." in depth
+    assert ("When untrusted input reaches an interpreter, the plan needs a trust-boundary table "
+            "(`resistance-engine:writing-plans` has its shape).") in depth
+    assert "For a High diff, also run Claude Code's `security-review` skill where available." in depth
+    high = paragraphs[1]
+    assert len(re.split(r"(?<=\.)\s+(?=[A-Z])", " ".join(high.split()))) == 5  # nothing appended
+
+
+def test_retriage_keeps_the_higher_class_gates_and_the_owner_for_a_move_down() -> None:
+    retriage = _section("skills/triaging-work/SKILL.md", "Re-triage")
+    assert ("When a later stage finds the class is higher (a spec assumption turns out High, a plan touches a "
+            "`RISK.md` path, the reviewer escalates from the diff), update the record and apply the higher class's "
+            "gates from that point: write the spec or threat model the new class needs before the work continues."
+            ) in retriage
+    assert ("only a decision that changes behaviour goes back to the spec as an amendment "
+            "(`writing-plans`, \"Open decisions and assumptions\"). Moving a tier down needs the owner's agreement, "
+            "since the higher tier's gates were the guard against a misread.") in retriage
+    for escape in ("skip", "waive", "optional", "unless"):
+        assert escape not in retriage.split("A repo can raise the floor", 1)[0], escape
+
+
+def test_assessing_risk_high_depth_still_runs_security_review() -> None:
+    depth = next(line for line in _text(SKILL).splitlines() if line.startswith("Depth follows the class."))
+    assert ("For High, write the full analysis the lens asks for (for the security lens, a threat model), and for a "
+            "High diff under the security lens also run Claude Code's `security-review` skill where available.") in depth

@@ -22,7 +22,7 @@ Load when the change touches authentication, sessions, tokens, permissions, secr
 
 For Low and Medium, one line per question in the log entry is enough, with the file that answers it.
 
-For High, write a threat model sized to the attacker. The spec (with no spec, the plan or PR) says who the attacker is, the controls already in place and the gaps they leave; the design document gives each gap the control that closes it (file and symbol) and the test that proves it. Name a control only if you found it in the code; a control you expect but can't find is a finding. When untrusted input reaches an interpreter, the plan needs a trust-boundary table (`resistance-engine:writing-plans` has its shape). For a High diff, also run Claude Code's `security-review` skill where available.
+For High, write a threat model sized to the attacker. The spec (with no spec, the plan or PR) says who the attacker is, the controls already in place, and the gap each of confidentiality, integrity and availability is left with (or "none"); the design (the plan; with no plan, the PR) gives each gap the control that closes it (file and symbol) and the test that proves it. Name a control only if you found it in the code; a control you expect but can't find is a finding. When untrusted input reaches an interpreter, the plan needs a trust-boundary table (`resistance-engine:writing-plans` has its shape). For a High diff, also run Claude Code's `security-review` skill where available.
 
 ## Ask for
 
