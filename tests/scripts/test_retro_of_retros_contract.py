@@ -202,3 +202,13 @@ def test_the_skill_says_only_proposals_py_runs_outside_the_sandbox() -> None:
     assert "names D34" in step1 and "stop and report the printed entries" in step1
     assert "never edits settings" in step1
     assert "or the reason it printed none" in step1
+
+
+def test_the_person_commands_name_their_required_flags() -> None:
+    # Plan end self-check: decide refuses a move but accepted without --reason-file; sync and file need a mode.
+    hint = HEAD.split("argument-hint:", 1)[1].splitlines()[0]
+    assert "decide <id> <state> [--reason-file <path>]" in hint
+    assert "file <id> --draft <out> | --issue <id>" in hint and "sync --list | --closed <proposal id>..." in hint
+    issues = (REPO / "skills" / "running-retro-of-retros" / "references" / "issues.md").read_text(encoding="utf-8")
+    assert "`decide <id> archived --reason-file <path>`" in issues
+    assert "`proposals.py sync --list`" in issues and "`proposals.py sync --closed <proposal id>...`" in issues

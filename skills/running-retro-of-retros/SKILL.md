@@ -2,7 +2,7 @@
 name: running-retro-of-retros
 description: Finds repeats and trends across finished changes' retrospectives and keeps proposals on a branch. Run by a person or a schedule's prompt.
 disable-model-invocation: true
-argument-hint: "[nothing to run the routine; --scheduled (a schedule's prompt only); --max-catch-up N; --since <rev> (the start point the owner gives after a first-run stop); proposals [--state <s>]; decide <id> <state>; file <id>; sync; resolve <id> --take local|origin; drop-run <run file>]"
+argument-hint: "[nothing to run the routine; --scheduled (a schedule's prompt only); --max-catch-up N; --since <rev> (the start point the owner gives after a first-run stop); proposals [--state <s>]; decide <id> <state> [--reason-file <path>] (every move but accepted needs one); file <id> --draft <out> | --issue <id>; sync --list | --closed <proposal id>...; resolve <id> --take local|origin; drop-run <run file>]"
 allowed-tools:
   - Bash(python3 "${CLAUDE_SKILL_DIR}/scripts/window.py" *)
   - Bash(python3 "${CLAUDE_SKILL_DIR}/scripts/proposals.py" fetch)

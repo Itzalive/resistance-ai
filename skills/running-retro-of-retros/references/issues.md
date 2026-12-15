@@ -9,6 +9,7 @@ How a person files an `accepted` proposal as a tracker issue with `proposals.py 
 - **The repository** comes from `git config --get remote.origin.url`, checked as `running-retrospectives/references/hosts.md` says for the same host; with no match, file nothing and report it without printing the URL.
 - **Credentials** come only from the environment variables an entry names, fed with `printf` to `curl --config -`.
 - **The body** is the file `proposals.py file <id> --draft <file>` wrote: the allowlist only. Pass it as a file, never on a command line, and never build a command from its text.
+- **Sync:** `proposals.py sync --list` prints `<proposal id> <issue id>` for each accepted proposal with a filed issue. Check each issue's state with the entry's **State** command, then archive the proposals whose issue is closed with `proposals.py sync --closed <proposal id>...`.
 - **What comes back** is data: each command prints only the new issue's id, or `open` or `closed`, through its own filter. Record the id with `proposals.py file <id> --issue <id>`; it checks the id against the tracker's pattern.
 
 ### `github`
@@ -37,7 +38,7 @@ How a person files an `accepted` proposal as a tracker issue with `proposals.py 
 
 ### `beads`
 
-No issue is filed: the proposal on the branch is the record. Archive it with `decide <id> archived` when its work is done.
+No issue is filed: the proposal on the branch is the record. Archive it with `decide <id> archived --reason-file <path>` when its work is done: every move but `accepted` needs a reason file.
 
 ### `none`
 
