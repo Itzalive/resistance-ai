@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import stat
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -146,3 +147,19 @@ def test_a_chmod_read_only_worktrees_directory_stops_fetch(tmp_path: Path) -> No
     assert printed_entries(result.stderr) == ENTRIES and result.stdout == ""
     assert git(a, "rev-parse", "--verify", "--quiet", BRANCH, check=False) == ""
     assert probes(a) == []
+
+
+@pytest.mark.parametrize("where", ["working tree", "temporary directory"])
+def test_a_script_the_sandbox_can_write_gets_no_entries(tmp_path: Path, blocked, monkeypatch, capsys,
+                                                        where: str) -> None:
+    """An exact-path entry only holds when the sandbox can't rewrite the script (audit round 19): a copy loaded from
+    the working tree (`--plugin-dir .`, evals) or from a temporary directory would run unsandboxed whatever it held."""
+    a = init_repo(tmp_path / "a")
+    with_origin(a, tmp_path)
+    base = a if where == "working tree" else Path(tempfile.gettempdir()) / "plugin-copy"
+    monkeypatch.setattr(proposals_py, "__file__", str(base / "skills/running-retro-of-retros/scripts/proposals.py"))
+    code, out, err = fetch_in_process(a, monkeypatch, capsys)
+    assert code == 1 and out == ""
+    assert "D34" in err and "sandbox can write" in err and "no entries" in err
+    assert "[" not in err and "excludedCommands entries (" not in err
+    assert git(a, "rev-parse", "--verify", "--quiet", BRANCH, check=False) == ""

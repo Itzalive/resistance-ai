@@ -58,6 +58,7 @@ import re
 import secrets
 import stat
 import sys
+import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -107,8 +108,30 @@ def worktrees_writable(root: Path) -> bool:
     return True
 
 
+def writable_install(root: Path) -> str | None:
+    """Where the sandbox could rewrite this script, or None. An exact-path entry would then run whatever a sandboxed
+    command wrote there, unsandboxed: the working tree (`--plugin-dir .`, evals) or the temporary directory."""
+    script = Path(os.path.abspath(__file__))
+    places = {"the working tree": branchops.out(root, "rev-parse", "--show-toplevel"),
+              "the temporary directory": tempfile.gettempdir()}
+    for name, place in places.items():
+        place = Path(os.path.abspath(place))
+        if any(path.is_relative_to(place) or path.is_relative_to(place.resolve())
+               for path in (script, script.resolve())):
+            return name
+    return None
+
+
 def cmd_fetch(root: Path) -> int:
     if not worktrees_writable(root):     # AC62: before any fetch, merge or other write
+        place = writable_install(root)
+        if place is not None:
+            say("D34: the Bash sandbox makes `.git/worktrees` read-only, so no write to the proposals branch can run; "
+                "nothing was fetched or written",
+                f"this proposals.py is in {place}, which the sandbox can write, so it gets no entries: an exact-path "
+                "entry would run unsandboxed whatever a sandboxed command wrote there; run the routine from an "
+                "installed plugin", err=True)
+            return 1
         say("D34: the Bash sandbox makes `.git/worktrees` read-only, so no write to the proposals branch can run; "
             "nothing was fetched or written",
             "a person adds these sandbox.excludedCommands entries (this installation's exact path; a plugin update "
