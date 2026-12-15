@@ -18,6 +18,8 @@
 
 **Confidence:** 80% — skill text can't be judged by the session that wrote it; unknowns: whether one audit round lets an intent gap through that a second round caught (the e05/e10 comparison samples it), and how downstream specs written to the old template fare under the new `check-spec.py` (A3).
 
+**Alignment:** [APPROVED - READY FOR EXECUTION]
+
 Triage: Work item. Risk: Medium. Lenses: test-integrity, external-contracts. Starts at: writing-plans (the issue is the approved spec, as #144's was). Tasks 1–6 change no `RISK.md` path. The plan's `risk-assessor` found two High risks (R1, R2): decisions here change how rules in High-path files apply. The owner decided both (D16, D17) and asked that the High-path edits they need be made last, in isolation, as a High change of their own (Task 7, group G4: `Triage: Small. Risk: High (RISK.md: assessing-risk, triaging-work). Lenses: test-integrity.`).
 
 **Order note:** Task 1 and Task 2 were written before the plan's `risk-assessor` and self-review ran. They were re-checked against the register afterwards (R5's fixes are in Task 1).

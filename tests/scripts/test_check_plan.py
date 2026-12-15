@@ -114,11 +114,32 @@ def test_a_spec_with_no_criteria_section_is_read_whole(tmp_path: Path) -> None:
     assert result.returncode == 1 and "coverage: AC4" in result.stdout
 
 
-def test_covered_elsewhere_counts_as_covered(tmp_path: Path) -> None:
+def test_a_second_design_for_one_spec_is_a_missed_shard(tmp_path: Path) -> None:
+    # #162 point 3 reverses #144's `**Covered elsewhere:**`: a spec that needs more than one design document is a
+    # missed shard, and goes back to the shard step instead of splitting into plans.
     spec = SPEC.replace("- AC3 Given ...\n", "- AC3 Given ...\n- AC4 Given ...\n")
     assert "coverage: AC4" in run(tmp_path, GOOD, spec).stdout
     plan = GOOD.replace("## Approach\n", "**Covered elsewhere:** AC4 (plan 2 of this spec)\n\n## Approach\n")
-    assert run(tmp_path, plan, spec).returncode == 0
+    result = run(tmp_path, plan, spec)
+    assert result.returncode == 1
+    assert "shard step" in result.stdout and "coverage: AC4" not in result.stdout, result.stdout
+
+
+KNOWN = SPEC + "\n## Known issues\n\n- K1: the audit found the export's column order unstated (minor).\n- K2: wording.\n"
+
+
+def test_each_known_issue_the_spec_hands_down_is_named_in_the_design(tmp_path: Path) -> None:
+    # #162 Audit rule 2: findings that don't touch intent are recorded and settled in the design.
+    result = run(tmp_path, GOOD, KNOWN)
+    assert result.returncode == 1
+    assert "known issue: K1" in result.stdout and "known issue: K2" in result.stdout, result.stdout
+    plan = GOOD.replace("## Checkpoints", "## Known issues\n\n- K1: fixed in Task 3.\n- K2: kept: wording only.\n\n## Checkpoints")
+    assert run(tmp_path, plan, KNOWN).returncode == 0
+
+
+def test_a_known_issue_id_cited_outside_its_section_is_not_one(tmp_path: Path) -> None:
+    spec = SPEC.replace("- MNC1 ...", "- MNC1 ... (see K7 in another spec)")
+    assert run(tmp_path, GOOD, spec).returncode == 0
 
 
 def test_a_table_inside_a_task_is_not_a_checkpoint_group(tmp_path: Path) -> None:

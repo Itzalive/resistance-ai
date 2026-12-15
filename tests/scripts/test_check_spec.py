@@ -1,4 +1,4 @@
-"""The no-model spec check run before the self-review fork (#114; #47 step 10, B1d; part of #49)."""
+"""The no-model spec check run before the self-review fork (#114; #47 step 10, B1d; part of #49; #162 intent)."""
 from __future__ import annotations
 
 import subprocess
@@ -15,10 +15,25 @@ GOOD = """\
 
 Status: draft. Triage: Work item. Risk: Medium. Lenses: external-contracts. Starts at: specifying-work-items.
 
+**Shards:** one document — one behaviour on one entry path, two decisions.
+
 ## Main body
 
 `get_notes` takes an optional `tag` (D1). With a tag, it returns only the caller's notes that carry it, compared
 exactly (A1). An empty tag means no filter (A2).
+
+## Slices
+
+1. Filter by one tag on `get_notes` (AC1, AC2).
+
+## Behaviour rules
+
+- With a tag, only the caller's notes carrying it come back, in today's order (D1, A1).
+
+## Capability grounding
+
+Users can list their own notes today through `get_notes` in `src/notes/api.py`; another user's notes never come back
+(`src/notes/store.py` filters by owner).
 
 ## Assumptions surface
 
@@ -48,9 +63,9 @@ Fixture: Ana has notes tagged `work` and `home`; Ben has one tagged `work`.
 - MNC1: Given the fixture, when Ana calls `get_notes` with no tag, then she gets 200 and both notes, each with `id`,
   `title`, `tags` and `created`.
 
-## Future work
+## Non-goals
 
-- Several tags at once, if asked.
+- Several tags at once.
 
 ## Decision log
 
@@ -63,7 +78,11 @@ Fixture: Ana has notes tagged `work` and `home`; Ben has one tagged `work`.
 def run(tmp_path: Path, text: str, *args: str) -> subprocess.CompletedProcess[str]:
     spec = tmp_path / "spec.md"
     spec.write_text(text, encoding="utf-8")
-    return subprocess.run([sys.executable, str(SCRIPT), str(spec), *args], capture_output=True, text=True)
+    for cited in ("src/notes/api.py", "src/notes/store.py"):  # the paths GOOD's capability grounding cites
+        (tmp_path / cited).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / cited).touch()
+    root = [] if "--root" in args else ["--root", str(tmp_path)]
+    return subprocess.run([sys.executable, str(SCRIPT), str(spec), *root, *args], capture_output=True, text=True)
 
 
 def errors(result: subprocess.CompletedProcess[str]) -> list[str]:
@@ -82,7 +101,10 @@ def test_a_complete_spec_passes(tmp_path: Path) -> None:
     ("## Risk", "## Risk"),
     ("## Acceptance criteria", "acceptance criteria"),
     ("## Must not change", "Must not change"),
-    ("## Future work", "Future work"),
+    ("## Non-goals", "Non-goals"),
+    ("## Slices", "Slices"),
+    ("## Capability grounding", "Capability grounding"),
+    ("## Behaviour rules", "Behaviour rules"),
     ("## Decision log", "Decision log"),
 ])
 def test_a_missing_required_section_is_an_error(tmp_path: Path, heading: str, needle: str) -> None:
@@ -106,7 +128,7 @@ def test_numbered_and_decorated_headings_count(tmp_path: Path) -> None:
             .replace("## Risk\n", "## 3. Risk\n")
             .replace("## Acceptance criteria", "## 4. Acceptance criteria")
             .replace("## Must not change", "## 5. `Must not change`")
-            .replace("## Future work", "## 6. Future work (downstream cost)"))
+            .replace("## Non-goals", "## 6. Non-goals"))
     result = run(tmp_path, text)
     assert result.returncode == 0, result.stdout
 
@@ -114,14 +136,14 @@ def test_numbered_and_decorated_headings_count(tmp_path: Path) -> None:
 def test_must_not_change_is_not_required_for_low(tmp_path: Path) -> None:
     text = GOOD.replace("Risk: Medium", "Risk: Low")
     start = text.index("## Must not change")
-    text = text[:start] + text[text.index("## Future work"):]
+    text = text[:start] + text[text.index("## Non-goals"):]
     assert run(tmp_path, text).returncode == 0
 
 
 def test_must_not_change_none_is_accepted(tmp_path: Path) -> None:
     start = GOOD.index("- MNC1")
     text = GOOD[:start] + "None: the work adds a new module with no existing code to keep.\n\n" + GOOD[
-        GOOD.index("## Future work"):]
+        GOOD.index("## Non-goals"):]
     assert run(tmp_path, text).returncode == 0
 
 
@@ -214,7 +236,7 @@ HIGH = GOOD.replace("Risk: Medium. Lenses: external-contracts.", "Risk: High. Le
 def test_high_with_a_security_lens_needs_a_threat_model(tmp_path: Path) -> None:
     result = run(tmp_path, HIGH)
     assert result.returncode == 1
-    assert any("Threat Model (CIA)" in e for e in errors(result)), result.stdout
+    assert any("threat model" in e.lower() and "attacker" in e for e in errors(result)), result.stdout
     with_model = HIGH.replace("## Acceptance criteria", "## Threat Model (CIA)\n\nC: ... I: ... A: ...\n\n"
                               "## Acceptance criteria")
     assert run(tmp_path, with_model).returncode == 0
@@ -236,7 +258,7 @@ def test_a_cited_decision_that_does_not_exist_is_an_error(tmp_path: Path) -> Non
 
 
 def test_ids_inside_code_blocks_are_ignored(tmp_path: Path) -> None:
-    text = GOOD.replace("## Future work\n", "## Future work\n\n```\nD9 = 3\n## Not a heading\n```\n")
+    text = GOOD.replace("## Non-goals\n", "## Non-goals\n\n```\nD9 = 3\n## Not a heading\n```\n")
     assert run(tmp_path, text).returncode == 0
 
 
@@ -244,7 +266,7 @@ def test_an_overlay_section_can_be_required(tmp_path: Path) -> None:
     result = run(tmp_path, GOOD, "--require", "Rollout plan")
     assert result.returncode == 1
     assert any("Rollout plan" in e for e in errors(result)), result.stdout
-    assert run(tmp_path, GOOD.replace("## Future work", "## Rollout plan\n\nFlag first.\n\n## Future work"),
+    assert run(tmp_path, GOOD.replace("## Non-goals", "## Rollout plan\n\nFlag first.\n\n## Non-goals"),
                "--require", "Rollout plan").returncode == 0
 
 
@@ -346,12 +368,12 @@ def test_an_unescaped_pipe_is_reported_as_a_ragged_row(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize("flag", ["## Rollout plan", "Rollout plan", "rollout PLAN", "## Rollout plan (v2)"])
 def test_a_required_heading_matches_with_or_without_its_markup(tmp_path: Path, flag: str) -> None:
-    text = GOOD.replace("## Future work", "## Rollout plan (v2)\n\nFlag first.\n\n## Future work")
+    text = GOOD.replace("## Non-goals", "## Rollout plan (v2)\n\nFlag first.\n\n## Non-goals")
     assert run(tmp_path, text, "--require", flag).returncode == 0
 
 
 def test_a_required_heading_matches_whole_words(tmp_path: Path) -> None:
-    text = GOOD.replace("## Future work", "## Explanation\n\nWhy.\n\n## Future work")
+    text = GOOD.replace("## Non-goals", "## Explanation\n\nWhy.\n\n## Non-goals")
     assert run(tmp_path, text, "--require", "Plan").returncode == 1
 
 
@@ -404,7 +426,7 @@ def test_another_documents_decision_id_is_not_checked(tmp_path: Path) -> None:
 
 def test_mentioning_a_threat_model_without_a_reason_does_not_waive_it(tmp_path: Path) -> None:
     text = HIGH.replace("| R1 |", "Threat model: TODO.\n\n| R1 |")
-    assert any("Threat Model (CIA)" in e for e in errors(run(tmp_path, text)))
+    assert any("`## Threat model`" in e for e in errors(run(tmp_path, text)))
 
 
 def test_an_id_after_a_slash_is_still_checked(tmp_path: Path) -> None:
@@ -424,4 +446,91 @@ def test_not_verified_elsewhere_in_a_list_item_keeps_its_status(tmp_path: Path) 
 
 def test_a_labelled_fixture_bullet_with_when_and_then_is_not_a_criterion(tmp_path: Path) -> None:
     text = GOOD.replace("Fixture: Ana has", "- Fixture: when the store is empty, then the seed adds Ana's notes. Ana has")
+    assert run(tmp_path, text).returncode == 0, run(tmp_path, text).stdout
+
+
+# --- #162: the intent's gate items a script can decide (Audit rule 3, points 1 and 3) ------------------------------
+
+
+def test_future_work_is_no_longer_required(tmp_path: Path) -> None:
+    # #162 D3: `## Non-goals` replaces `## Future work` in the intent.
+    assert "## Future work" not in GOOD
+    assert run(tmp_path, GOOD).returncode == 0
+
+
+def test_a_spec_with_no_shard_result_is_an_error(tmp_path: Path) -> None:
+    # #162 point 3: the shard step always runs, and its result is in the header.
+    result = run(tmp_path, GOOD.replace("**Shards:** one document — one behaviour on one entry path, two decisions.\n", ""))
+    assert result.returncode == 1
+    assert any("shard" in e.lower() for e in errors(result)), result.stdout
+
+
+def test_a_shard_line_below_the_header_does_not_count(tmp_path: Path) -> None:
+    moved = GOOD.replace("**Shards:** one document — one behaviour on one entry path, two decisions.\n", "").replace(
+        "## Non-goals\n", "## Non-goals\n\nShards: one document.\n")
+    assert any("shard" in e.lower() for e in errors(run(tmp_path, moved)))
+
+
+def test_a_spec_with_no_status_line_is_an_error(tmp_path: Path) -> None:
+    result = run(tmp_path, GOOD.replace("Status: draft. ", ""))
+    assert result.returncode == 1
+    assert any("status" in e.lower() for e in errors(result)), result.stdout
+
+
+OPEN = GOOD.replace("## Decision log", "## Open questions\n\n- Q1: May a tag hold a comma? (owner)\n\n## Decision log")
+
+
+@pytest.mark.parametrize("status", ["Status: `[SPEC-APPROVED]` Sam, 2026-12-08.", "**Status:** `APPROVED - INDEPENDENT AUDIT`."])
+def test_an_approved_spec_with_an_open_question_is_an_error(tmp_path: Path, status: str) -> None:
+    # Audit rule 3: an open owner question is the script's to report, not an audit finding.
+    assert run(tmp_path, OPEN).returncode == 0  # open while the spec waits for the owner
+    result = run(tmp_path, OPEN.replace("Status: draft.", status))
+    assert result.returncode == 1
+    assert any("Q1" in e and "open" in e for e in errors(result)), result.stdout
+    answered = OPEN.replace("(owner)", "(owner) Answered: no, D1.").replace("Status: draft.", status)
+    assert run(tmp_path, answered).returncode == 0, run(tmp_path, answered).stdout
+
+
+def test_a_path_in_capability_grounding_that_does_not_exist_is_an_error(tmp_path: Path) -> None:
+    # Audit rule 3: citations resolve. A control the intent relies on is confirmed, not recalled (point 1).
+    result = run(tmp_path, GOOD.replace("`src/notes/store.py` filters", "`src/notes/guard.py:12` filters"))
+    assert result.returncode == 1
+    assert any("src/notes/guard.py" in e for e in errors(result)), result.stdout
+
+
+def test_symbols_and_urls_in_capability_grounding_are_not_paths(tmp_path: Path) -> None:
+    text = GOOD.replace("(`src/notes/store.py` filters by owner)",
+                        "(`src/notes/store.py:31` filters by owner, `Store.list`, `owner_id`, see `https://example.com/a/b`)")
+    assert run(tmp_path, text).returncode == 0, run(tmp_path, text).stdout
+
+
+def test_the_root_defaults_to_the_specs_repository(tmp_path: Path) -> None:
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    (tmp_path / "docs" / "specs").mkdir(parents=True)
+    (tmp_path / "src" / "notes").mkdir(parents=True)
+    for name in ("api.py", "store.py"):
+        (tmp_path / "src" / "notes" / name).touch()
+    spec = tmp_path / "docs" / "specs" / "spec.md"
+    spec.write_text(GOOD, encoding="utf-8")
+    result = subprocess.run([sys.executable, str(SCRIPT), str(spec)], capture_output=True, text=True, cwd=REPO)
+    assert result.returncode == 0, result.stdout
+
+
+def test_a_directory_path_with_no_extension_is_checked(tmp_path: Path) -> None:
+    # A path is anything holding a `/`, not only a file with an extension (G1 checkpoint fault F6).
+    result = run(tmp_path, GOOD.replace("`src/notes/store.py` filters", "`src/notes/guards` filters"))
+    assert any("src/notes/guards" in e for e in errors(result)), result.stdout
+    (tmp_path / "src" / "notes" / "guards").mkdir(parents=True)
+    assert run(tmp_path, GOOD.replace("`src/notes/store.py` filters", "`src/notes/guards` filters")).returncode == 0
+
+
+def test_a_glob_in_capability_grounding_is_not_a_path(tmp_path: Path) -> None:
+    # Plan register RA5: `hooks/**` or `src/*.py` names a set of files, not one that must exist.
+    text = GOOD.replace("(`src/notes/store.py` filters by owner)", "(`src/notes/store.py` filters by owner; `hooks/**`, `src/*.py`)")
+    assert run(tmp_path, text).returncode == 0, run(tmp_path, text).stdout
+
+
+def test_awaiting_approval_is_not_approved(tmp_path: Path) -> None:
+    # Plan register RA5: the marker counts only as the status's value, not anywhere on the line.
+    text = OPEN.replace("Status: draft.", "Status: draft, awaiting `[SPEC-APPROVED]` from Sam.")
     assert run(tmp_path, text).returncode == 0, run(tmp_path, text).stdout
