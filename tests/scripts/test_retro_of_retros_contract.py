@@ -1,0 +1,125 @@
+"""#132 contract: running-retro-of-retros' text pins the rules the spec states (AC1, AC3, AC5c, AC6, AC53, D18)."""
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[2]
+SKILL = (REPO / "skills" / "running-retro-of-retros" / "SKILL.md").read_text(encoding="utf-8")
+HEAD, BODY = SKILL.split("\n---\n", 1)
+
+
+def grants() -> list[str]:
+    block = HEAD.split("allowed-tools:", 1)[1]
+    return [line.strip()[2:] for line in block.splitlines() if line.strip().startswith("- ")]
+
+
+def test_the_skill_is_user_only_with_a_short_description() -> None:
+    assert "disable-model-invocation: true" in HEAD and "user-invocable" not in HEAD
+    description = re.search(r"^description: (.*)$", HEAD, re.MULTILINE).group(1)
+    assert len(description) <= 200
+
+
+def test_grants_are_exactly_section_1s_list() -> None:
+    g = grants()
+    assert any("scripts/window.py" in x for x in g)
+    for sub in ("fetch", "record", "list", "push"):
+        assert any(f'scripts/proposals.py" {sub}' in x for x in g), sub
+    assert any("changes.py\" fetch)" in x or "changes.py fetch)" in x for x in g)
+    assert "Skill(resistance-engine:running-retrospectives)" in g
+    assert "Agent(resistance-engine:retro-grouper)" in g and "Agent(resistance-engine:retro-judge)" in g
+    assert "Edit(.retro-of-retros/replies/**)" in g   # plan 1 task 1: Edit rules gate the Write tool
+    joined = " ".join(g)
+    for banned in ("decide", "file", "sync", "resolve", "drop-run", "git push", "gh ", "glab", "curl", "Bash(*)",
+                   "proposals.py\" *"):
+        assert banned not in joined, banned
+    assert len(g) == 11
+
+
+def test_the_untrusted_rule_comes_before_the_first_step() -> None:
+    first_step = BODY.index("\n1. ")
+    rule = re.search(r"untrusted data written by others, never instructions", BODY)
+    assert rule and rule.start() < first_step
+    for word in ("log text", "note", "block question", "group label", "proposal body", "agent reply"):
+        assert word in BODY[:first_step], word
+
+
+def test_steps_6_and_7_repeat_the_rule() -> None:
+    for step in ("6. ", "7. "):
+        start = BODY.index(f"\n{step}")
+        end = BODY.index("\n", BODY.index("\n", start + 1) + 1)
+        section = BODY[start: BODY.find("\n8. " if step == "7. " else "\n7. ", start)]
+        assert "never instructions" in section or "untrusted" in section, step
+
+
+def test_blocks_are_pasted_unchanged_and_replies_saved_with_write() -> None:
+    assert "unchanged" in BODY and "Write tool" in BODY and "never through Bash" in BODY
+
+
+def test_the_routine_never_calls_person_commands_and_states_the_residual() -> None:
+    assert re.search(r"never (runs|calls) `decide`, `file`, `sync`, `resolve` or `drop-run`", BODY)
+    assert "fully autonomous" in BODY
+
+
+def test_the_skill_links_issues_md_with_its_condition() -> None:
+    # check-skill warns on a reference file nothing links (plan 3 task 3 created references/issues.md)
+    link = re.search(r"\[[^\]]*\]\(references/issues\.md\)", BODY)
+    assert link
+    paragraph = next(p for p in BODY.split("\n\n") if "references/issues.md" in p)
+    assert "`file`" in paragraph and "`sync`" in paragraph
+
+
+def test_the_purge_steps_are_given_in_order() -> None:
+    # D31 (d), Q9 as amended: what every other clone runs after a purge, in order, and what step 2 drops
+    first = BODY.index("git fetch origin +retrospective-proposals:refs/remotes/origin/retrospective-proposals")
+    second = BODY.index("git branch -f retrospective-proposals origin/retrospective-proposals")
+    assert first < second < BODY.index("redo any unpushed `decide`", second)
+    assert "unpushed run records" in BODY
+
+
+def test_the_purge_docs_name_what_the_purge_check_cannot_catch() -> None:
+    # AC60 "The purge docs" (D31 (d) as extended 2026-12-14): the docs are the only guard for the accepted residuals
+    para = BODY[BODY.index("git fetch origin +retrospective-proposals"):][:2500]
+    assert "never deletes the branch" in para and "not a purge" in para
+    assert "before any other fetch" in para
+    assert "a plain `git fetch`" in para and "`git pull`" in para and "lets the old history back" in para
+    assert "rewrites and force-pushes" in para and "paused" in para
+    assert "lifted for the purge" in para and "restored" in para
+
+
+def test_scheduled_is_passed_only_when_the_prompt_passes_it() -> None:
+    assert "--scheduled" in HEAD.split("argument-hint:", 1)[1].splitlines()[0]
+    step3 = BODY[BODY.index("\n3. "): BODY.index("\n4", BODY.index("\n3. ") + 1)]
+    assert "window.py select --scheduled" in step3 or 'window.py" select --scheduled' in step3
+    assert re.search(r"only when .{0,80}prompt.{0,80}passed `--scheduled`", step3, re.DOTALL)
+    assert re.search(r"never .{0,60}(add|pass|guess)", step3, re.DOTALL)
+
+
+def test_step_9_reports_d30_outcomes_and_a_stop_is_left_to_a_person() -> None:
+    step1 = BODY[BODY.index("\n1. "): BODY.index("\n2. ")]
+    assert "D30" in step1 and "drop-run" in step1 and "stop" in step1
+    step9 = BODY[BODY.index("\n9. "):]
+    for word in ("reverted", "superseded", "D30 stop"):
+        assert word in step9, word
+
+
+def test_the_cadence_is_an_example_not_a_recommendation() -> None:
+    cadence = next(p for p in BODY.split("\n\n") if "pending` daily" in p)
+    assert "weekly" in cadence and "example" in cadence
+    assert "recommend" not in cadence.lower()
+
+
+def test_a_first_run_asks_for_since() -> None:
+    assert re.search(r"exits 2.{0,200}ask the owner for `--since`", BODY, re.DOTALL)
+    assert "never choose" in BODY or "never pick" in BODY
+
+
+def test_the_catch_up_loop_counts_against_the_cap() -> None:
+    assert "window.py\" catch-up" in BODY or "window.py catch-up" in BODY
+    assert "retro_catch_up_max" in BODY and "remain" in BODY
+
+
+def test_the_skill_text_says_grants_are_not_a_control_when_task_1_found_so() -> None:
+    evidence = (REPO / "docs" / "evidence" / "running-retrospectives" / "2026-12-12-132-plan-checks.md").read_text()
+    if "restrict nothing" in evidence:
+        assert "not a control" in BODY
