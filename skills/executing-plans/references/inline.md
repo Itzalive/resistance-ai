@@ -12,4 +12,4 @@ Inline changes who writes the code, not the gates: the checkpoint, code review a
 
 ## Without subagents
 
-On a harness with no subagents, run every plan inline, group by group, and run each checkpoint yourself: read the tests against the acceptance criteria with fresh eyes, and judge the faults as the checkpoint prompt says. Survivability then runs its mutation lane in full, since no fresh-context reviewer checked the faults. Stop and ask rather than guess on a blocker, a gap that prevents starting, or a check that fails repeatedly.
+On a harness with no subagents, run every plan inline, group by group, and run each checkpoint yourself: read the tests against the acceptance criteria with fresh eyes, and judge the faults as the checkpoint prompt says. A self-run checkpoint can't be logged as `CHECKPOINT_REVIEW`, which needs a fresh-context reviewer, so survivability finds no fault record and runs its mutation lane in full. Stop and ask rather than guess on a blocker, a gap that prevents starting, or a check that fails repeatedly.

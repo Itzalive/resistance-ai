@@ -636,3 +636,17 @@ def test_the_must_not_change_check_is_not_run_at_stop(repo: Path) -> None:
     result = subprocess.run([sys.executable, str(SCRIPT)], input=stop_payload(repo), capture_output=True, text=True,
                             timeout=20, cwd=repo)
     assert result.returncode == 0 and result.stdout.strip() == ""
+
+
+def test_the_remote_default_branch_is_the_base_when_there_is_no_local_one(repo: Path, tmp_path_factory) -> None:
+    # Self-check finding: cloud clones have origin/main and no local main; `--not main` failed and the check went silent.
+    mnc_repo(repo)
+    remote = tmp_path_factory.mktemp("remote")
+    git(remote, "init", "-q", "--bare")
+    git(repo, "remote", "add", "origin", str(remote))
+    git(repo, "push", "-q", "origin", "HEAD:refs/heads/main")
+    git(repo, "fetch", "-q", "origin")
+    git(repo, "remote", "set-head", "origin", "main")
+    change_test(repo)
+    log(repo, checkpoint(["tests/test_app.py::test_x"]), review())
+    assert "must-not-change" in run(repo)

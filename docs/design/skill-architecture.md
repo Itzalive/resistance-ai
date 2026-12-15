@@ -555,8 +555,8 @@ rejected audits with no review-log entries.
 | Section | Goes to | Condition |
 |---|---|---|
 | When to use, coordinator rules, executor status, plan end | SKILL.md | always |
-| Inline fast path and the current `executing-plans` | `references/inline.md` | plan at or under the inline threshold |
-| The process, tiered executors, checkpoint reviews, the two prompt files | `references/subagents.md`, `references/implementer-prompt.md`, `references/checkpoint-reviewer-prompt.md` | above the threshold |
+| Inline fast path and the current `executing-plans` | `references/inline.md` | plan at or under the inline threshold (*#144: a one-group plan*) |
+| The process, tiered executors (*#144: one executor per group, no tiers*), checkpoint reviews, the two prompt files | `references/subagents.md`, `references/implementer-prompt.md`, `references/checkpoint-reviewer-prompt.md` | above the threshold |
 | Parallel shards in child sessions | `references/child-sessions.md` | section 8's conditions hold |
 | Red Flags, Example Workflow, Integration | dropped | |
 

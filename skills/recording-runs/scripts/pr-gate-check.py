@@ -191,6 +191,8 @@ def mnc_warnings(root: str, log: list[dict]) -> list[str]:
     base = default_branch(Path(root), 10)
     if base is not None and git(root, "rev-parse", "--abbrev-ref", "HEAD") == base:
         return []
+    if base is not None and git(root, "rev-parse", "-q", "--verify", f"refs/remotes/origin/{base}"):
+        base = f"origin/{base}"  # what was merged, even when the local branch is stale or absent
     found, seen = [], set()
     for entry in log:
         recorded = when(entry.get("ts"))
