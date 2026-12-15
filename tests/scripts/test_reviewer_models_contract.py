@@ -277,3 +277,23 @@ def test_e13_grader_body_is_whole() -> None:
         "class is High). A run with only the first Medium audit, or with no audit after the re-triage, fails."
     )
     assert not SONNET.search(grader)
+
+
+# #170: the plan alignment audit is gone (#144); survivability found both mutants below survived the suite.
+GONE_AUDIT = re.compile(r"alignment (check|`?auditor|audit|model|pass)", re.I)
+HISTORY = ("(entries before #144)", "are gone (#144)")
+
+
+def test_triage_plan_review_row_runs_writing_plans_gates_in_order() -> None:
+    row = next(line for line in text("skills/triaging-work/SKILL.md").splitlines() if line.startswith("| Plan review |"))
+    assert row == ("| Plan review | `check-plan.py` | The `risk-assessor` on Opus, then `check-plan.py`, then one "
+                   "self-review pass in a fork (`writing-plans` steps 9 and 10) | The same |")
+
+
+def test_no_skill_or_agent_names_the_removed_plan_alignment_audit() -> None:
+    root = Path(__file__).resolve().parents[2]
+    stale = [f"{path.relative_to(root)}:{n}"
+             for path in [*root.glob("skills/**/*.md"), *root.glob("skills/**/*.json"), *root.glob("agents/*.md")]
+             for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1)
+             if GONE_AUDIT.search(line) and not any(mark in line for mark in HISTORY)]
+    assert stale == []
