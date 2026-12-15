@@ -149,7 +149,7 @@ def test_a_chmod_read_only_worktrees_directory_stops_fetch(tmp_path: Path) -> No
     assert probes(a) == []
 
 
-@pytest.mark.parametrize("where", ["working tree", "temporary directory"])
+@pytest.mark.parametrize("where", ["working tree", "temporary directory", "/tmp with TMPDIR elsewhere"])
 def test_a_script_the_sandbox_can_write_gets_no_entries(tmp_path: Path, blocked, monkeypatch, capsys,
                                                         where: str) -> None:
     """An exact-path entry only holds when the sandbox can't rewrite the script (audit round 19): a copy loaded from
@@ -159,8 +159,12 @@ def test_a_script_the_sandbox_can_write_gets_no_entries(tmp_path: Path, blocked,
     if where == "working tree":            # `a` is under the real temporary directory: move that elsewhere
         monkeypatch.setattr(tempfile, "gettempdir", lambda: str(tmp_path / "elsewhere-tmp"))
         base = a
-    else:
+    elif where == "temporary directory":
         base = Path(tempfile.gettempdir()) / "plugin-copy"
+    else:                                   # audit round 20: a literal /tmp copy while TMPDIR points elsewhere
+        monkeypatch.setattr(tempfile, "gettempdir", lambda: str(tmp_path / "elsewhere-tmp"))
+        base = Path("/tmp/plugin-copy")
+        where = "temporary directory"
     monkeypatch.setattr(proposals_py, "__file__", str(base / "skills/running-retro-of-retros/scripts/proposals.py"))
     code, out, err = fetch_in_process(a, monkeypatch, capsys)
     assert code == 1 and out == ""

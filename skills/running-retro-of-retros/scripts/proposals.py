@@ -112,9 +112,10 @@ def writable_install(root: Path) -> str | None:
     """Where the sandbox could rewrite this script, or None. An exact-path entry would then run whatever a sandboxed
     command wrote there, unsandboxed: the working tree (`--plugin-dir .`, evals) or the temporary directory."""
     script = Path(os.path.abspath(__file__))
-    places = {"the working tree": branchops.out(root, "rev-parse", "--show-toplevel"),
-              "the temporary directory": tempfile.gettempdir()}
-    for name, place in places.items():
+    places = [("the working tree", branchops.out(root, "rev-parse", "--show-toplevel")),
+              ("the temporary directory", tempfile.gettempdir()),
+              ("the temporary directory", "/tmp")]          # TMPDIR may point elsewhere; /tmp stays writable
+    for name, place in places:
         place = Path(os.path.abspath(place))
         if any(path.is_relative_to(place) or path.is_relative_to(place.resolve())
                for path in (script, script.resolve())):
