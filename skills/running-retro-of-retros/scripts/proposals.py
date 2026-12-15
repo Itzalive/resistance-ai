@@ -768,7 +768,10 @@ def main(argv: list[str] | None = None) -> int:
     unsafe = unsafe_tools(Path.cwd())   # AC65: before any other git, for every command
     if unsafe:
         say(f"D35: {unsafe[0]}, which the sandbox can write; this unsandboxed script would run or read it, so "
-            "nothing was run or written", *unsafe[1:], err=True)
+            "nothing was run or written", *unsafe[1:],
+            "the way out: move it outside the working tree and the temporary directory (for a global git config, "
+            "set GIT_CONFIG_GLOBAL to a file elsewhere), or start the session with a Python and git from outside "
+            "the repository", err=True)
         return 1
     root = gather.checkout_root(Path.cwd())
     if root is None:

@@ -85,22 +85,28 @@ NO_HOOKS = (("core.hooksPath", "/dev/null"), ("core.fsmonitor", "false"))
 def no_hooks_env() -> None:
     """D35, AC63: every git this process starts runs no repository hook and no fsmonitor. The writing commands run
     outside the sandbox (D34), so a hook a sandboxed command wrote (a working-tree `core.hooksPath`, as husky sets)
-    would run unsandboxed. Set in `os.environ` as `GIT_CONFIG_COUNT`/`GIT_CONFIG_KEY_<n>`/`GIT_CONFIG_VALUE_<n>`,
-    which beat every config file and reach each child git whichever module starts it; appended after the pairs
-    already there (R46: the later pair wins over an inherited `core.hooksPath`), and never twice. No editor and no
-    prompt either: `GIT_EDITOR` and `GIT_SEQUENCE_EDITOR` are `true`, `GIT_TERMINAL_PROMPT` is 0."""
+    would run unsandboxed. Set in `os.environ`, so each child git inherits it whichever module starts it: as the last
+    `GIT_CONFIG_COUNT`/`GIT_CONFIG_KEY_<n>`/`GIT_CONFIG_VALUE_<n>` pairs (R46: the last pair wins, so they are added
+    unless they are already the last ones; a count below 0 or unreadable counts as 0), and at the end of
+    `GIT_CONFIG_PARAMETERS`, which an outer `git -c` passes down and which beats those pairs. No editor and no prompt
+    either: `GIT_EDITOR` and `GIT_SEQUENCE_EDITOR` are `true`, `GIT_TERMINAL_PROMPT` is 0."""
     os.environ.update({"GIT_EDITOR": "true", "GIT_SEQUENCE_EDITOR": "true", "GIT_TERMINAL_PROMPT": "0"})
     try:
-        count = int(os.environ.get("GIT_CONFIG_COUNT", "0"))
+        count = max(int(os.environ.get("GIT_CONFIG_COUNT", "0")), 0)
     except ValueError:
         count = 0
-    have = {(os.environ.get(f"GIT_CONFIG_KEY_{n}"), os.environ.get(f"GIT_CONFIG_VALUE_{n}")) for n in range(count)}
-    for key, value in NO_HOOKS:
-        if (key, value) not in have:
+    tail = [(os.environ.get(f"GIT_CONFIG_KEY_{n}"), os.environ.get(f"GIT_CONFIG_VALUE_{n}"))
+            for n in range(count - len(NO_HOOKS), count) if n >= 0]
+    if tail != list(NO_HOOKS):
+        for key, value in NO_HOOKS:
             os.environ[f"GIT_CONFIG_KEY_{count}"] = key
             os.environ[f"GIT_CONFIG_VALUE_{count}"] = value
             count += 1
     os.environ["GIT_CONFIG_COUNT"] = str(count)
+    ours = " ".join(f"'{key.lower()}'='{value}'" for key, value in NO_HOOKS)
+    inherited = os.environ.get("GIT_CONFIG_PARAMETERS", "").strip()
+    if inherited and not inherited.endswith(ours):
+        os.environ["GIT_CONFIG_PARAMETERS"] = f"{inherited} {ours}"
 
 
 def git_argv(root: Path | str, *args: str, network: bool = False, input: str | None = None,

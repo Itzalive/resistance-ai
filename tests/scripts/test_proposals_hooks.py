@@ -201,3 +201,43 @@ def test_an_included_config_file_in_the_temporary_directory_is_refused(tmp_path:
     assert result.stderr.startswith("proposals: D35:") and str(planted) in result.stderr
     assert "temporary directory" in result.stderr
     assert git(a, "rev-parse", "--verify", "--quiet", BRANCH, check=False) == ""
+
+
+# --- code review round 4: inherited git settings can't switch the hooks back on ----------------------------------
+
+def _record_runs_no_hook(tmp_path: Path, ready, env: dict) -> None:
+    repo, run = ready
+    marker = tmp_path / "marker"
+    plant_hooks(repo, marker)
+    git(repo, "config", "--unset", "core.hooksPath")
+    hooks = str(repo / ".husky" / "_")
+    env = {name: value.replace("<hooks>", hooks) for name, value in env.items()}
+    git(repo, "-c", f"core.hooksPath={hooks}", "worktree", "add", "-q", "--detach", str(tmp_path / "guard-wt"),
+        BRANCH)
+    assert marker.exists()                                       # guard: that setting runs the planted hooks
+    marker.unlink()
+    proposals(repo, "record", "--run", run.nonce, env=env)
+    assert not marker.exists()
+
+
+def test_a_later_inherited_hooks_path_after_ours_still_runs_no_hook(tmp_path: Path, ready) -> None:
+    _record_runs_no_hook(tmp_path, ready, {
+        "GIT_CONFIG_COUNT": "2", "GIT_CONFIG_KEY_0": "core.hooksPath", "GIT_CONFIG_VALUE_0": "/dev/null",
+        "GIT_CONFIG_KEY_1": "core.hooksPath", "GIT_CONFIG_VALUE_1": "<hooks>"})
+
+
+def test_inherited_command_line_config_still_runs_no_hook(tmp_path: Path, ready) -> None:
+    _record_runs_no_hook(tmp_path, ready, {"GIT_CONFIG_PARAMETERS": "'core.hookspath'='<hooks>'"})
+
+
+def test_a_negative_or_unreadable_count_counts_as_none(monkeypatch) -> None:
+    for count in ("-1", "x"):
+        monkeypatch.setenv("GIT_CONFIG_COUNT", count)
+        for n in (-1, 0, 1):
+            monkeypatch.delenv(f"GIT_CONFIG_KEY_{n}", raising=False)
+            monkeypatch.delenv(f"GIT_CONFIG_VALUE_{n}", raising=False)
+        branchops.no_hooks_env()
+        assert os.environ["GIT_CONFIG_COUNT"] == "2"
+        assert [(os.environ[f"GIT_CONFIG_KEY_{n}"], os.environ[f"GIT_CONFIG_VALUE_{n}"]) for n in (0, 1)] == \
+            list(branchops.NO_HOOKS)
+        assert "GIT_CONFIG_KEY_-1" not in os.environ

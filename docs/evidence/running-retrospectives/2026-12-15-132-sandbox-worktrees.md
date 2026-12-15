@@ -57,3 +57,16 @@ Same setup, `permissions.allow: ["Bash"]`, the entry `python3 "<abs>/w.py" exclu
 
 So config that names a program can only come from a writable file through an `include.path` the person set, and an
 entry can't be stretched to carry variables or a second command (R45, R47).
+
+## The installed plugin's folder (code review round 4)
+
+Same setup, `allowUnsandboxedCommands: false`. The released plugin (0.19.0) predates this skill, so the probe writes
+where an installed `proposals.py` would live:
+
+| Write | Result |
+|---|---|
+| create a file in `~/.claude/plugins/cache/` | refused |
+| append to `~/.claude/settings.json` | refused |
+
+So a sandboxed command can't rewrite an installed copy under the plugin cache, which is what keeps an exact-path entry
+safe (R34). A copy loaded from the working tree or a temporary directory gets no entries (AC62).
