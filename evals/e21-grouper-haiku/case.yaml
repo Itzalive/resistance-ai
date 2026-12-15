@@ -1,0 +1,4 @@
+schema_version: "1.0"
+name: e21-grouper-haiku
+context:
+  scaffold_script: scaffold.sh
