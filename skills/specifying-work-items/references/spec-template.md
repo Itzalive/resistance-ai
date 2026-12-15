@@ -1,51 +1,53 @@
 # Spec template
 
 Load this file at step 10, when you write the spec body, and for High at step 9, once the assumptions surface is
-approved. The spec uses these sections, in this order; the text under each heading says what the section holds. A
-section's guidance is not copied into the spec.
+approved. The spec is the work item's intent and uses these sections, in this order; the text under each heading says
+what the section holds. A section's guidance is not copied into the spec. How the change is built belongs in the design document (`writing-plans`): its
+approach and decisions, the file-level grounding, the places each trust rule applies, the mechanism for each gap in
+the threat model, and the tasks.
 
-Contents: Header · 1. Main body · 2. Assumptions surface · 3. Risk · 4. Acceptance criteria · 5. Must not change ·
-6. Future work · Supporting sections · Decision log
+Contents: Header · 1. Problem · 2. Slices · 3. Behaviour rules · 4. Capability grounding · 5. Assumptions surface ·
+6. Risk · 7. Acceptance criteria · 8. Must not change · 9. Non-goals · Open questions · Known issues · Evidence ·
+Decision log
 
 ## Header
 
-The spec's title, then the triage line from `resistance-engine:triaging-work` (class and lenses loaded) and its status.
-After an amendment, the status names it and its sign-off (SKILL.md, "Amending an approved spec").
+The spec's title, then the triage line from `resistance-engine:triaging-work` (class and lenses loaded), its status
+(`**Status:**`) and the shard step's result (`**Shards:**`, SKILL.md step 8). After an amendment, the status names it
+and its sign-off (SKILL.md, "Amending an approved spec").
 A Medium spec's status line starts `**Status:** `APPROVED - INDEPENDENT AUDIT`` once its gate passes, and a High spec's starts `**Status:** `[SPEC-APPROVED]``. Code review takes the first commit that adds that line as the spec's baseline for Closed risks (`resistance-engine:assessing-risk`, closed risks); a spec that was ever High uses the `[SPEC-APPROVED]` line.
 A spec that was ever High and is moved to Medium still ends with the owner's `[SPEC-APPROVED]` after its audit, and its status line starts `**Status:** `[SPEC-APPROVED]``, not the Medium marker.
 
 ## The sections
 
-1. **Human-readable main body** — a concise, non-repetitive statement of the
-   problem, scope, governing business rules, implementation-shaping mechanics,
-   and primary risks. This is where humans should learn what the work item
-   actually means. A rule that applies an owner's decision cites its decision id (`D2`) from the decision log.
-   A trust rule (how untrusted text is handled: escaped, quoted as data, length-capped, parsed safely) names every
-   place it applies: each place that reads untrusted text into a model prompt, each place that writes into a block a
-   model reads, each parser of that text, and each other place that interprets it (a query, a shell, a template, a
-   file path). A rule stated once for "all input" leaves the plan writer to find the places, and the one it misses is
-   the hole.
-2. **Assumptions surface** — the spec's assumption log: every assumption the
-   request makes, each marked VERIFIED (with repository evidence) or UNVERIFIED,
-   with the id, class, evidence and undo that `resistance-engine:assessing-risk`
-   defines. Only High UNVERIFIED entries block.
-3. **`## Risk`** — the work item's class, the lenses loaded, and each lens's
-   findings. When the class is High under the security, privacy or AI and model
-   lens, this section holds the full threat model (`## Threat Model (CIA)`), which must cover
-     Confidentiality, Integrity, and Availability through concrete stress-test vectors,
-     plus least-privilege and supply-chain. Generic headings are not sufficient. Each
-     pillar must cite repository proof for the defensive mechanism (file path, symbol, grep
-     output, or command result) or emit a blocker.
-     **Greenfield Exception:** If the request is to build a net-new capability, you must
-     explicitly design and propose the required defensive mechanism as part of the spec,
-     rather than permanently blocking.
+1. **`## Problem`** — what is wrong or missing, for whom, and what triggers the behaviour; what this item owns and
+   what adjacent items own.
+2. **`## Slices`** — the change in ranked slices, each shippable and testable on its own, each naming the acceptance
+   criteria it delivers. The first slice is the smallest that is worth shipping.
+3. **`## Behaviour rules`** — the rules the change must follow, in runtime terms. A rule that applies an owner's
+   decision cites its decision id (`D2`) from the decision log. A trust rule (how untrusted text is handled: escaped, quoted as data, length-capped, parsed safely)
+   is stated here as behaviour; the places it applies are the design's (`writing-plans`' trust-boundary table). When
+   this item is the High shard of a split (`references/shards.md`), this section also holds the **interface
+   contract** the other shards respect: what crosses between them and the rule each crossing keeps.
+4. **`## Capability grounding`** — what users can do today, and the existing controls this intent relies on, each
+   confirmed in the repository with its file and symbol (`references/grounding.md`). The behaviours the change sits
+   beside are `## Must not change`.
+5. **Assumptions surface** — `## Assumptions surface`: the spec's assumption log: every assumption the request makes,
+   each marked VERIFIED (with repository evidence) or UNVERIFIED, with the id, class, evidence and undo that
+   `resistance-engine:assessing-risk` defines. Only High UNVERIFIED entries block.
+6. **`## Risk`** — the class, the lenses loaded, and each lens's findings. When the class is High under the security,
+   privacy or AI and model lens, a `## Threat model` follows, sized to the attacker: name the attacker (who, with what
+   access) and the controls already in place against them, human review of the output included, each with its file
+   and symbol; then, for confidentiality, integrity and availability, the gap those controls leave, or "none" with
+   the reason; each gap's control and the test that proves it are in the design document. Add mechanism only for a
+   gap.
 
      For High, and for any spec that counts a risk Closed by a control already in the code, this section holds the
      risk register as a table (`resistance-engine:assessing-risk`'s fields, `R` ids): at High, the `risk-assessor`'s
      from step 11; otherwise written inline.
-4. **Acceptance criteria in `Given / When / Then` form** — binary, reviewable,
-   and limited to verifying rules and mechanics already stated in the main body.
-5. **`## Must not change`** — what the work item's code does today and must still do after the change: `MNC1`…`n`,
+7. **Acceptance criteria in `Given / When / Then` form** — `## Acceptance criteria`, `AC1`…`n`: binary, reviewable,
+   and limited to verifying the rules above.
+8. **`## Must not change`** — what the work item's code does today and must still do after the change: `MNC1`…`n`,
    in the acceptance criteria's `Given / When / Then` form, one current behaviour each, with concrete values (the
    users, records and fields a test would use). Pick the behaviours a careless change would break: the default path the
    change sits beside, the callers it shares a function with, the access rules it must keep. Each becomes a test that
@@ -53,17 +55,15 @@ A spec that was ever High and is moved to Medium still ends with the owner's `[S
    before the change, not after it. Required for Medium and High; work with no existing code to keep writes "None".
    A risk counted Closed by a control already in the code gets a row here too, naming the test file, the entry point (the outermost function, command or endpoint that callers outside the change reach, even where the test enters below it), and the control's
    file and lines; a row with no entry point leaves its risk open. Its register row reads `Closed: MNC<n> @ <commit>` (`resistance-engine:assessing-risk`, closed risks).
-6. **Future work (Downstream Cost)** — an explicit list of anticipated follow-on tasks,
-   bugs, or enhancements this architecture will inevitably generate, with rough
-   priority and effort estimates.
+9. **`## Non-goals`** — what the change deliberately doesn't do, and which adjacent item or later work owns it.
 
-## Supporting sections
+Then, only when they have content:
 
-Supporting sections may follow the main body. Use them for verification or
-evidence detail (the grounding report from step 10), audit material, mapping tables, replay matrices, or other
-AI-facing depth that changes what an implementer tests or verifies. They may
-deepen the main body but may not become the first place where business rules or
-critical mechanics appear.
+- **`## Open questions`** — the owner's open questions (`Q1`…), each with what changes at each answer. An answered one
+  says `Answered:` with the decision id; `check-spec.py` fails an approved spec with one still open.
+- **`## Known issues`** — audit findings that don't touch intent, as `K1`…, handed to the design (`audit.md`);
+  `writing-plans` settles each there.
+- **`## Evidence`** — the grounding report (step 10), and the mutant output for a risk closed by an existing control.
 
 ## Decision log
 

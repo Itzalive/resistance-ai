@@ -16,7 +16,7 @@ The dispatching skill gives you the recorded triage line, the repository path, a
 ## Steps
 
 1. Load `resistance-engine:assessing-risk` and follow it. Before you accept a risk as Closed by a control already in the code, read its closed-risks file.
-2. **A spec:** read its rules, decisions, mechanics and acceptance criteria, and check each against the code, not against the spec's own summary. Count a risk Closed by an existing control only where the spec's evidence holds the mutant's command and failing output; otherwise it is open.
+2. **A spec:** read its slices, behaviour rules, decisions and acceptance criteria, and check each against the code, not against the spec's own summary. Count a risk Closed by an existing control only where the spec's evidence holds the mutant's command and failing output; otherwise it is open.
 3. **A plan:** read its tasks, the commands it will run and the tests it proposes, and check each against the code, not against the plan's own summary. With a spec register, report only the risks it lacks, plus rows whose control, test or call path from the entry point the plan changes or drops (the reopen check). Count a risk Closed by an existing control only with the spec's carried evidence, or with the plan writer's mutant output and a must-not-change row in the plan.
 4. Load the lenses whose signals the work shows. Always load test-integrity if it edits a test, and agent-actions if it runs a command that writes outside the working tree.
 

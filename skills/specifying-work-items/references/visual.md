@@ -4,21 +4,6 @@ Browser-based visual brainstorming companion for showing mockups, diagrams, and 
 
 Script paths below (`scripts/...`) are relative to the skill's directory, the parent of this file's `references/` folder.
 
-## Contents
-
-- The offer
-- When to Use
-- How It Works
-- Starting a Session
-- The Loop
-- Writing Content Fragments
-- CSS Classes Available
-- Browser Events Format
-- Design Tips
-- File Naming
-- Cleaning Up
-- Reference
-
 ## The offer
 
 Some of what we're working on might be easier to explain if I can show it to you in a web browser. I can put together mockups, diagrams, comparisons, and other visuals as we go. This feature is still new and can be token-intensive. Want to try it? (Requires opening a local URL)
@@ -29,25 +14,9 @@ Accepting the companion does not waive repository inspection, blocker handling, 
 
 ## When to Use
 
-Decide per-question, not per-session. The test: **would the user understand this better by seeing it than reading it?**
+Decide per question: would the user understand this better by seeing it than reading it? Use the browser for UI mockups, layouts, architecture or flow diagrams, and side-by-side visual comparisons. Use the terminal for requirements, scope, conceptual choices, tradeoffs and clarifying questions. A question *about* a UI is not automatically visual: "what kind of wizard?" is a terminal question; "which of these wizard layouts?" is a browser one.
 
-**Use the browser** when the content itself is visual:
-
-- **UI mockups** — wireframes, layouts, navigation structures, component designs
-- **Architecture diagrams** — system components, data flow, relationship maps
-- **Side-by-side visual comparisons** — comparing two layouts, two color schemes, two design directions
-- **Design polish** — when the question is about look and feel, spacing, visual hierarchy
-- **Spatial relationships** — state machines, flowcharts, entity relationships rendered as diagrams
-
-**Use the terminal** when the content is text or tabular:
-
-- **Requirements and scope questions** — "what does X mean?", "which features are in scope?"
-- **Conceptual A/B/C choices** — picking between approaches described in words
-- **Tradeoff lists** — pros/cons, comparison tables
-- **Technical decisions** — API design, data modeling, architectural approach selection
-- **Clarifying questions** — anything where the answer is words, not a visual preference
-
-A question *about* a UI topic is not automatically a visual question. "What kind of wizard do you want?" is conceptual — use the terminal. "Which of these wizard layouts feels right?" is visual — use the browser.
+Keep each screen to 2–4 options, say what the question is on the page, scale fidelity to the question (wireframes for layout), and use real content where placeholders would hide a problem.
 
 ## How It Works
 
@@ -281,22 +250,6 @@ When the user clicks options in the browser, their interactions are recorded to 
 The full event stream shows the user's exploration path — they may click multiple options before settling. The last `choice` event is typically the final selection, but the pattern of clicks can reveal hesitation or preferences worth asking about.
 
 If `$STATE_DIR/events` doesn't exist, the user didn't interact with the browser — use only their terminal text.
-
-## Design Tips
-
-- **Scale fidelity to the question** — wireframes for layout, polish for polish questions
-- **Explain the question on each page** — "Which layout feels more professional?" not just "Pick one"
-- **Iterate before advancing** — if feedback changes current screen, write a new version
-- **2-4 options max** per screen
-- **Use real content when it matters** — for a photography portfolio, use actual images (Unsplash). Placeholder content obscures design issues.
-- **Keep mockups simple** — focus on layout and structure, not pixel-perfect design
-
-## File Naming
-
-- Use semantic names: `platform.html`, `visual-style.html`, `layout.html`
-- Never reuse filenames — each screen must be a new file
-- For iterations: append version suffix like `layout-v2.html`, `layout-v3.html`
-- Server serves newest file by modification time
 
 ## Cleaning Up
 

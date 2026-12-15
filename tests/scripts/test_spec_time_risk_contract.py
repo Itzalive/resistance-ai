@@ -269,7 +269,8 @@ def test_ac7_agent_spec_and_plan_modes() -> None:
     assert "description: Fresh-context, read-only risk register for a written spec or plan." in text(AGENT)
     assert "a spec's path (`specifying-work-items` step 11, or an amendment with its scope)" in s
     assert "and the spec's risk register when the spec has one (`writing-plans` step 9)" in s
-    assert "**A spec:** read its rules, decisions, mechanics and acceptance criteria, and check each against the code" in s
+    # #162 D3: the spec holds intent, so the mechanics went to the design document.
+    assert "**A spec:** read its slices, behaviour rules, decisions and acceptance criteria, and check each against the code" in s
     assert "Count a risk Closed by an existing control only where the spec's evidence holds the mutant's command and failing output" in s
     assert "With a spec register, report only the risks it lacks, plus rows whose control, test or call path from the entry point the plan changes or drops" in s
     assert "only with the spec's carried evidence, or with the plan writer's mutant output and a must-not-change row in the plan" in s
@@ -400,7 +401,7 @@ def test_ac11_where_this_runs_code_review_row() -> None:
 def test_c2_gate_exception_sits_in_the_gate_paragraph() -> None:
     """AC2/D11: the exception is stated as part of "No implementation before the gate"."""
     body = text(SWI)
-    gate = body[body.index("**No implementation before the gate.**"): body.index("\n## Writing the work item body")]
+    gate = body[body.index("**No implementation before the gate.**"): body.index("\n## Writing the intent")]  # #162: renamed from "Writing the work item body"
     assert "The one exception is a test-only preparatory change the owner accepts" in flat(gate)
 
 

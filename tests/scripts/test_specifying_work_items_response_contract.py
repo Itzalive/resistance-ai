@@ -228,7 +228,7 @@ REFS = Path("skills/specifying-work-items/references")
 CONDITIONAL_REFERENCES = {
     "visual.md": ("1.", "clearly visual"),
     "standards.md": ("2.", "during `## Assumptions surface`"),
-    "shards.md": ("3.", "names a feature"),
+    "shards.md": ("3.", "Always load"),  # #162 point 3: no longer conditional
     "grounding.md": ("10.", "Before the body"),
     "spec-template.md": ("10.", "Write the spec using"),
     "self-review.md": ("11.", "After a written spec exists"),
@@ -291,10 +291,11 @@ def test_decision_log_is_the_epic_format_verbatim() -> None:
 def test_template_holds_the_deliverable_sections_once() -> None:
     skill = Path("skills/specifying-work-items/SKILL.md").read_text(encoding="utf-8")
     template = (REFS / "spec-template.md").read_text(encoding="utf-8")
-    for heading in ("**Human-readable main body**", "**Assumptions surface**", "**`## Risk`**",
+    # #162 D3: the intent's sections. `## Future work`, the Greenfield Exception and supporting sections are gone.
+    for heading in ("**`## Problem`**", "**`## Slices`**", "**`## Behaviour rules`**", "**`## Capability grounding`**",
+                    "**Assumptions surface**", "**`## Risk`**",
                     "**Acceptance criteria in `Given / When / Then` form**", "**`## Must not change`**",
-                    "**Future work (Downstream Cost)**",
-                    "**Greenfield Exception:**", "## Supporting sections", "## Decision log"):
+                    "**`## Non-goals`**", "## Decision log"):
         assert heading in template, heading
         if not heading.startswith("##"):
             assert heading not in skill, heading  # moved, one copy
@@ -334,23 +335,25 @@ def test_amendment_path() -> None:
     assert "for High, with a new `[SPEC-APPROVED]` on the amended spec" in section
     assert "This holds at every class, unlike rule 6's Medium gate" in section
     assert "If the spec has no `## Decision log` (it predates the template), add one" in section
-    for raiser in ("the owner", "a High open decision from `writing-plans`", "an executor's spec hole", "code review"):
+    # #162 D8: of the decisions planning finds, only one that changes behaviour amends the spec.
+    for raiser in ("the owner", "a design decision that changes behaviour, from `writing-plans`", "an executor's spec hole",
+                   "code review"):
         assert raiser in section, raiser
     # Low and Medium plan-time gaps stay in the plan (writing-plans "Open decisions and assumptions").
     assert "A Low or Medium gap found while planning stays in the plan's `## Assumptions`" in section
 
 
-def test_trust_rules_name_every_place_they_apply() -> None:
-    # #10 Part A item 3 (field report §8): readers of model-facing text, producers into model-facing blocks, parsers.
+def test_trust_rule_places_are_listed_by_the_design() -> None:
+    # #10 Part A item 3 moves with #162 D3: the intent states the trust rule; the design's trust-boundary table lists
+    # every place it applies (readers into a model prompt, producers into a block a model reads, parsers, interpreters).
+    boundary = " ".join(Path("skills/writing-plans/references/trust-boundary.md").read_text(encoding="utf-8").split())
+    assert "List every producer into each of those places and every reader of what comes out" in boundary
+    assert "Listing every place matters most" in boundary
     template = " ".join((REFS / "spec-template.md").read_text(encoding="utf-8").split())
     assert "A trust rule (how untrusted text is handled" in template
-    for name, text in (("spec-template.md", template),
-                       ("SPEC_REVIEW_MANIFEST.md", " ".join((REFS / "SPEC_REVIEW_MANIFEST.md").read_text().split())),
-                       ("SPEC_RUBRIC.md", " ".join((REFS / "SPEC_RUBRIC.md").read_text().split()))):
-        assert "untrusted text into a model prompt" in text, name
-        assert "into a block a model reads" in text, name
-        assert "parser of that text" in text, name
-        assert "place that interprets it (a query, a shell, a template, a file path)" in text, name
+    assert "the places it applies are the design's (`writing-plans`' trust-boundary table)" in template
+    for name in ("spec-template.md", "SPEC_RUBRIC.md"):
+        assert "untrusted text into a model prompt" not in (REFS / name).read_text(encoding="utf-8"), name
 
 
 def test_only_high_constraints_block() -> None:
@@ -364,7 +367,7 @@ def test_only_high_constraints_block() -> None:
 def test_must_not_change_section() -> None:
     # #113 (B1c): today's behaviour the change must keep, each criterion a test that passes before the change.
     template = " ".join((REFS / "spec-template.md").read_text(encoding="utf-8").split())
-    assert "5. **`## Must not change`**" in template and "6. **Future work (Downstream Cost)**" in template
+    assert "8. **`## Must not change`**" in template and "9. **`## Non-goals`**" in template  # #162 D3
     assert "`MNC1`…`n`, in the acceptance criteria's `Given / When / Then` form" in template
     assert "one current behaviour each, with concrete values" in template
     assert "passes on today's code before anything changes" in template
@@ -404,3 +407,97 @@ def test_an_amendment_runs_the_spec_check_first() -> None:
     assert ('2. Before any review, run `python3 "${CLAUDE_SKILL_DIR}/scripts/check-spec.py" <spec>` (step 11) on the '
             "amended spec: fix the errors in the sections the amendment touches, and list the others for the owner with "
             "step 3's request. Then audit the amendment") in amend
+
+
+# --- #162 v1: intent above design ----------------------------------------------------------------------------------
+
+SKILL = Path("skills/specifying-work-items/SKILL.md")
+
+
+def flat(text: str) -> str:
+    return " ".join(text.split())
+
+
+def test_the_shard_step_always_runs_and_its_result_is_in_the_header() -> None:
+    steps = _steps(SKILL.read_text(encoding="utf-8"))
+    assert "Always load [`references/shards.md`](references/shards.md)" in steps["3."]
+    assert "The shard step always runs" in steps["8."]
+    assert "`**Shards:**`" in steps["8."] and "check-spec.py" in steps["8."]
+    shards = flat((REFS / "shards.md").read_text(encoding="utf-8"))
+    assert "More than about eight decisions, or more than one design document expected" in shards
+    assert "the High part is its own shard, goes first, and owns the interface contract the others respect" in shards
+    assert "A design that needs more than one document is a missed shard" in shards
+    assert "a reshard of an approved spec splits its slices into new specs, each signed off once; it is not an amendment" in shards
+
+
+def test_high_signs_the_whole_intent_once() -> None:
+    # #162 D7: the first-reply stop stays (fail-closed); section-by-section approval of the rest goes.
+    skill = SKILL.read_text(encoding="utf-8")
+    assert "section-by-section" not in skill and "section by section" not in skill.lower()
+    step = flat(_steps(skill)["9."])
+    assert "write the rest of the intent in one pass, and the owner approves it once" in step
+
+
+def test_the_intent_holds_no_design() -> None:
+    # #162 point 1 and D3: design mechanics move to the design document (writing-plans).
+    template = flat((REFS / "spec-template.md").read_text(encoding="utf-8"))
+    for gone in ("implementation-shaping mechanics", "Future work", "Greenfield Exception", "## Supporting sections"):
+        assert gone not in template, gone
+    assert "How the change is built belongs in the design document (`writing-plans`)" in template
+    skill = flat(SKILL.read_text(encoding="utf-8"))
+    assert "implementation-shaping mechanics" not in skill
+
+
+def test_capability_grounding_has_no_code_checks_or_leftover_lines() -> None:
+    # #162 point 1 and D13.
+    grounding = (REFS / "grounding.md").read_text(encoding="utf-8")
+    for gone in ("config.py", "Bedrock", "MCP call site", "Signatures & contracts", "State & schema",
+                 "Configuration injection", "Tuple ordering"):
+        assert gone not in grounding, gone
+    flat_grounding = flat(grounding)
+    assert "what users can do today" in flat_grounding
+    assert "\"Already handled by an existing control\" is a risk claim" in flat_grounding
+    assert "**Anti-hallucination rule:**" in grounding
+    assert "Code-level grounding (signatures, schema fields, configuration, dependencies) is the design's" in flat_grounding
+
+
+def test_the_threat_model_is_sized_to_the_attacker() -> None:
+    # #162 point 5 and D16: attacker and existing controls first; each gap's control and test are in the design.
+    for name in ("spec-template.md", "SPEC_RUBRIC.md", "standards.md"):
+        text = flat((REFS / name).read_text(encoding="utf-8"))
+        assert "the attacker" in text and "controls already in place" in text, name
+        assert "CIA" not in text, name
+    template = flat((REFS / "spec-template.md").read_text(encoding="utf-8"))
+    assert "human review of the output included" in template
+    assert "each gap's control and the test that proves it are in the design document" in template
+
+
+def test_one_audit_round() -> None:
+    # #162 Audit rule and D20.
+    audit = flat((REFS / "audit.md").read_text(encoding="utf-8"))
+    assert "One round." in audit
+    assert "Only blocking findings that touch intent or the High shard's contract go back" in audit
+    assert "the same auditor confirms the fixes, once" in audit
+    assert "`## Known issues` as `K<n>`" in audit
+    assert "When the class rises, the audit runs again at the new class's model" in audit
+    assert "A confirmation that still fails goes to the owner with the findings; no further rounds run" in audit
+    assert "Log the round `APPROVED` when every blocking finding left is a known issue" in audit
+    for name in ("audit.md", "self-review.md"):
+        assert "Circuit breaker" not in (REFS / name).read_text(encoding="utf-8"), name
+    review = flat((REFS / "self-review.md").read_text(encoding="utf-8"))
+    assert "One pass" in review and "Don't loop" in review
+
+
+def test_the_script_owns_the_gate_items() -> None:
+    # #162 Audit rule 3: deterministic items are the script's, not audit findings.
+    rubric = flat((REFS / "SPEC_RUBRIC.md").read_text(encoding="utf-8"))
+    assert "`check-spec.py` already checks" in rubric and "don't raise them as findings" in rubric
+    manifest = flat((REFS / "SPEC_REVIEW_MANIFEST.md").read_text(encoding="utf-8"))
+    assert "an open owner question the procedure expects at this point is not a finding" in manifest
+
+
+def test_the_skill_shrinks() -> None:
+    # #162: total skill text goes down; most of the cut is here (10,686 words on main at e794ce2).
+    words = sum(len(f.read_text(encoding="utf-8").split()) for f in Path("skills/specifying-work-items").rglob("*.md"))
+    assert words < 9_000, words
+
