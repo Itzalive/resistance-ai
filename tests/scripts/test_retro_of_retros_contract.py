@@ -183,8 +183,20 @@ def test_the_catch_up_reruns_with_the_same_since_and_the_arguments_name_it() -> 
     assert "`--since <rev>`" in arguments and "step 2 passes it on" in arguments
 
 
-def test_the_skill_says_to_run_outside_the_bash_sandbox() -> None:
-    # D34: the sandbox makes .git/worktrees read-only, and every write goes through a temporary worktree.
+def test_the_skill_says_only_proposals_py_runs_outside_the_sandbox() -> None:
+    # D34 as narrowed (R34, AC62): only proposals.py's writing commands are excluded, by exact absolute path.
     before = BODY[:BODY.index("\n1. ")]
-    assert "outside Claude Code's Bash sandbox" in before and "`.git/worktrees`" in before
-    assert "a schedule's session runs with the sandbox off" in before
+    assert "`.git/worktrees`" in before and "`sandbox.excludedCommands`" in before
+    assert "only `proposals.py`'s writing commands" in before.lower()
+    assert "exact absolute path" in before and "no wildcard in the path" in before
+    assert "`proposals.py fetch` prints" in before
+    assert "a plugin update changes the path" in before.lower()
+    assert "everything else stays sandboxed" in before.lower()
+    assert "never turn the sandbox off" in before.lower()
+    for instruction in ("with the sandbox off", "sandbox disabled", "turn the sandbox off for", "disable the sandbox"):
+        for sentence in re.split(r"(?<=[.;])\s", BODY):
+            if instruction in sentence.lower():
+                assert "never" in sentence.lower(), sentence
+    step1 = BODY[BODY.index("\n1. "):BODY.index("\n2. ")]
+    assert "names D34" in step1 and "stop and report the printed entries" in step1
+    assert "never edits settings" in step1

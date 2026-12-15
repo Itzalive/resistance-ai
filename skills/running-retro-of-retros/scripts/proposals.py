@@ -5,10 +5,13 @@
   proposals.py record --run <nonce>
   proposals.py push
 
-  fetch    remove worktrees a killed run left; check and print origin's push target (K8); create the branch's
-           orphan root when origin has none (K4), else fetch origin's branch and merge it into the local one,
-           never resetting it (K5). A conflict in a proposal file stops and resolves nothing (D9); a group label
-           conflict keeps origin's and INDEX.md is regenerated (D28)
+  fetch    first check that a worktree can be created under the git common directory; when the sandbox makes
+           `.git/worktrees` read-only, exit 1 before anything else and print this installation's exact
+           `sandbox.excludedCommands` entries (D34, AC62). Then remove worktrees a killed run left; check and
+           print origin's push target (K8); create the branch's orphan root when origin has none (K4), else fetch
+           origin's branch and merge it into the local one, never resetting it (K5). A conflict in a
+           proposal file stops and resolves nothing (D9); a group label conflict keeps origin's and INDEX.md is
+           regenerated (D28)
   record   write the run's outcome as one commit on the local branch, then push it (K3, K5). It reads only the
            stored copies in the run's state folder (`run.json`, `window.json`, `judge-<n>.json`), never the replies
            folder (D29); `ran_by` comes from `run.json`, never from an argument (D30). Every string from a reply is
@@ -48,9 +51,11 @@ routine can't go on as asked (no marker, another push repository, a newer format
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import os
 import re
+import secrets
 import stat
 import sys
 from pathlib import Path
@@ -73,7 +78,43 @@ def say(*lines: str, err: bool = False) -> None:
         print(f"proposals: {line}", file=sys.stderr if err else sys.stdout)
 
 
+# The commands that write through a temporary worktree (D34), and whether each takes arguments.
+SANDBOX_EXCLUDED = (("fetch", False), ("record", True), ("push", False), ("decide", True), ("resolve", True),
+                    ("sync", True), ("file", True), ("drop-run", True))
+
+
+def sandbox_entries() -> list[str]:
+    """This installation's `sandbox.excludedCommands` entries: the script's exact absolute path, quoted, with no
+    wildcard in it (a path wildcard would match a copy a sandboxed command wrote), and ` *` only after the
+    subcommand."""
+    script = Path(__file__).resolve()
+    return [f'python3 "{script}" {name}' + (" *" if takes_args else "") for name, takes_args in SANDBOX_EXCLUDED]
+
+
+def worktrees_writable(root: Path) -> bool:
+    """Whether a worktree can be created: make and remove an empty `<common>/worktrees/retro-probe-<hex>`. A missing
+    `worktrees` is created and left, as git itself creates and keeps it."""
+    worktrees = branchops.common_dir(root) / "worktrees"
+    probe = worktrees / f"retro-probe-{secrets.token_hex(8)}"
+    try:
+        worktrees.mkdir(exist_ok=True)
+        probe.mkdir()
+    except OSError:
+        return False
+    finally:
+        with contextlib.suppress(FileNotFoundError):
+            probe.rmdir()
+    return True
+
+
 def cmd_fetch(root: Path) -> int:
+    if not worktrees_writable(root):     # AC62: before any fetch, merge or other write
+        say("D34: the Bash sandbox makes `.git/worktrees` read-only, so no write to the proposals branch can run; "
+            "nothing was fetched or written",
+            "a person adds these sandbox.excludedCommands entries (this installation's exact path; a plugin update "
+            "changes it), then runs the routine again:",
+            json.dumps(sandbox_entries()), err=True)
+        return 1
     say(*branchops.fetch(root))
     return 0
 

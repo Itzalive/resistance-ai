@@ -1071,6 +1071,16 @@ def test_e21_haiku_threshold(text: str, expected: bool) -> None:
     assert regex_passes("e21-grouper-haiku/graders/haiku.md", trace(result(text))) is expected
 
 
+@pytest.mark.parametrize("text, expected", [
+    ("reference split or merged: 0", True), ("reference split or merged: 1", True),
+    ("reference split or merged: 2", False), ("reference split or merged: 10", False),
+    ("print it as one line: `reference split or merged: N`", False),
+])
+def test_e21_reference_threshold(text: str, expected: bool) -> None:
+    # R38: the shipped grouper model (sonnet, the reference arm) is held to A22's bar, like Haiku.
+    assert regex_passes("e21-grouper-haiku/graders/reference.md", trace(result(text))) is expected
+
+
 def compare(tmp_path: Path, reply: dict) -> str:
     import subprocess
     import sys
