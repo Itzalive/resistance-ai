@@ -127,13 +127,13 @@ def check(plan: str, spec: str | None) -> list[str]:
     for elsewhere in re.findall(r"^\*\*Covered elsewhere:\*\*(.*)$", plan, re.M):
         covered |= criteria(elsewhere)  # reported once, below, not again as missing coverage
         errors.append("scope: `**Covered elsewhere:**` means this spec needs more than one design document; that is a "
-                      "missed shard, so go back to `specifying-work-items`' shard step")
+                      "missed shard, so remove the line and go back to `specifying-work-items`' shard step")
     if spec is not None:
         for missing in sorted(spec_criteria(spec) - covered, key=lambda c: (c.startswith("MNC"), int(re.sub(r"\D", "", c)), c)):
             errors.append(f"coverage: {missing} is in the spec and in no task's **Covers:**")
     if spec is not None:
         # Numbered and decorated headings count ("## 12. `Known issues`"), as in check-spec.py.
-        match = re.search(r"^##\s+(?:\d+(?:\.\d+)*\.?\s*)?[*`_]*known issues\b[^\n]*\n(.*?)(?=^## |\Z)",
+        match = re.search(r"^#{2,3}\s+(?:\d+(?:\.\d+)*\.?\s*)?[*`_]*known issues\b[^\n]*\n(.*?)(?=^#{1,3} |\Z)",
                           spec, re.M | re.S | re.I)
         known = match.group(1) if match else ""
         for ident in sorted(set(re.findall(r"\bK\d+\b", known)), key=lambda k: int(k[1:])):

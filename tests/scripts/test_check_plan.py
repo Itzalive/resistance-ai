@@ -177,3 +177,10 @@ def test_a_numbered_or_capitalised_known_issues_heading_is_read(tmp_path: Path, 
     # check-plan.py must too, or the known-issues check silently passes.
     result = run(tmp_path, GOOD, SPEC + f"\n{heading}\n\n- K1: wording.\n")
     assert result.returncode == 1 and "known issue: K1" in result.stdout, result.stdout
+
+
+def test_known_issues_under_a_third_level_heading_are_read(tmp_path: Path) -> None:
+    # Code review of #162: a spec that nests `### Known issues` under another section still hands its K ids down.
+    spec = SPEC + "\n## Review\n\n### Known issues\n\n- K1: the export name is long.\n\n## Decision log\n"
+    result = run(tmp_path, GOOD, spec)
+    assert "known issue: K1 " in result.stdout, result.stdout

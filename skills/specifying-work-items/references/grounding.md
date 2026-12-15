@@ -11,7 +11,7 @@ Adapt the search (`grep`, `find`, `cat`; `def`, `class`, `func`, routes, command
 1. **What users can do today.** The entry points the change touches (a command, an endpoint, a screen, a job) and what each does now, from the code and its tests, not from docs alone.
 2. **The behaviours the change sits beside:** each must-not-change criterion as a claim about today's behaviour, with the values a test would use: the default path, the callers that share the function, the access rules.
 3. **The existing controls the intent relies on.** Each control the spec counts on (auth, ownership filters, validation, rate limits, human review of the output) exists, sits on the path the change uses, and does what the spec says, with its file and symbol. "Already handled by an existing control" is a risk claim: confirm the control before the risk is accepted.
-4. **Anything sent out or stored.** Where the change's data goes today (a file, a table, an email, a third party), so the risk lenses see every one-way door.
+4. **Anything sent out or stored.** Where the change's data goes today (a file, a table, an email, a third party), so the risk lenses see every one-way door. Include what reaches logs or telemetry and whether it is sanitised, which external content (files, responses, tool output) can reach a prompt or the user's context, whether list and external calls are bounded (caps, timeouts, retries), and, when the spec produces actions for later execution, the executor that runs them and its approval gate.
 
 **Anti-hallucination rule:** Do not name a safeguard, component, or validation step in the spec without verified
 repository evidence. A security-shaped name with no proof is a hallucination, not a control. If the human claims a

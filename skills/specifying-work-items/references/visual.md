@@ -16,7 +16,7 @@ Accepting the companion does not waive repository inspection, blocker handling, 
 
 Decide per question: would the user understand this better by seeing it than reading it? Use the browser for UI mockups, layouts, architecture or flow diagrams, and side-by-side visual comparisons. Use the terminal for requirements, scope, conceptual choices, tradeoffs and clarifying questions. A question *about* a UI is not automatically visual: "what kind of wizard?" is a terminal question; "which of these wizard layouts?" is a browser one.
 
-Keep each screen to 2–4 options, say what the question is on the page, scale fidelity to the question (wireframes for layout), and use real content where placeholders would hide a problem.
+Keep each screen to 2–4 options, say what the question is on the page, scale fidelity to the question (wireframes for layout), use real content where placeholders would hide a problem, and when feedback changes the screen, write a new version before moving on.
 
 ## How It Works
 

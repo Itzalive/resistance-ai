@@ -579,3 +579,59 @@ def test_a_line_range_suffix_is_dropped(tmp_path: Path, cited: str) -> None:
 def test_every_glob_form_is_not_a_path(tmp_path: Path, glob: str) -> None:
     text = GOOD.replace("(`src/notes/store.py` filters by owner)", f"(`src/notes/store.py` filters by owner; `{glob}`)")
     assert run(tmp_path, text).returncode == 0, run(tmp_path, text).stdout
+
+
+# --- Code review (whole branch): citations the template asks for, and approval forms --------------------------------
+
+
+@pytest.mark.parametrize("cited", ["src/notes/store.py:owner_filter", "src/notes/store.py::owner_filter",
+                                   "src/notes/store.py#L3", "store.py"])
+def test_a_file_and_symbol_citation_is_checked_by_its_file(tmp_path: Path, cited: str) -> None:
+    # The template asks for each control's "file and symbol"; a bare name may live in a subfolder.
+    text = GOOD.replace("`src/notes/store.py` filters", f"`{cited}` filters")
+    assert run(tmp_path, text).returncode == 0, run(tmp_path, text).stdout
+    missing = GOOD.replace("`src/notes/store.py` filters", f"`{cited.replace('store', 'guard')}` filters")
+    assert run(tmp_path, missing).returncode == 1, run(tmp_path, missing).stdout
+
+
+@pytest.mark.parametrize("token", ["/notes", "text/plain", "and/or", "owner/repo", "/etc/passwd"])
+def test_routes_mime_types_and_prose_slashes_are_not_repository_paths(tmp_path: Path, token: str) -> None:
+    text = GOOD.replace("(`src/notes/store.py` filters by owner)", f"(`src/notes/store.py` filters by owner; `{token}`)")
+    assert run(tmp_path, text).returncode == 0, run(tmp_path, text).stdout
+
+
+def test_a_path_that_escapes_the_root_is_an_error(tmp_path: Path) -> None:
+    text = GOOD.replace("`src/notes/store.py` filters", "`src/../../outside.py` filters")
+    assert run(tmp_path, text).returncode == 1
+
+
+@pytest.mark.parametrize("status", ["Status: approved by Sam, 2026-12-04 (`[SPEC-APPROVED]`).",
+                                    "**Status:** Amended: D4, signed off by Sam, 2026-12-08."])
+def test_an_approval_in_prose_or_after_an_amendment_still_blocks_an_open_question(tmp_path: Path, status: str) -> None:
+    result = run(tmp_path, OPEN.replace("Status: draft.", status))
+    assert any("Q1" in e and "open" in e for e in errors(result)), result.stdout
+
+
+@pytest.mark.parametrize("status", ["Status: draft, waiting on Q1 and `[SPEC-APPROVED]`.",
+                                    "Status: draft; not yet signed off by Sam.",
+                                    "Status: in review, pending `[SPEC-APPROVED]`."])
+def test_a_status_waiting_for_approval_is_not_approved(tmp_path: Path, status: str) -> None:
+    assert run(tmp_path, OPEN.replace("Status: draft.", status)).returncode == 0
+
+
+def test_a_high_spec_after_its_audit_may_still_wait_on_the_owner(tmp_path: Path) -> None:
+    # High: the audit passes before the owner answers (step 11), so only the owner's approval closes the questions.
+    high = OPEN.replace("Status: draft.", "**Status:** `APPROVED - INDEPENDENT AUDIT`.").replace("Risk: Medium", "Risk: High")
+    assert not any("Q1" in e for e in errors(run(tmp_path, high))), run(tmp_path, high).stdout
+
+
+def test_a_question_that_mentions_a_closing_word_is_still_open(tmp_path: Path) -> None:
+    text = OPEN.replace("May a tag hold a comma?", "Who decided the casing?").replace(
+        "Status: draft.", "Status: `[SPEC-APPROVED]` Sam.")
+    assert any("Q1" in e for e in errors(run(tmp_path, text)))
+
+
+def test_none_under_open_questions_is_not_a_question(tmp_path: Path) -> None:
+    text = GOOD.replace("## Decision log", "## Open questions\n\n- None.\n\n## Decision log").replace(
+        "Status: draft.", "Status: `[SPEC-APPROVED]` Sam.")
+    assert run(tmp_path, text).returncode == 0, run(tmp_path, text).stdout

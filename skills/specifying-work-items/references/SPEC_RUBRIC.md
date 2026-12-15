@@ -47,6 +47,8 @@ cited in capability grounding: don't raise them as findings.
 - [ ] Where a threat model is needed, does it name the attacker and the controls already in place (human review of
       the output included) before any gap, give a gap per confidentiality, integrity and availability or "none" with
       the reason, and add mechanism only for a gap?
+- [ ] Does it surface the blast radius of failure, and are failure states explicit rather than advisory?
+- [ ] Does it fail closed on High-risk ambiguity instead of inventing what is missing?
 - [ ] Does every assumption carry a class, evidence and undo, with only High ones blocking, Low and Medium ones
       decided with a default, and Medium ones listed for the owner?
 

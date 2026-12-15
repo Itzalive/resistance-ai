@@ -193,7 +193,8 @@ def test_spec_holes_name_the_amendment_path_and_mnc_tests_must_pass() -> None:
     # #162 D8: a High decision of the other three kinds is the owner's, in the design.
     assert ("a High decision of the other three kinds, on work with a spec, goes to the owner, is recorded in the design and "
             "raises the plan's **Risk** line to High") in skill
-    assert "other High decisions go to the owner and are recorded in the plan, which raises its **Risk** line to High" in subagents
+    assert ("other High decisions on work with a spec go to the owner and are recorded in the plan, which raises its "
+            "**Risk** line to High (with no spec, the work goes back to `design`)") in subagents
     assert "Low and Medium ones become rows in the plan's `## Assumptions`" in subagents
     implementer = " ".join((REPO_ROOT / "skills/executing-plans/references/implementer-prompt.md")
                            .read_text(encoding="utf-8").split())

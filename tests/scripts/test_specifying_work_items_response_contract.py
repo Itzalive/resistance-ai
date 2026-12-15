@@ -689,3 +689,16 @@ def test_s2_is_described_as_one_stop_not_section_approvals() -> None:
     for text in (description, row):
         assert "section-by-section" not in text.lower(), text
         assert "#162 D7" in text, text
+
+
+def test_rules_162_did_not_reverse_are_kept() -> None:
+    # Code review of #162: the rewrite kept the review and grounding rules #162 doesn't reverse.
+    manifest = " ".join((REFS / "SPEC_REVIEW_MANIFEST.md").read_text(encoding="utf-8").split())
+    assert "a High one decided without the owner, are such findings" in manifest
+    assert "Where ambiguity prevents a binary decision, reject and state the exact question" in manifest
+    rubric = " ".join((REFS / "SPEC_RUBRIC.md").read_text(encoding="utf-8").split())
+    assert "Does it fail closed on High-risk ambiguity instead of inventing what is missing?" in rubric
+    assert "are failure states explicit rather than advisory?" in rubric
+    grounding = " ".join((REFS / "grounding.md").read_text(encoding="utf-8").split())
+    for claim in ("whether it is sanitised", "can reach a prompt", "caps, timeouts, retries", "its approval gate"):
+        assert claim in grounding, claim

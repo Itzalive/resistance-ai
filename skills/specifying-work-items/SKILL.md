@@ -145,7 +145,7 @@ rule, an acceptance criterion, a must-not-change row, a non-goal, or its risk) i
 owner, a design decision that changes behaviour, from `writing-plans`, an executor's spec hole, or code review. A Low or
 Medium gap found while planning stays in the plan's `## Assumptions`, as `writing-plans` says, and a design decision
 of the other three kinds the owner sees (it can't be undone cheaply, accepts a risk, or is cross-cutting) is recorded
-in the design with their sign-off: neither changes the spec. An amendment changes the spec only this way:
+in the design with their sign-off: neither changes the spec. A class that rises at plan time is recorded in the plan's **Risk** line, with the threat model it needs in the design. An amendment changes the spec only this way:
 
 1. If the spec has no `## Decision log` (it predates the template), add one from
    [`references/spec-template.md`](references/spec-template.md) first, with the decisions the spec already states as

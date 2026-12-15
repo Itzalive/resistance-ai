@@ -40,5 +40,7 @@ one for the design (`## Known issues`, `audit.md`).
 ## Output
 
 - `[SPEC-APPROVED]` when no blocking finding touches intent or the High shard's contract.
-- `[SPEC-REJECTED]` with each such finding, the failed rubric item and the exact correction.
+- `[SPEC-REJECTED]` with each such finding, the failed rubric item and the exact correction. A Low or Medium
+  assumption raised as a blocker, and a High one decided without the owner, are such findings. Where ambiguity
+  prevents a binary decision, reject and state the exact question that must be answered.
 - Every other finding is listed separately, as a known issue for the design, with no effect on the verdict.

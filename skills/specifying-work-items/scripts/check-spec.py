@@ -71,12 +71,50 @@ BULLET = re.compile(r"^(\s*)(?:[-*+]|\d+[.)])\s+")
 EMPTY_CELL = {"", "-", "—", "–"}
 STATUS_LINE = re.compile(r"^\W*status\W*:\W*(.*)$", re.IGNORECASE | re.MULTILINE)
 SHARDS_LINE = re.compile(r"^\W*shards?\W*:", re.IGNORECASE | re.MULTILINE)
-# Approved only when the status starts with a marker: "Status: draft, awaiting [SPEC-APPROVED]" is not approved.
-APPROVED = re.compile(r"^\W*status\W*:[\s*`_]*(?:\[SPEC-APPROVED\]|APPROVED - INDEPENDENT AUDIT)", re.IGNORECASE)
-ANSWERED = re.compile(r"\b(?:answered|decided|resolved|withdrawn)\b", re.IGNORECASE)
+# The owner's approval anywhere on the status line ("approved by Sam ([SPEC-APPROVED])", "Amended: D4, signed off by
+# Sam"), unless the same clause says it is still to come ("awaiting [SPEC-APPROVED]", "not yet signed off").
+OWNER_APPROVED = re.compile(r"\[SPEC-APPROVED\]|\bsigned off by\b", re.IGNORECASE)
+AUDIT_APPROVED = re.compile(r"APPROVED - INDEPENDENT AUDIT")
+NOT_YET = re.compile(r"\b(?:awaiting|await|awaits|pending|until|waiting|waits|before|not yet|needs)\b[^.;]*$",
+                     re.IGNORECASE)
+# An answered question carries a label (`Answered:`), so a question that only mentions "decided" stays open.
+ANSWERED = re.compile(r"\b(?:answered|decided|resolved|withdrawn)\s*\**\s*:", re.IGNORECASE)
+NONE_ITEM = re.compile(r"^\W*none\W*$", re.IGNORECASE)
 CODE_SPAN = re.compile(r"`([^`\n]+)`")
 EXTENSIONS = ("py", "js", "mjs", "cjs", "ts", "tsx", "jsx", "md", "json", "jsonl", "yaml", "yml", "toml", "sh", "go",
               "rs", "java", "kt", "rb", "php", "cs", "html", "css", "sql", "c4", "cfg", "ini", "txt", "lock")
+
+
+def approved(status: str, risk_class: str | None) -> bool:
+    """The owner approved the spec (or, below High, the audit did), by the status line's own words."""
+    marks = [OWNER_APPROVED] + ([] if risk_class == "High" else [AUDIT_APPROVED])
+    for mark in marks:
+        for match in mark.finditer(status):
+            if not NOT_YET.search(status[:match.start()]):
+                return True
+    return False
+
+
+def cited_path(token: str, root: Path) -> str | None:
+    """The repository path a code span cites, without its symbol or line suffix; None when it isn't one."""
+    cited = token.strip()
+    if "://" in cited or cited.startswith("/") or re.search(r"[\s*?{\[]", cited):
+        return None  # a URL, a route or absolute path, or a glob
+    cited = re.sub(r"(?:::.*|#.*|:\d+(?:[-–]\d+)?|:[A-Za-z_][\w.]*)$", "", cited)
+    has_extension = re.search(rf"\.(?:{'|'.join(EXTENSIONS)})$", cited) is not None
+    if has_extension or ("/" in cited and (root / cited.split("/", 1)[0]).exists()) or ".." in cited.split("/"):
+        return cited
+    return None  # `text/plain`, `and/or`, `owner/repo`: not under the root
+
+
+def path_exists(cited: str, root: Path) -> bool:
+    """A cited path exists under the root and stays inside it; a bare file name may be in any folder."""
+    target = (root / cited).resolve()
+    if not target.is_relative_to(root.resolve()):
+        return False
+    if target.exists():
+        return True
+    return "/" not in cited and any(p for p in root.rglob(cited) if ".git" not in p.parts)
 
 
 @dataclass
@@ -281,7 +319,7 @@ def check(text: str, path: str, required: list[str], root: Path | None = None) -
             and not any(p.search(h.name) for p in known) and any(line.strip() for _, line in h.body)]
     if not body:
         report.error(1, "no main body: a section before the assumptions surface, risk and acceptance criteria that "
-                        "states the problem, scope and rules")
+                        "states the problem, scope and rules (`## Problem` in the template)")
 
     class_match = CLASS_RE.search(header_text) or CLASS_RE.search(risk_text)
     risk_class = class_match.group(1).capitalize() if class_match else None
@@ -317,21 +355,18 @@ def check(text: str, path: str, required: list[str], root: Path | None = None) -
     if not SHARDS_LINE.search(header_text):
         report.error(1, "no shard result in the header: the shard step always runs (write `**Shards:** one document — "
                         "<why>`, or this shard's place in its feature or split)")
-    if status and APPROVED.search(status.group(0)) and sections["open"]:
+    if status and approved(status.group(0), risk_class) and sections["open"]:
         items = [(n, row[0] + " " + " ".join(row[1:])) for _, rows, _ in tables(sections["open"].body) for n, row in rows]
         for number, text in items + list_items(sections["open"].body):
-            if not ANSWERED.search(text):
+            if not ANSWERED.search(text) and not NONE_ITEM.match(BULLET.sub("", text)):
                 ident = re.search(r"\bQ\d+\b", text)
                 report.error(number, f"{ident.group(0) if ident else 'a question'} is still open, but the status says "
                                      "approved: answer it (and record the answer) or take the status back")
     if sections["grounding"]:
         for number, line in sections["grounding"].body:
             for token in CODE_SPAN.findall(line):
-                cited = re.sub(r":\d+(?:[-–]\d+)?$", "", token.strip())
-                if "://" in cited or re.search(r"[\s*?{\[]", cited) or not (
-                        "/" in cited or re.search(rf"\.(?:{'|'.join(EXTENSIONS)})$", cited)):
-                    continue
-                if not (root / cited).exists():
+                cited = cited_path(token, root)
+                if cited and not path_exists(cited, root):
                     report.error(number, f"`{cited}` is cited in capability grounding but doesn't exist under {root}")
 
     if (risk_class == "High" and lenses and re.search(r"security|privacy|\bai\b", lenses.group(1), re.IGNORECASE)
