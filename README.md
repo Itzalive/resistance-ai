@@ -38,13 +38,13 @@ copilot plugin install resistance-engine@resistance-dev
 **Pi:**
 
 ```bash
-pi install git:[github.com/Itzalive/resistance-ai](https://github.com/Itzalive/resistance-ai)
+pi install git:github.com/Itzalive/resistance-ai
 ```
 
 **VS Code / Git submodule** (consume the shared `skills/` tree in a parent repo):
 
 ```bash
-git submodule add [https://github.com/Itzalive/resistance-ai.git](https://github.com/Itzalive/resistance-ai.git) resistance-engine
+git submodule add https://github.com/Itzalive/resistance-ai.git resistance-engine
 ```
 
 ### 2. Configure your repository
