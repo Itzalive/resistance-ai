@@ -188,8 +188,8 @@ def test_assessing_risk_puts_a_no_spec_log_in_the_plans_assumptions() -> None:
     text = _text(SKILL)
     undo = next(line for line in text.splitlines() if line.startswith("| Undo |"))
     assert "**If it changes** column carries it" in undo
-    where = text.split("Both live together:", 1)[1].split("\n", 1)[0]
-    assert "the log is its `## Assumptions` table (`writing-plans`)" in where
+    where = text.split("In a spec, the log is", 1)[1].split("\n", 1)[0]  # #162 D24
+    assert "the log is the plan's `## Assumptions` table (`writing-plans`)" in where
     assert "`ship` copies into the PR body" in where
     assert "With no plan either (a Trivial change)" in where
 

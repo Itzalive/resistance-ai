@@ -13,7 +13,7 @@ With no mutant, or a mutant the test survives, the risk stays open.
 ## Recording it
 
 - A row in the spec's `## Closed risks` (the plan's `## Must not change` for a risk the plan closes): the behaviour the control gives, in Given/When/Then form with concrete values, the test file, the entry point (the outermost function, command or endpoint that callers outside the change reach, even where the test enters below it), and the control's file and lines. A row with no entry point leaves its risk open.
-- The register row's class reads `Closed: MNC<n> @ <commit>`. `<commit>` is the commit the evidence was taken against, and one a rebase won't remove: for a control and test already on the default branch, the branch's base commit on it (`git merge-base HEAD <default branch>`); for a preparatory test, its own commit. That test's branch isn't rebased after it; after a rebase, re-record the row with the new commit.
+- The class reads `Closed: MNC<n> @ <commit>`, on a spec's `## Closed risks` row and a plan's register row. `MNC<n>` is the `## Must not change` row for the behaviour the control gives. `<commit>` is the commit the evidence was taken against, and one a rebase won't remove: for a control and test already on the default branch, the branch's base commit on it (`git merge-base HEAD <default branch>`); for a preparatory test, its own commit. That test's branch isn't rebased after it; after a rebase, re-record the row with the new commit.
 - A spec with such a row has `## Closed risks`, whatever its class; it is the only register a spec keeps (#162).
 
 ## The reopen check

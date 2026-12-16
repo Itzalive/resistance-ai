@@ -129,7 +129,7 @@ Record every decision you make in place of the owner, so they can scan them and 
 
 Group Medium entries under **Applied unless you object**, so the owner can find them without reading the Low ones.
 
-Both live together: in a spec, under `## Risk` and the assumptions section (`## Assumptions surface` in `specifying-work-items`). With no spec, they live in the plan: the log is its `## Assumptions` table (`writing-plans`), whose Medium rows `ship` copies into the PR body, and the register is its `## Risk register` when it has one. With no plan either (a Trivial change), they go in the PR description or the hand-off note.
+In a spec, the log is the assumptions section (`## Assumptions surface` in `specifying-work-items`); a spec keeps no register, only `## Closed risks`, and the register is the plan's `## Risk register`. With no spec, the log is the plan's `## Assumptions` table (`writing-plans`), whose Medium rows `ship` copies into the PR body. With no plan either (a Trivial change), both go in the PR description or the hand-off note.
 
 ## Where this runs
 

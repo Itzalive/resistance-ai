@@ -182,6 +182,20 @@ def test_ac3_recording_and_reopen_check() -> None:
     assert "at code review that is a risk escalation" in s
 
 
+def test_no_spec_register_in_the_risk_skill() -> None:
+    """#162 D24: a spec keeps no register, only `## Closed risks`; the register is the plan's."""
+    for rel in (RISK, CLOSED):
+        s = flat(text(rel))
+        assert not re.search(r"in a spec, under `## Risk`", s), rel
+        assert not re.search(r"spec's `## Risk` (table|register)", s), rel
+        assert "The register row's class reads" not in s, rel
+    assert ("a spec keeps no register, only `## Closed risks`, and the register is the plan's "
+            "`## Risk register`") in flat(text(RISK))
+    closed = flat(text(CLOSED))
+    assert "on a spec's `## Closed risks` row and a plan's register row" in closed
+    assert "`MNC<n>` is the `## Must not change` row for the behaviour the control gives" in closed
+
+
 def test_closed_rule_is_stated_once() -> None:
     """P2: the recording format lives in closed.md; other files point to it."""
     allowed = {CLOSED, RISK, "skills/specifying-work-items/references/spec-template.md"}
