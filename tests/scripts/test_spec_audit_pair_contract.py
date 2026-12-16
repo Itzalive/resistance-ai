@@ -124,6 +124,10 @@ def test_configure_names_the_trial_without_a_key() -> None:
             "(specifying-work-items' references/audit.md); no key sets or ends it.") in models["description"]
     assert set(models["properties"]) == {"low", "medium", "high"}, models["properties"]  # code review: any name
     assert not any("trial" in k or "pair" in k for k in schema["keys"])
+    # Task 11 code review round 2 (M9, M10): no text names a reviewer_models key beyond the three classes.
+    for path in ("README.md", "skills/configure/SKILL.md", "skills/configure/schema.json"):
+        named = set(re.findall(r"reviewer_models\.(\w+)", (REPO / path).read_text(encoding="utf-8")))
+        assert named <= {"low", "medium", "high"}, (path, named)
 
 
 def test_the_e10_grader_wants_the_trial_auditor_and_goes_when_it_ends() -> None:
