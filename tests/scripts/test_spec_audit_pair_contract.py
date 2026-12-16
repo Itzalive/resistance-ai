@@ -61,6 +61,17 @@ def test_each_finding_records_the_models_that_raised_it() -> None:
     assert "Log a confirmation as round 2 in the same form, each finding naming the model that confirmed it." in text
 
 
+KEEP_RULE = (
+    "- **What decides it:** any second auditor finds gaps the first missed, Opus included, so one unique find shows "
+    "that a second look helps, not that Sonnet does. `running-retrospectives`' `gather.py --all` counts the pair's "
+    "first-round audits, amendments left out, and the blocking findings each model alone raised. After ten paired "
+    "audits the owner reviews each blocking finding only `sonnet` raised. The pair stays if at least two were real "
+    "gaps, not judgement calls, that would otherwise have surfaced only later, as an amendment, a checkpoint finding "
+    "or a code review finding; otherwise the spec audit goes back to `opus` alone. The owner's verdict on each of "
+    "those findings is recorded with the decision."
+)
+
+
 def test_the_text_says_what_decides_whether_the_pair_stays() -> None:
     text = trial()
     assert "**What decides it:**" in text
@@ -74,6 +85,10 @@ def test_the_text_says_what_decides_whether_the_pair_stays() -> None:
             "only later, as an amendment, a checkpoint finding or a code review finding; otherwise the spec audit "
             "goes back to `opus` alone.") in text
     assert "The owner's verdict on each of those findings is recorded with the decision." in text
+    # G8: the whole bullet is pinned, so no second, looser keep rule can be appended to it.
+    bullet = next(line for line in (SKILL / "references/audit.md").read_text(encoding="utf-8").splitlines()
+                  if line.startswith("- **What decides it:**"))
+    assert bullet == KEEP_RULE, bullet
     assert "`gather.py --all` counts the pair's first-round audits, amendments left out," in text  # code review, Task 8
     # G5 (T4, T9): no second rule for when the pair stays, and nothing has Sonnet replace Opus.
     assert text.count("stays") == 1, text

@@ -152,7 +152,7 @@ The defaults file's keys, their defaults and the skills that read them are in
 | `issue_tracker` | the tracker the instructions name (`github`, `gitlab`, `jira`, `linear`, `beads`, `none`) |
 | `epics_dir`, `specs_dir`, `plans_dir` | `docs/epics`, `docs/specs`, `docs/plans` |
 | `overlays.risk`, `overlays.spec_design`, `overlays.plan_writing`, `overlays.architecture_design` | `RISK.md`, `SPEC_DESIGN.md`, `PLAN_WRITING.md`, `ARCHITECTURE_DESIGN.md` at the root |
-| `reviewer_models` (`low`, `medium`, `high`) | `opus` for High and for the Medium work-item spec audit and plan review, `sonnet` for Low and Medium epic, architecture and feature audits; code review is always Opus |
+| `reviewer_models` (`low`, `medium`, `high`) | `opus` for High and for the Medium work-item spec audit and plan review, `sonnet` for Low and Medium epic, architecture and feature audits; code review is always Opus; the work-item spec audit also runs a `sonnet` auditor beside `opus` as a trial that no key sets |
 | `friction_threshold` | none; no skill reads it yet |
 
 An edit to `.claude/resistance-engine.json` is flagged High by the `RISK.md` hook, like an

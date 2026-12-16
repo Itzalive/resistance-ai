@@ -24,7 +24,7 @@ Process exists to manage risk, so risk decides how much of it a change gets: whe
    High work goes to `design` whatever its size, since it needs a spec. A bug goes to `resistance-engine:debugging` first, then takes the row its fix fits. If you were loaded from a phase or stage that isn't the one named, load the named phase (`resistance-engine:explore`, `resistance-engine:design` or `resistance-engine:build`).
 
    **Decisions found while planning.** A behaviour decision that `writing-plans` finds in a change with no spec is handled by its *Open decisions and assumptions* rule, and the work stays in `build` unless that rule sends it back to `design`. A Low plan with a Medium assumption becomes Medium: record the new class and apply the Medium gates from there (the plan's `risk-assessor` and self-review, and survivability), without moving to `design`.
-3. **Apply the class's gates** from the table below. Where the class and the size disagree, the class wins: a Trivial change that is High still gets a spec, saying who could be harmed and how and what must never happen where its lens asks (the controls go in the design), and the owner's answer before anything irreversible.
+3. **Apply the class's gates** from the table below. Where the class and the size disagree, the class wins: a Trivial change that is High still gets a spec, saying who could be harmed and how (for a High security, privacy or AI lens, the attacker and their access) and what must never happen, with the controls in the design, and the owner's answer before anything irreversible.
 4. **Record the triage** before loading the next skill, as one line:
 
    `Triage: Small. Risk: Medium. Lenses: external-contracts. Starts at: writing-plans.`
@@ -36,7 +36,7 @@ Process exists to manage risk, so risk decides how much of it a change gets: whe
 
 | Step | Low | Medium | High |
 |---|---|---|---|
-| Spec | None | `specifying-work-items` only when the work has behaviour decisions (not when they surface while planning with no spec: step 2); written in one pass with defaults applied | `specifying-work-items`, whatever the size, saying who could be harmed and how and what must never happen, as the lenses call for; the controls go in the design |
+| Spec | None | `specifying-work-items` only when the work has behaviour decisions (not when they surface while planning with no spec: step 2); written in one pass with defaults applied | `specifying-work-items`, whatever the size, saying who could be harmed and how (for a High security, privacy or AI lens, the attacker and their access) and what must never happen; the controls go in the design |
 | Owner | Reads the Low entries in the PR | Reads the *applied unless you object* list at the spec, the plan's `## Assumptions` or the PR; work doesn't wait | Answers the High questions and approves the spec before anything irreversible |
 | Spec review | — | Self-review in a fork, then the `auditor` on Opus (`APPROVED - INDEPENDENT AUDIT`) | The `risk-assessor` on Opus, then self-review in a fork, then the `auditor` on Opus |
 | Plan | `writing-plans` unless Trivial | `writing-plans` | `writing-plans`, with the trust-boundary table when a lens found untrusted input reaching an interpreter |
