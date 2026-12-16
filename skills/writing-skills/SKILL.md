@@ -17,11 +17,11 @@ Skills live in:
 
 This skill builds on Anthropic's [skill authoring best practices](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices) and the [Claude Code skills reference](https://code.claude.com/docs/en/skills).
 
-## Harness Authoring Principles (see `MANIFESTO.md`)
+## Harness Authoring Principles
 
 1. **Explain the *why*, don't script the *how*:** State the goal, rationale, and hard boundaries; prescribe steps only where order or completeness is genuinely load-bearing. A hand-written script for judgment work degrades current models' output.
 2. **Guardrails live in code, not prompts:** Move repeatable checks, parsing, and gates into deterministic scripts to keep mechanics out of the context window.
-3. **Earn every rule:** Add a gate, rubric, or instruction only for a real failure seen in a run—never for a hypothetical edge case.
+3. **Earn every rule:** Add a gate, rubric, or instruction only for a real failure seen in a run—never for a hypothetical edge case—except the core steps the skill exists to carry.
 4. **Pay for additions with deletions:** Check what an addition subsumes and remove obsolete prose or checks so total skill text stays lean.
 5. **Keep skills layered:** Put shared invariants in the core and leave room for repo- or team-specific layers on top.
 

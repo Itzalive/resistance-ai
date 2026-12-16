@@ -4,6 +4,8 @@ The single source of instructions for AI agents working in this repository. `CLA
 
 ## Core Principles (see `MANIFESTO.md` for full rationale)
 
+`MANIFESTO.md` is the north star. Any deliberate deviation from it requires explicit owner sign-off.
+
 1. **Solve the problem, not just the ticket:** Tie every slice to a verifiable outcome; if it doesn't make the product or system better, don't build it.
 2. **Intent and freedom inside hard gates:** Work from the goal, the *why*, and the boundaries - exercise judgement on the *how*, and let mechanical verification and review gates prove safety.
 3. **Make deliberate trade-offs:** Lay clean foundations where change is expensive; take explicit, reversible shortcuts where speed teaches more than planning.
@@ -12,7 +14,7 @@ The single source of instructions for AI agents working in this repository. `CLA
 6. **Isolate risk and size security to the attacker:** Shard High-risk parts to own their interface contract; name the real threat and existing controls before adding defence.
 7. **Prove behaviour, don't police theatre:** Use fast diff-scoped inner-loop tests, mutation evidence, and fresh-context acceptance-criteria review rather than ritualised process steps.
 8. **Guardrails live in code, not prompts:** Move repeatable checks into deterministic scripts and keep mechanics out of the context window.
-9. **Optimise for total loop time:** Prefer one capped hot-cache pre-flight plus one fresh-context review over unbounded audit loops and slow full-suite inner loops.
+9. **Optimise for total loop time:** Prefer a cheap hot-cache self-check plus a fresh-context review over slow full-suite inner loops; after three review rounds, consider stepping back to the spec or design rather than looping.
 10. **Earn every rule and subtract deliberately:** Only add a gate for a real failure seen in a run; demote or delete any check that is subsumed, silent, noisy, or outgrown.
 
 ## Architecture

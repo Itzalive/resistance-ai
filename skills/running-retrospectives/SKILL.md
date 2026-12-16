@@ -25,7 +25,7 @@ For repeats or trends across finished changes, or process changes proposed from 
 
 It **proposes and never applies**: no edit to an overlay, a skill or a setting, no issue filed. The owner chooses what to act on, because these proposals change which gates later work gets. The `pending` and `comment` routines also record each change's report as a git note, push it, and post it as a comment where a code host or tracker is set: that is the record the owner chose (#93 D1, D2). They still apply no proposal.
 
-## Harness Evolution & Subtraction Rules (see `MANIFESTO.md`)
+## Harness Evolution & Subtraction Rules
 
 1. **Subtract before adding:** Actively flag any gate, rubric, or review pass that is subsumed by a cheaper layer, silent/noisy in the logs, outgrown by newer models, or disproportionate to its blast radius.
 2. **Treat removals as reversible experiments:** Delete directly when a downstream gate backstops it; demote first (blocking to advisory, or inner-loop to outer-loop) for high blast-radius areas, then watch future logs.
