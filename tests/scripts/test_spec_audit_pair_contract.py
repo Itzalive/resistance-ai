@@ -115,13 +115,14 @@ def test_configure_names_the_trial_without_a_key() -> None:
     # Task 11: configure describes the pair; no key sets or ends the trial (the owner decides).
     import json
     configure = flat(REPO / "skills/configure/SKILL.md")
+    # Task 11 code review: the clause ends the cell, so no later text can name a key that ends the trial.
     assert ("the work-item spec audit also runs a `sonnet` auditor beside `opus` as a trial that no key sets "
-            "(`specifying-work-items`' `references/audit.md`)") in configure
+            "(`specifying-work-items`' `references/audit.md`) |") in configure
     schema = json.loads((REPO / "skills/configure/schema.json").read_text(encoding="utf-8"))
     models = schema["keys"]["reviewer_models"]
     assert ("The work-item spec audit also runs a `sonnet` auditor beside `opus` as a trial "
             "(specifying-work-items' references/audit.md); no key sets or ends it.") in models["description"]
-    assert not any("trial" in k or "pair" in k for k in models.get("properties", {})), models["properties"]
+    assert set(models["properties"]) == {"low", "medium", "high"}, models["properties"]  # code review: any name
     assert not any("trial" in k or "pair" in k for k in schema["keys"])
 
 

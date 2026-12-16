@@ -229,7 +229,8 @@ def test_readme_defaults() -> None:
     assert "Opus for High and for the Medium work-item spec audit and plan review" in readme
     assert DEFAULTS in readme and "code review is always Opus" in readme
     row = next(l for l in text("README.md").splitlines() if l.startswith("| `reviewer_models`"))
-    assert "the work-item spec audit also runs a `sonnet` auditor beside `opus` as a trial that no key sets" in row  # G8
+    # G8; Task 11 code review: the clause ends the row, so no later text can name a key that ends the trial.
+    assert row.rstrip().endswith("the work-item spec audit also runs a `sonnet` auditor beside `opus` as a trial that no key sets |"), row
 
 
 def design_section(number: str) -> str:
