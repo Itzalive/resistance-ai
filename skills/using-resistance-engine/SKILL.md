@@ -6,11 +6,20 @@ disable-model-invocation: true
 
 # Using Resistance Engine
 
-Resistance Engine scales process to risk: a risky change gets a spec, owner approval and audits; a safe one goes straight to tests and review. This note says where work starts. Each skill says the rest.
+Resistance Engine scales process to risk: a risky change gets a spec, owner approval and audits; a safe one goes straight to tests and review. This note says where work starts; each skill says the rest.
 
 ## Whose instructions come first
 
-The person's instructions (CLAUDE.md, AGENTS.md, the request) come first. Where they conflict with a skill, follow the person. The skills come next, then default behaviour.
+The person's instructions (CLAUDE.md, AGENTS.md, the request) come first, then the skills, then default behaviour.
+
+## How We Work
+
+1. **Solve the problem, not just the ticket:** tie every slice to a verifiable outcome, or don't build it.
+2. **Intent and freedom inside hard gates:** work from the goal, the *why* and the boundaries; judge the *how*; verification and review gates prove safety.
+3. **Make deliberate trade-offs; analyse just in time:** lay clean foundations where change is expensive; elsewhere, analyse only what the decision needs and take explicit, reversible shortcuts.
+4. **Record the mental model:** log decisions, boundaries and accepted risks; sessions have amnesia and otherwise re-add cut scope.
+5. **Keep artifacts evaluable:** if a spec or diff takes longer to verify than to produce, split it.
+6. **Isolate risk and prove behaviour:** shard High-risk parts to own their interface contract, size security to the attacker, and prove behaviour with targeted tests and mutation evidence.
 
 ## Where work starts
 
@@ -37,4 +46,4 @@ Load the phase you were in again. The triage record (the spec header, the plan's
 
 ## Other harnesses
 
-Skills name Claude Code's tools. The equivalents are in this skill's `references/` folder: [`copilot-tools.md`](references/copilot-tools.md), [`codex-tools.md`](references/codex-tools.md) and [`gemini-tools.md`](references/gemini-tools.md). In pi, use `/skill:<name>` where commands are available; otherwise read the skill's `SKILL.md`.
+Skills name Claude Code's tools; the equivalents are in [`copilot-tools.md`](references/copilot-tools.md), [`codex-tools.md`](references/codex-tools.md) and [`gemini-tools.md`](references/gemini-tools.md). In pi, use `/skill:<name>`, or read the skill's `SKILL.md`.
