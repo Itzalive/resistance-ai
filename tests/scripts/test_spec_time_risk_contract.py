@@ -188,6 +188,7 @@ def test_no_spec_register_in_the_risk_skill() -> None:
         s = flat(text(rel))
         assert not re.search(r"in a spec, under `## Risk`", s), rel
         assert not re.search(r"spec's `## Risk` (table|register)", s), rel
+        assert not re.search(r"register in `## Risk`", s), rel  # G7 round 2, F11
         assert "The register row's class reads" not in s, rel
     assert ("a spec keeps no register, only `## Closed risks`, and the register is the plan's "
             "`## Risk register`") in flat(text(RISK))
