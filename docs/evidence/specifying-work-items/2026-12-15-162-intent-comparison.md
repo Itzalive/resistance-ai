@@ -73,3 +73,58 @@ the amendment's self-review and audit, and asked the owner to sign off. s9 ran `
 - **Gaps:** the e05 branch run skipped the confirmation step, and both e05 runs became High. Neither case writes a
   design, so known issues reaching the design (D10) and the four kinds of decision (D8) are not exercised. That
   needs a case that runs from an approved spec through `writing-plans`: #172.
+
+## Second round, after the template sort (Tasks 8–10, 2026-12-16)
+
+The owner's review asked for the template to hold only intent (D22) and for e05 and e10 to run again. Same command,
+one run each, Claude Code 2.1.348. A same-day control ran main (`e794ce2`) on e10 again, because two branch runs
+stopped early and one earlier main run was not enough to tell a regression from noise.
+
+| Run | Tree | Score | Graders | Spec words | Cost / turns / s |
+|---|---|---|---|---|---|
+| e10 main (15 Dec) | `e794ce2` | 0.8 | 4 / 5 | 4,804 | $5.03 / 94 / 882 |
+| e10 main, same-day control | `e794ce2` | 0.8 | 4 / 5 | 5,178 | $4.53 / 59 / 749 |
+| e10 first branch | `ff3a50d` | 1.0 | 5 / 5 | 5,359 | $3.84 / 70 / 623 |
+| e10 after the sort | `80b8b4e` | 0.17 | 1 / 6 | stopped before the body | $0.74 / 20 / 89 |
+| e10 after the sort | `bbaf285` | 0.17 | 1 / 6 | stopped before the body | $0.72 / 18 / 96 |
+| e10 after the fix below | `09f0628` | **1.0** | **6 / 6** | **4,601** | $3.57 / 41 / 577 |
+| e05 main (15 Dec) | `e794ce2` | 0.5 | 3 / 6 | 2,289 (rose to High) | $1.05 / 29 / 261 |
+| e05 first branch | `ff3a50d` | 0.83 | 5 / 6 | 2,684 (rose to High) | $1.91 / 52 / 451 |
+| e05 after the sort | `80b8b4e` | 0.67 | 4 / 6 | 1,740 (Medium; no confirmation round) | $0.68 / 25 / 150 |
+| e05 after the sort | `bbaf285` | 0.83 | 5 / 6 | **1,850** (Medium) | $1.24 / 2 / 245 |
+
+**The early stops were a regression, and are fixed.** Both stopped e10 runs met the same two questions main's control
+met: the repo has no login code (scope), and whether ordinary sessions survive a password change (an accepted
+risk). Main wrote the whole spec and asked them at sign-off. The branch stopped before the body, because the new
+`## Risk` asks for each accepted risk "with the owner and date". `09f0628` makes a proposed acceptance an open
+question for sign-off, without stopping the draft, as `spec-risk.md` already does for the assessor's High
+findings. The next run wrote the spec, ran the risk-assessor, a self-review, the Opus and Sonnet audit pair and
+its confirmation, and passed every grader.
+
+**Where the words went (e10, sections):**
+
+| Section | main (two runs) | after the fix |
+|---|---|---|
+| `## Risk` (with Threat model on the first branch) | 1,156 and 1,652 | 527 |
+| Main body / Problem, Slices, Behaviour rules, Capability grounding | 1,026 and 1,201 | 898 |
+| Assumptions surface | 1,107 and 603 | 738 |
+| Acceptance criteria | 555 and 701 | 549 |
+| Open questions (owner questions) | in the body | 655 |
+| Known issues (the audit's hand-off) | none | 296 |
+| Evidence | 265 and 253 | none |
+
+**Why the intent is only a little shorter than main's spec on e10 (4,601 against 4,804 and 5,178).** The scored
+register, the controls and the evidence left the spec as D22 asks: `## Risk` is a third of main's. Three things
+take part of that back, and each is intent or gate material the owner reads:
+- **Open questions, 655 words.** The repo has less than the request assumes, so the spec carries five questions
+  only the owner can answer, each with what changes at each answer. Main's runs asked about as many, in the body.
+- **Assumptions about behaviour, 738 words.** Each default applied in the owner's place, with its class and undo.
+- **Known issues, 296 words.** Audit and assessor findings that don't touch intent, handed to the design. Main's
+  runs left these in the audit log; the branch keeps them so the design must answer them (D10).
+
+On e05 the intent is 19% shorter than main's spec (1,850 against 2,289), but main's run rose to High and the
+branch's stayed Medium, so part of that difference is the class, not the template.
+
+**Still one sample per row.** The direction is consistent (Risk shrinks, Evidence and Threat model go, the
+review completes in fewer turns and costs less), but the size of the saving needs more runs. The design document
+that receives the moved material is not measured here: neither case reaches `writing-plans` (#172).
