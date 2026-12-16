@@ -32,6 +32,12 @@ python <skills-dir>/recording-runs/scripts/review-log.py append --item-id <id> -
 
 `--risk-class` is the class the audit ran at; use `cross-family` when the auditor is from another model family. Log the round `APPROVED` when every blocking finding left is a known issue (`K<n>`). The gate in SKILL.md rule 6 needs the approved round or its approved confirmation.
 
+**Trial: an Opus and Sonnet pair (#162).** Fresh audits each find a different part of the pool of gaps, and Opus and Sonnet overlap little, so the spec audit runs a second `auditor` beside the `opus` one, until the owner ends the trial: the same inputs, `model: sonnet` (`opus` when the first auditor's is `sonnet`), dispatched in the same message. It runs wherever this file dispatches the auditor, amendments and a rise to High included.
+
+- The pair is still one round: a blocking finding from either goes back as above, and each auditor confirms the fixes to its own findings.
+- Log the pair's round as one entry with `--reviewer-model opus+sonnet`, and give each finding the models that raised it: `--finding <severity>:<kind>:<models>:<text>`, where `<models>` is `opus`, `sonnet` or `opus+sonnet` (the same gap in other words counts for both). The entry is `APPROVED` only when both auditors approve. Log a confirmation as round 2 in the same form.
+- **What decides it:** `running-retrospectives`' `gather.py` counts the pair's audits and the blocking findings each model alone raised. After ten paired audits, the pair stays only if the `sonnet` auditor raised a blocking finding the `opus` one missed; otherwise the trial ends and the spec audit goes back to `opus` alone. The owner decides.
+
 ## Auditing an amendment
 
 An amendment to an approved spec (SKILL.md, "Amending an approved spec") gets its own audit, scoped to what changed. The auditor receives the same inputs as above, plus the diff of the spec since its approval (`git diff <approved commit> -- <spec>`) and the new decision-log rows, and checks:

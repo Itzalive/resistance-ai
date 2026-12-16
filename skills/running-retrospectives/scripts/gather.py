@@ -348,6 +348,31 @@ def count_reviews(reviews: list[dict]) -> tuple[dict, dict, list[dict]]:
     return rounds, layers, groups
 
 
+BLOCKING = ("critical", "important")
+
+
+def count_audit_pair(reviews: list[dict]) -> dict[str, dict]:
+    """The #162 D11 trial: per pair, its first-round audits and the blocking findings each model alone raised."""
+    pairs: dict[str, dict] = {}
+    for entry in reviews:
+        pair = entry.get("pair")
+        if entry.get("phase") != "INDEPENDENT_AUDIT" or entry.get("round") != 1 or not (
+                isinstance(pair, list) and len(pair) == 2):
+            continue
+        row = pairs.setdefault("+".join(map(str, pair)), {"audits": 0, "blocking": {str(pair[0]): 0, str(pair[1]): 0, "both": 0}})
+        row["audits"] += 1
+        for finding in entry.get("findings") or []:
+            if not isinstance(finding, dict) or finding.get("severity") not in BLOCKING:
+                continue
+            raised = finding.get("raised_by")
+            if not isinstance(raised, list) or not raised:
+                continue
+            key = "both" if len(set(map(str, raised))) == 2 else str(raised[0])
+            if key in row["blocking"]:
+                row["blocking"][key] += 1
+    return pairs
+
+
 def summarise(runs: list[dict], reviews: list[dict]) -> dict:
     counted = [run for run in runs if run.get("skill") != RETROSPECTIVE]
     friction = Counter()
@@ -369,6 +394,7 @@ def summarise(runs: list[dict], reviews: list[dict]) -> dict:
         "rounds": rounds,
         "layers": layers,
         "by_reviewer": by_reviewer,
+        "audit_pair": count_audit_pair(reviews),
     }
 
 

@@ -12,7 +12,8 @@ independently.
   register for a High spec and after a plan) and `code-reviewer` (final code review, on Opus). The calling skill
   sets the audit model from the triaged class: Opus for High and for the Medium work-item
   spec audit and plan review, Sonnet for Low and Medium epic, architecture and feature audits
-  (`skills/triaging-work/SKILL.md`, "Reviewer models").
+  (`skills/triaging-work/SKILL.md`, "Reviewer models"). As a trial (#162), the work-item spec
+  audit adds a Sonnet auditor beside the Opus one; `audit.md` says what decides whether it stays.
 - `hooks/` - Claude Code hooks. `session-start` prints the router
   (`skills/using-resistance-engine/SKILL.md`, without its frontmatter) at every session
   start and after compaction. Other harnesses don't run it; there the router is an

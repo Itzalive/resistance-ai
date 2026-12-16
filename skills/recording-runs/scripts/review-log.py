@@ -6,6 +6,7 @@ The schema is documented in ../SKILL.md (the recording-runs skill). Standard lib
   review-log.py append --item-id ID --skill SKILL --phase PHASE --round N
       --verdict VERDICT --orchestrator MODEL --reviewer-model MODEL
       --independence LEVEL [--risk-class CLASS] [--finding SEVERITY:KIND:TEXT ...] [--tokens N]
+      an INDEPENDENT_AUDIT pair: --reviewer-model A+B, each --finding SEVERITY:KIND:A|B|A+B:TEXT (#162)
       [--reason TEXT] [--log PATH]
       INDEPENDENT_AUDIT, PLAN_REVIEW and CODE_REVIEW need --risk-class
       SURVIVABILITY also takes --mutation-lane LANE [--first-slate K/N]
@@ -180,6 +181,33 @@ def parse_finding(raw: str) -> dict[str, str]:
     }
 
 
+def parse_pair(phase: str, reviewer_model: str) -> list[str] | None:
+    """`opus+sonnet`: an INDEPENDENT_AUDIT run by two auditors at once (#162 D11 trial); None for one reviewer."""
+    if "+" not in reviewer_model:
+        return None
+    require(phase == "INDEPENDENT_AUDIT", f"pair: only an INDEPENDENT_AUDIT can name two reviewer models; got {phase}")
+    models = reviewer_model.split("+")
+    require(len(models) == 2 and all(m.strip() == m and m for m in models) and models[0] != models[1],
+            f"pair: --reviewer-model must be two different models joined by '+'; got {reviewer_model!r}")
+    return models
+
+
+def parse_pair_finding(raw: str, pair: list[str]) -> dict[str, object]:
+    """SEVERITY:KIND:MODELS:TEXT, MODELS being one model of the pair or both joined by '+'."""
+    parts = raw.split(":", 3)
+    require(len(parts) == 4, f"raised-by: a pair's finding must be SEVERITY:KIND:MODELS:TEXT; got {raw!r}")
+    severity, kind, models, text = parts
+    named = models.split("+")
+    require(all(m in pair for m in named) and len(set(named)) == len(named),
+            f"raised-by: MODELS must be {pair[0]}, {pair[1]} or both joined by '+'; got {models!r}")
+    return {
+        "severity": one_of("finding severity", severity, SEVERITIES),
+        "kind": one_of("finding kind", kind, KINDS),
+        "text": non_empty("finding text", text),
+        "raised_by": [m for m in pair if m in named],
+    }
+
+
 def parse_first_slate(raw: str) -> dict[str, int]:
     killed, _, total = raw.partition("/")
     require(
@@ -316,7 +344,8 @@ def build_entry(args: argparse.Namespace) -> dict[str, object]:
         require(independence == "self", f"independence must be 'self' for {phase}")
     if phase in REVIEWER_PHASES:
         require(independence != "self", f"independence must not be 'self' for {phase}")
-    findings = [parse_finding(raw) for raw in args.finding]
+    pair = parse_pair(phase, non_empty("reviewer_model", args.reviewer_model))
+    findings = [parse_finding(raw) if pair is None else parse_pair_finding(raw, pair) for raw in args.finding]
     verdict = one_of("verdict", args.verdict, VERDICTS)
     if verdict in ("REJECTED", "FAIL"):
         require(findings != [], f"a {verdict} verdict needs at least one --finding")
@@ -332,6 +361,8 @@ def build_entry(args: argparse.Namespace) -> dict[str, object]:
         "independence": independence,
         "findings": findings,
     }
+    if pair is not None:
+        entry["pair"] = pair
     if phase in CLASSED_PHASES:
         require(args.risk_class is not None, f"{phase} needs --risk-class ({'|'.join(RISK_CLASSES)})")
     if args.risk_class is not None:

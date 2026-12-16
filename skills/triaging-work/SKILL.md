@@ -61,6 +61,8 @@ Self-review runs in a conversation fork (the Agent tool with `subagent_type: for
 
 Use these aliases, never model IDs. Where `.claude/resistance-engine.json` sets `reviewer_models.<class>` (`low`, `medium` or `high`), that model replaces the audit and risk-assessor (spec and plan) model for its class, never the code reviewer's. Log every independent review with `--risk-class`, so findings can be compared by model and class.
 
+The spec audit pair (`opus` with a `sonnet` auditor beside it) is a trial, not a default: `specifying-work-items`' `audit.md` says what decides whether it stays.
+
 When an audit finds a risk above the recorded class, re-triage (below) and run the audit again with the new class's model.
 
 ## Re-triage

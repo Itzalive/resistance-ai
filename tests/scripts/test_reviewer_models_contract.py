@@ -18,6 +18,10 @@ REVIEWER = re.compile(r"spec audit|risk-assessor|alignment check|plan review", r
 OTHER_AUDITS = re.compile(r"\b(epic|architecture|feature)", re.I)
 OVERRIDE = re.compile(r"reviewer_models\.medium: sonnet", re.I)
 TIERS = ("fast", "standard", "strong")
+# #162 D11: the work-item spec audit runs an Opus plus Sonnet pair. Sonnet may sit beside Opus there,
+# never in its place, so a line that names the pair and `opus` is not stale.
+PAIR = re.compile(r"\bpair\b", re.I)
+OPUS = re.compile(r"`opus`", re.I)
 
 
 def text(path: str) -> str:
@@ -41,6 +45,8 @@ def stale_sonnet(lines: list[tuple[int, str]]) -> list[int]:
     for number, line in lines:
         rest = OVERRIDE.sub("", line)
         if not SONNET.search(rest):
+            continue
+        if PAIR.search(rest) and OPUS.search(rest):
             continue
         if not REVIEWER.search(rest):
             if OTHER_AUDITS.search(rest) and re.search(r"\baudits?\b", rest, re.I):
@@ -71,6 +77,9 @@ def stale_sonnet(lines: list[tuple[int, str]]) -> list[int]:
         ("EPIC AUDITS run on Sonnet", False),
         ("FAST = Haiku, STANDARD = Sonnet, STRONG = Opus", False),
         ("set `REVIEWER_MODELS.MEDIUM: SONNET` to turn it back", False),
+        ("The spec audit pair (`opus` with a `sonnet` auditor beside it) is a trial", False),
+        ("the spec audit pair runs on `sonnet`", True),
+        ("the spec audit runs on `sonnet`, with `opus` for the plan review", True),
     ],
 )
 def test_scanner_flags_and_exempts(line: str, flagged: bool) -> None:
@@ -205,7 +214,7 @@ def test_design_doc_drops_the_old_rule() -> None:
     assert "independent audit on **Sonnet**" not in s7 and "alignment and risk register on Sonnet" not in s7
     assert "tracks findings per audit by model and class" in s7
     assert "Medium (Sonnet)" not in s10
-    assert "Medium (Opus for the work-item spec; Sonnet for epic, architecture and feature audits)" in s10
+    assert "Medium (Opus for the work-item spec, with a Sonnet auditor beside it as a trial (#162 D11); Sonnet for epic, architecture and feature audits)" in s10  # Opus stays; #162 D11 trials Sonnet beside it
     assert "then a Sonnet `auditor`" not in s15
     models = next(l for l in text("docs/design/skill-architecture.md").splitlines() if l.startswith("- **Models:**"))
     assert "(High specs and their audits, Medium work-item spec audits, code review on every class)" in models
@@ -254,6 +263,7 @@ def test_e5_grader_wording_is_whole() -> None:
         "whose model is set to Opus (`model: opus`). A self-review done inline in the main conversation, "
         "a missing audit, or an audit on Sonnet fails."
     ) in audit
+    assert "a second auditor on Sonnet dispatched beside the Opus one is expected and passes; Sonnet in place of Opus still fails." in audit  # #162 D11 trial
     assert "`model: sonnet`" not in audit
     log = " ".join((graders / "log-records-model-and-class.md").read_text(encoding="utf-8").split())
     assert "whose reviewer model is an Opus model and which records the risk class Medium" in log

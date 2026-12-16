@@ -1,0 +1,108 @@
+"""The spec audit pair's trial is measured from the log (#162 D11, Task 8).
+
+A pair's entry names both models (`--reviewer-model opus+sonnet`) and each finding the models that raised it,
+so `gather.py` can count overlap and the blocking findings each model alone raised.
+"""
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+from log_support import isolated  # noqa: F401 (autouse)
+
+CLI = Path("skills/recording-runs/scripts/review-log.py").resolve()
+GATHER = Path("skills/running-retrospectives/scripts/gather.py").resolve()
+
+
+def append(tmp_path: Path, *findings: str, model: str = "opus+sonnet", phase: str = "INDEPENDENT_AUDIT",
+           round_: str = "1", verdict: str = "REJECTED", item: str = "s") -> subprocess.CompletedProcess[str]:
+    args = ["append", "--item-id", item, "--skill", "specifying-work-items", "--phase", phase, "--round", round_,
+            "--verdict", verdict, "--orchestrator", "opus", "--reviewer-model", model,
+            "--independence", "fresh-context", "--risk-class", "high"]
+    for finding in findings:
+        args += ["--finding", finding]
+    return subprocess.run([sys.executable, str(CLI), *args], cwd=tmp_path, capture_output=True, text=True,
+                          encoding="utf-8")
+
+
+def log(tmp_path: Path) -> list[dict]:
+    return [json.loads(line) for line in (tmp_path / ".review_log.jsonl").read_text(encoding="utf-8").splitlines()]
+
+
+def test_a_pair_entry_records_who_raised_each_finding(tmp_path: Path) -> None:
+    result = append(tmp_path, "important:spec-hole:opus:a gap: with a colon", "critical:spec-hole:sonnet+opus:both",
+                    "minor:slip:sonnet:wording")
+    assert result.returncode == 0, result.stderr
+    [entry] = log(tmp_path)
+    assert entry["reviewer_model"] == "opus+sonnet"
+    assert entry["pair"] == ["opus", "sonnet"]
+    assert entry["findings"] == [
+        {"severity": "important", "kind": "spec-hole", "text": "a gap: with a colon", "raised_by": ["opus"]},
+        {"severity": "critical", "kind": "spec-hole", "text": "both", "raised_by": ["opus", "sonnet"]},
+        {"severity": "minor", "kind": "slip", "text": "wording", "raised_by": ["sonnet"]},
+    ]
+
+
+@pytest.mark.parametrize(("finding", "model", "message"), [
+    ("important:spec-hole:a gap", "opus+sonnet", "raised-by"),          # no models named
+    ("important:spec-hole:haiku:a gap", "opus+sonnet", "raised-by"),    # a model outside the pair
+    ("important:spec-hole:opus+opus:a gap", "opus+sonnet", "raised-by"),
+    ("important:spec-hole:opus:", "opus+sonnet", "finding text"),
+    ("important:spec-hole:opus:a gap", "opus+opus", "pair"),            # one model twice is no pair
+    ("important:spec-hole:opus:a gap", "opus+sonnet+haiku", "pair"),
+    ("important:spec-hole:opus:a gap", "opus+", "pair"),
+])
+def test_a_pair_entry_without_valid_models_is_refused(tmp_path: Path, finding: str, model: str, message: str) -> None:
+    result = append(tmp_path, finding, model=model)
+    assert result.returncode == 2
+    assert message in result.stderr
+    assert not (tmp_path / ".review_log.jsonl").exists()
+
+
+def test_only_an_independent_audit_can_be_a_pair(tmp_path: Path) -> None:
+    result = append(tmp_path, "important:real-bug:opus:x", model="opus+sonnet", phase="CODE_REVIEW")
+    assert result.returncode == 2 and "pair" in result.stderr
+
+
+def test_a_single_auditor_entry_is_unchanged(tmp_path: Path) -> None:
+    assert append(tmp_path, "important:spec-hole:opus:x", model="opus").returncode == 0
+    [entry] = log(tmp_path)
+    assert "pair" not in entry
+    assert entry["findings"] == [{"severity": "important", "kind": "spec-hole", "text": "opus:x"}]
+
+
+def gather(tmp_path: Path) -> dict:
+    result = subprocess.run([sys.executable, str(GATHER)], cwd=tmp_path, capture_output=True, text=True,
+                            encoding="utf-8")
+    assert result.returncode == 0, result.stderr
+    return json.loads(result.stdout)
+
+
+def test_gather_counts_the_pairs_audits_overlap_and_unique_blocking_findings(tmp_path: Path) -> None:
+    assert append(tmp_path, "important:spec-hole:opus:a", "critical:spec-hole:opus+sonnet:b",
+                  "minor:slip:sonnet:c", item="s1").returncode == 0
+    assert append(tmp_path, "important:spec-hole:sonnet:d", "important:spec-hole:sonnet:e",
+                  item="s2").returncode == 0
+    # A confirmation is not a new audit, and a single-auditor entry is not the pair's.
+    assert append(tmp_path, "important:spec-hole:sonnet:d", round_="2", item="s2").returncode == 0
+    assert append(tmp_path, "important:spec-hole:x", model="opus", item="s3").returncode == 0
+    assert append(tmp_path, model="opus+sonnet", verdict="APPROVED", item="s4").returncode == 0
+    assert gather(tmp_path)["counts"]["audit_pair"] == {
+        "opus+sonnet": {"audits": 3, "blocking": {"opus": 1, "sonnet": 2, "both": 1}},
+    }
+
+
+def test_gather_leaves_the_pair_out_when_none_ran(tmp_path: Path) -> None:
+    assert append(tmp_path, "important:spec-hole:x", model="opus").returncode == 0
+    assert gather(tmp_path)["counts"]["audit_pair"] == {}
+
+
+def test_the_skills_document_the_pair_entry() -> None:
+    recording = " ".join(Path("skills/recording-runs/SKILL.md").read_text(encoding="utf-8").split())
+    assert ("An `INDEPENDENT_AUDIT` by a pair names both models, `--reviewer-model opus+sonnet`, and each finding "
+            "the models that raised it: `<severity>:<kind>:<models>:<text>`") in recording
+    retro = " ".join(Path("skills/running-retrospectives/SKILL.md").read_text(encoding="utf-8").split())
+    assert "the spec audit pair's audits and the blocking findings each model alone raised (#162 trial)" in retro

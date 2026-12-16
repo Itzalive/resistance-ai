@@ -58,7 +58,7 @@ strictly when present; if they contradict this file, the overlay wins.
     the owner reviews the whole spec and its Medium list instead.
 10. Write the spec using `## Writing the intent` and [`references/spec-template.md`](references/spec-template.md), its sections and their contents. Before the body, load [`references/grounding.md`](references/grounding.md): when the work changes existing code, dispatch its Explore subagent once the decisions are known and write the body from its report; for greenfield work, run the checks that apply in context.
 11. After a written spec exists, run `python3 "${CLAUDE_SKILL_DIR}/scripts/check-spec.py" <spec>`, with `--require "<heading>"` for each section the overlay adds, and fix every error it reports before the fork (its advice is optional). For High, dispatch the `resistance-engine:risk-assessor` agent (`model`: `opus`, or `reviewer_models` in `.claude/resistance-engine.json`; [`references/spec-risk.md`](references/spec-risk.md)). Then read [`references/self-review.md`](references/self-review.md) and follow it: one self-review pass in a fork and its log entry. Then read [`references/audit.md`](references/audit.md): one round of the
-     `auditor` at the class's model, its log entry with `--risk-class`. The audit doesn't replace the self-review, and an
+     `auditor` at the class's model, with the trial's second auditor (`references/audit.md`), its log entry with `--risk-class`. The audit doesn't replace the self-review, and an
      unlogged round didn't happen. Don't invoke `writing-plans` until the class's gate in rule 6 has passed.
      If a self-review or audit finding, or your own check, raises the class to High, follow `audit.md`'s "When the class rises to High" at once, even mid self-review.
 
