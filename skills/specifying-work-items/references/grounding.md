@@ -6,7 +6,7 @@ Ground the intent in the repository before writing the spec body (what users can
 
 ## What to confirm
 
-Adapt the search (`grep`, `find`, `cat`; `def`, `class`, `func`, routes, commands) to the project, and summarise in the spec what a reader needs; long output stays in `## Evidence`.
+Adapt the search (`grep`, `find`, `cat`; `def`, `class`, `func`, routes, commands) to the project, and summarise in the spec what the owner signs; the report itself goes to the audit and to the design, not into the spec.
 
 1. **What users can do today.** The entry points the change touches (a command, an endpoint, a screen, a job) and what each does now, from the code and its tests, not from docs alone.
 2. **The behaviours the change sits beside:** each must-not-change criterion as a claim about today's behaviour, with the values a test would use: the default path, the callers that share the function, the access rules.

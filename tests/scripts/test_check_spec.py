@@ -233,13 +233,40 @@ def test_a_list_form_assumption_needs_every_field(tmp_path: Path) -> None:
 HIGH = GOOD.replace("Risk: Medium. Lenses: external-contracts.", "Risk: High. Lenses: security, external-contracts.")
 
 
-def test_high_with_a_security_lens_needs_a_threat_model(tmp_path: Path) -> None:
+def test_high_with_a_security_lens_must_say_who_could_be_harmed(tmp_path: Path) -> None:
+    # #162 D22: the spec names the attacker and the harm; the controls and gaps are the design's.
     result = run(tmp_path, HIGH)
     assert result.returncode == 1
-    assert any("threat model" in e.lower() and "attacker" in e for e in errors(result)), result.stdout
+    assert any("who could be harmed" in e and "attacker" in e for e in errors(result)), result.stdout
+    harmed = HIGH.replace("| id | Risk |", "**Who could be harmed, and how:** another account holder, with a valid "
+                          "session, could read Ana's notes.\n\n| id | Risk |", 1)
+    assert run(tmp_path, harmed).returncode == 0, run(tmp_path, harmed).stdout
+    # A `## Threat model` from an approved pre-#162 spec still satisfies it, as advice to move it.
     with_model = HIGH.replace("## Acceptance criteria", "## Threat Model (CIA)\n\nC: ... I: ... A: ...\n\n"
                               "## Acceptance criteria")
-    assert run(tmp_path, with_model).returncode == 0
+    result = run(tmp_path, with_model)
+    assert result.returncode == 0
+    assert any("advice:" in line and "Threat Model" in line and "design" in line for line in result.stdout.splitlines())
+
+
+def test_the_words_harmed_elsewhere_do_not_count(tmp_path: Path) -> None:
+    text = HIGH.replace("## Non-goals\n", "## Non-goals\n\n- Saying who could be harmed.\n")
+    assert any("who could be harmed" in e for e in errors(run(tmp_path, text)))
+
+
+@pytest.mark.parametrize(("heading", "needle"), [("## Evidence", "Evidence"), ("## Threat model", "Threat model")])
+def test_design_material_in_the_spec_is_advice(tmp_path: Path, heading: str, needle: str) -> None:
+    text = GOOD.replace("## Non-goals", f"{heading}\n\nSomething.\n\n## Non-goals")
+    result = run(tmp_path, text)
+    assert result.returncode == 0
+    assert any("advice:" in line and needle in line and "design document" in line for line in result.stdout.splitlines()), result.stdout
+
+
+def test_a_scored_register_in_risk_is_advice(tmp_path: Path) -> None:
+    result = run(tmp_path, GOOD)
+    assert result.returncode == 0
+    assert any("advice:" in line and "register" in line and "design document" in line
+               for line in result.stdout.splitlines()), result.stdout
 
 
 def test_high_whose_risk_section_says_why_no_threat_model_passes(tmp_path: Path) -> None:
@@ -426,7 +453,7 @@ def test_another_documents_decision_id_is_not_checked(tmp_path: Path) -> None:
 
 def test_mentioning_a_threat_model_without_a_reason_does_not_waive_it(tmp_path: Path) -> None:
     text = HIGH.replace("| R1 |", "Threat model: TODO.\n\n| R1 |")
-    assert any("`## Threat model`" in e for e in errors(run(tmp_path, text)))
+    assert any("who could be harmed" in e for e in errors(run(tmp_path, text)))
 
 
 def test_an_id_after_a_slash_is_still_checked(tmp_path: Path) -> None:

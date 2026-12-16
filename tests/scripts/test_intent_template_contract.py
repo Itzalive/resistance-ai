@@ -1,0 +1,100 @@
+"""Contract tests: the spec template holds only intent (#162, the owner's 2026-12-16 review, D22 and D23).
+
+Gaps grow with spec text, so the spec keeps what the owner signs off and the design document takes the rest:
+the scored register, the controls and gaps, the tests that pin must-not-change rows, and assumptions about code.
+"""
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[2]
+REFS = REPO / "skills/specifying-work-items/references"
+MAIN_TEMPLATE_WORDS = 960  # spec-template.md on main before #162
+
+
+def raw(name: str) -> str:
+    return (REFS / name).read_text(encoding="utf-8")
+
+
+def flat(text: str) -> str:
+    return " ".join(text.split())
+
+
+def template_sections() -> list[str]:
+    # The sections the spec holds: list items, and the closing "Then `## Decision log`" line.
+    return re.findall(r"(?:^\s*(?:\d+\.|-) \*\*|^Then )`## ([^`]+)`", raw("spec-template.md"), re.M)
+
+
+def test_the_template_lists_the_intent_sections_and_three_gated_ones() -> None:
+    assert template_sections() == [
+        "Problem", "Slices", "Behaviour rules", "Capability grounding", "Assumptions surface", "Risk",
+        "Acceptance criteria", "Must not change", "Non-goals", "Open questions", "Known issues", "Closed risks",
+        "Decision log",
+    ]
+    for gone in ("## Evidence", "## Threat model", "## Risk register"):
+        assert gone not in raw("spec-template.md"), gone
+
+
+def test_risk_keeps_the_intent_half_and_names_the_design_for_the_rest() -> None:
+    risk = flat(raw("spec-template.md")).split("`## Risk`", 1)[1].split("`## Acceptance criteria`", 1)[0]
+    for label in ("**Who could be harmed, and how**", "**Must never happen**", "**Accepted risks**"):
+        assert label in risk, label
+    assert "for a High security, privacy or AI lens, the attacker and the access they have" in risk
+    assert "A risk that changes the intent goes into a behaviour rule, a non-goal or a criterion" in risk
+    assert ("The scored register, the controls in place, the gaps they leave and the control for each gap are the "
+            "design's") in risk
+
+
+def test_must_not_change_keeps_behaviour_and_names_the_design_for_the_tests() -> None:
+    mnc = flat(raw("spec-template.md")).split("`## Must not change`", 1)[1].split("`## Non-goals`", 1)[0]
+    assert "the user-visible behaviour today that must still hold" in mnc
+    assert "The tests that pin each, and their files, are the design's" in mnc
+    assert "entry point" not in mnc and "lines" not in mnc
+
+
+def test_assumptions_about_code_go_to_the_design() -> None:
+    surface = flat(raw("spec-template.md")).split("`## Assumptions surface`", 1)[1].split("`## Risk`", 1)[0]
+    assert "the assumptions about behaviour and users" in surface
+    assert "Assumptions about code go in the design's `## Assumptions`" in surface
+
+
+def test_closed_risks_is_only_for_a_closure_by_existing_code() -> None:
+    closed = flat(raw("spec-template.md")).split("`## Closed risks`", 1)[1].split("## Decision log", 1)[0]
+    assert "only for a risk closed by a control already in the code, which sets the class before any design exists" in closed
+    for part in ("the test file", "the entry point", "the control's file and lines", "the mutant output",
+                 "`Closed: MNC<n> @ <commit>`"):
+        assert part in closed, part
+
+
+def test_the_template_is_shorter_than_mains() -> None:
+    words = len(raw("spec-template.md").split())
+    assert words < MAIN_TEMPLATE_WORDS - 150, words  # the rest is gate text pinned elsewhere (status lines, decision log)
+
+
+def test_the_rubric_and_standards_grade_the_intent_half_only() -> None:
+    rubric = flat(raw("SPEC_RUBRIC.md"))
+    assert "Where a threat model is needed" not in rubric
+    assert ("Does `## Risk` say who could be harmed and how (for a High security, privacy or AI lens, the attacker "
+            "and their access), what must never happen, and which risks the owner accepts?") in rubric
+    assert "is every must-never-happen item a rule or criterion that checks it?" in rubric
+    standards = flat(raw("standards.md"))
+    assert "Write a `## Threat model`" not in standards
+    assert "the controls in place, the gaps they leave and each gap's control are the design's" in standards
+
+
+def test_the_spec_time_assessor_aims_at_the_intent() -> None:
+    spec_risk = flat(raw("spec-risk.md"))
+    assert "Put its register in `## Risk`" not in spec_risk
+    assert ("For each risk it reports the rule, non-goal, criterion or accepted risk that answers it, or that it is "
+            "the design's") in spec_risk
+    assert "a design-level risk goes in `## Known issues` as a `K<n>`" in spec_risk
+    agent = flat((REPO / "agents/risk-assessor.md").read_text(encoding="utf-8"))
+    assert ("For a spec, say for each risk whether it changes the intent, and the rule, non-goal, criterion or "
+            "accepted risk that would answer it; the rest is the design's") in agent
+
+
+def test_the_design_takes_what_the_spec_no_longer_holds() -> None:
+    register = flat((REPO / "skills/writing-plans/references/spec-register.md").read_text(encoding="utf-8"))
+    assert "Loaded at step 9 when the spec has `## Closed risks`" in register
+    assert "The plan's assessor scores every risk again; the spec's known issues and accepted risks are its input" in register

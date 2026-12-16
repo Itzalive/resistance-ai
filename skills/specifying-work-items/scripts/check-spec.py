@@ -19,11 +19,13 @@ Errors (exit 1):
     in those sections that has an `AC`/`MNC` id, starts with Given, or uses both When and Then, so a fixture line is
     not one;
   - an assumption (a row or list item with an `A<n>` id) without VERIFIED or UNVERIFIED, a class, evidence or undo;
-  - a High spec with a security, privacy or AI lens and no threat model section, unless `## Risk` gives a
-    reason ("No threat model: the High comes from ...", "threat model not needed because ..."; the auditor judges it);
+  - a High spec with a security, privacy or AI lens whose `## Risk` doesn't say who could be harmed and how (a
+    pre-#162 `## Threat model` section also counts), unless `## Risk` gives a reason ("No threat model: the High
+    comes from ...", "threat model not needed because ..."; the auditor judges it);
   - a decision id (`D<n>`) cited that the decision log has no row for. Another document's ids ("the epic's D3",
     "features.md D2") are skipped.
-Advice (never fails): sentences over 40 words.
+Advice (never fails): sentences over 40 words; design material in the spec (`## Threat model`, `## Evidence`, a
+scored register in `## Risk`), #162.
 
 Headings match case-insensitively, after a leading number ("2." or "1.3") and markdown decoration are dropped, so
 "## 5. `Must not change`" counts. Fenced code blocks are skipped. Exit 2 when the file can't be read.
@@ -53,7 +55,10 @@ SECTIONS = {
     "open": (re.compile(r"^open questions?\b"), "`## Open questions`"),
     "decisions": (re.compile(r"decision log"), "`## Decision log`"),
     "threat": (re.compile(r"threat model"), "`## Threat model`"),
+    "evidence": (re.compile(r"^evidence\b"), "`## Evidence`"),
 }
+HARMED = re.compile(r"\bwho could be harmed\b", re.IGNORECASE)
+REGISTER_ROW = re.compile(r"^\s*\|\s*\**R\d+\**\s*\|")
 CLASS_RE = re.compile(r"\b(?:Risk(?: class)?|Class)\s*:\s*\**\s*(Low|Medium|High)\b", re.IGNORECASE)
 LENSES_RE = re.compile(r"\bLenses?\s*:\s*\**\s*(\S[^.;|\n]*)", re.IGNORECASE)
 CRITERION_ID = re.compile(r"\b(?:AC|MNC)[-_ ]?\d+\b")
@@ -377,10 +382,22 @@ def check(text: str, path: str, required: list[str], root: Path | None = None) -
                     report.error(number, f"`{cited}` is cited in capability grounding but doesn't exist under {root}")
 
     if (risk_class == "High" and lenses and re.search(r"security|privacy|\bai\b", lenses.group(1), re.IGNORECASE)
-            and sections["threat"] is None and not WAIVER.search(risk_text)):
+            and not HARMED.search(risk_text) and sections["threat"] is None and not WAIVER.search(risk_text)):
         report.error(sections["risk"].line if sections["risk"] else 1,
-                     "High with a security, privacy or AI lens but no `## Threat model`; add it (the attacker, the "
-                     "controls already in place, the gaps they leave), or say in `## Risk` why none is needed")
+                     "High with a security, privacy or AI lens, but `## Risk` doesn't say who could be harmed and how "
+                     "(**Who could be harmed, and how:** the attacker and their access), or why no threat model is needed")
+    # #162 D22: design material the intent no longer holds. Advice, so a spec approved before #162 stays valid.
+    for key in ("threat", "evidence"):
+        if sections[key]:
+            heading = next(line for number, line in lines if number == sections[key].line).strip().lstrip("#").strip()
+            report.advise(sections[key].line, f"`## {heading}` is design material: the controls, gaps, "
+                          "tests and evidence go in the design document (`writing-plans`); a closure by existing code "
+                          "goes in `## Closed risks`")
+    if sections["risk"]:
+        row = next((number for number, line in sections["risk"].body if REGISTER_ROW.match(line)), None)
+        if row is not None:
+            report.advise(row, "a scored risk register in `## Risk` is design material: it goes in the design "
+                          "document (`writing-plans`); keep who could be harmed, what must never happen and accepted risks")
 
     log = sections["decisions"]
     defined: set[str] = set()

@@ -10,9 +10,7 @@ execution_mode: "strict_critical_assessment"
 
 ## 1. Risk and the threat model
 
-Load `resistance-engine:assessing-risk` and classify the work item and each assumption. It loads only the lenses the change calls for; each lens says what to check and what makes a finding High. Record the class, lenses and findings in `## Risk`.
-
-Write a `## Threat model` when the class is High under the security, privacy or AI and model lens, and size it to the attacker: name the attacker and the controls already in place against them first (human review of the output counts), then the gap each of confidentiality, integrity and availability is left with. Add mechanism only for a gap, and design it in the design document, not the intent. Work with no controls yet has gaps everywhere; that is a design task, not a blocker. For Low and Medium work, the lens findings in `## Risk` are enough; an unbounded list or a missing timeout is a finding with a default (a cap, a timeout) logged as an assumption, not a blocker.
+Load `resistance-engine:assessing-risk` and classify the work item and each assumption. It loads only the lenses the change calls for; each lens says what to check and what makes a finding High. A finding that changes the intent becomes a behaviour rule, a non-goal or a criterion; `## Risk` keeps who could be harmed and how (for a High security, privacy or AI lens, the attacker and their access, sized to that attacker), what must never happen, and the risks the owner accepts. The scored register, the controls in place, the gaps they leave and each gap's control are the design's. Work with no controls yet has gaps everywhere; that is a design task, not a blocker. An unbounded list or a missing timeout is a finding with a default (a cap, a timeout) logged as an assumption, not a blocker.
 
 ## 2. Less spec text
 

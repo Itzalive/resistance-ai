@@ -196,9 +196,14 @@ TEMPLATE = "skills/specifying-work-items/references/spec-template.md"
 
 def test_ac6_template_register_and_closed_rows() -> None:
     s = flat(text(TEMPLATE))
-    assert "For High, and for any spec that counts a risk Closed by a control already in the code, this section holds the risk register as a table" in s
-    assert "at High, the `risk-assessor`'s from step 11; otherwise written inline" in s
-    assert "A risk counted Closed by a control already in the code gets a row here too, naming the test file, the entry point (the outermost function, command or endpoint that callers outside the change reach, even where the test enters below it), and the control's file and lines; a row with no entry point leaves its risk open" in s
+    # #162 D22 (owner, 2026-12-16): the scored register is the design's; a closure by existing code, which sets the
+    # class at spec time, keeps its evidence in `## Closed risks`, and the entry point is defined in closed.md.
+    assert "holds the risk register as a table" not in s
+    assert ("**`## Closed risks`** — only for a risk closed by a control already in the code, which sets the class before "
+            "any design exists: the `MNC` row it keeps, the test file, the entry point, the control's file and lines, the "
+            "mutant output, and `Closed: MNC<n> @ <commit>`") in s
+    assert ("the entry point (the outermost function, command or endpoint that callers outside the change reach, even "
+            "where the test enters below it)") in flat(text(CLOSED))
     header = flat(section(TEMPLATE, "## Header"))
     assert "A Medium spec's status line starts `**Status:** `APPROVED - INDEPENDENT AUDIT`` once its gate passes, and a High spec's starts `**Status:** `[SPEC-APPROVED]``." in header
     assert "Code review takes the first commit that adds that line as the spec's baseline" in header
@@ -224,7 +229,8 @@ def test_ac4_spec_risk_reference() -> None:
     s = flat(text(SPEC_RISK))
     assert "Once `check-spec.py` passes and before the self-review fork, dispatch the `resistance-engine:risk-assessor` agent" in s
     assert "Medium specs get no assessor at spec time" in s
-    assert "Put its register in `## Risk` as a table" in s
+    assert "Put its register in `## Risk`" not in s  # #162 D23 (owner, 2026-12-16): the spec keeps no register
+    assert "Its job is to find the risks that should change the intent." in s
     assert "list the Medium ones as *applied unless you object*" in s
     assert "They go to the owner with the `[SPEC-APPROVED]` request, once the self-review and the audit have checked them." in s
     assert "offer a preparatory test with that request" in s
@@ -268,11 +274,11 @@ def test_ac7_agent_spec_and_plan_modes() -> None:
     s = flat(text(AGENT))
     assert "description: Fresh-context, read-only risk register for a written spec or plan." in text(AGENT)
     assert "a spec's path (`specifying-work-items` step 11, or an amendment with its scope)" in s
-    assert "and the spec's risk register when the spec has one (`writing-plans` step 9)" in s
+    assert "and the spec's `## Closed risks` when it has one (`writing-plans` step 9)" in s  # #162 D23 (owner, 2026-12-16): the spec keeps no register
     # #162 D3: the spec holds intent, so the mechanics went to the design document.
     assert "**A spec:** read its slices, behaviour rules, decisions and acceptance criteria, and check each against the code" in s
-    assert "Count a risk Closed by an existing control only where the spec's evidence holds the mutant's command and failing output" in s
-    assert "With a spec register, report only the risks it lacks, plus rows whose control, test or call path from the entry point the plan changes or drops" in s
+    assert "Count a risk Closed by an existing control only where the spec's `## Closed risks` holds the mutant's command and failing output" in s
+    assert "Score every risk; for the spec's closed risks, report those whose control, test or call path from the entry point the plan changes or drops" in s
     assert "only with the spec's carried evidence, or with the plan writer's mutant output and a must-not-change row in the plan" in s
     assert "the change to the spec, the plan or a test that answers it" in s
     assert "Don't apply the spec or the plan, or run its tests, even in a copy: check its text against the code by reading." in s
@@ -332,18 +338,18 @@ def test_ac8_step_9_passes_the_register() -> None:
     assert "dispatch the `resistance-engine:risk-assessor` agent" in s
     assert "`opus` for Medium" in s and "reviewer_models" in s and ".claude/resistance-engine.json" in s
     assert "assess the written plan's risk before any review" in s
-    assert 'the spec\'s path or "none", the spec\'s risk register when it has one, the triage line and the repository path' in s
+    assert 'the spec\'s path or "none", the spec\'s `## Risk`, known issues and `## Closed risks`, the triage line and the repository path' in s  # #162 D23 (owner, 2026-12-16): the spec keeps no register
     assert "references/spec-register.md" in s
 
 
 def test_ac8_spec_register_reference() -> None:
     s = flat(text(SPEC_REGISTER))
-    assert "Every High spec has one, and so does any spec that counts a risk Closed by a control already in the code." in s
-    assert "With no spec, or a spec with no register, the assessor does a full assessment, as before." in s
-    assert "It reports only the risks the register lacks, plus spec rows whose control, test or call path from the entry point the plan changes or drops" in s
-    assert "The plan's `## Risk register` carries the spec's rows by id, with the class and mitigation as approved, then the assessor's new rows." in s
-    assert "A carried High row is decided when the spec's decision log holds the owner decision it cites." in s
-    assert "is scored again under a new id" in s
+    # #162 D23: the spec keeps no register, so the plan's assessor scores every risk; only closures carry.
+    assert "Loaded at step 9 when the spec has `## Closed risks`." in s
+    assert "The plan's assessor scores every risk again; the spec's known issues and accepted risks are its input" in s
+    assert "a High row the spec's decision log or accepted risks already decide is decided" in s
+    assert "It also reports each one whose control, test or call path from the entry point the plan changes or drops" in s
+    assert "The plan's `## Risk register` carries each closed risk by its `MNC` id as Closed." in s
     assert "needs your own mutant, with its output in the plan, and a must-not-change row in the plan" in s
     assert "A risk the spec already closed is carried by reference" in s
     assert "A must-not-change row the plan adds goes in a `## Must not change` section after the header, or after `## Assumptions` when there is one, numbered on from the spec's last `MNC` id." in s
@@ -364,7 +370,8 @@ def test_writing_plans_fits_compaction() -> None:
 
 
 def test_ac9_reviewer_accepts_carried_rows() -> None:
-    assert "a carried spec row counts only when the spec's decision log holds the decision it cites" in flat(text(SELF_REVIEW))
+    # #162 D23: the spec keeps no register; its decision log and accepted risks decide a High row.
+    assert "one the spec's decision log or accepted risks already decide counts as decided" in flat(text(SELF_REVIEW))
 
 
 def test_ac14_closed_risks_placeholder() -> None:
@@ -410,18 +417,18 @@ def test_c2_spec_risk_dispatch_inputs_and_register() -> None:
     s = flat(text(SPEC_RISK))
     assert "Loaded at step 11 for a High spec, and when a High spec is amended." in s
     assert "dispatch the `resistance-engine:risk-assessor` agent (`model`: `opus`, or `reviewer_models.high` in `.claude/resistance-engine.json`) with the spec's path, the triage line and the repository path." in s
-    assert "Put its register in `## Risk` as a table (`resistance-engine:assessing-risk`'s fields, `R` ids)." in s
-    assert "Apply its Low and Medium mitigations to the spec, and list the Medium ones as *applied unless you object*." in s
+    assert "For each risk it reports the rule, non-goal, criterion or accepted risk that answers it, or that it is the design's." in s  # #162 D23 (owner, 2026-12-16): the spec keeps no register
+    assert "Apply its Low and Medium answers to the spec, and list the Medium ones as *applied unless you object*" in s
     assert "Write its High risks into the spec as open questions." in s
     assert "Where controls already in the code with no test answer them, as the closed-risks file's preparatory-test conditions say, offer a preparatory test with that request" in s
-    assert "make the mutant yourself, as `assessing-risk` says: the assessor is read-only and only checks that the evidence is there." in s
-    assert "The self-review and the audit then read `## Risk` with the register in it." in s
+    assert "make the mutant yourself and record it in `## Closed risks`, as `assessing-risk` says: the assessor is read-only and only checks that the evidence is there." in s
+    assert "The self-review and the audit then read the spec with those answers in it." in s
 
 
 def test_c2_spec_risk_amendment_rows_update_and_are_audited() -> None:
-    """AC5b: the amendment's new or changed rows update ## Risk and its audit checks them."""
+    """AC5b, with #162 D23: the amendment's new or changed answers update the spec and its audit checks them."""
     s = flat(section(SPEC_RISK, "## When a High spec is amended"))
-    assert "Its new or changed rows update `## Risk`, and the amendment's audit checks them." in s
+    assert "Its new or changed answers update the spec, and the amendment's audit checks them." in s
 
 
 def test_c2_where_this_runs_row_is_high_only_and_after_the_spec() -> None:
@@ -439,7 +446,7 @@ def test_c2_agent_inputs_closed_rule_and_read_only() -> None:
     assert "The dispatching skill gives you the recorded triage line, the repository path, and one of:" in s
     assert "a plan's path, its spec's path or \"none\"," in s
     assert "Before you accept a risk as Closed by a control already in the code, read its closed-risks file." in s
-    assert "the spec's evidence holds the mutant's command and failing output; otherwise it is open." in s
+    assert "the spec's `## Closed risks` holds the mutant's command and failing output; otherwise it is open." in s
     assert "Always load test-integrity if it edits a test, and agent-actions if it runs a command that writes outside the working tree." in s
     assert "You are read-only. Use Bash only for commands that read (`grep`, `ls`, `cat`, `git log`/`diff`/`show`, the repo's `RISK.md` path check). Don't change the spec, the plan or any code, and don't run anything that writes." in s
     assert "`Risk: <class> (<risk ids>). Lenses: <names>.`, and whether that is higher than the recorded triage." in s
@@ -481,7 +488,6 @@ def test_c1p2_spec_register_changed_rows_reopen_and_new_high() -> None:
     """AC8, AC9, D4, D12, R3: a changed or dropped row gets a new id, a reopened Closed row
     re-triages, a new High row stops for the owner, and a carried closure's MNC test runs first."""
     s = flat(text(SPEC_REGISTER))
-    assert "A spec row the assessor reports as changed or dropped is scored again under a new id, so it isn't read as carried." in s
     assert "A Closed row it reopens re-triages the work." in s
     assert "A new High row stops for the owner (step 9), and needs a recorded owner decision before execution starts." in s
     assert "A risk the spec already closed is carried by reference: its must-not-change test runs first, like every other." in s

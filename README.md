@@ -166,7 +166,11 @@ written from here on needs a `**Shards:**` line in its header and the sections `
 without them. A spec approved before #162 is still valid for planning: re-run `check-spec.py` only
 if you amend it, and then bring it to the new template. The spec audit runs one round, and its
 non-blocking findings come to the design as known issues (`K<n>`), which `check-plan.py --spec`
-requires the design to name.
+requires the design to name. `## Risk` keeps who could be harmed, what must never happen and the
+accepted risks; the scored register, the threat model's controls and gaps, and the tests that pin
+`## Must not change` live in the design. `check-spec.py` reports a spec's `## Threat model`,
+`## Evidence` or scored register as advice, so older specs still pass. A risk closed by existing code
+keeps its evidence in the spec's `## Closed risks`.
 
 ## Upgrading past #144
 

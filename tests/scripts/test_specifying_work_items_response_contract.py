@@ -294,8 +294,8 @@ def test_template_holds_the_deliverable_sections_once() -> None:
     template = (REFS / "spec-template.md").read_text(encoding="utf-8")
     # #162 D3: the intent's sections. `## Future work`, the Greenfield Exception and supporting sections are gone.
     for heading in ("**`## Problem`**", "**`## Slices`**", "**`## Behaviour rules`**", "**`## Capability grounding`**",
-                    "**Assumptions surface**", "**`## Risk`**",
-                    "**Acceptance criteria in `Given / When / Then` form**", "**`## Must not change`**",
+                    "**`## Assumptions surface`**", "**`## Risk`**",
+                    "**`## Acceptance criteria`** — `AC1`…`n` in `Given / When / Then`", "**`## Must not change`**",
                     "**`## Non-goals`**", "## Decision log"):
         assert heading in template, heading
         if not heading.startswith("##"):
@@ -372,6 +372,7 @@ def test_must_not_change_section() -> None:
     assert "`MNC1`…`n`, in the acceptance criteria's `Given / When / Then` form" in template
     assert "one current behaviour each, with concrete values" in template
     assert "passes on today's code before anything changes" in template
+    assert "The tests that pin each, and their files, are the design's" in template  # #162 D22
     assert 'Required for Medium and High; work with no existing code to keep writes "None".' in template
     for name in ("SPEC_REVIEW_MANIFEST.md", "SPEC_RUBRIC.md"):
         text = " ".join((REFS / name).read_text(encoding="utf-8").split())
@@ -463,14 +464,17 @@ def test_capability_grounding_has_no_code_checks_or_leftover_lines() -> None:
 
 
 def test_the_threat_model_is_sized_to_the_attacker() -> None:
-    # #162 point 5 and D16: attacker and existing controls first; each gap's control and test are in the design.
+    # #162 point 5, D16, and D22 (owner, 2026-12-16): the spec names the attacker; the controls already in place,
+    # the gaps and each gap's control and test are the design's.
     for name in ("spec-template.md", "SPEC_RUBRIC.md", "standards.md"):
         text = flat((REFS / name).read_text(encoding="utf-8"))
-        assert "the attacker" in text and "controls already in place" in text, name
+        assert "the attacker" in text, name
+        assert "controls already in place" not in text, name
         assert "CIA" not in text, name
-    template = flat((REFS / "spec-template.md").read_text(encoding="utf-8"))
-    assert "human review of the output included" in template
-    assert "each gap's control and the test that proves it are in the design document" in template
+    plans = flat(Path("skills/writing-plans/SKILL.md").read_text(encoding="utf-8"))
+    assert ("it holds the threat model: the controls in place against the spec's attacker (human review of the output "
+            "included), the gap each of confidentiality, integrity and availability is left with (or \"none\"), and each "
+            "gap's control (file and symbol) and test.") in plans
 
 
 def test_one_audit_round() -> None:
@@ -590,9 +594,6 @@ def test_the_intent_template_has_its_sections_and_no_design_section() -> None:
     template = (REFS / "spec-template.md").read_text(encoding="utf-8")
     numbered = re.findall(r"^(\d+)\. \*\*", template.split("## The sections")[1].split("## Decision log")[0], re.M)
     assert numbered == [str(n) for n in range(1, 10)], numbered
-    assert ("Contents: Header · 1. Problem · 2. Slices · 3. Behaviour rules · 4. Capability grounding · 5. Assumptions "
-            "surface · 6. Risk · 7. Acceptance criteria · 8. Must not change · 9. Non-goals · Open questions · Known "
-            "issues · Evidence · Decision log") in flat(template)
     flat_template = flat(template)
     assert ("When this item is the High shard of a split (`references/shards.md`), this section also holds the "
             "**interface contract** the other shards respect") in flat_template
@@ -609,14 +610,14 @@ def test_capability_grounding_confirms_four_things_and_no_code() -> None:
 
 
 def test_the_threat_model_names_the_attacker_and_leaves_mechanism_to_the_design() -> None:
-    # #162 point 5 (D16): attacker and controls first, a gap per pillar; no per-pillar proof in the intent.
+    # #162 point 5 (D16), split by D22: the attacker and their access in the intent; controls and gaps in the design.
     template = flat((REFS / "spec-template.md").read_text(encoding="utf-8"))
-    assert "name the attacker (who, with what access) and the controls already in place against them" in template
+    assert "for a High security, privacy or AI lens, the attacker and the access they have" in template
     rubric = flat((REFS / "SPEC_RUBRIC.md").read_text(encoding="utf-8"))
-    assert ("give a gap per confidentiality, integrity and availability or \"none\" with the reason, and add mechanism "
-            "only for a gap?") in rubric
+    assert "for a High security, privacy or AI lens, the attacker and their access" in rubric
+    assert "give a gap per confidentiality" not in rubric
     standards = flat((REFS / "standards.md").read_text(encoding="utf-8"))
-    assert "Add mechanism only for a gap, and design it in the design document, not the intent." in standards
+    assert "the controls in place, the gaps they leave and each gap's control are the design's" in standards
 
 
 def test_only_a_behaviour_change_amends_an_approved_spec() -> None:

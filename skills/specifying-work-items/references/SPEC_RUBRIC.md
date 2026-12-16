@@ -10,8 +10,9 @@ strictness_level: "absolute"
 
 The spec is the work item's intent (#162). Grade every item; each is binary. `check-spec.py` already checks the
 required sections, the `Status:` and `Shards:` lines, Given / When / Then form, complete assumption entries, a
-threat model where the lenses need one, decision ids that resolve, open questions under an approved status, and paths
-cited in capability grounding: don't raise them as findings.
+named attacker in `## Risk` where the lenses need one, decision ids that resolve, open questions under an approved status, and paths
+cited in capability grounding: don't raise them as findings. Grade the intent only: the register, the controls and
+the tests are the design's, and their absence here is not a finding.
 
 ## 1. Scope and shards
 
@@ -40,13 +41,13 @@ cited in capability grounding: don't raise them as findings.
       confirmed with its file and symbol? "Already handled by an existing control" with no confirmation is a risk
       claim, not a control.
 - [ ] For work on existing code, does `## Must not change` list `MNC1`…`n` in `Given / When / Then`, each a
-      current behaviour with concrete values that the grounding report confirms today's code has ("None" for work
-      with no existing code)?
+      user-visible behaviour with concrete values that the grounding report confirms today's code has ("None" for
+      work with no existing code)?
 - [ ] Does `## Risk` match the evidence: a `RISK.md` area or a one-way door (stored shape, deletion, external
       contract, anything sent out) is High whatever its size?
-- [ ] Where a threat model is needed, does it name the attacker and the controls already in place (human review of
-      the output included) before any gap, give a gap per confidentiality, integrity and availability or "none" with
-      the reason, and add mechanism only for a gap?
+- [ ] Does `## Risk` say who could be harmed and how (for a High security, privacy or AI lens, the attacker and
+      their access), what must never happen, and which risks the owner accepts? And is every must-never-happen item a
+      rule or criterion that checks it?
 - [ ] Does it surface the blast radius of failure, and are failure states explicit rather than advisory?
 - [ ] Does it fail closed on High-risk ambiguity instead of inventing what is missing?
 - [ ] Does every assumption carry a class, evidence and undo, with only High ones blocking, Low and Medium ones

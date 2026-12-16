@@ -53,7 +53,7 @@ From the owner, 2026-12-04 and 2026-12-05:
 - **One executor per task with tiers, and the inline threshold of three tasks,** are reversed: one executor per checkpoint group; a one-group plan with no trust-boundary change runs inline.
 - **Survivability:** a fault a checkpoint accepted with a recorded reason counts as covered (owner, 2026-12-15), and code review judges every such reason.
 
-**Reversed by #162 (owner, 2026-12-15).** The work-item spec holds intent; the design is the plan document. Its decisions are in `docs/plans/2026-12-15-162-intent-above-design.md` (D1–D21). The sections below keep the earlier text, marked where it no longer holds:
+**Reversed by #162 (owner, 2026-12-15).** The work-item spec holds intent; the design is the plan document. Its decisions are in `docs/plans/2026-12-15-162-intent-above-design.md` (D1–D24). The sections below keep the earlier text, marked where it no longer holds:
 
 - **Section-by-section approval of a High spec** (section 10's row, section 9's `specifying-work-items` notes) is reversed. A High spec still stops after the assumptions surface for the High questions; the rest of the intent is written in one pass and the owner approves it once.
 - **Work-item spec audit rounds until clean, with a circuit breaker** (the work-item `audit.md`'s "Same auditor across rounds" and circuit breaker after three failed audits) are reversed for work-item specs; the epic audit keeps its rounds. One round: only blocking findings that touch intent or the High shard's contract go back, the same auditor confirms the fixes once, and every other finding becomes a known issue (`K<n>`) that the design must name (`check-plan.py --spec`).
@@ -62,6 +62,7 @@ From the owner, 2026-12-04 and 2026-12-05:
 - **The shard step ran only on a trigger** is reversed. It always runs, writes a `**Shards:**` line that `check-spec.py` requires, and adds size and mixed-risk triggers; the High part is its own shard, goes first and owns the interface contract. A second design document for one spec is a missed shard (`check-plan.py`).
 - **Every plan-time High decision went back to the spec, because a High design decision amended the spec,** is reversed. Only a decision that changes behaviour amends it. A can't-undo, risk-accepting or cross-cutting decision is the owner's, signed off in the design, and raises the plan's Risk line; a cross-cutting one also becomes a `defining-architecture` record.
 - **Skill text only grows** is reversed by rule: a new rule deletes what it replaces, and the PR names what each added rule removed (`writing-skills`).
+- **The spec's risk register, threat-model controls and evidence** (owner, 2026-12-16, D22–D24) move to the design document. The spec keeps who could be harmed and how, what must never happen and the accepted risks; the spec-time `risk-assessor` (#142) stays, aimed at risks that change the intent; a risk closed by existing code keeps its evidence in `## Closed risks`, since it sets the class before any design exists.
 
 ## 2. The problem in numbers
 
