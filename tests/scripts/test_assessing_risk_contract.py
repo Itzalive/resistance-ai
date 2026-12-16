@@ -216,6 +216,9 @@ def test_security_threat_model_is_split_between_intent_and_design() -> None:
             "that closes it (file and symbol) and the test that proves it") in depth
     spec_half = depth.split("the design (the plan;", 1)[0]
     assert "controls already in place" not in spec_half and "confidentiality" not in spec_half
+    # Code review, Task 10: the spec's half gains no controls or gaps in any wording.
+    for word in ("control", "gap", "pillar", "mechanism"):
+        assert word not in spec_half.lower(), word
     assert "a control you expect but can't find is a finding" in depth
 
 

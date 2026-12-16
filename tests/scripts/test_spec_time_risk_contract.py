@@ -118,7 +118,7 @@ def test_ac1_closed_md_proof_per_stage() -> None:
     assert "run the test, see it fail" in s
     assert "The plan's must-not-change tests run first on the code as it is then, which re-checks the test." in s
     assert "A control the spec plans to add stays open." in s
-    assert "is carried by reference: the spec's evidence is the evidence" in s
+    assert "is carried by reference: the spec's `## Closed risks` row is the evidence" in s
     assert "needs the same mutant from the session writing the plan, with the output in the plan and a must-not-change row in the plan" in s
     assert "No new closure by an existing control: a read-only reviewer can't make a mutant." in s
 
@@ -172,7 +172,7 @@ def test_ac3_recording_and_reopen_check() -> None:
     assert "`Closed: MNC<n> @ <commit>`" in s
     assert "`git merge-base HEAD <default branch>`" in s
     assert "after a rebase, re-record the row with the new commit" in s
-    assert "A spec with such a row has `## Closed risks`, whatever its class; it is the only register a spec keeps (#162)." in s
+    assert "A spec that closes a risk by existing code has `## Closed risks`, whatever its class; it is the only register a spec keeps (#162)." in s
     assert "A row in the spec's `## Closed risks` (the plan's `## Must not change` for a risk the plan closes)" in s
     assert "the call path from the entry point to the control" in s
     assert "This is a judgment, not a fixed set of files or lines." in s
@@ -204,6 +204,28 @@ def test_the_entry_point_is_named_with_the_offer_not_the_assumptions() -> None:
     assert "The entry point is named in the offer and then in the `## Closed risks` row" in s
 
 
+# Code review, Task 10: every sentence in the risk skill that gives a spec a register or a score is one of these.
+SPEC_REGISTER_SENTENCES = {
+    "In a spec, the log is the assumptions section (`## Assumptions surface` in `specifying-work-items`); a spec keeps no register, only `## Closed risks`, and the register is the plan's `## Risk register`.",
+    "- The class reads `Closed: MNC<n> @ <commit>`, on a spec's `## Closed risks` row and a plan's register row.",
+    "- A spec that closes a risk by existing code has `## Closed risks`, whatever its class; it is the only register a spec keeps (#162).",
+}
+
+
+def test_every_spec_register_sentence_is_known() -> None:
+    for rel in (RISK, CLOSED):
+        for line in text(rel).splitlines():
+            for sentence in re.split(r"(?<=[.])\s+(?=[A-Z`-])", line.strip()):
+                if re.search(r"\bspecs?\b", sentence) and re.search(r"register|scor", sentence, re.I):
+                    assert sentence in SPEC_REGISTER_SENTENCES, (rel, sentence)
+
+
+def test_a_spec_closed_row_cites_its_mnc_row() -> None:
+    s = flat(text(CLOSED))
+    assert "a spec's row cites its `MNC<n>` without restating it" in s
+    assert "the spec's evidence" not in s and "the spec's `## Closed risks` row is the evidence" in s
+
+
 def test_closed_rule_is_stated_once() -> None:
     """P2: the recording format lives in closed.md; other files point to it."""
     allowed = {CLOSED, RISK, "skills/specifying-work-items/references/spec-template.md"}
@@ -223,7 +245,7 @@ def test_ac6_template_register_and_closed_rows() -> None:
     # class at spec time, keeps its evidence in `## Closed risks`, and the entry point is defined in closed.md.
     assert "holds the risk register as a table" not in s
     assert ("**`## Closed risks`** — only for a risk closed by a control already in the code, which sets the class before "
-            "any design exists: the `MNC` row it keeps, the test file, the entry point, the control's file and lines, the "
+            "any design exists: the `MNC` row it keeps (cited, not restated), the test file, the entry point, the control's file and lines, the "
             "mutant output, and `Closed: MNC<n> @ <commit>`") in s
     assert ("the entry point (the outermost function, command or endpoint that callers outside the change reach, even "
             "where the test enters below it)") in flat(text(CLOSED))

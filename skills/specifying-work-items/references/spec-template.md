@@ -45,7 +45,7 @@ Only when they have content:
   decision id.
 - **`## Known issues`** — audit findings that don't touch intent, as `K1`…, handed to the design (`audit.md`).
 - **`## Closed risks`** — only for a risk closed by a control already in the code, which sets the class before any
-  design exists: the `MNC` row it keeps, the test file, the entry point, the control's file and lines, the mutant
+  design exists: the `MNC` row it keeps (cited, not restated), the test file, the entry point, the control's file and lines, the mutant
   output, and `Closed: MNC<n> @ <commit>`, as `resistance-engine:assessing-risk`'s closed risks says.
 
 Then `## Decision log`, last.
