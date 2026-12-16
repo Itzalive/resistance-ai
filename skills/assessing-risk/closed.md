@@ -28,7 +28,7 @@ This is a judgment, not a fixed set of files or lines. Start from `git diff <com
 ## A preparatory test
 
 When a spec's only open High risks are each answered by a control already in the code that has no test, and a test through the entry point could pin it, offer the owner a preparatory change: one test per control, adding no behaviour.
-- The entry point is named in the spec's assumptions surface: the outermost function, command or endpoint that callers outside the change reach, from which the code the work will change is reached through calls. With several, one test per entry point.
+- The entry point is named in the offer and then in the `## Closed risks` row: the outermost function, command or endpoint that callers outside the change reach, from which the code the work will change is reached through calls. With several, one test per entry point.
 - A risk in a path the work adds doesn't qualify: a test of today's code can't fail when the new path breaks the control.
 - It never lowers a class set by a floor or a `RISK.md` path.
 - Offer it with the High questions at the first gate, or, for a High risk the spec's `risk-assessor` raises later, with the `[SPEC-APPROVED]` request. Commit it only after the owner accepts: it is the one exception to "No implementation before the gate" (`specifying-work-items`).
