@@ -10,7 +10,7 @@ The auditor receives only:
 
 - the issue title and description;
 - the spec's path;
-- the grounding report from capability grounding (the Explore subagent's report), as the spec's evidence;
+- the grounding report from capability grounding (the Explore subagent's report), the evidence for the spec's claims;
 - the git diff or file paths of any repository changes the spec depends on;
 - `SPEC_REVIEW_MANIFEST.md` and `SPEC_RUBRIC.md` (their paths in this directory);
 - the triage line, and the verdict tokens `[SPEC-APPROVED]` / `[SPEC-REJECTED]`.
