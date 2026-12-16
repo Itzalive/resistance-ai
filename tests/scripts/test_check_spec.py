@@ -1,6 +1,7 @@
 """The no-model spec check run before the self-review fork (#114; #47 step 10, B1d; part of #49; #162 intent)."""
 from __future__ import annotations
 
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -273,6 +274,14 @@ def test_a_scored_register_in_risk_is_advice(tmp_path: Path) -> None:
     assert result.returncode == 0
     assert any("advice:" in line and "register" in line and "design document" in line
                for line in result.stdout.splitlines()), result.stdout
+
+
+def test_register_rows_outside_risk_get_no_register_advice(tmp_path: Path) -> None:
+    # Code review, Task 9 (F7): the advice reads `## Risk` only.
+    lines = [line for line in GOOD.splitlines() if not re.match(r"^\s*\|\s*\**R\d+", line)]
+    text = "\n".join(lines).replace("## Non-goals\n", "## Non-goals\n\n| R9 | not a register |\n", 1)
+    out = run(tmp_path, text).stdout.splitlines()
+    assert not any("advice:" in line and "register" in line for line in out), out
 
 
 def test_high_whose_risk_section_says_why_no_threat_model_passes(tmp_path: Path) -> None:

@@ -392,7 +392,7 @@ def test_ac8_spec_register_reference() -> None:
     # #162 D23: the spec keeps no register, so the plan's assessor scores every risk; only closures carry.
     assert "Loaded at step 9 when the spec has `## Closed risks`." in s
     assert "The plan's assessor scores every risk again; the spec's known issues and accepted risks are its input" in s
-    assert "a High row the spec's decision log or accepted risks already decide is decided" in s
+    # Code review, Task 9: the decided-High-row rule moved to step 9, for every plan.
     assert "It also reports each one whose control, test or call path from the entry point the plan changes or drops" in s
     assert "The plan's `## Risk register` carries each closed risk by its `MNC` id as Closed." in s
     assert "needs your own mutant, with its output in the plan, and a must-not-change row in the plan" in s
@@ -534,7 +534,10 @@ def test_c1p2_spec_register_changed_rows_reopen_and_new_high() -> None:
     re-triages, a new High row stops for the owner, and a carried closure's MNC test runs first."""
     s = flat(text(SPEC_REGISTER))
     assert "A Closed row it reopens re-triages the work." in s
-    assert "A new High row stops for the owner (step 9), and needs a recorded owner decision before execution starts." in s
+    # Code review, Task 9: the owner stop for a new High row is step 9's, for every Medium and High plan (#162).
+    assert "A new High row stops for the owner" not in s and "already decide is decided" not in s
+    assert ("A new High row stops for the owner and needs a recorded owner decision before execution starts, unless "
+            "the spec's decision log or accepted risks already decide it.") in flat(step(PLANS, 9))
     assert "A risk the spec already closed is carried by reference: its must-not-change test runs first, like every other." in s
 
 

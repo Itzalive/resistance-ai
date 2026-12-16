@@ -41,6 +41,7 @@ def test_risk_keeps_the_intent_half_and_names_the_design_for_the_rest() -> None:
     for label in ("**Who could be harmed, and how**", "**Must never happen**", "**Accepted risks**"):
         assert label in risk, label
     assert "for a High security, privacy or AI lens, the attacker and the access they have" in risk
+    assert "**Must never happen**: each with the rule or criterion that checks it" in risk  # code review, Task 9
     assert "A risk that changes the intent goes into a behaviour rule, a non-goal or a criterion" in risk
     assert ("The scored register, the controls in place, the gaps they leave and the control for each gap are the "
             "design's") in risk
@@ -78,6 +79,8 @@ def test_the_rubric_and_standards_grade_the_intent_half_only() -> None:
     assert ("Does `## Risk` say who could be harmed and how (for a High security, privacy or AI lens, the attacker "
             "and their access), what must never happen, and which risks the owner accepts?") in rubric
     assert "is every must-never-happen item a rule or criterion that checks it?" in rubric
+    assert ("Grade the intent only: the register, the controls and the tests are the design's, and their absence "
+            "here is not a finding.") in rubric  # code review, Task 9
     standards = flat(raw("standards.md"))
     assert "Write a `## Threat model`" not in standards
     assert "the controls in place, the gaps they leave and each gap's control are the design's" in standards
@@ -102,7 +105,7 @@ def test_the_design_takes_what_the_spec_no_longer_holds() -> None:
 
 def test_the_design_tests_each_spec_mnc_row() -> None:
     # G6: the spec's Must not change is behaviour; the design gives each row its test (#162 D22).
-    plans = flat(Path("skills/writing-plans/SKILL.md").read_text(encoding="utf-8"))
+    plans = flat((REPO / "skills/writing-plans/SKILL.md").read_text(encoding="utf-8"))
     assert "**`## Must not change`** (the test for each spec `MNC` row, and rows the plan adds" in plans
 
 
@@ -121,7 +124,8 @@ def test_a_rise_to_high_asks_who_could_be_harmed() -> None:
     assert "with who could be harmed and how, as the lenses call for (`## Risk`)" in rise
     assert "threat model" not in rise
     assert "the `risk-assessor`'s new or changed answers in the spec" in audit
-    design = flat(Path("skills/design/SKILL.md").read_text(encoding="utf-8"))
+    assert "the evidence for the spec's claims;" in audit and "as the spec's evidence" not in audit  # G6 round 2
+    design = flat((REPO / "skills/design/SKILL.md").read_text(encoding="utf-8"))
     assert "a threat model sized to the attacker" not in design and "who could be harmed, sized to the attacker" in design
 
 
@@ -131,3 +135,17 @@ def test_a_proposed_acceptance_waits_for_sign_off_not_the_draft() -> None:
     template = flat(raw("spec-template.md"))
     assert ("**Accepted risks**: each with the owner and date, or \"none\"; propose one as an open question for "
             "sign-off, without stopping the draft.") in template
+
+
+def test_known_issues_take_audit_and_assessor_findings() -> None:
+    # Code review, Task 9: spec-risk.md routes design-level risks to Known issues too.
+    template = flat(raw("spec-template.md"))
+    assert "**`## Known issues`** — audit and `risk-assessor` findings that don't touch intent" in template
+    assert "design-level" in flat(raw("spec-risk.md")) or "`K<n>`" in flat(raw("spec-risk.md"))
+
+
+def test_grounding_must_not_change_claims_are_what_users_see() -> None:
+    # Code review, Task 9: the template's Must not change is user-visible behaviour; callers are the design's.
+    grounding = flat(raw("grounding.md"))
+    assert "the callers that share the function" not in grounding
+    assert "today's user-visible behaviour, with the values a test would use: the default path, the access rules" in grounding

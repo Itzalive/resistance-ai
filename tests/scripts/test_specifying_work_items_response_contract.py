@@ -381,7 +381,7 @@ def test_must_not_change_section() -> None:
     assert "(a criterion that today's code doesn't satisfy is a rejection)" in manifest
     rubric = " ".join((REFS / "SPEC_RUBRIC.md").read_text(encoding="utf-8").split())
     assert "that the grounding report confirms today's code has" in rubric
-    assert "each must-not-change criterion as a claim about today's behaviour" in (REFS / "grounding.md").read_text()
+    assert "each must-not-change criterion as a claim about today's user-visible behaviour" in (REFS / "grounding.md").read_text()  # #162
 
 
 def test_the_spec_check_runs_before_the_self_review_fork() -> None:
@@ -598,7 +598,7 @@ def test_the_intent_template_has_its_sections_and_no_design_section() -> None:
     flat_template = flat(template)
     assert ("When this item is the High shard of a split (`references/shards.md`), this section also holds the "
             "**interface contract** the other shards respect") in flat_template
-    assert "- **`## Known issues`** — audit findings that don't touch intent, as `K1`…, handed to the design" in flat_template
+    assert "- **`## Known issues`** — audit and `risk-assessor` findings that don't touch intent, as `K1`…, handed to the design" in flat_template  # #162
 
 
 def test_capability_grounding_confirms_four_things_and_no_code() -> None:

@@ -44,7 +44,7 @@ Only when they have content:
 
 - **`## Open questions`** — `Q1`…, each with what changes at each answer; an answered one says `Answered:` with its
   decision id.
-- **`## Known issues`** — audit findings that don't touch intent, as `K1`…, handed to the design (`audit.md`).
+- **`## Known issues`** — audit and `risk-assessor` findings that don't touch intent, as `K1`…, handed to the design.
 - **`## Closed risks`** — only for a risk closed by a control already in the code, which sets the class before any
   design exists: the `MNC` row it keeps (cited, not restated), the test file, the entry point, the control's file and lines, the mutant
   output, and `Closed: MNC<n> @ <commit>`, as `resistance-engine:assessing-risk`'s closed risks says.
