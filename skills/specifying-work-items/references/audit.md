@@ -55,7 +55,7 @@ It doesn't re-grade sections the amendment leaves alone, and the one-round rule 
 The auditor reports `Risk: higher` with its evidence, or you find a High risk yourself (grounding, a `RISK.md` path, a floor). Either way, the review goes on at High; it doesn't stop at the first High question:
 
 1. Re-triage: update the triage line in the spec header to High, citing the evidence (the `RISK.md` area or the floor).
-2. Write the High questions into the spec as open questions, with the threat model the lenses call for.
+2. Write the High questions into the spec as open questions, with who could be harmed and how, as the lenses call for (`## Risk`).
 3. Dispatch the `risk-assessor` on the spec as SKILL.md step 11 says, then run the self-review again, then a new audit on `opus` (`--risk-class high`), on the spec with those questions still open. An audit changes nothing irreversible, so it doesn't wait for the owner, and the owner then answers against an audited spec.
 4. Hand back with the High questions and the audit verdict. The spec waits for the owner's answers and `[SPEC-APPROVED]`; answers that change the intent go through the self-review and a scoped audit of the changed sections.
 
