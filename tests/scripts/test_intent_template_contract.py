@@ -141,7 +141,7 @@ def test_known_issues_take_audit_and_assessor_findings() -> None:
     # Code review, Task 9: spec-risk.md routes design-level risks to Known issues too.
     template = flat(raw("spec-template.md"))
     assert "**`## Known issues`** — audit and `risk-assessor` findings that don't touch intent" in template
-    assert "design-level" in flat(raw("spec-risk.md")) or "`K<n>`" in flat(raw("spec-risk.md"))
+    assert "a design-level risk goes in `## Known issues` as a `K<n>`" in flat(raw("spec-risk.md"))
 
 
 def test_grounding_must_not_change_claims_are_what_users_see() -> None:

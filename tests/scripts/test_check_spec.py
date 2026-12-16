@@ -256,6 +256,13 @@ def test_nobody_is_harmed_is_not_who_could_be_harmed(tmp_path: Path) -> None:
     assert any("who could be harmed" in e for e in errors(run(tmp_path, text)))
 
 
+@pytest.mark.parametrize("lens", ["privacy", "AI"])
+def test_each_harm_lens_needs_who_could_be_harmed(tmp_path: Path, lens: str) -> None:
+    # Survivability, Task 9: the security lens alone was tested; privacy and AI share the rule.
+    text = GOOD.replace("Risk: Medium. Lenses: external-contracts.", f"Risk: High. Lenses: {lens}, external-contracts.")
+    assert any("who could be harmed" in e for e in errors(run(tmp_path, text)))
+
+
 def test_the_words_harmed_elsewhere_do_not_count(tmp_path: Path) -> None:
     text = HIGH.replace("## Non-goals\n", "## Non-goals\n\n- Saying who could be harmed.\n")
     assert any("who could be harmed" in e for e in errors(run(tmp_path, text)))
