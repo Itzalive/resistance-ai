@@ -92,5 +92,8 @@ class when it escalated), and one `--finding` per issue the reviewer raised.
 - Fix Important issues before proceeding
 - Note Minor issues for later
 - Push back if reviewer is wrong (with reasoning)
+- After three review rounds, explicitly consider stepping back to the spec or design rather
+  than looping: findings that keep coming usually mean a missing rule or a wrong approach,
+  which another fix round won't cure. Continue only if the rounds are clearly closing in.
 
 For how to weigh and answer feedback, whether from this reviewer, the owner or a reviewer on GitHub, load [references/receiving.md](references/receiving.md).
