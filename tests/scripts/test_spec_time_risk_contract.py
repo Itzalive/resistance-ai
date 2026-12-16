@@ -348,11 +348,10 @@ def test_ac11_design_high_row() -> None:
     assert row.rstrip(" |").split(" | ")[-1] == "The `risk-assessor` on Opus, then self-review in a fork, then the `auditor` on Opus"
 
 
-def test_ac11_schema_and_readme() -> None:
+def test_ac11_schema() -> None:
     schema = json.loads(text("skills/configure/schema.json"))
     blob = json.dumps(schema)
     assert "that class's audits and its spec and plan risk-assessor" in blob  # #170: no alignment check
-    assert "`risk-assessor` (the risk register for a High spec and after a plan)" in flat(text("README.md"))
 
 
 def test_ac11_design_doc() -> None:

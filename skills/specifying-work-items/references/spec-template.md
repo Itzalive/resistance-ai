@@ -2,7 +2,7 @@
 
 Load this file at step 10, when you write the spec body, and for High at step 9, once the assumptions surface is
 approved. The spec holds only the intent the owner signs off. How the change is built belongs in the design document
-(`writing-plans`): file references, tests, the scored register, the controls. Don't copy this guidance into the spec.
+(`writing-plans`): file references, tests, the scored register, the controls.
 
 ## Header
 
@@ -38,7 +38,7 @@ A spec that was ever High and is moved to Medium still ends with the owner's `[S
    behaviour each, with concrete values: the user-visible behaviour today that must still hold. The tests that pin each, and their files, are the
    design's: each passes on today's code before anything changes. Required for Medium and High; work with no
    existing code to keep writes "None".
-9. **`## Non-goals`** — what the change deliberately doesn't do, and who owns it.
+9. **`## Non-goals`** — what the change deliberately doesn't do, and who owns it. One binding later items goes to `decisions/`.
 
 Only when they have content:
 

@@ -222,15 +222,11 @@ def test_schema_describes_the_defaults() -> None:
     assert OLD_AUDITS not in json.dumps(models)
 
 
-def test_readme_defaults() -> None:
+def test_readme_has_no_stale_defaults() -> None:
+    # The defaults are pinned in configure's table and the schema; the README only must not contradict them.
     readme = " ".join(text("README.md").split())
     assert "Sonnet for Medium, Opus for High" not in readme
     assert OLD_AUDITS not in readme
-    assert "Opus for High and for the Medium work-item spec audit and plan review" in readme
-    assert DEFAULTS in readme and "code review is always Opus" in readme
-    row = next(l for l in text("README.md").splitlines() if l.startswith("| `reviewer_models`"))
-    # G8; Task 11 code review: the clause ends the row, so no later text can name a key that ends the trial.
-    assert row.rstrip().endswith("the work-item spec audit also runs a `sonnet` auditor beside `opus` as a trial that no key sets |"), row
 
 
 def design_section(number: str) -> str:

@@ -151,11 +151,11 @@ Every epic spec workflow must establish the following before the handoff:
 
 - Implementation details, code references, or file paths
 - Architecture decisions (those belong in `defining-architecture` across the epic, or
-  `specifying-work-items` inside one item)
+  `writing-plans` inside one item)
 - Technical tasks, delivery stages or a feature order (features are formed in
   `planning-features`)
 - Repository verification or code-level security patterns (those belong in
-  `specifying-work-items`)
+  `writing-plans`)
 - Performance, deployment, or infrastructure constraints (those belong in
   `specifying-work-items`)
 

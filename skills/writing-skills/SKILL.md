@@ -8,7 +8,7 @@ allowed-tools: Bash(python3 "${CLAUDE_SKILL_DIR}/scripts/check-skill.py" *)
 
 A skill is instructions another Claude instance loads when its task calls for it. Writing one is test-driven: run the task without the skill, see what goes wrong, write the smallest text that fixes it, and run it again.
 
-The reason for testing first: a skill written from imagination teaches what you expect to go wrong, not what does. Rules nobody needed still cost tokens on every load, and they make the rules that matter harder to find. If someone questions the baseline run, load [why/test-first.md](why/test-first.md).
+A skill written from imagination teaches what you expect to go wrong, not what does. If someone questions the baseline run, load [why/test-first.md](why/test-first.md).
 
 Skills live in:
 - a plugin: `skills/<name>/SKILL.md`, loaded as `<plugin>:<name>`;
@@ -16,6 +16,14 @@ Skills live in:
 - personal: `~/.claude/skills/` (Claude Code), `~/.pi/agent/skills/` or `~/.agents/skills/` (pi), `~/.agents/skills/` (Codex).
 
 This skill builds on Anthropic's [skill authoring best practices](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices) and the [Claude Code skills reference](https://code.claude.com/docs/en/skills).
+
+## Harness Authoring Principles
+
+1. **Explain the *why*, don't script the *how*:** State the goal, rationale, and hard boundaries; prescribe steps only where order or completeness is genuinely load-bearing. A hand-written script for judgment work degrades current models' output.
+2. **Guardrails live in code, not prompts:** Move repeatable checks, parsing, and gates into deterministic scripts to keep mechanics out of the context window.
+3. **Earn every rule:** Add a gate, rubric, or instruction only for a real failure seen in a run—never for a hypothetical edge case—except the core steps the skill exists to carry.
+4. **Pay for additions with deletions:** Check what an addition subsumes and remove obsolete prose or checks so total skill text stays lean.
+5. **Keep skills layered:** Put shared invariants in the core and leave room for repo- or team-specific layers on top.
 
 ## When a skill is the right tool
 
@@ -27,7 +35,7 @@ Write a skill for a technique, process or reference that:
 Put it somewhere else when it is:
 - a one-off solution: the commit message or the issue;
 - a project convention every session needs: `CLAUDE.md` or `AGENTS.md`;
-- a check that a regex, schema or script can decide: a script the skill runs, or a hook. Text asks; a script or hook enforces.
+- a check that a regex, schema or script can decide: a script the skill runs, or a hook.
 
 ## The cycle
 
@@ -105,8 +113,6 @@ Claude is already capable. Add only what it doesn't know: this project's process
 
 **Write at normal volume, without hedges.** Current models read "try to" and "if possible" as permission to do less, and generic caution ("be extra careful") as a reason to think longer without naming a risk. Say "Include a summary"; name the risk and the action ("deletion can't be undone; confirm the IDs first").
 
-**Number steps only where order matters.** For judgment work, state the outcome, the constraints and how to check; a hand-written script for judgment work degrades the output of current models.
-
 **Make checks specific.** "Run the tests and read the output" is a check; "double-check your work" is a ritual that current Opus models over-apply. Ask reviewers for every finding with its confidence and severity, not "only high-severity", which is followed literally. Control thinking depth with the `effort` field, not "think hard" wording.
 
 For what changes on Opus 5.5 and Sonnet 5.5, and when a verification or delegation rule earns its place, load [why/models.md](why/models.md). `/claude-api prompt-audit` audits a skill for dated patterns against the current models.
@@ -144,23 +150,21 @@ Three levels load at different times:
 - **SKILL.md** loads when the skill is used and stays in context after that. It isn't re-read, so a rule for the whole task is written as a standing instruction.
 - **Reference files and scripts** load only when SKILL.md sends Claude to them. Scripts run without being read.
 
-Two limits:
-- **Under 500 lines** is the documented ceiling for SKILL.md.
-- **About 5,000 tokens (roughly 20 KB, `wc -c`) is what survives compaction.** After a long session is compacted, Claude Code keeps only the first 5,000 tokens of each skill. Aim for SKILL.md to fit, and put the steps and the rules that matter most first, so they are what's kept.
+Two limits: **under 500 lines**, the documented ceiling, and **about 5,000 tokens (roughly 20 KB, `wc -c`)**, which is all Claude Code keeps of each skill after compaction. Put the steps and rules that matter most first, so they are what's kept.
 
 Rules for references:
 - **One level deep.** SKILL.md links each reference. A reference doesn't send Claude on to another one; Claude may read a nested file only in part.
 - **Each reference has a condition in SKILL.md**: "Load `lenses/data.md` when the change alters a stored shape." A reference with no condition is either always needed (put it in SKILL.md) or never needed (delete it). A step counts as a condition: a template used on every run, but only when the plan file is written, can load at that step.
 - **Tie conditions to something that outlasts compaction**: a step in SKILL.md's list, or a field the skill writes to a file ("when the plan header says `Trust boundary: changed`"). An earlier turn that set the condition may be gone.
 - **A reference over 100 lines starts with a contents list**, so a partial read still shows what's in it.
-- Keep reference files inside the skill's directory: beside SKILL.md or in a subfolder (`references/`, or one per topic as this skill's `why/`). Don't point into another skill's directory: load that skill, or make the shared part a skill of its own (see [Composing skills](#composing-skills)).
+- Keep reference files inside the skill's directory, beside SKILL.md or in a subfolder (`references/`, `why/`); for another skill's content, see [Composing skills](#composing-skills).
 
 Saving tokens:
 - Point to `--help` rather than listing a tool's flags.
 - Name another skill rather than repeating its steps.
 - Cut what the command or the code makes obvious.
 
-Run `python3 "${CLAUDE_SKILL_DIR}/scripts/check-skill.py" <skill-dir>` to check these limits and the other mechanical rules in this skill: name, description length, unknown frontmatter fields, broken links, nested references, unlinked files, missing contents lists and emphatic wording. Errors exit 1; `--strict` fails on warnings too. A contract test can run it over the skills it covers.
+Run `python3 "${CLAUDE_SKILL_DIR}/scripts/check-skill.py" <skill-dir>` to check these limits and the other mechanical rules in this skill. Errors exit 1; `--strict` fails on warnings too. A contract test can run it over the skills it covers.
 
 When a placement decision depends on what is in context and when (the listing, compaction, subagents), load [why/loading.md](why/loading.md). When someone argues a longer, more complete skill is safer, load [why/size.md](why/size.md).
 
@@ -179,7 +183,6 @@ A large process is a small skill that loads others.
 - **Shared parts become small model-only skills.** When two skills need the same procedure (a review log entry, a caller sweep), write it once as a `user-invocable: false` skill and have both load it. Copies drift apart, and a file reached through `../` from another skill depends on the plugin's layout and sits outside both skills' one-level rule. The shared skill's description names what uses it.
 - **Shared scripts and data belong to a skill too.** Put them in the `scripts/` of the skill that documents them, and call them as `${CLAUDE_SKILL_DIR}/scripts/<tool>` from that skill, with an `allowed-tools` grant. A shared folder outside any skill has no way to be loaded, no frontmatter to grant its scripts, and leaves each caller to work out its path.
 - **Reference a skill by its full name, and say whether it's needed:** "Load `resistance-engine:assessing-risk` before classifying the change" or "For background, see …". Don't @-link a file: that loads it at once, whether it's needed or not.
-- **Don't restate what a loaded skill says.** Two copies disagree after the first edit.
 - **Use `context: fork` for one-shot work** that should run apart from the conversation, such as an independent audit that returns a verdict. When later rounds have to go back to the same reviewer with its context, have the skill dispatch a subagent instead, so the rounds share it.
 - **Use `paths`** for a skill that only matters for some files.
 
@@ -210,6 +213,5 @@ Release
 
 ## Further reading
 
-- `why/`: the evidence behind these rules, one file per topic, each linked above from the section it explains. Load the one for a rule when a case isn't covered here, when the rule seems wrong for your skill, or when you need to explain it.
 - [testing-skills-with-subagents.md](testing-skills-with-subagents.md): load before running RED or GREEN scenarios, or when building a `claude plugin eval` suite.
 - [examples/CLAUDE_MD_TESTING.md](examples/CLAUDE_MD_TESTING.md): load when comparing versions of one instruction set: a worked campaign.
