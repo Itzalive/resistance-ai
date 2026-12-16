@@ -20,22 +20,22 @@ A spec that was ever High and is moved to Medium still ends with the owner's `[S
    cites its decision id (`D2`). A trust rule (how untrusted text is handled) is stated as behaviour; the places it applies are the design's
    (`writing-plans`' trust-boundary table). When this item is the High shard of a split (`references/shards.md`),
    this section also holds the **interface contract** the other shards respect.
-4. **`## Capability grounding`** — what users can do today, and the existing controls the intent relies on, one line
-   each with its file and symbol (`references/grounding.md`).
+4. **`## Capability grounding`** — what users can do today, and the existing controls the intent relies on, each
+   with its file and symbol (`references/grounding.md`).
 5. **`## Assumptions surface`** — the assumptions about behaviour and users, each VERIFIED or UNVERIFIED, with the id,
    class, evidence and undo `resistance-engine:assessing-risk` defines. Only High UNVERIFIED entries block.
    Assumptions about code go in the design's `## Assumptions`.
 6. **`## Risk`** — the class and lenses, then:
    - **Who could be harmed, and how**: for a High security, privacy or AI lens, the attacker and the access they have;
    - **Must never happen**: each with the rule or criterion that checks it;
-   - **Accepted risks**: each with the owner and date, or "none"; one you propose is an open question for the
-     owner's `[SPEC-APPROVED]` request, not a reason to stop the draft.
+   - **Accepted risks**: each with the owner and date, or "none"; propose one as an open question for
+     sign-off, without stopping the draft.
 
    A risk that changes the intent goes into a behaviour rule, a non-goal or a criterion, not here. The scored
    register, the controls in place, the gaps they leave and the control for each gap are the design's.
-7. **`## Acceptance criteria`** — `AC1`…`n` in `Given / When / Then`: binary, and only verifying the rules.
+7. **`## Acceptance criteria`** — `AC1`…`n` in `Given / When / Then`: binary, verifying only the rules.
 8. **`## Must not change`** — `MNC1`…`n`, in the acceptance criteria's `Given / When / Then` form, one current
-   behaviour each, with concrete values: the user-visible behaviour today that must still hold beside the change. The tests that pin each, and their files, are the
+   behaviour each, with concrete values: the user-visible behaviour today that must still hold. The tests that pin each, and their files, are the
    design's: each passes on today's code before anything changes. Required for Medium and High; work with no
    existing code to keep writes "None".
 9. **`## Non-goals`** — what the change deliberately doesn't do, and who owns it.

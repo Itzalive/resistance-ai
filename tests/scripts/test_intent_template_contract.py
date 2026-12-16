@@ -129,5 +129,5 @@ def test_a_proposed_acceptance_waits_for_sign_off_not_the_draft() -> None:
     # e10 (2026-12-16): with "owner and date" alone, a High run stopped before the body to ask an acceptance
     # question that main's run asked at sign-off. A proposed acceptance goes with the sign-off request.
     template = flat(raw("spec-template.md"))
-    assert ("**Accepted risks**: each with the owner and date, or \"none\"; one you propose is an open question "
-            "for the owner's `[SPEC-APPROVED]` request, not a reason to stop the draft.") in template
+    assert ("**Accepted risks**: each with the owner and date, or \"none\"; propose one as an open question for "
+            "sign-off, without stopping the draft.") in template
