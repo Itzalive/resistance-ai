@@ -149,3 +149,28 @@ def test_grounding_must_not_change_claims_are_what_users_see() -> None:
     grounding = flat(raw("grounding.md"))
     assert "the callers that share the function" not in grounding
     assert "today's user-visible behaviour, with the values a test would use: the default path, the access rules" in grounding
+
+
+TRIAGE_HARM = "saying who could be harmed and how and what must never happen"
+# The only sentences in triaging-work that may say "threat model": both put it in the design or the plan's class.
+TRIAGE_THREAT_MODEL_SENTENCES = (
+    "write the spec or threat model the new class needs before the work continues.",
+    "with the threat model the new class needs in the design;",
+)
+
+
+def test_triage_gives_a_high_spec_the_intent_half_only() -> None:
+    # Task 11 (#162 D22): a High spec says who could be harmed and what must never happen; the controls are the design's.
+    triage = flat((REPO / "skills/triaging-work/SKILL.md").read_text(encoding="utf-8"))
+    gates = triage.split("3. **Apply the class's gates**", 1)[1].split("4. ", 1)[0]
+    assert (f"still gets a spec, {TRIAGE_HARM} where its lens asks (the controls go in the design), and the "
+            "owner's answer before anything irreversible.") in gates
+    spec_row = next(l for l in (REPO / "skills/triaging-work/SKILL.md").read_text(encoding="utf-8").splitlines()
+                    if l.startswith("| Spec |"))
+    assert (f"`specifying-work-items`, whatever the size, {TRIAGE_HARM}, as the lenses call for; the controls go "
+            "in the design |") in spec_row
+    rest = triage
+    for sentence in TRIAGE_THREAT_MODEL_SENTENCES:
+        assert sentence in rest, sentence
+        rest = rest.replace(sentence, "")
+    assert "threat model" not in rest.lower()

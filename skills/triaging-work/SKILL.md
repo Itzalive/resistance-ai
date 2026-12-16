@@ -24,7 +24,7 @@ Process exists to manage risk, so risk decides how much of it a change gets: whe
    High work goes to `design` whatever its size, since it needs a spec. A bug goes to `resistance-engine:debugging` first, then takes the row its fix fits. If you were loaded from a phase or stage that isn't the one named, load the named phase (`resistance-engine:explore`, `resistance-engine:design` or `resistance-engine:build`).
 
    **Decisions found while planning.** A behaviour decision that `writing-plans` finds in a change with no spec is handled by its *Open decisions and assumptions* rule, and the work stays in `build` unless that rule sends it back to `design`. A Low plan with a Medium assumption becomes Medium: record the new class and apply the Medium gates from there (the plan's `risk-assessor` and self-review, and survivability), without moving to `design`.
-3. **Apply the class's gates** from the table below. Where the class and the size disagree, the class wins: a Trivial change that is High still gets a spec, a threat model where its lens asks for one, and the owner's answer before anything irreversible.
+3. **Apply the class's gates** from the table below. Where the class and the size disagree, the class wins: a Trivial change that is High still gets a spec, saying who could be harmed and how and what must never happen where its lens asks (the controls go in the design), and the owner's answer before anything irreversible.
 4. **Record the triage** before loading the next skill, as one line:
 
    `Triage: Small. Risk: Medium. Lenses: external-contracts. Starts at: writing-plans.`
@@ -36,7 +36,7 @@ Process exists to manage risk, so risk decides how much of it a change gets: whe
 
 | Step | Low | Medium | High |
 |---|---|---|---|
-| Spec | None | `specifying-work-items` only when the work has behaviour decisions (not when they surface while planning with no spec: step 2); written in one pass with defaults applied | `specifying-work-items`, whatever the size, with the threat model the lenses call for |
+| Spec | None | `specifying-work-items` only when the work has behaviour decisions (not when they surface while planning with no spec: step 2); written in one pass with defaults applied | `specifying-work-items`, whatever the size, saying who could be harmed and how and what must never happen, as the lenses call for; the controls go in the design |
 | Owner | Reads the Low entries in the PR | Reads the *applied unless you object* list at the spec, the plan's `## Assumptions` or the PR; work doesn't wait | Answers the High questions and approves the spec before anything irreversible |
 | Spec review | — | Self-review in a fork, then the `auditor` on Opus (`APPROVED - INDEPENDENT AUDIT`) | The `risk-assessor` on Opus, then self-review in a fork, then the `auditor` on Opus |
 | Plan | `writing-plans` unless Trivial | `writing-plans` | `writing-plans`, with the trust-boundary table when a lens found untrusted input reaching an interpreter |
@@ -53,7 +53,7 @@ Self-review runs in a conversation fork (the Agent tool with `subagent_type: for
 
 | Review | Low | Medium | High |
 |---|---|---|---|
-| Spec audit (`auditor`) | no spec | `opus` | `opus` |
+| Spec audit (`auditor`) | no spec | `opus` with a `sonnet` auditor beside it (trial) | `opus` with a `sonnet` auditor beside it (trial) |
 | Spec: `risk-assessor` | not run | not run | `opus` |
 | Epic, architecture, feature-map and feature audit (`auditor`) | `sonnet` | `sonnet` | `opus` |
 | Plan: `risk-assessor` | not run | `opus` | `opus` |
@@ -61,7 +61,7 @@ Self-review runs in a conversation fork (the Agent tool with `subagent_type: for
 
 Use these aliases, never model IDs. Where `.claude/resistance-engine.json` sets `reviewer_models.<class>` (`low`, `medium` or `high`), that model replaces the audit and risk-assessor (spec and plan) model for its class, never the code reviewer's. Log every independent review with `--risk-class`, so findings can be compared by model and class.
 
-The spec audit pair (`opus` with a `sonnet` auditor beside it) runs on every work-item spec audit as a trial, not a new default: `opus` stays the audit's model, and `specifying-work-items`' `audit.md` says what decides whether the pair stays.
+The spec audit pair (`opus` with a `sonnet` auditor beside it) runs on every work-item spec audit as a trial, not a new default: `opus` stays the audit's model, and `specifying-work-items`' `references/audit.md` defines the trial and what decides whether the pair stays.
 
 When an audit finds a risk above the recorded class, re-triage (below) and run the audit again with the new class's model.
 

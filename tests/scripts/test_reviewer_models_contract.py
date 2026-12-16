@@ -29,7 +29,8 @@ TRIAL_PHRASES = (
     "`model: sonnet` (`opus` when the first auditor's is `sonnet`)",
     "(`opus+sonnet` when the first is `opus`)",
     "use the aliases (`opus`, `sonnet`)",
-    "the `sonnet` auditor raised a blocking finding the `opus` one missed",
+    "not that Sonnet does",  # #162 D11 keep rule, reversed 2026-12-16
+    "each blocking finding only `sonnet` raised",
 )
 INSTEAD = re.compile(r"instead|in place of|replac", re.I)  # G5: Sonnet beside Opus, never in its place
 
@@ -188,7 +189,8 @@ def test_passing_mention_defers_to_triage(site: str) -> None:
 
 def test_triage_reviewer_table() -> None:
     section = text("skills/triaging-work/SKILL.md").split("## Reviewer models", 1)[1].split("\n## ", 1)[0]
-    assert "| Spec audit (`auditor`) | no spec | `opus` | `opus` |" in section
+    assert ("| Spec audit (`auditor`) | no spec | `opus` with a `sonnet` auditor beside it (trial) | `opus` with a "
+            "`sonnet` auditor beside it (trial) |") in section  # Task 11: the trial in the table
     assert "| Spec: `risk-assessor` | not run | not run | `opus` |" in section
     assert "| Epic, architecture, feature-map and feature audit (`auditor`) | `sonnet` | `sonnet` | `opus` |" in section
     assert "| Plan: `risk-assessor` | not run | `opus` | `opus` |" in section  # #170: the alignment auditor is gone

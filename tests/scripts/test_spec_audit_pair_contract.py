@@ -64,9 +64,16 @@ def test_each_finding_records_the_models_that_raised_it() -> None:
 def test_the_text_says_what_decides_whether_the_pair_stays() -> None:
     text = trial()
     assert "**What decides it:**" in text
-    assert ("After ten paired audits, the pair stays only if the `sonnet` auditor raised a blocking finding the "
-            "`opus` one missed") in text
-    assert "otherwise the trial ends and the spec audit goes back to `opus` alone. The owner decides." in text
+    # #162 D11, reversed 2026-12-16 (owner): one unique Sonnet find is too easy to pass, since any second auditor
+    # finds gaps the first missed. The owner judges Sonnet's unique blocking findings; two real ones keep the pair.
+    assert "the pair stays only if" not in text and "one missed" not in text
+    assert ("any second auditor finds gaps the first missed, Opus included, so one unique find shows that a second "
+            "look helps, not that Sonnet does.") in text
+    assert "After ten paired audits the owner reviews each blocking finding only `sonnet` raised." in text
+    assert ("The pair stays if at least two were real gaps, not judgement calls, that would otherwise have surfaced "
+            "only later, as an amendment, a checkpoint finding or a code review finding; otherwise the spec audit "
+            "goes back to `opus` alone.") in text
+    assert "The owner's verdict on each of those findings is recorded with the decision." in text
     assert "`gather.py --all` counts the pair's first-round audits, amendments left out," in text  # code review, Task 8
     # G5 (T4, T9): no second rule for when the pair stays, and nothing has Sonnet replace Opus.
     assert text.count("stays") == 1, text
@@ -79,10 +86,26 @@ def test_the_skill_step_names_the_trial() -> None:
 
 def test_triage_marks_the_pair_as_a_trial() -> None:
     triage = flat(REPO / "skills/triaging-work/SKILL.md").split("## Reviewer models", 1)[1].split(" ## ", 1)[0]
-    assert "| Spec audit (`auditor`) | no spec | `opus` | `opus` |" in triage
+    # Task 11: the table itself names the trial, and points to where the skill defines it.
+    trial_cell = "`opus` with a `sonnet` auditor beside it (trial)"
+    assert f"| Spec audit (`auditor`) | no spec | {trial_cell} | {trial_cell} |" in triage
     assert ("The spec audit pair (`opus` with a `sonnet` auditor beside it) runs on every work-item spec audit as a "
-            "trial, not a new default: `opus` stays the audit's model, and `specifying-work-items`' `audit.md` says what "
-            "decides whether the pair stays.") in triage
+            "trial, not a new default: `opus` stays the audit's model, and `specifying-work-items`' "
+            "`references/audit.md` defines the trial and what decides whether the pair stays.") in triage
+
+
+def test_configure_names_the_trial_without_a_key() -> None:
+    # Task 11: configure describes the pair; no key sets or ends the trial (the owner decides).
+    import json
+    configure = flat(REPO / "skills/configure/SKILL.md")
+    assert ("the work-item spec audit also runs a `sonnet` auditor beside `opus` as a trial that no key sets "
+            "(`specifying-work-items`' `references/audit.md`)") in configure
+    schema = json.loads((REPO / "skills/configure/schema.json").read_text(encoding="utf-8"))
+    models = schema["keys"]["reviewer_models"]
+    assert ("The work-item spec audit also runs a `sonnet` auditor beside `opus` as a trial "
+            "(specifying-work-items' references/audit.md); no key sets or ends it.") in models["description"]
+    assert not any("trial" in k or "pair" in k for k in models.get("properties", {})), models["properties"]
+    assert not any("trial" in k or "pair" in k for k in schema["keys"])
 
 
 def test_the_e10_grader_wants_the_trial_auditor_and_goes_when_it_ends() -> None:
