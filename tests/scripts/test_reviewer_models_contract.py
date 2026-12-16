@@ -18,12 +18,20 @@ REVIEWER = re.compile(r"spec audit|risk-assessor|alignment check|plan review", r
 OTHER_AUDITS = re.compile(r"\b(epic|architecture|feature)", re.I)
 OVERRIDE = re.compile(r"reviewer_models\.medium: sonnet", re.I)
 TIERS = ("fast", "standard", "strong")
-# #162 D11: the work-item spec audit trials a Sonnet auditor beside Opus. Only the trial's own wording is
-# exempt (code review, Task 8: a broad "pair" exemption let stale lines through); audit.md's trial block is
-# dropped before its scan.
+# #162 D11: the work-item spec audit trials a Sonnet auditor beside Opus. Only the trial's own phrases are
+# exempt: each is cut from its line and the rest is scanned, so a stale clause beside one, or a stale line in
+# audit.md's trial block, is still caught (code review, Task 8, rounds 1 and 2).
 TRIAL = "`opus` with a `sonnet` auditor beside it"
+TRIAL_PHRASES = (
+    TRIAL,
+    "**Trial: an Opus and Sonnet pair (#162).**",
+    "Opus and Sonnet overlap little",
+    "`model: sonnet` (`opus` when the first auditor's is `sonnet`)",
+    "(`opus+sonnet` when the first is `opus`)",
+    "use the aliases (`opus`, `sonnet`)",
+    "the `sonnet` auditor raised a blocking finding the `opus` one missed",
+)
 INSTEAD = re.compile(r"instead|in place of|replac", re.I)  # G5: Sonnet beside Opus, never in its place
-TRIAL_BLOCK = re.compile(r"\*\*Trial: an Opus and Sonnet pair \(#162\)\.\*\*.*?(?=\n## )", re.S)
 
 
 def text(path: str) -> str:
@@ -48,8 +56,14 @@ def stale_sonnet(lines: list[tuple[int, str]]) -> list[int]:
         rest = OVERRIDE.sub("", line)
         if not SONNET.search(rest):
             continue
-        if TRIAL in rest and not INSTEAD.search(rest):
-            continue
+        if any(phrase in rest for phrase in TRIAL_PHRASES):
+            if INSTEAD.search(rest):
+                bad.append(number)
+                continue
+            for phrase in TRIAL_PHRASES:
+                rest = rest.replace(phrase, "")
+            if not SONNET.search(rest):
+                continue
         if not REVIEWER.search(rest):
             if OTHER_AUDITS.search(rest) and re.search(r"\baudits?\b", rest, re.I):
                 continue
@@ -87,6 +101,11 @@ def stale_sonnet(lines: list[tuple[int, str]]) -> list[int]:
         ("the spec audit runs on `sonnet`, with `opus` for the plan review", True),
         ("the spec audit pair runs on `sonnet` instead of `opus`", True),
         ("the spec audit pair: `sonnet` replaces `opus` after ten audits", True),
+        ("- For Medium, the spec audit runs on `sonnet` alone.", True),
+        ("The spec audit runs on `sonnet`, with `opus` for the plan review pair. The spec audit pair "
+         "(`opus` with a `sonnet` auditor beside it) is a trial", True),
+        ("so the spec audit runs a second `auditor` beside the `opus` one: `model: sonnet` (`opus` when the "
+         "first auditor's is `sonnet`), and for Medium on `sonnet` alone", True),
     ],
 )
 def test_scanner_flags_and_exempts(line: str, flagged: bool) -> None:
@@ -112,10 +131,9 @@ SCANNED: dict[str, tuple[str, ...] | None] = {
 @pytest.mark.parametrize("path", sorted(SCANNED))
 def test_no_stale_sonnet(path: str) -> None:
     rows = SCANNED[path]
-    body = TRIAL_BLOCK.sub(lambda m: "\n" * m.group(0).count("\n"), text(path))  # the #162 trial block, lines kept
     lines = [
         (n, line)
-        for n, line in enumerate(body.splitlines(), 1)
+        for n, line in enumerate(text(path).splitlines(), 1)
         if rows is None or line.startswith(rows)
     ]
     if rows is not None:
