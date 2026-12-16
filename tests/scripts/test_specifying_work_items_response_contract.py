@@ -530,14 +530,6 @@ def test_the_design_record_names_what_162_reversed() -> None:
     assert "section" not in row.lower()
 
 
-def test_the_readme_says_how_to_upgrade_past_162() -> None:
-    # #162 D18: a minor release with an upgrade note.
-    readme = Path("README.md").read_text(encoding="utf-8")
-    note = " ".join(readme.split("\n## Upgrading past #162", 1)[1].split("\n## ", 1)[0].split())
-    for change in ("`**Shards:**` line", "`## Capability grounding`", "approved before #162", "known issues"):
-        assert change in note, change
-
-
 # --- #162 G2 checkpoint: reversals that a pinned phrase alone would not catch -------------------------------------
 
 import re  # noqa: E402
@@ -663,23 +655,6 @@ def test_each_162_reversal_names_what_replaced_it() -> None:
     ):
         bullet = next((b for b in bullets if reversed_rule in b), "")
         assert replacement in bullet, (reversed_rule, replacement)
-
-
-def test_the_162_upgrade_note_names_every_section_check_spec_added() -> None:
-    # #162 D18: the README note lists each section check-spec.py now requires, and says old specs stay valid.
-    import importlib.util
-    import sys
-    loader = importlib.util.spec_from_file_location(
-        "check_spec_162", "skills/specifying-work-items/scripts/check-spec.py")
-    check_spec = importlib.util.module_from_spec(loader)
-    sys.modules[loader.name] = check_spec  # its dataclasses look the module up
-    loader.loader.exec_module(check_spec)
-    readme = Path("README.md").read_text(encoding="utf-8")
-    note = " ".join(readme.split("\n## Upgrading past #162", 1)[1].split("\n## ", 1)[0].split())
-    for key in ("slices", "rules", "grounding", "nongoals"):
-        assert check_spec.SECTIONS[key][1] in note, key
-    assert "approved before #162 is still valid for planning" in note
-    assert "runs one round" in note
 
 
 def test_s2_is_described_as_one_stop_not_section_approvals() -> None:

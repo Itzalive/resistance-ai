@@ -21,27 +21,31 @@ Read the full engineering philosophy in [`MANIFESTO.md`](MANIFESTO.md).
 
 ### 1. Install
 
-**Claude Code** (primary harness — includes hooks and plugin agents):
+#### Claude Code
+
+The primary harness; includes hooks and plugin agents.
 
 ```bash
 claude plugin marketplace add Itzalive/resistance-ai
 claude plugin install resistance-engine@resistance-dev
 ```
 
-**GitHub Copilot CLI:**
+#### GitHub Copilot CLI
 
 ```bash
 copilot plugin marketplace add Itzalive/resistance-ai
 copilot plugin install resistance-engine@resistance-dev
 ```
 
-**Pi:**
+#### Pi
 
 ```bash
 pi install git:github.com/Itzalive/resistance-ai
 ```
 
-**VS Code / Git submodule** (consume the shared `skills/` tree in a parent repo):
+#### VS Code / Git submodule
+
+Consume the shared `skills/` tree in a parent repo.
 
 ```bash
 git submodule add https://github.com/Itzalive/resistance-ai.git resistance-engine
