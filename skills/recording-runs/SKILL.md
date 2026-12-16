@@ -122,7 +122,9 @@ python "${CLAUDE_SKILL_DIR}/scripts/review-log.py" append \
 ```
 
 Each `--finding` is `SEVERITY:KIND:TEXT`. The text may contain colons, quotes
-and backslashes. Add one `--finding` per finding.
+and backslashes. Add one `--finding` per finding. An `INDEPENDENT_AUDIT` by a pair names both models, `--reviewer-model opus+sonnet`, and each finding
+the models that raised it: `<severity>:<kind>:<models>:<text>`, `<models>` being one model or both joined by `+`
+(the #162 trial in `specifying-work-items`' `audit.md`). The entry then carries `pair`, and each finding `raised_by`.
 
 For self-review, pass `--independence self` and your own model as
 `--reviewer-model`. For survivability, use `--phase SURVIVABILITY`, put the

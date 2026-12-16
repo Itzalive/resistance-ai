@@ -1,4 +1,9 @@
-# Shard of a feature
+# Shards
+
+Loaded at step 3 for every work item, and applied at step 8. The shard step always runs: its result goes in the
+spec header's `**Shards:**` line, and `check-spec.py` fails a spec without it.
+
+## Shard of a feature
 
 A work item is a **shard of a feature** when an approved feature design names it in its
 shard map. Find this from the work item (it names its feature) or from the caller.
@@ -12,14 +17,14 @@ shard map. Find this from the work item (it names its feature) or from the calle
 **For a shard:**
 
 - **Read first:** its entry in the feature design's shard map (its `AC-F`s, its place in
-  the order, any shard 0 decision that applies to it), the feature's answered questions,
-  and the architecture model: the elements the shard touches, their allowed
+  the order, any shard 0 decision that applies to it, the High shard's interface contract), the feature's answered
+  questions, and the architecture model: the elements the shard touches, their allowed
   relationships, and the cross-cutting decisions that bind them (the decisions with
   `obligations` whose `binds` or `owner` names them) and the principles (decisions with
   `obligations`, empty `binds` and no `owner`).
 - **`## Assumptions surface`** names those elements and says, for each new dependency the
   shard needs, whether the model allows it.
-- **Do not re-decide** architecture, the shard's scope or an answered question. The spec
+- **Do not re-decide** architecture, the shard's scope, the High shard's contract or an answered question. The spec
   stays inside the shard's `AC-F`s.
 - **A needed model change** (a dependency the model does not allow, a changed decision)
   stops the spec. Write a diff request (what to change and why), hand it to
@@ -37,34 +42,23 @@ With no model, skip only the model parts of this section (reading the model, nam
 elements, checking dependencies against it); the shard table and the other shard rules
 still apply.
 
-## Spec sharding and refactor isolation
+## Shard triggers
 
-Before writing the spec body, evaluate whether this request describes multiple
-independent subsystems or mixes a refactor with a feature.
+Split the work item when any of these holds:
 
-**For a shard of a feature**, a fired trigger below is a reshard: stop and take the split
-to `specifying-features`. Do not create parent or child work items here.
+- It touches two or more independent subsystems.
+- It combines a behaviour change with a structural refactor. Refactors are isolated: a spec that mixes the two is
+  rejected.
+- A part of it can't be reviewed, tested or reverted on its own.
+- **Size:** More than about eight decisions, or more than one design document expected.
+- **Mixed risk:** one part is High and the rest isn't. Then the High part is its own shard, goes first, and owns the interface contract the others respect: what crosses between the parts (untrusted text, a shared format, a permission) and the rule each crossing keeps. It is where the owner's design attention earns most, and where risk that spans the parts is caught.
 
-**Sharding trigger conditions:**
+**For a shard of a feature**, a fired trigger is a reshard: stop and take the split to `specifying-features`. Do not
+create work items here.
 
-- The request touches ≥2 independent subsystems (e.g. "add cross-user search and
-  update the memory summariser and expose it via WhatsApp").
-- The request combines a behavior change with a structural refactor.
-- Any one part of the request cannot be reviewed, tested, or reverted independently.
+**Otherwise:** stop, present the split (the pieces, their order and why, and which is the High shard) to the owner,
+and on approval create a work item per piece linked to the parent. Each piece gets its own spec, design and
+build, in order. Record the result in the header, not in a `## Shard Evaluation` section.
 
-**If sharding is required:**
-
-1. Stop. Do not write a monolithic spec.
-2. Identify the independent pieces, their dependencies, and the delivery order.
-3. Present the sharding plan to the human and get user approval.
-4. Create a parent work item and child work items for each shard. Link the child items to the parent item in the work item system.
-5. Brainstorm the first shard through the normal design flow. Each shard gets its
-   own spec → review → plan → implementation cycle.
-
-Sharding evaluation is a workflow control. Record the result in workflow state or
-work-item updates. Do not emit `## Shard Evaluation` in the spec body unless a
-repository overlay explicitly requires implementation-relevant content.
-
-**Refactor isolation rule:** Structural refactors (renaming, restructuring, moving
-modules) must be isolated from behavioral changes. A spec that conflates the two is
-rejected.
+A design that needs more than one document is a missed shard: `writing-plans` sends it back here rather than splitting
+into several plans. Likewise, a reshard of an approved spec splits its slices into new specs, each signed off once; it is not an amendment of the original's rules.

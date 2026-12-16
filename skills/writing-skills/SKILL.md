@@ -6,7 +6,7 @@ allowed-tools: Bash(python3 "${CLAUDE_SKILL_DIR}/scripts/check-skill.py" *)
 
 # Writing Skills
 
-A skill is instructions another Claude instance loads when its task calls for it. Writing one is test-driven: run the task without the skill, see what goes wrong, write the smallest text that fixes it, and run it again (red, green, refactor, as for code).
+A skill is instructions another Claude instance loads when its task calls for it. Writing one is test-driven: run the task without the skill, see what goes wrong, write the smallest text that fixes it, and run it again.
 
 The reason for testing first: a skill written from imagination teaches what you expect to go wrong, not what does. Rules nobody needed still cost tokens on every load, and they make the rules that matter harder to find. If someone questions the baseline run, load [why/test-first.md](why/test-first.md).
 
@@ -15,7 +15,7 @@ Skills live in:
 - a project: `.claude/skills/<name>/SKILL.md`;
 - personal: `~/.claude/skills/` (Claude Code), `~/.pi/agent/skills/` or `~/.agents/skills/` (pi), `~/.agents/skills/` (Codex).
 
-This skill builds on Anthropic's [skill authoring best practices](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices) and the [Claude Code skills reference](https://code.claude.com/docs/en/skills). Read the live pages when a question isn't answered here.
+This skill builds on Anthropic's [skill authoring best practices](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices) and the [Claude Code skills reference](https://code.claude.com/docs/en/skills).
 
 ## When a skill is the right tool
 
@@ -41,7 +41,7 @@ How to write scenarios, run them and grade them: [testing-skills-with-subagents.
 
 ### GREEN: write the smallest skill that fixes what failed
 
-Address the failures you recorded. Don't add rules for failures you didn't see, except the steps the skill exists to carry. Then run the same scenarios with the skill and check the agent now does the task right.
+Address the failures you recorded. Don't add rules for failures you didn't see, except the steps the skill exists to carry. A new rule deletes what it replaces, and the PR names what each added rule removed, or why none could. Then run the same scenarios with the skill and check the agent gets it right.
 
 ### REFACTOR: when a run still fails
 
@@ -158,7 +158,7 @@ Rules for references:
 Saving tokens:
 - Point to `--help` rather than listing a tool's flags.
 - Name another skill rather than repeating its steps.
-- Cut what is obvious from the command or the code.
+- Cut what the command or the code makes obvious.
 
 Run `python3 "${CLAUDE_SKILL_DIR}/scripts/check-skill.py" <skill-dir>` to check these limits and the other mechanical rules in this skill: name, description length, unknown frontmatter fields, broken links, nested references, unlinked files, missing contents lists and emphatic wording. Errors exit 1; `--strict` fails on warnings too. A contract test can run it over the skills it covers.
 

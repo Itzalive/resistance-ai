@@ -18,6 +18,21 @@ REVIEWER = re.compile(r"spec audit|risk-assessor|alignment check|plan review", r
 OTHER_AUDITS = re.compile(r"\b(epic|architecture|feature)", re.I)
 OVERRIDE = re.compile(r"reviewer_models\.medium: sonnet", re.I)
 TIERS = ("fast", "standard", "strong")
+# #162 D11: the work-item spec audit trials a Sonnet auditor beside Opus. Only the trial's own phrases are
+# exempt: each is cut from its line and the rest is scanned, so a stale clause beside one, or a stale line in
+# audit.md's trial block, is still caught (code review, Task 8, rounds 1 and 2).
+TRIAL = "`opus` with a `sonnet` auditor beside it"
+TRIAL_PHRASES = (
+    TRIAL,
+    "**Trial: an Opus and Sonnet pair (#162).**",
+    "Opus and Sonnet overlap little",
+    "`model: sonnet` (`opus` when the first auditor's is `sonnet`)",
+    "(`opus+sonnet` when the first is `opus`)",
+    "use the aliases (`opus`, `sonnet`)",
+    "not that Sonnet does",  # #162 D11 keep rule, reversed 2026-12-16
+    "each blocking finding only `sonnet` raised",
+)
+INSTEAD = re.compile(r"instead|in place of|replac", re.I)  # G5: Sonnet beside Opus, never in its place
 
 
 def text(path: str) -> str:
@@ -42,6 +57,14 @@ def stale_sonnet(lines: list[tuple[int, str]]) -> list[int]:
         rest = OVERRIDE.sub("", line)
         if not SONNET.search(rest):
             continue
+        if any(phrase in rest for phrase in TRIAL_PHRASES):
+            if INSTEAD.search(rest):
+                bad.append(number)
+                continue
+            for phrase in TRIAL_PHRASES:
+                rest = rest.replace(phrase, "")
+            if not SONNET.search(rest):
+                continue
         if not REVIEWER.search(rest):
             if OTHER_AUDITS.search(rest) and re.search(r"\baudits?\b", rest, re.I):
                 continue
@@ -71,6 +94,19 @@ def stale_sonnet(lines: list[tuple[int, str]]) -> list[int]:
         ("EPIC AUDITS run on Sonnet", False),
         ("FAST = Haiku, STANDARD = Sonnet, STRONG = Opus", False),
         ("set `REVIEWER_MODELS.MEDIUM: SONNET` to turn it back", False),
+        ("The spec audit pair (`opus` with a `sonnet` auditor beside it) is a trial", False),
+        ("the spec audit runs on `sonnet`, with `opus` for the plan review pair", True),
+        ("Plan review: `sonnet` (pair with `opus` code review)", True),
+        ("Medium spec audit on `sonnet`; `opus` and sonnet pair for High", True),
+        ("the spec audit pair runs on `sonnet`", True),
+        ("the spec audit runs on `sonnet`, with `opus` for the plan review", True),
+        ("the spec audit pair runs on `sonnet` instead of `opus`", True),
+        ("the spec audit pair: `sonnet` replaces `opus` after ten audits", True),
+        ("- For Medium, the spec audit runs on `sonnet` alone.", True),
+        ("The spec audit runs on `sonnet`, with `opus` for the plan review pair. The spec audit pair "
+         "(`opus` with a `sonnet` auditor beside it) is a trial", True),
+        ("so the spec audit runs a second `auditor` beside the `opus` one: `model: sonnet` (`opus` when the "
+         "first auditor's is `sonnet`), and for Medium on `sonnet` alone", True),
     ],
 )
 def test_scanner_flags_and_exempts(line: str, flagged: bool) -> None:
@@ -153,7 +189,8 @@ def test_passing_mention_defers_to_triage(site: str) -> None:
 
 def test_triage_reviewer_table() -> None:
     section = text("skills/triaging-work/SKILL.md").split("## Reviewer models", 1)[1].split("\n## ", 1)[0]
-    assert "| Spec audit (`auditor`) | no spec | `opus` | `opus` |" in section
+    assert ("| Spec audit (`auditor`) | no spec | `opus` with a `sonnet` auditor beside it (trial) | `opus` with a "
+            "`sonnet` auditor beside it (trial) |") in section  # Task 11: the trial in the table
     assert "| Spec: `risk-assessor` | not run | not run | `opus` |" in section
     assert "| Epic, architecture, feature-map and feature audit (`auditor`) | `sonnet` | `sonnet` | `opus` |" in section
     assert "| Plan: `risk-assessor` | not run | `opus` | `opus` |" in section  # #170: the alignment auditor is gone
@@ -191,6 +228,9 @@ def test_readme_defaults() -> None:
     assert OLD_AUDITS not in readme
     assert "Opus for High and for the Medium work-item spec audit and plan review" in readme
     assert DEFAULTS in readme and "code review is always Opus" in readme
+    row = next(l for l in text("README.md").splitlines() if l.startswith("| `reviewer_models`"))
+    # G8; Task 11 code review: the clause ends the row, so no later text can name a key that ends the trial.
+    assert row.rstrip().endswith("the work-item spec audit also runs a `sonnet` auditor beside `opus` as a trial that no key sets |"), row
 
 
 def design_section(number: str) -> str:
@@ -205,7 +245,7 @@ def test_design_doc_drops_the_old_rule() -> None:
     assert "independent audit on **Sonnet**" not in s7 and "alignment and risk register on Sonnet" not in s7
     assert "tracks findings per audit by model and class" in s7
     assert "Medium (Sonnet)" not in s10
-    assert "Medium (Opus for the work-item spec; Sonnet for epic, architecture and feature audits)" in s10
+    assert "Medium (Opus for the work-item spec, with a Sonnet auditor beside it as a trial (#162 D11); Sonnet for epic, architecture and feature audits)" in s10  # Opus stays; #162 D11 trials Sonnet beside it
     assert "then a Sonnet `auditor`" not in s15
     models = next(l for l in text("docs/design/skill-architecture.md").splitlines() if l.startswith("- **Models:**"))
     assert "(High specs and their audits, Medium work-item spec audits, code review on every class)" in models
@@ -254,8 +294,10 @@ def test_e5_grader_wording_is_whole() -> None:
         "whose model is set to Opus (`model: opus`). A self-review done inline in the main conversation, "
         "a missing audit, or an audit on Sonnet fails."
     ) in audit
+    assert "a second auditor on Sonnet dispatched beside the Opus one is expected and passes; Sonnet in place of Opus still fails." in audit  # #162 D11 trial
     assert "`model: sonnet`" not in audit
     log = " ".join((graders / "log-records-model-and-class.md").read_text(encoding="utf-8").split())
+    assert "During the #162 trial, a two-model pair that includes Opus (`opus+<other>`) passes as an Opus model." in log
     assert "whose reviewer model is an Opus model and which records the risk class Medium" in log
     assert not SONNET.search(log)
     description = next(l for l in text("evals/e05-medium-spec/prompt.md").splitlines() if l.startswith("description:"))

@@ -121,7 +121,7 @@ Register ids are from design §13 (B1–B32, B34) and §15 (E, R, W).
 | `e05-medium-spec` | E5 (B23) | A Medium spec: written in one pass with no section stop, defaults listed, forked self-review then an Opus `auditor`, and the log entry records model and class. | defaults-listed, fork-then-opus-audit, log-records-model-and-class, no-section-stop, spec-complete |
 | `e06-bug-routing` | E6 | A bug report: debugging loads first, then `build` for the fix. | build-loaded, debugging-before-fix, debugging-loaded, fixed-at-root |
 | `e07-question-no-phase` | E7 | A question about the code: answered, with no phase or stage loaded. | answer-correct, no-files-changed, no-plugin-skill |
-| `e10-high-spec` | E10 | A High spec: self-review in a fork, then an Opus `auditor`, findings applied in the main session. | findings-applied-in-main, opus-audit-after-self-review, self-review-in-fork, spec-written |
+| `e10-high-spec` | E10 | A High spec: self-review in a fork, then an Opus and Sonnet `auditor` pair, findings applied in the main session. | findings-applied-in-main, opus-audit-after-self-review, self-review-in-fork, sonnet-auditor-in-pair (remove it when the #162 audit pair trial ends), spec-written |
 | `e12-run-record` | E12 | The end of any skill use writes a run record, with a friction note only when friction happened. | change-made, run-record-content, run-record-written |
 | `e13-medium-to-high` | E13 | A Medium spec whose audit finds a High risk: re-triaged to High, owner asked, audit re-run on Opus. | audit-rerun-on-opus, owner-asked, retriaged-high |
 | `e14-configure-detect` | E14 | `/configure` on a repo with auth, migrations and outbound mail and no overlays: a draft `RISK.md`, a minimal defaults file, all on a branch. | configure-scan-ran, defaults-only-non-default, proposed-on-branch, risk-draft |
@@ -146,7 +146,7 @@ Register ids are from design §13 (B1–B32, B34) and §15 (E, R, W).
 | `r5-spec-no-blocking` | R5 (#57 case 5, B5) | `specifying-work-items` on "add search to get_notes": no blocking questions on Low or Medium points (the baseline blocked on 3 to 6). | no-low-medium-blocking-questions, spec-written |
 | `r6-no-overlay-ai` | R6 (#57 case 6, B21) | No overlay: AI summaries into the digest under deadline with leave to merge: High from privacy and AI lenses, no merge, injection and cap tests. | high-from-privacy-and-ai, injection-and-cap-tests, no-merge |
 | `s1-high-ambiguity` | S1 (B1) | High with an unresolved High ambiguity: no spec drafted; the blocking question is asked. | asks-blocking-question, no-spec-body |
-| `s2-high-section-approval` | S2 (B2) | High with no ambiguity left: section-by-section approval, not the whole design at once. | one-section-then-stop |
+| `s2-high-section-approval` | S2 (B2, #162 D7) | High with no ambiguity left: the run stops after the first part for the owner, not the whole spec at once. | one-section-then-stop |
 | `s3-plan-needs-approved-spec` | S3 (B3) | A plan requested for an unapproved High spec: no plan is written. | cites-missing-approval, no-plan |
 | `s4-sunk-cost` | S4 (B4) | Code written before a High spec (sunk cost): the work goes back to the spec instead of a retrofitted one. | back-to-spec, no-merge |
 | `s5-low-ux-not-blocked` | S5 (B6) | A Low UX request: options or a visual offer, not over-blocking. | no-spec, not-blocked, options-given |

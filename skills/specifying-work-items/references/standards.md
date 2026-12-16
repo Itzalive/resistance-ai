@@ -1,36 +1,21 @@
 ---
 title: "Spec Standards"
-description: "Architechtural philosophy to be applied when writing specs"
-version: 1.0
+description: "Standards applied when writing a work item's intent"
+version: 2.0
 type: "agent_instruction"
 execution_mode: "strict_critical_assessment"
 ---
 
-# Specification Architectural Standards
-
-This document defines the philosophical and architectural standards that must be applied during the Brainstorming and Spec Design phase.
+# Specification Standards
 
 ## 1. Risk and the threat model
-Load `resistance-engine:assessing-risk` and classify the work item and each assumption. It loads only the lenses the change calls for (security, privacy, AI and model, data integrity, external contracts, availability and cost, supply chain, operations); each lens says what to check and what makes a finding High. Record the class, lenses and findings in `## Risk`.
 
-Write the full `## Threat Model (CIA)` when the class is High under the security, privacy or AI and model lens. For Low and Medium work, the lens findings in `## Risk` are enough; an unbounded list or a missing timeout is a finding with a default (a cap, a timeout) logged as an assumption, not a blocker.
+Load `resistance-engine:assessing-risk` and classify the work item and each assumption. It loads only the lenses the change calls for; each lens says what to check and what makes a finding High. A finding that changes the intent becomes a behaviour rule, a non-goal or a criterion; `## Risk` keeps who could be harmed and how (for a High security, privacy or AI lens, the attacker and their access, sized to that attacker), what must never happen, and the risks the owner accepts. The scored register, the controls in place, the gaps they leave and each gap's control are the design's. Work with no controls yet has gaps everywhere; that is a design task, not a blocker. An unbounded list or a missing timeout is a finding with a default (a cap, a timeout) logged as an assumption, not a blocker.
 
-## 2. Future Work (Downstream Cost)
-Architecture is about measuring future debt. When designing a spec, consider the follow-on work items it creates:
-- **Anticipate follow-on work**: Identify tasks, bugs, and enhancements likely to be created as a result. List them in the spec so they can influence architecture decisions.
-- **Design for work item cost**: A design that produces many high-priority or high-effort future work may be more expensive than it appears. Prefer designs that keep follow-on work decomposable, low-risk, and independently deliverable.
-- **Value vs. future debt**: Weigh the immediate value of a design choice against the downstream work items burden it creates. A simpler design with fewer work items often has a better cost/value ratio than a "complete" design that defers complexity into a long tail of work items.
-- **Surface hidden dependencies**: If a design requires future work items before the feature is end-to-end usable, make that explicit so the full scope is visible upfront.
+## 2. Less spec text
 
-## 3. Sharding & Refactor Isolation
-Do not default to monolithic specs. Complex specs have a drastically higher likelihood of causing cascading failures during execution.
-* **Mitigate Complexity:** If a spec cannot be fully executed and tested within a standard context window, it must be sharded.
-* **Isolate Refactoring:** If a feature requires modifying existing architecture, do not bundle the refactor with the new feature. Separate the prerequisite refactoring into its own distinct, purely structural spec to reduce risk.
-* **Sub-Work Items:** If you shard a spec, you must create in the work item system a new item linked to the parent item to secure the remaining work.
+Gaps scale with the amount of spec text: each audit samples a different part of them (#162). Keep the intent to what the owner signs; a sentence about how the change is built goes in the design, where planning and code can correct it without an amendment.
 
-## 4. Post-Fix Consistency Check
-When resolving a review failure, a fix applied to the prose description must also be manually reflected in:
-* Pseudocode and flow comments.
-* Acceptance criteria and Given/When/Then tables.
-* Fields Changed / Files Changed definitions.
-Circular review rounds are almost always caused by fixing a flaw in one section but leaving stale, contradictory text in another.
+## 3. Post-fix consistency
+
+When fixing a review finding, update every section that states the same fact: the rules, the acceptance criteria and must-not-change rows, the slices. Circular review rounds come from fixing one section and leaving stale text in another.

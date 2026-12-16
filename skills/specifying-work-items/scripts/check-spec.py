@@ -1,22 +1,31 @@
 #!/usr/bin/env python3
-"""Check a written work-item spec's structure before the self-review fork. No model is involved.
+"""Check a written work-item spec (the intent, #162) before the self-review fork. No model is involved.
 
-Usage: check-spec.py SPEC.md [--require HEADING ...]   (a HEADING may be written with or without its `##`)
+Usage: check-spec.py SPEC.md [--require HEADING ...] [--root DIR]   (a HEADING may be written with or without `##`)
 
 Errors (exit 1):
   - a required section is missing: the main body (a section before the assumptions surface, risk and acceptance
-    criteria), the assumptions surface, `## Risk`, the acceptance criteria, `## Must not change` (Medium and High),
-    future work and the decision log, plus each `--require` heading a repo overlay (`SPEC_DESIGN.md`) adds;
+    criteria), slices, behaviour rules, capability grounding, the assumptions surface, `## Risk`, the acceptance
+    criteria, `## Must not change` (Medium and High), non-goals and the decision log, plus each `--require` heading a
+    repo overlay (`SPEC_DESIGN.md`) adds;
+  - no `Status:` line, or no `Shards:` line (the shard step's result), in the header above the first section;
+  - a status that starts with an approval marker (`[SPEC-APPROVED]`, `APPROVED - INDEPENDENT AUDIT`) while an item under
+    `## Open questions` is not marked answered, decided, resolved or withdrawn;
+  - a repository path cited in backticks in `## Capability grounding` that doesn't exist under --root (default: the
+    spec's git repository, else the current directory). A token is a path when it holds a `/` or ends in a file
+    extension, and is not a glob (`*`, `?`, `{`, `[`) or a URL; `:<line>` is dropped;
   - the class (`Risk: Medium`) or the lenses (`Lenses: ...`) named in neither the header nor `## Risk`;
   - an acceptance or must-not-change criterion without Given, When and Then. A criterion is a list item or table row
     in those sections that has an `AC`/`MNC` id, starts with Given, or uses both When and Then, so a fixture line is
     not one;
   - an assumption (a row or list item with an `A<n>` id) without VERIFIED or UNVERIFIED, a class, evidence or undo;
-  - a High spec with a security, privacy or AI lens and no `## Threat Model (CIA)`, unless `## Risk` gives a
-    reason ("No threat model: the High comes from ...", "threat model not needed because ..."; the auditor judges it);
+  - a High spec with a security, privacy or AI lens whose `## Risk` lacks the phrase "who could be harmed" (the
+    template's label; the auditor judges what follows it; a pre-#162 `## Threat model` section also counts), unless `## Risk` gives a reason ("No threat model: the High
+    comes from ...", "threat model not needed because ..."; the auditor judges it);
   - a decision id (`D<n>`) cited that the decision log has no row for. Another document's ids ("the epic's D3",
     "features.md D2") are skipped.
-Advice (never fails): sentences over 40 words.
+Advice (never fails): sentences over 40 words; design material in the spec (`## Threat model`, `## Evidence`, a
+scored register in `## Risk`), #162.
 
 Headings match case-insensitively, after a leading number ("2." or "1.3") and markdown decoration are dropped, so
 "## 5. `Must not change`" counts. Fenced code blocks are skipped. Exit 2 when the file can't be read.
@@ -26,7 +35,9 @@ Standard library only.
 from __future__ import annotations
 
 import argparse
+import os
 import re
+import subprocess
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -37,10 +48,17 @@ SECTIONS = {
     "risk": (re.compile(r"^risks?\b"), "`## Risk`"),
     "acceptance": (re.compile(r"^acceptance"), "`## Acceptance criteria`"),
     "mnc": (re.compile(r"must[ -]not[ -]change"), "`## Must not change`"),
-    "future": (re.compile(r"future work|follow-on work|downstream cost"), "`## Future work`"),
+    "slices": (re.compile(r"^slices?\b"), "`## Slices`"),
+    "rules": (re.compile(r"^behaviou?r rules?\b"), "`## Behaviour rules`"),
+    "grounding": (re.compile(r"capability grounding"), "`## Capability grounding`"),
+    "nongoals": (re.compile(r"non-?goals?\b"), "`## Non-goals`"),
+    "open": (re.compile(r"^open questions?\b"), "`## Open questions`"),
     "decisions": (re.compile(r"decision log"), "`## Decision log`"),
-    "threat": (re.compile(r"threat model"), "`## Threat Model (CIA)`"),
+    "threat": (re.compile(r"threat model"), "`## Threat model`"),
+    "evidence": (re.compile(r"^evidence\b"), "`## Evidence`"),
 }
+HARMED = re.compile(r"\bwho could be harmed\b", re.IGNORECASE)
+REGISTER_ROW = re.compile(r"^\s*\|\s*\**R\d+\**\s*\|")
 CLASS_RE = re.compile(r"\b(?:Risk(?: class)?|Class)\s*:\s*\**\s*(Low|Medium|High)\b", re.IGNORECASE)
 LENSES_RE = re.compile(r"\bLenses?\s*:\s*\**\s*(\S[^.;|\n]*)", re.IGNORECASE)
 CRITERION_ID = re.compile(r"\b(?:AC|MNC)[-_ ]?\d+\b")
@@ -57,6 +75,58 @@ WAIVER = re.compile(r"\bno threat model\b[^\n]{0,80}?\b(?:because|since|comes fr
 STARTS_GIVEN = re.compile(r"^\W*given\b|^(?!\W*(?:fixture|note|setup|data)\b)(?=.*\bwhen\b)(?=.*\bthen\b)", re.IGNORECASE)
 BULLET = re.compile(r"^(\s*)(?:[-*+]|\d+[.)])\s+")
 EMPTY_CELL = {"", "-", "—", "–"}
+STATUS_LINE = re.compile(r"^\W*status\W*:\W*(.*)$", re.IGNORECASE | re.MULTILINE)
+SHARDS_LINE = re.compile(r"^\W*shards?\W*:", re.IGNORECASE | re.MULTILINE)
+# The owner's approval anywhere on the status line ("approved by Sam ([SPEC-APPROVED])", "Amended: D4, signed off by
+# Sam"), unless the same clause says it is still to come ("awaiting [SPEC-APPROVED]", "not yet signed off").
+OWNER_APPROVED = re.compile(r"\[SPEC-APPROVED\]|\bsigned off by\b", re.IGNORECASE)
+AUDIT_APPROVED = re.compile(r"APPROVED - INDEPENDENT AUDIT")
+NOT_YET = re.compile(r"\b(?:awaiting|await|awaits|pending|until|waiting|waits|not yet|needs)\b[^.;]*$",
+                     re.IGNORECASE)
+# An answered question carries a label (`Answered:`), so a question that only mentions "decided" stays open.
+ANSWERED = re.compile(r"\b(?:answered|decided|resolved|withdrawn)\s*\**\s*:", re.IGNORECASE)
+NONE_ITEM = re.compile(r"^\W*none\W*$", re.IGNORECASE)
+CODE_SPAN = re.compile(r"`([^`\n]+)`")
+EXTENSIONS = ("py", "js", "mjs", "cjs", "ts", "tsx", "jsx", "md", "json", "jsonl", "yaml", "yml", "toml", "sh", "go",
+              "rs", "java", "kt", "rb", "php", "cs", "html", "css", "sql", "c4", "cfg", "ini", "txt", "lock")
+
+
+def approved(status: str, risk_class: str | None) -> bool:
+    """The owner approved the spec (or, below High, the audit did), by the status line's own words."""
+    marks = [OWNER_APPROVED] + ([] if risk_class == "High" else [AUDIT_APPROVED])
+    for mark in marks:
+        for match in mark.finditer(status):
+            if not NOT_YET.search(status[:match.start()]):
+                return True
+    return False
+
+
+def cited_path(token: str, root: Path) -> str | None:
+    """The repository path a code span cites, without its symbol or line suffix; None when it isn't one."""
+    cited = token.strip()
+    if "://" in cited or cited.startswith("/") or re.search(r"[\s*?{\[]", cited):
+        return None  # a URL, a route or absolute path, or a glob
+    cited = re.sub(r"(?:::.*|#.*|:\d+(?:[-–]\d+)?|:[A-Za-z_][\w.]*)$", "", cited)
+    has_extension = re.search(rf"\.(?:{'|'.join(EXTENSIONS)})$", cited) is not None
+    if has_extension or ("/" in cited and (root / cited.split("/", 1)[0]).exists()) or ".." in cited.split("/"):
+        return cited
+    return None  # `text/plain`, `and/or`, `owner/repo`: not under the root
+
+
+def path_exists(cited: str, root: Path) -> bool:
+    """A cited path exists under the root and stays inside it; a bare file name may be in any folder."""
+    target = (root / cited).resolve()
+    if not target.is_relative_to(root.resolve()):
+        return False
+    if target.exists():
+        return True
+    if "/" in cited:
+        return False
+    for folder, dirs, files in os.walk(root):
+        dirs[:] = [d for d in dirs if d not in (".git", "node_modules", ".venv")]
+        if cited in files or cited in dirs:
+            return True
+    return False
 
 
 @dataclass
@@ -244,7 +314,8 @@ def check_assumptions(report: Report, heading: Heading) -> None:
             report.error(number, f"{ident} has no undo")
 
 
-def check(text: str, path: str, required: list[str]) -> Report:
+def check(text: str, path: str, required: list[str], root: Path | None = None) -> Report:
+    root = root or Path.cwd()
     report = Report(path)
     lines, headings = parse(text)
     sections = {key: find(headings, key) for key in SECTIONS}
@@ -260,7 +331,7 @@ def check(text: str, path: str, required: list[str]) -> Report:
             and not any(p.search(h.name) for p in known) and any(line.strip() for _, line in h.body)]
     if not body:
         report.error(1, "no main body: a section before the assumptions surface, risk and acceptance criteria that "
-                        "states the problem, scope and rules")
+                        "states the problem, scope and rules (`## Problem` in the template)")
 
     class_match = CLASS_RE.search(header_text) or CLASS_RE.search(risk_text)
     risk_class = class_match.group(1).capitalize() if class_match else None
@@ -270,9 +341,9 @@ def check(text: str, path: str, required: list[str]) -> Report:
     if lenses is None:
         report.error(1, "the lenses loaded are not named in the header or `## Risk` (write `Lenses: ...`)")
 
-    needed = ["assumptions", "risk", "acceptance", "future", "decisions"]
+    needed = ["slices", "rules", "grounding", "assumptions", "risk", "acceptance", "nongoals", "decisions"]
     if risk_class in ("Medium", "High"):
-        needed.insert(3, "mnc")
+        needed.insert(6, "mnc")
     for key in needed:
         if sections[key] is None:
             extra = " (Medium and High; write \"None\" when there is no existing code to keep)" if key == "mnc" else ""
@@ -290,11 +361,43 @@ def check(text: str, path: str, required: list[str]) -> Report:
     if sections["assumptions"]:
         check_assumptions(report, sections["assumptions"])
 
+    status = STATUS_LINE.search(header_text)
+    if status is None:
+        report.error(1, "no `Status:` line in the header (draft, awaiting the owner, or the approval marker)")
+    if not SHARDS_LINE.search(header_text):
+        report.error(1, "no shard result in the header: the shard step always runs (write `**Shards:** one document — "
+                        "<why>`, or this shard's place in its feature or split)")
+    if status and approved(status.group(0), risk_class) and sections["open"]:
+        items = [(n, row[0] + " " + " ".join(row[1:])) for _, rows, _ in tables(sections["open"].body) for n, row in rows]
+        for number, text in items + list_items(sections["open"].body):
+            if not ANSWERED.search(text) and not NONE_ITEM.match(BULLET.sub("", text)):
+                ident = re.search(r"\bQ\d+\b", text)
+                report.error(number, f"{ident.group(0) if ident else 'a question'} is still open, but the status says "
+                                     "approved: answer it (and record the answer) or take the status back")
+    if sections["grounding"]:
+        for number, line in sections["grounding"].body:
+            for token in CODE_SPAN.findall(line):
+                cited = cited_path(token, root)
+                if cited and not path_exists(cited, root):
+                    report.error(number, f"`{cited}` is cited in capability grounding but doesn't exist under {root}")
+
     if (risk_class == "High" and lenses and re.search(r"security|privacy|\bai\b", lenses.group(1), re.IGNORECASE)
-            and sections["threat"] is None and not WAIVER.search(risk_text)):
+            and not HARMED.search(risk_text) and sections["threat"] is None and not WAIVER.search(risk_text)):
         report.error(sections["risk"].line if sections["risk"] else 1,
-                     "High with a security, privacy or AI lens but no `## Threat Model (CIA)`; add it, or say in "
-                     "`## Risk` why no threat model is needed")
+                     "High with a security, privacy or AI lens, but `## Risk` doesn't say who could be harmed and how "
+                     "(**Who could be harmed, and how:** the attacker and their access), or why no threat model is needed")
+    # #162 D22: design material the intent no longer holds. Advice, so a spec approved before #162 stays valid.
+    for key in ("threat", "evidence"):
+        if sections[key]:
+            heading = next(line for number, line in lines if number == sections[key].line).strip().lstrip("#").strip()
+            report.advise(sections[key].line, f"`## {heading}` is design material: the controls, gaps, "
+                          "tests and evidence go in the design document (`writing-plans`); a closure by existing code "
+                          "goes in `## Closed risks`")
+    if sections["risk"]:
+        row = next((number for number, line in sections["risk"].body if REGISTER_ROW.match(line)), None)
+        if row is not None:
+            report.advise(row, "a scored risk register in `## Risk` is design material: it goes in the design "
+                          "document (`writing-plans`); keep who could be harmed, what must never happen and accepted risks")
 
     log = sections["decisions"]
     defined: set[str] = set()
@@ -330,18 +433,30 @@ def check(text: str, path: str, required: list[str]) -> Report:
     return report
 
 
+def repository_root(spec: Path) -> Path:
+    """The git work tree holding the spec, else the current directory."""
+    try:
+        found = subprocess.run(["git", "-C", str(spec.resolve().parent), "rev-parse", "--show-toplevel"],
+                               capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.TimeoutExpired):
+        return Path.cwd()
+    return Path(found.stdout.strip()) if found.returncode == 0 and found.stdout.strip() else Path.cwd()
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Check a work-item spec's structure (no model).")
     parser.add_argument("spec", type=Path)
     parser.add_argument("--require", action="append", default=[], metavar="HEADING",
                         help="a section the repo overlay (SPEC_DESIGN.md) requires; repeatable")
+    parser.add_argument("--root", type=Path, default=None,
+                        help="where capability grounding's paths resolve (default: the spec's git repository)")
     args = parser.parse_args(argv)
     try:
         text = args.spec.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError) as exc:
         print(f"check-spec: cannot read {args.spec}: {exc}", file=sys.stderr)
         return 2
-    report = check(text, str(args.spec), args.require)
+    report = check(text, str(args.spec), args.require, args.root or repository_root(args.spec))
     for line in report.errors + report.advice:
         print(line)
     print(f"{len(report.errors)} errors, {len(report.advice)} advice")

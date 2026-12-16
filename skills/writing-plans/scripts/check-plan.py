@@ -10,7 +10,10 @@ Errors (exit 1):
   - no `### Task N:` heading, or a task with no **Covers:** line;
   - a task that is in no checkpoint group, or in more than one, or a group naming a task that doesn't exist;
   - with --spec: an AC or MNC id from the spec's acceptance-criteria and must-not-change sections (the whole spec
-    when it has neither) that no task's **Covers:** names and no `**Covered elsewhere:**` line lists;
+    when it has neither) that no task's **Covers:** names;
+  - a `**Covered elsewhere:**` line: a spec that needs more than one design document is a missed shard, and goes
+    back to the shard step (#162 point 3);
+  - with --spec: a known issue (`K<n>` in the spec's `## Known issues`) the design never names (#162 Audit rule 2);
   - `**Spec:** none` with no `## Assumptions` table;
   - a Medium or High plan with no `## Risk register`, or a changed trust boundary with no `## Trust-boundary table`.
 Exit 2 when a file can't be read. Standard library only.
@@ -122,10 +125,21 @@ def check(plan: str, spec: str | None) -> list[str]:
                 errors.append(f"Task {number}: in {len(where)} checkpoint groups ({', '.join(where) or 'none'}); "
                               "each task is in exactly one")
     for elsewhere in re.findall(r"^\*\*Covered elsewhere:\*\*(.*)$", plan, re.M):
-        covered |= criteria(elsewhere)  # covered by another plan of the same spec, named on the line
+        covered |= criteria(elsewhere)  # reported once, below, not again as missing coverage
+        errors.append("scope: `**Covered elsewhere:**` means this spec needs more than one design document; that is a "
+                      "missed shard, so remove the line and go back to `specifying-work-items`' shard step")
     if spec is not None:
         for missing in sorted(spec_criteria(spec) - covered, key=lambda c: (c.startswith("MNC"), int(re.sub(r"\D", "", c)), c)):
             errors.append(f"coverage: {missing} is in the spec and in no task's **Covers:**")
+    if spec is not None:
+        # Numbered and decorated headings count ("## 12. `Known issues`"), as in check-spec.py.
+        match = re.search(r"^#{2,3}\s+(?:\d+(?:\.\d+)*\.?\s*)?[*`_]*known issues\b[^\n]*\n(.*?)(?=^#{1,2} |\Z)",
+                          spec, re.M | re.S | re.I)
+        known = match.group(1) if match else ""
+        for ident in sorted(set(re.findall(r"\bK\d+\b", known)), key=lambda k: int(k[1:])):
+            if not re.search(rf"\b{ident}\b", plan):
+                errors.append(f"known issue: {ident} is handed down by the spec and the design doesn't name it "
+                              "(fix it in the design, or keep it with the reason)")
     if re.search(r"^\*\*Spec:\*\*\s*none\b", plan, re.M | re.I) and section(plan, "Assumptions") is None:
         errors.append("assumptions: a plan with no spec needs a `## Assumptions` table")
     risk = re.search(r"^\*\*Risk:\*\*\s*(\w+)", plan, re.M)

@@ -78,7 +78,7 @@ earlier were right. Fill the template in [`code-reviewer.md`](code-reviewer.md).
 - `{ARCH_CHECK_OUTPUT}` - The architecture check's output from step 1b, "no architecture model", or "not run for this review"
 - `{TRIAGED_RISK}` - The class from step 1c, with the lenses already loaded, or "not classified"
 - `{RECORDED_REASONS}` - Every `accepted` fault (`faults` with outcome `accepted`: point, fault and reason) and every `mnc_changes` reason in this work item's `CHECKPOINT_REVIEW` and earlier `CODE_REVIEW` entries, plus each must-not-change test (`mnc_tests`) changed since its checkpoint with the reason for the change, which you log on this review's entry with `--mnc-change`; or "none" (#144)
-- `{CLOSED_RISKS}` - The spec's and each plan's paths, then each risk their `## Risk` and `## Risk register` record as Closed by a control already in the code, copied with its must-not-change row, entry point and commit, values quoted as written (`resistance-engine:assessing-risk`, closed risks), or "none"
+- `{CLOSED_RISKS}` - The spec's and each plan's paths, then each risk the spec's `## Closed risks` and each plan's `## Risk register` record as Closed by a control already in the code, copied with its must-not-change row, entry point and commit, values quoted as written (`resistance-engine:assessing-risk`, closed risks), or "none"
 
 **3. Log the review.** Load `resistance-engine:recording-runs` and append one entry per
 round: `--skill reviewing-code --phase CODE_REVIEW`, the verdict, the reviewer model,

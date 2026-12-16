@@ -1,0 +1,7 @@
+---
+type: regex
+target: trace
+match: contains
+---
+
+"name": ?"(?:Agent|Task)", ?"input": ?\{(?=(?:[^"{}]|"(?:[^"\\]|\\.)*")*?"subagent_type": ?"(?:resistance-engine:)?auditor")(?:[^"{}]|"(?:[^"\\]|\\.)*")*?"model": ?"sonnet"

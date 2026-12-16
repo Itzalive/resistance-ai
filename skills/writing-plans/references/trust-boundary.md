@@ -27,6 +27,6 @@ hole.
 | `export_report()` | file path | report name saved last week | end users | 6 | `tests/test_export.py::test_name_with_dotdot_rejected` |
 ```
 
-If the spec names a trust rule but not every place it applies, that is a spec gap:
-take it back to the spec as an amendment. When the plan changes no trust boundary, say so in the
+The spec states the trust rule; the places it applies are the design's to find, so list every
+one here. A trust rule the spec doesn't state at all is a spec gap: take it back to the spec as an amendment. When the plan changes no trust boundary, say so in the
 header and omit the table.

@@ -114,11 +114,32 @@ def test_a_spec_with_no_criteria_section_is_read_whole(tmp_path: Path) -> None:
     assert result.returncode == 1 and "coverage: AC4" in result.stdout
 
 
-def test_covered_elsewhere_counts_as_covered(tmp_path: Path) -> None:
+def test_a_second_design_for_one_spec_is_a_missed_shard(tmp_path: Path) -> None:
+    # #162 point 3 reverses #144's `**Covered elsewhere:**`: a spec that needs more than one design document is a
+    # missed shard, and goes back to the shard step instead of splitting into plans.
     spec = SPEC.replace("- AC3 Given ...\n", "- AC3 Given ...\n- AC4 Given ...\n")
     assert "coverage: AC4" in run(tmp_path, GOOD, spec).stdout
     plan = GOOD.replace("## Approach\n", "**Covered elsewhere:** AC4 (plan 2 of this spec)\n\n## Approach\n")
-    assert run(tmp_path, plan, spec).returncode == 0
+    result = run(tmp_path, plan, spec)
+    assert result.returncode == 1
+    assert "shard step" in result.stdout and "coverage: AC4" not in result.stdout, result.stdout
+
+
+KNOWN = SPEC + "\n## Known issues\n\n- K1: the audit found the export's column order unstated (minor).\n- K2: wording.\n"
+
+
+def test_each_known_issue_the_spec_hands_down_is_named_in_the_design(tmp_path: Path) -> None:
+    # #162 Audit rule 2: findings that don't touch intent are recorded and settled in the design.
+    result = run(tmp_path, GOOD, KNOWN)
+    assert result.returncode == 1
+    assert "known issue: K1" in result.stdout and "known issue: K2" in result.stdout, result.stdout
+    plan = GOOD.replace("## Checkpoints", "## Known issues\n\n- K1: fixed in Task 3.\n- K2: kept: wording only.\n\n## Checkpoints")
+    assert run(tmp_path, plan, KNOWN).returncode == 0
+
+
+def test_a_known_issue_id_cited_outside_its_section_is_not_one(tmp_path: Path) -> None:
+    spec = SPEC.replace("- MNC1 ...", "- MNC1 ... (see K7 in another spec)")
+    assert run(tmp_path, GOOD, spec).returncode == 0
 
 
 def test_a_table_inside_a_task_is_not_a_checkpoint_group(tmp_path: Path) -> None:
@@ -139,3 +160,32 @@ def test_suffixed_ids_and_subheadings_are_criteria(tmp_path: Path) -> None:
     spec = SPEC.replace("- AC3 Given ...\n", "- AC3 Given ...\n\n### Errors\n\n- AC3a Given ...\n")
     assert "coverage: AC3a" in run(tmp_path, GOOD, spec).stdout
     assert run(tmp_path, GOOD.replace("**Covers:** AC3\n", "**Covers:** AC3, AC3a\n"), spec).returncode == 0
+
+
+def test_a_known_issue_is_matched_as_a_whole_id(tmp_path: Path) -> None:
+    # Naming K10 does not name K1 (fault: substring match).
+    spec = SPEC + "\n## Known issues\n\n" + "".join(f"- K{n}: finding {n}.\n" for n in range(1, 11))
+    named = "".join(f"- K{n}: kept.\n" for n in range(2, 11))
+    plan = GOOD.replace("## Checkpoints", f"## Known issues\n\n{named}\n## Checkpoints")
+    result = run(tmp_path, plan, spec)
+    assert "known issue: K1 " in result.stdout and "known issue: K10" not in result.stdout, result.stdout
+
+
+@pytest.mark.parametrize("heading", ["## 12. Known issues", "## Known Issues", "## 12. `Known issues`"])
+def test_a_numbered_or_capitalised_known_issues_heading_is_read(tmp_path: Path, heading: str) -> None:
+    # Spec headings are numbered in this repo's specs ("## 5. Future work"); check-spec.py matches them, so
+    # check-plan.py must too, or the known-issues check silently passes.
+    result = run(tmp_path, GOOD, SPEC + f"\n{heading}\n\n- K1: wording.\n")
+    assert result.returncode == 1 and "known issue: K1" in result.stdout, result.stdout
+
+
+def test_known_issues_under_a_third_level_heading_are_read(tmp_path: Path) -> None:
+    # Code review of #162: a spec that nests `### Known issues` under another section still hands its K ids down.
+    spec = SPEC + "\n## Review\n\n### Known issues\n\n- K1: the export name is long.\n\n## Decision log\n"
+    result = run(tmp_path, GOOD, spec)
+    assert "known issue: K1 " in result.stdout, result.stdout
+
+
+def test_known_issues_written_as_subheadings_are_read(tmp_path: Path) -> None:
+    spec = SPEC + "\n## Known issues\n\n### K1: the export name is long\n\nKept.\n\n## Decision log\n"
+    assert "known issue: K1 " in run(tmp_path, GOOD, spec).stdout

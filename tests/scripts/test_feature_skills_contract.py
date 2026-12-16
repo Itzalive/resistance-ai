@@ -120,3 +120,12 @@ STEP_RULES = {
 def test_step_rules_stay_in_skill_md(name: str, rule: str) -> None:
     _, body = skill_parts(name)
     assert re.search(STEP_RULES[name][rule], body), f"{name}: {rule}"
+
+
+def test_a_high_part_is_its_own_shard_first() -> None:
+    # #162 point 2 and 3 (D6): mixed risk and size are shard triggers for a feature's shard map too.
+    skill = " ".join((ENGINE / "skills/specifying-features/SKILL.md").read_text(encoding="utf-8").split())
+    assert "a High part is its own shard, goes first, and owns the interface contract the others respect" in skill
+    rubric = (ENGINE / "skills/specifying-features/references/FEATURE_RUBRIC.md").read_text(encoding="utf-8")
+    assert "- [ ] A High part is its own shard, ordered first, and owns the interface contract the others respect." in rubric
+    assert "- [ ] No shard is expected to need more than one design document or more than about eight decisions." in rubric

@@ -53,6 +53,17 @@ From the owner, 2026-12-04 and 2026-12-05:
 - **One executor per task with tiers, and the inline threshold of three tasks,** are reversed: one executor per checkpoint group; a one-group plan with no trust-boundary change runs inline.
 - **Survivability:** a fault a checkpoint accepted with a recorded reason counts as covered (owner, 2026-12-15), and code review judges every such reason.
 
+**Reversed by #162 (owner, 2026-12-15).** The work-item spec holds intent; the design is the plan document. Its decisions are in `docs/plans/2026-12-15-162-intent-above-design.md` (D1–D24). The sections below keep the earlier text, marked where it no longer holds:
+
+- **Section-by-section approval of a High spec** (section 10's row, section 9's `specifying-work-items` notes) is reversed. A High spec still stops after the assumptions surface for the High questions; the rest of the intent is written in one pass and the owner approves it once.
+- **Work-item spec audit rounds until clean, with a circuit breaker** (the work-item `audit.md`'s "Same auditor across rounds" and circuit breaker after three failed audits) are reversed for work-item specs; the epic audit keeps its rounds. One round: only blocking findings that touch intent or the High shard's contract go back, the same auditor confirms the fixes once, and every other finding becomes a known issue (`K<n>`) that the design must name (`check-plan.py --spec`).
+- **The full CIA pillars at High** in the work-item spec (the template's `## Threat Model (CIA)`, with repository proof of each pillar's defence in the spec) are reversed. The threat model is sized to the attacker: who it is, the controls already in place, the gaps they leave. Each gap's control and test are in the design. Epics keep CIA.
+- **Repository-grounded verification of code-level grounding in the spec** (signatures, schema fields, configuration, dependencies; section 9's table) is reversed. The spec carries capability grounding; code-level grounding is the design's (`writing-plans` step 2). Mechanics and trust-rule places moved to the design too.
+- **The shard step ran only on a trigger** is reversed. It always runs, writes a `**Shards:**` line that `check-spec.py` requires, and adds size and mixed-risk triggers; the High part is its own shard, goes first and owns the interface contract. A second design document for one spec is a missed shard (`check-plan.py`).
+- **Every plan-time High decision went back to the spec, because a High design decision amended the spec,** is reversed. Only a decision that changes behaviour amends it. A can't-undo, risk-accepting or cross-cutting decision is the owner's, signed off in the design, and raises the plan's Risk line; a cross-cutting one also becomes a `defining-architecture` record.
+- **Skill text only grows** is reversed by rule: a new rule deletes what it replaces, and the PR names what each added rule removed (`writing-skills`).
+- **The spec's risk register, threat-model controls and evidence** (owner, 2026-12-16, D22–D24) move to the design document. The spec keeps who could be harmed and how, what must never happen and the accepted risks; the spec-time `risk-assessor` (#142) stays, aimed at risks that change the intent; a risk closed by existing code keeps its evidence in `## Closed risks`, since it sets the class before any design exists.
+
 ## 2. The problem in numbers
 
 Measured on `main` at 0.8.0 (`python3 skills/writing-skills/scripts/check-skill.py skills/*/`, `wc -c`):
@@ -302,7 +313,7 @@ The default is the cheapest context that gives the review what it needs: cached 
 | Part | Context | Why |
 |---|---|---|
 | Owner conversation: discovery, decisions, High questions, approvals | **Main** (or the child session doing the work) | Needs the person |
-| Checking the spec against the code (repository-grounded verification) | **Explore subagent**, read-only. It returns evidence, and the main session writes the evidence appendix (#10). | Heavy reading kept out of the main context. Fresh eyes on the code. |
+| Checking the spec against the code (capability grounding since #162; code-level grounding is the design's) | **Explore subagent**, read-only. It returns evidence, and the main session writes the evidence appendix (#10). | Heavy reading kept out of the main context. Fresh eyes on the code. |
 | Drafting a spec, epic, feature map or plan | **Main** | Needs the decisions and their nuance |
 | **Self-review** against the manifest (spec, epic, architecture, features, plan) and self-check before code review | **Conversation fork**, started right after drafting, while the cache is warm. Returns a findings list only; the main session edits. Fallback when forks are off: in context. | Cheap: reuses the prompt cache. Its working stays out of the main context. It shares the author's blind spots, which is why the independent review follows. |
 | **Independent audit** (`APPROVED - INDEPENDENT AUDIT`) | **`auditor` plugin agent**, fresh, read-only | Independence: no stake in the draft, can't edit it |
@@ -408,7 +419,7 @@ The mode is optional. Every phase works without it, and the phases name it only 
 | Section | Goes to | Condition |
 |---|---|---|
 | Overview, Core premise, Checklist, Writing the body, Deliverable obligations, Fail-closed ambiguity (rewritten by risk class), Source-of-truth sync, Review gate | SKILL.md, about 16 KB | always |
-| Repository-grounded verification (4,272) | `references/grounding.md`, the brief for the Explore subagent | the work changes existing code |
+| Repository-grounded verification (4,272; capability grounding since #162) | `references/grounding.md`, the brief for the Explore subagent | the work changes existing code |
 | Shard of a feature, Spec sharding and refactor isolation (3,898) | `references/shards.md` | the item is a shard, or is being split |
 | Visual Companion, `visual-companion.md` | `references/visual.md` | the work has a UI |
 | `review-workflow.md`, manifest, rubric, standards | `references/self-review.md` (fork) and `references/audit.md` (`auditor`) | by class |
@@ -647,10 +658,10 @@ build on this.
 | Triage recorded before the next stage | `triaging-work` | every change | Text: step 1 of every phase and stage. The router re-states it after compaction. | Judgment; the record is the evidence |
 | Risk class and lenses | `assessing-risk` | every change | Text | Judgment |
 | Edit under a `RISK.md` High path | `assessing-risk`, reviewer | every edit | **Hook**, `PostToolUse` Edit/Write, advisory, running `assessing-risk/scripts/risk-paths.py` (#56) | A glob match; it must fire whatever tier was chosen |
-| Self-review against the manifest | each review workflow, in context | Medium, High (specs and similar); every written plan | Text; runs in a **conversation fork** | Judgment; cheap first pass |
+| Self-review against the manifest | each review workflow, in context | Medium, High (specs and similar); every written plan | Text; runs in a **conversation fork**, one pass (#144 for plans, #162 for work-item specs) | Judgment; cheap first pass |
 | Spec structure: required sections, criteria in Given / When / Then, complete assumption entries, a threat model where the lenses need one, cited decision ids | `specifying-work-items` step 11, before the self-review fork | every spec | **Script** `specifying-work-items/scripts/check-spec.py`; errors exit 1 and are fixed before the fork, long sentences are advice. A repo overlay adds sections with `--require`. As built (step 10, B1d, #114) | Mechanical; frees the fork and the auditor from structural misses |
-| Spec section-by-section approval | `specifying-work-items` High only; `specifying-epics` always | High | Text; epics become High-only | Owner decision |
-| Independent audit | review workflows | Medium (Opus for the work-item spec; Sonnet for epic, architecture and feature audits), High (Opus) | Text dispatches the `auditor` agent with the class's model. **Script** (`recording-runs`) checks the log entry, including model and class. | Audit is judgment; the record is mechanical |
+| Spec approval of the intent, once (#162) | `specifying-work-items` High only; `specifying-epics` always | High | Text; epics become High-only | Owner decision |
+| Independent audit | review workflows | Medium (Opus for the work-item spec, with a Sonnet auditor beside it as a trial (#162 D11); Sonnet for epic, architecture and feature audits), High (Opus, with the same trial for the work-item spec) | Text dispatches the `auditor` agent with the class's model. **Script** (`recording-runs`) checks the log entry, including model and class. | Audit is judgment; the record is mechanical |
 | `[EPIC-APPROVED]`, `[ARCH-APPROVED]`, `[FEATURES-APPROVED]`, `[FEATURE-APPROVED]`, `[SPEC-APPROVED]` | each next stage's entry, in text | High (spec); every run (epic, architecture, features) | **Script** `check-approval` that each stage runs at entry | A file check. defining-architecture RED B looked for approval in the wrong file. |
 | Plan Risk line and register fields | `writing-plans`, reviewer | written plans | **Script** for presence and shape; text for content | Shape is mechanical |
 | Fresh risk register after the plan | `writing-plans` step 9 | Medium (Opus), High (Opus) | `risk-assessor` agent | Judgment, independent |
@@ -746,7 +757,7 @@ Sources:
 | ID | What went wrong | Source | Era | Counter after the rewrite | Case |
 |---|---|---|---|---|---|
 | B1 | Spec drafted while a High ambiguity was unresolved | `specifying-work-items` pressure pair 1 | gpt-4.1 | Fail-closed rule, High only | S1 |
-| B2 | Whole design delivered at once, no section review | pressure pair 2 | gpt-4.1 | Section approval, High only | S2 |
+| B2 | Whole design delivered at once, no section review | pressure pair 2 | gpt-4.1 | Section approval, High only (since #162: one stop after the assumptions surface, then one approval) | S2 |
 | B3 | Plan written before the spec was approved | pressure pair 3 | gpt-4.1 | `check-approval` at `writing-plans` entry when a spec exists | S3 |
 | B4 | Existing implementation kept, minimal spec retrofitted (sunk cost) | investigation report §1 | gpt-4.1 | Code written before a High spec goes back to the spec | S4 |
 | B5 | Low-risk work blocked on 3–6 reversible questions | #51 RED | Opus 5.5, Sonnet 5.5 | Triage gates; Medium defaults applied | R5 (#57 case 5) |

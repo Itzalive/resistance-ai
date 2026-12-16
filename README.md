@@ -12,7 +12,8 @@ independently.
   register for a High spec and after a plan) and `code-reviewer` (final code review, on Opus). The calling skill
   sets the audit model from the triaged class: Opus for High and for the Medium work-item
   spec audit and plan review, Sonnet for Low and Medium epic, architecture and feature audits
-  (`skills/triaging-work/SKILL.md`, "Reviewer models").
+  (`skills/triaging-work/SKILL.md`, "Reviewer models"). As a trial (#162), the work-item spec
+  audit adds a Sonnet auditor beside the Opus one; `audit.md` says what decides whether it stays.
 - `hooks/` - Claude Code hooks. `session-start` prints the router
   (`skills/using-resistance-engine/SKILL.md`, without its frontmatter) at every session
   start and after compaction. Other harnesses don't run it; there the router is an
@@ -107,7 +108,7 @@ the `/` menu, and the phases load them.
 | `defining-architecture` | The target architecture model across the epic, cross-cutting decisions, the known gap | `[ARCH-APPROVED]` |
 | `planning-features` | The features and their order: decisions first, risky questions early, then value to cost | `[FEATURES-APPROVED]` |
 | `specifying-features` | One feature: questions answered, feature ACs, architecture delta, shard map, eval plan, costing | `[FEATURE-APPROVED]` |
-| `specifying-work-items` | One work item (a shard of a feature), specified just in time | `[SPEC-APPROVED]` (High) |
+| `specifying-work-items` | One work item's intent (a shard of a feature), specified just in time; the design is the plan's | `[SPEC-APPROVED]` (High) |
 | `writing-plans` and `executing-plans` | The design document, its groups, checkpoints and survivability | `check-plan.py`, checkpoints |
 
 Risk sets how much process work gets. `triaging-work` (model-only) runs at step 1 of every phase: it takes
@@ -151,11 +152,25 @@ The defaults file's keys, their defaults and the skills that read them are in
 | `issue_tracker` | the tracker the instructions name (`github`, `gitlab`, `jira`, `linear`, `beads`, `none`) |
 | `epics_dir`, `specs_dir`, `plans_dir` | `docs/epics`, `docs/specs`, `docs/plans` |
 | `overlays.risk`, `overlays.spec_design`, `overlays.plan_writing`, `overlays.architecture_design` | `RISK.md`, `SPEC_DESIGN.md`, `PLAN_WRITING.md`, `ARCHITECTURE_DESIGN.md` at the root |
-| `reviewer_models` (`low`, `medium`, `high`) | `opus` for High and for the Medium work-item spec audit and plan review, `sonnet` for Low and Medium epic, architecture and feature audits; code review is always Opus |
+| `reviewer_models` (`low`, `medium`, `high`) | `opus` for High and for the Medium work-item spec audit and plan review, `sonnet` for Low and Medium epic, architecture and feature audits; code review is always Opus; the work-item spec audit also runs a `sonnet` auditor beside `opus` as a trial that no key sets |
 | `friction_threshold` | none; no skill reads it yet |
 
 An edit to `.claude/resistance-engine.json` is flagged High by the `RISK.md` hook, like an
 edit to `RISK.md`: moving the risk overlay changes which work is High.
+
+## Upgrading past #162
+
+A work-item spec now holds intent only, and the design document holds the design (#162). A spec
+written from here on needs a `**Shards:**` line in its header and the sections `## Slices`,
+`## Behaviour rules`, `## Capability grounding` and `## Non-goals`; `check-spec.py` fails one
+without them. A spec approved before #162 is still valid for planning: re-run `check-spec.py` only
+if you amend it, and then bring it to the new template. The spec audit runs one round, and its
+non-blocking findings come to the design as known issues (`K<n>`), which `check-plan.py --spec`
+requires the design to name. `## Risk` keeps who could be harmed, what must never happen and the
+accepted risks; the scored register, the threat model's controls and gaps, and the tests that pin
+`## Must not change` live in the design. `check-spec.py` reports a spec's `## Threat model`,
+`## Evidence` or scored register as advice, so older specs still pass. A risk closed by existing code
+keeps its evidence in the spec's `## Closed risks`.
 
 ## Upgrading past #144
 
@@ -195,8 +210,8 @@ Hooks, phases and plugin agents are Claude Code features: the pi package still l
 - `skills/specifying-work-items/references/SPEC_REVIEW_MANIFEST.md` and `skills/specifying-work-items/references/SPEC_RUBRIC.md`
   ship the default spec review behavior
 - `skills/writing-plans/SKILL.md` is self-sufficient by default
-- the `specifying-work-items` default also carries sharding, source-of-truth sync, empirical
-  verification, self-review, and independent audit requirements (sync in SKILL.md, the rest in `references/`)
+- the `specifying-work-items` default also carries the shard step, source-of-truth sync, capability
+  grounding, one self-review pass and one audit round (sync in SKILL.md, the rest in `references/`)
 - the self-contained `writing-plans` default also carries grounding in the repository,
   rule-based sizing, callers and blast radius, checkpoint groups, runbook rules, and
   the `check-plan.py` checks (#144)

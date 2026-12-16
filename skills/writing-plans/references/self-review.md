@@ -7,7 +7,7 @@ One pass, for what no script can check. Run it in a conversation fork (the Agent
 It looks for:
 
 1. **Decisions:** a decision the plan makes that is one of the four kinds the owner must see (it changes behaviour the spec doesn't settle, can't be undone cheaply, accepts a risk, or is cross-cutting); a timeout, retry, contract or fallback with no source; a design choice with no reason.
-2. **Risk register:** a High row with no owner decision recorded (a carried spec row counts only when the spec's decision log holds the decision it cites).
+2. **Risk register:** a High row with no owner decision recorded (one the spec's decision log or accepted risks already decide counts as decided).
 3. **Grounding:** a signature, field, file or command the plan relies on that the repository doesn't have, read again for anything changed since step 2.
 4. **Callers:** a changed thing whose callers the plan doesn't name, searched in every directory with code in it.
 5. **Tests:** a task whose **Tests** line wouldn't fail if the behaviour it covers broke, or that covers no failure mode; the per-task rule (the must-not-change task is exempt: it changes no production code, `references/testing.md` §4).

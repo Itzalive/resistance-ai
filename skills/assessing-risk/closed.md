@@ -4,17 +4,17 @@ Load this before you count a risk Closed by a control already in the code, offer
 
 ## The proof at each stage
 
-- **Spec.** Only a control already in the code can close a risk: cite its file and lines, and the existing test. The spec writer shows the test bites with one mutant: remove the control in a scratch worktree (`git worktree add "$(mktemp -d)/mutant" <commit>`), run the test, see it fail, then remove the worktree (`git worktree remove --force <path>`). The command and the failing output go in the spec's evidence section. A control the spec plans to add stays open.
-- **Plan.** A risk the spec closed with that evidence is carried by reference: the spec's evidence is the evidence. The plan's must-not-change tests run first on the code as it is then, which re-checks the test. A risk the plan newly closes by an existing control needs the same mutant from the session writing the plan, with the output in the plan and a must-not-change row in the plan.
+- **Spec.** Only a control already in the code can close a risk: cite its file and lines, and the existing test. The spec writer shows the test bites with one mutant: remove the control in a scratch worktree (`git worktree add "$(mktemp -d)/mutant" <commit>`), run the test, see it fail, then remove the worktree (`git worktree remove --force <path>`). The command and the failing output go in the spec's `## Closed risks`. A control the spec plans to add stays open.
+- **Plan.** A risk the spec closed with that evidence is carried by reference: the spec's `## Closed risks` row is the evidence. The plan's must-not-change tests run first on the code as it is then, which re-checks the test. A risk the plan newly closes by an existing control needs the same mutant from the session writing the plan, with the output in the plan and a must-not-change row in the plan.
 - **Code review.** A carried closure stays Closed while the reopen check below passes. The reviewer compares the rows with the spec and plan at their first approval, and any row added or changed since goes to the owner (`resistance-engine:reviewing-code`). No new closure by an existing control: a read-only reviewer can't make a mutant.
 
 With no mutant, or a mutant the test survives, the risk stays open.
 
 ## Recording it
 
-- A row in `## Must not change` (the spec's, or the plan's for a risk the plan closes): the behaviour the control gives, in Given/When/Then form with concrete values, the test file, the entry point (the outermost function, command or endpoint that callers outside the change reach, even where the test enters below it), and the control's file and lines. A row with no entry point leaves its risk open.
-- The register row's class reads `Closed: MNC<n> @ <commit>`. `<commit>` is the commit the evidence was taken against, and one a rebase won't remove: for a control and test already on the default branch, the branch's base commit on it (`git merge-base HEAD <default branch>`); for a preparatory test, its own commit. That test's branch isn't rebased after it; after a rebase, re-record the row with the new commit.
-- A spec with such a row has a register (`## Risk`'s table, with `R` ids), whatever its class. When no assessor ran, write it inline.
+- A row in the spec's `## Closed risks` (the plan's `## Must not change` for a risk the plan closes): the behaviour the control gives, in Given/When/Then form with concrete values (a spec's row cites its `MNC<n>` without restating it), the test file, the entry point (the outermost function, command or endpoint that callers outside the change reach, even where the test enters below it), and the control's file and lines. A row with no entry point leaves its risk open.
+- The class reads `Closed: MNC<n> @ <commit>`, on a spec's `## Closed risks` row and a plan's register row. `MNC<n>` is the `## Must not change` row for the behaviour the control gives. `<commit>` is the commit the evidence was taken against, and one a rebase won't remove: for a control and test already on the default branch, the branch's base commit on it (`git merge-base HEAD <default branch>`); for a preparatory test, its own commit. That test's branch isn't rebased after it; after a rebase, re-record the row with the new commit.
+- A spec that closes a risk by existing code has `## Closed risks`, whatever its class; it is the only register a spec keeps (#162).
 
 ## The reopen check
 
@@ -28,7 +28,7 @@ This is a judgment, not a fixed set of files or lines. Start from `git diff <com
 ## A preparatory test
 
 When a spec's only open High risks are each answered by a control already in the code that has no test, and a test through the entry point could pin it, offer the owner a preparatory change: one test per control, adding no behaviour.
-- The entry point is named in the spec's assumptions surface: the outermost function, command or endpoint that callers outside the change reach, from which the code the work will change is reached through calls. With several, one test per entry point.
+- The entry point is named in the offer and then in the `## Closed risks` row: the outermost function, command or endpoint that callers outside the change reach, from which the code the work will change is reached through calls. With several, one test per entry point.
 - A risk in a path the work adds doesn't qualify: a test of today's code can't fail when the new path breaks the control.
 - It never lowers a class set by a floor or a `RISK.md` path.
 - Offer it with the High questions at the first gate, or, for a High risk the spec's `risk-assessor` raises later, with the `[SPEC-APPROVED]` request. Commit it only after the owner accepts: it is the one exception to "No implementation before the gate" (`specifying-work-items`).

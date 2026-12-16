@@ -75,7 +75,10 @@ def test_each_workflow_self_reviews_in_a_fork_then_dispatches_the_auditor(skill:
         if skill in ("specifying-epics", "defining-architecture", "planning-features", "specifying-features"):
             assert "`sonnet`" in audit  # Medium epic, architecture, feature-map and feature audits stay on Sonnet (#119 A4, AC3)
         else:
-            assert "`sonnet`" not in audit.replace("reviewer_models.medium: sonnet", "")  # #119
+            # #162 D11: the Sonnet auditor is a trial beside Opus, in its own block; nowhere else names Sonnet.
+            assert "**Trial: an Opus and Sonnet pair (#162).**" in audit
+            outside = audit.split("**Trial: an Opus and Sonnet pair (#162).**")[0] + audit.split("## Auditing an amendment")[1]
+            assert "`sonnet`" not in outside.replace("reviewer_models.medium: sonnet", "")  # #119
         assert "--risk-class" in audit and "--independence fresh-context" in audit
         assert "reviewing-code" not in audit  # audits are not code reviews
         step = text(f"skills/{skill}/SKILL.md").split(f"\n{SPLIT_REVIEW_STEP[skill]}. ", 1)[1].split("\n## ", 1)[0]

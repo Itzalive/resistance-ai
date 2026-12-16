@@ -348,6 +348,37 @@ def count_reviews(reviews: list[dict]) -> tuple[dict, dict, list[dict]]:
     return rounds, layers, groups
 
 
+BLOCKING = ("critical", "important")
+
+
+def count_audit_pair(reviews: list[dict]) -> dict[str, dict]:
+    """The #162 D11 trial: per pair, its first-round audits and the blocking findings each model alone raised."""
+    pairs: dict[str, dict] = {}
+    for entry in reviews:
+        pair = entry.get("pair")
+        if entry.get("phase") != "INDEPENDENT_AUDIT" or entry.get("round") != 1 or not (
+                isinstance(pair, list) and len(pair) == 2 and all(isinstance(m, str) and m for m in pair)
+                and pair[0] != pair[1]):
+            continue  # only a well-formed first-round pair audit counts, whatever a hand-edited log holds
+        if str(entry.get("reason") or "").startswith("amendment"):
+            continue  # an amendment's scoped audit isn't one of the trial's audits (audit.md)
+        row = pairs.setdefault("+".join(map(str, pair)), {"audits": 0, "blocking": {str(pair[0]): 0, str(pair[1]): 0, "both": 0}})
+        row["audits"] += 1
+        for finding in entry.get("findings") or []:
+            if not isinstance(finding, dict) or finding.get("severity") not in BLOCKING:
+                continue
+            raised = finding.get("raised_by")
+            if not isinstance(raised, list) or not raised:
+                continue
+            named = set(map(str, raised))
+            models = set(map(str, pair))
+            if named == models:
+                row["blocking"]["both"] += 1
+            elif len(named) == 1 and named <= models:
+                row["blocking"][named.pop()] += 1  # anything else names a model outside the pair: skipped
+    return pairs
+
+
 def summarise(runs: list[dict], reviews: list[dict]) -> dict:
     counted = [run for run in runs if run.get("skill") != RETROSPECTIVE]
     friction = Counter()
@@ -369,6 +400,7 @@ def summarise(runs: list[dict], reviews: list[dict]) -> dict:
         "rounds": rounds,
         "layers": layers,
         "by_reviewer": by_reviewer,
+        "audit_pair": count_audit_pair(reviews),
     }
 
 

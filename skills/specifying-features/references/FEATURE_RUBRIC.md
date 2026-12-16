@@ -11,6 +11,8 @@ Grade every item. Each item is binary. Items tagged `[whole]` are graded on the 
 - [ ] Every known breach in scope, every shared hot spot and every eval copy is a shard 0 refactor or is left alone with a reason.
 - [ ] Every `AC-F` is in exactly one shard. [whole]
 - [ ] No shard mixes a refactor with a behaviour change.
+- [ ] A High part is its own shard, ordered first, and owns the interface contract the others respect.
+- [ ] No shard is expected to need more than one design document or more than about eight decisions.
 - [ ] Where three or more implementations of one rule would each be changed, a consolidation shard comes first.
 - [ ] Every `AC-F` has a probe, and one eval run is named.
 - [ ] The cost names its run records or is marked `guess`.
