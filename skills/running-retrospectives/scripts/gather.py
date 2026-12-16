@@ -367,9 +367,12 @@ def count_audit_pair(reviews: list[dict]) -> dict[str, dict]:
             raised = finding.get("raised_by")
             if not isinstance(raised, list) or not raised:
                 continue
-            key = "both" if len(set(map(str, raised))) == 2 else str(raised[0])
-            if key in row["blocking"]:
-                row["blocking"][key] += 1
+            named = set(map(str, raised))
+            models = set(map(str, pair))
+            if named == models:
+                row["blocking"]["both"] += 1
+            elif len(named) == 1 and named <= models:
+                row["blocking"][named.pop()] += 1  # anything else names a model outside the pair: skipped
     return pairs
 
 

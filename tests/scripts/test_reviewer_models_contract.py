@@ -22,6 +22,7 @@ TIERS = ("fast", "standard", "strong")
 # never in its place, so a line that names the pair and `opus` is not stale.
 PAIR = re.compile(r"\bpair\b", re.I)
 OPUS = re.compile(r"`opus`", re.I)
+INSTEAD = re.compile(r"instead|in place of|replac", re.I)  # G5: Sonnet beside Opus, never in its place
 
 
 def text(path: str) -> str:
@@ -46,7 +47,7 @@ def stale_sonnet(lines: list[tuple[int, str]]) -> list[int]:
         rest = OVERRIDE.sub("", line)
         if not SONNET.search(rest):
             continue
-        if PAIR.search(rest) and OPUS.search(rest):
+        if PAIR.search(rest) and OPUS.search(rest) and not INSTEAD.search(rest):
             continue
         if not REVIEWER.search(rest):
             if OTHER_AUDITS.search(rest) and re.search(r"\baudits?\b", rest, re.I):
@@ -80,6 +81,8 @@ def stale_sonnet(lines: list[tuple[int, str]]) -> list[int]:
         ("The spec audit pair (`opus` with a `sonnet` auditor beside it) is a trial", False),
         ("the spec audit pair runs on `sonnet`", True),
         ("the spec audit runs on `sonnet`, with `opus` for the plan review", True),
+        ("the spec audit pair runs on `sonnet` instead of `opus`", True),
+        ("the spec audit pair: `sonnet` replaces `opus` after ten audits", True),
     ],
 )
 def test_scanner_flags_and_exempts(line: str, flagged: bool) -> None:

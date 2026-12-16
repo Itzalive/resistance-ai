@@ -34,8 +34,9 @@ python <skills-dir>/recording-runs/scripts/review-log.py append --item-id <id> -
 
 **Trial: an Opus and Sonnet pair (#162).** Fresh audits each find a different part of the pool of gaps, and Opus and Sonnet overlap little, so the spec audit runs a second `auditor` beside the `opus` one, until the owner ends the trial: the same inputs, `model: sonnet` (`opus` when the first auditor's is `sonnet`), dispatched in the same message. It runs wherever this file dispatches the auditor, amendments and a rise to High included.
 
-- The pair is still one round: a blocking finding from either goes back as above, and each auditor confirms the fixes to its own findings.
-- Log the pair's round as one entry with `--reviewer-model opus+sonnet`, and give each finding the models that raised it: `--finding <severity>:<kind>:<models>:<text>`, where `<models>` is `opus`, `sonnet` or `opus+sonnet` (the same gap in other words counts for both). The entry is `APPROVED` only when both auditors approve. Log a confirmation as round 2 in the same form.
+- The pair is still one round: a blocking finding from either goes back as above, and each auditor confirms the fixes to its own findings; a finding both raised is confirmed by the first auditor.
+- You merge the two reports. A gap counts for each model that raised it, at any severity, and is logged at the higher one; when you can't tell whether two findings are the same gap, log them as two.
+- Log the pair's round as one entry with `--reviewer-model <first>+<second>` (`opus+sonnet` when the first is `opus`), and give each finding the models that raised it: `--finding <severity>:<kind>:<models>:<text>`, where `<models>` is one model's name or both joined by `+`. The entry is `APPROVED` when every blocking finding left from either auditor is a known issue (`K<n>`), as above. Log a confirmation as round 2 in the same form, each finding naming the model that confirmed it.
 - **What decides it:** `running-retrospectives`' `gather.py` counts the pair's audits and the blocking findings each model alone raised. After ten paired audits, the pair stays only if the `sonnet` auditor raised a blocking finding the `opus` one missed; otherwise the trial ends and the spec audit goes back to `opus` alone. The owner decides.
 
 ## Auditing an amendment

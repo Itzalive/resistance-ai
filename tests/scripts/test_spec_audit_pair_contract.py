@@ -6,6 +6,7 @@ each finding records the models that raised it, and the text says what decides w
 """
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
@@ -38,17 +39,25 @@ def test_the_trial_adds_a_second_auditor_with_the_same_inputs() -> None:
 def test_the_pair_is_still_one_round() -> None:
     text = trial()
     assert "The pair is still one round: a blocking finding from either goes back as above" in text
-    assert "each auditor confirms the fixes to its own findings" in text
-    assert "The entry is `APPROVED` only when both auditors approve" in text
+    assert "each auditor confirms the fixes to its own findings; a finding both raised is confirmed by the first auditor" in text
+    # G5: "only when both approve" left the gate stuck when one auditor's blocking findings were all known issues.
+    assert ("The entry is `APPROVED` when every blocking finding left from either auditor is a known issue (`K<n>`), "
+            "as above.") in text
+    assert "only when both auditors approve" not in text
+
+
+def test_the_orchestrator_merges_the_two_reports() -> None:
+    text = trial()
+    assert ("You merge the two reports. A gap counts for each model that raised it, at any severity, and is logged at "
+            "the higher one; when you can't tell whether two findings are the same gap, log them as two.") in text
 
 
 def test_each_finding_records_the_models_that_raised_it() -> None:
     text = trial()
-    assert "Log the pair's round as one entry with `--reviewer-model opus+sonnet`" in text
+    assert "Log the pair's round as one entry with `--reviewer-model <first>+<second>` (`opus+sonnet` when the first is `opus`)" in text
     assert "`--finding <severity>:<kind>:<models>:<text>`" in text
-    assert "`<models>` is `opus`, `sonnet` or `opus+sonnet`" in text
-    assert "the same gap in other words counts for both" in text
-    assert "Log a confirmation as round 2 in the same form." in text
+    assert "`<models>` is one model's name or both joined by `+`" in text
+    assert "Log a confirmation as round 2 in the same form, each finding naming the model that confirmed it." in text
 
 
 def test_the_text_says_what_decides_whether_the_pair_stays() -> None:
@@ -58,6 +67,9 @@ def test_the_text_says_what_decides_whether_the_pair_stays() -> None:
             "`opus` one missed") in text
     assert "otherwise the trial ends and the spec audit goes back to `opus` alone. The owner decides." in text
     assert "`gather.py` counts" in text
+    # G5 (T4, T9): no second rule for when the pair stays, and nothing has Sonnet replace Opus.
+    assert text.count("stays") == 1, text
+    assert not re.search(r"replac|instead of|in place of", text, re.I)
 
 
 def test_the_skill_step_names_the_trial() -> None:
@@ -67,8 +79,17 @@ def test_the_skill_step_names_the_trial() -> None:
 def test_triage_marks_the_pair_as_a_trial() -> None:
     triage = flat(REPO / "skills/triaging-work/SKILL.md").split("## Reviewer models", 1)[1].split(" ## ", 1)[0]
     assert "| Spec audit (`auditor`) | no spec | `opus` | `opus` |" in triage
-    assert ("The spec audit pair (`opus` with a `sonnet` auditor beside it) is a trial, not a default: "
-            "`specifying-work-items`' `audit.md` says what decides whether it stays.") in triage
+    assert ("The spec audit pair (`opus` with a `sonnet` auditor beside it) runs on every work-item spec audit as a "
+            "trial, not a new default: `opus` stays the audit's model, and `specifying-work-items`' `audit.md` says what "
+            "decides whether the pair stays.") in triage
+
+
+def test_the_e10_grader_wants_the_trial_auditor_and_goes_when_it_ends() -> None:
+    grader = (REPO / "evals/e10-high-spec/graders/sonnet-auditor-in-pair.md").read_text(encoding="utf-8")
+    assert grader.rstrip().endswith('"model": ?"sonnet"')
+    assert '"subagent_type": ?"(?:resistance-engine:)?auditor"' in grader
+    readme = (REPO / "evals/README.md").read_text(encoding="utf-8")
+    assert "sonnet-auditor-in-pair (remove it when the #162 audit pair trial ends)" in readme
 
 
 def test_the_design_record_names_the_trial() -> None:

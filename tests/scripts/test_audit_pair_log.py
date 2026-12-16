@@ -54,6 +54,9 @@ def test_a_pair_entry_records_who_raised_each_finding(tmp_path: Path) -> None:
     ("important:spec-hole:opus:a gap", "opus+opus", "pair"),            # one model twice is no pair
     ("important:spec-hole:opus:a gap", "opus+sonnet+haiku", "pair"),
     ("important:spec-hole:opus:a gap", "opus+", "pair"),
+    ("important:spec-hole:opus:a gap", " opus+sonnet", "pair"),          # G5 F8: whitespace in a model name
+    ("important:spec-hole:opus:a gap", "opus+ sonnet", "pair"),
+    ("important:spec-hole:opus :a gap", "opus+sonnet", "raised-by"),
 ])
 def test_a_pair_entry_without_valid_models_is_refused(tmp_path: Path, finding: str, model: str, message: str) -> None:
     result = append(tmp_path, finding, model=model)
@@ -95,6 +98,22 @@ def test_gather_counts_the_pairs_audits_overlap_and_unique_blocking_findings(tmp
     }
 
 
+def test_gather_skips_raised_by_outside_the_pair(tmp_path: Path) -> None:
+    # G5: a hand-edited log naming another model is not counted as "both" or as either model's.
+    entry = {"ts": "2026-12-01T00:00:00Z", "item_id": "s", "skill": "specifying-work-items",
+             "phase": "INDEPENDENT_AUDIT", "round": 1, "verdict": "REJECTED", "orchestrator": "opus",
+             "reviewer_model": "opus+sonnet", "independence": "fresh-context", "risk_class": "high",
+             "pair": ["opus", "sonnet"],
+             "findings": [{"severity": "important", "kind": "spec-hole", "text": "a", "raised_by": ["opus", "haiku"]},
+                          {"severity": "important", "kind": "spec-hole", "text": "b", "raised_by": ["haiku"]},
+                          {"severity": "important", "kind": "spec-hole", "text": "c", "raised_by": "opus"},
+                          {"severity": "critical", "kind": "spec-hole", "text": "d", "raised_by": ["sonnet", "opus"]}]}
+    (tmp_path / ".review_log.jsonl").write_text(json.dumps(entry) + "\n", encoding="utf-8")
+    assert gather(tmp_path)["counts"]["audit_pair"] == {
+        "opus+sonnet": {"audits": 1, "blocking": {"opus": 0, "sonnet": 0, "both": 1}},
+    }
+
+
 def test_gather_leaves_the_pair_out_when_none_ran(tmp_path: Path) -> None:
     assert append(tmp_path, "important:spec-hole:x", model="opus").returncode == 0
     assert gather(tmp_path)["counts"]["audit_pair"] == {}
@@ -104,5 +123,6 @@ def test_the_skills_document_the_pair_entry() -> None:
     recording = " ".join(Path("skills/recording-runs/SKILL.md").read_text(encoding="utf-8").split())
     assert ("An `INDEPENDENT_AUDIT` by a pair names both models, `--reviewer-model opus+sonnet`, and each finding "
             "the models that raised it: `<severity>:<kind>:<models>:<text>`") in recording
+    assert "The entry then carries `pair`, and each finding `raised_by`." in recording  # G5 T14
     retro = " ".join(Path("skills/running-retrospectives/SKILL.md").read_text(encoding="utf-8").split())
     assert "the spec audit pair's audits and the blocking findings each model alone raised (#162 trial)" in retro
