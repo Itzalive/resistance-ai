@@ -1,12 +1,12 @@
 # Capability grounding
 
-Ground the intent in the repository before writing the spec body (what users can do today, the behaviours alongside, the controls it relies on), and keep that evidence through review. Memory is not a substitute. Code-level grounding (signatures, schema fields, configuration, dependencies) is the design's: `writing-plans` step 2 does it against the code the design will change.
+Ground the intent in the repository before writing the spec body (what users can do today, the behaviours alongside, the controls it relies on). Memory is not a substitute. Code-level grounding (signatures, schema fields, configuration, dependencies) is the design's: `writing-plans` step 2 does it against the code the design will change.
 
-**Where it runs.** When the work changes existing code, dispatch an Explore subagent (the Agent tool, `subagent_type: Explore`) once the decisions are known and before you write the body. Give it the work item, the claims below, and this file from "What to confirm" to the end as its brief. It returns, for each claim, confirmed or refuted with the command it ran and the relevant output. Its heavy reading stays out of the main context, and it reads the code with fresh eyes. Write the spec from its report: a refuted claim changes the spec, not the evidence. Keep the report as the spec's `## Evidence` and pass it to the auditor, who checks it against the code. For greenfield work with no existing code to check, run the few checks that apply in context.
+**Where it runs.** When the work changes existing code, dispatch an Explore subagent (the Agent tool, `subagent_type: Explore`) once the decisions are known and before you write the body. Give it the work item, the claims below, and this file from "What to confirm" to the end as its brief. It returns, for each claim, confirmed or refuted with the command it ran and the relevant output. Its heavy reading stays out of the main context, and it reads the code with fresh eyes. Write the spec from its report: a refuted claim changes the spec, not the evidence. Pass the report to the auditor, who checks it against the code; it doesn't go in the spec. For greenfield work with no existing code to check, run the few checks that apply in context.
 
 ## What to confirm
 
-Adapt the search (`grep`, `find`, `cat`; `def`, `class`, `func`, routes, commands) to the project, and summarise in the spec what the owner signs; the report itself goes to the audit and to the design, not into the spec.
+Adapt the search (`grep`, `find`, `cat`; `def`, `class`, `func`, routes, commands) to the project, and summarise in the spec what the owner signs. The design grounds again against the code it changes (`writing-plans` step 2).
 
 1. **What users can do today.** The entry points the change touches (a command, an endpoint, a screen, a job) and what each does now, from the code and its tests, not from docs alone.
 2. **The behaviours the change sits beside:** each must-not-change criterion as a claim about today's behaviour, with the values a test would use: the default path, the callers that share the function, the access rules.

@@ -19,8 +19,8 @@ Errors (exit 1):
     in those sections that has an `AC`/`MNC` id, starts with Given, or uses both When and Then, so a fixture line is
     not one;
   - an assumption (a row or list item with an `A<n>` id) without VERIFIED or UNVERIFIED, a class, evidence or undo;
-  - a High spec with a security, privacy or AI lens whose `## Risk` doesn't say who could be harmed and how (a
-    pre-#162 `## Threat model` section also counts), unless `## Risk` gives a reason ("No threat model: the High
+  - a High spec with a security, privacy or AI lens whose `## Risk` lacks the phrase "who could be harmed" (the
+    template's label; the auditor judges what follows it; a pre-#162 `## Threat model` section also counts), unless `## Risk` gives a reason ("No threat model: the High
     comes from ...", "threat model not needed because ..."; the auditor judges it);
   - a decision id (`D<n>`) cited that the decision log has no row for. Another document's ids ("the epic's D3",
     "features.md D2") are skipped.

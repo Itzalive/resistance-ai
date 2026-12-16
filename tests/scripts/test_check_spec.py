@@ -249,6 +249,12 @@ def test_high_with_a_security_lens_must_say_who_could_be_harmed(tmp_path: Path) 
     assert any("advice:" in line and "Threat Model" in line and "design" in line for line in result.stdout.splitlines())
 
 
+def test_nobody_is_harmed_is_not_who_could_be_harmed(tmp_path: Path) -> None:
+    # G6: the check reads the template's label, not any "harmed" (#162 D22).
+    text = HIGH.replace("| id | Risk |", "Nobody is harmed: the notes are already private.\n\n| id | Risk |", 1)
+    assert any("who could be harmed" in e for e in errors(run(tmp_path, text)))
+
+
 def test_the_words_harmed_elsewhere_do_not_count(tmp_path: Path) -> None:
     text = HIGH.replace("## Non-goals\n", "## Non-goals\n\n- Saying who could be harmed.\n")
     assert any("who could be harmed" in e for e in errors(run(tmp_path, text)))

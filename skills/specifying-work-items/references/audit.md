@@ -45,7 +45,7 @@ An amendment to an approved spec (SKILL.md, "Amending an approved spec") gets it
 
 - the amended sections, against the manifest and rubric;
 - every section that cites a superseded decision id, which must now follow the new row;
-- for a High spec, the `risk-assessor`'s new or changed rows in `## Risk` (SKILL.md, "Amending an approved spec");
+- for a High spec, the `risk-assessor`'s new or changed answers in the spec (SKILL.md, "Amending an approved spec");
 - the decision log: each superseded row unchanged, each new row naming what it supersedes.
 
 It doesn't re-grade sections the amendment leaves alone, and the one-round rule above applies. A new auditor is fine: it reads the diff, not the earlier rounds. Log it as above with `--reason "amendment D<n>"` (the new row's id), so the retrospective can count amendments apart from first audits.

@@ -14,4 +14,4 @@ The self-review and the audit then read the spec with those answers in it. If a 
 
 ## When a High spec is amended
 
-Before the amendment's self-review, run the assessor again, scoped like the amendment's audit: the amended sections and every section that cites a superseded decision id. Its new or changed answers update the spec, and the amendment's audit checks them. A new High row goes to the owner with the amendment's sign-off request.
+Before the amendment's self-review, run the assessor again, scoped like the amendment's audit: the amended sections and every section that cites a superseded decision id. Its new or changed answers update the spec, and the amendment's audit checks them. A new High risk goes to the owner with the amendment's sign-off request.

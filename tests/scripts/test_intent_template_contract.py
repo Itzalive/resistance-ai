@@ -98,3 +98,28 @@ def test_the_design_takes_what_the_spec_no_longer_holds() -> None:
     register = flat((REPO / "skills/writing-plans/references/spec-register.md").read_text(encoding="utf-8"))
     assert "Loaded at step 9 when the spec has `## Closed risks`" in register
     assert "The plan's assessor scores every risk again; the spec's known issues and accepted risks are its input" in register
+
+
+def test_the_design_tests_each_spec_mnc_row() -> None:
+    # G6: the spec's Must not change is behaviour; the design gives each row its test (#162 D22).
+    plans = flat(Path("skills/writing-plans/SKILL.md").read_text(encoding="utf-8"))
+    assert "**`## Must not change`** (the test for each spec `MNC` row, and rows the plan adds" in plans
+
+
+def test_the_grounding_report_goes_to_the_auditor_and_design() -> None:
+    # G6, G7: with `## Evidence` gone, the report goes to the auditor; the design grounds again (#162 D22).
+    grounding = flat(raw("grounding.md"))
+    assert "## Evidence" not in grounding and "keep that evidence" not in grounding
+    assert "Pass the report to the auditor, who checks it against the code; it doesn't go in the spec." in grounding
+    assert "The design grounds again against the code it changes (`writing-plans` step 2)." in grounding
+
+
+def test_a_rise_to_high_asks_who_could_be_harmed() -> None:
+    # G6: a rise to High writes the intent half of the threat model, not the design half (#162 D22).
+    audit = flat(raw("audit.md"))
+    rise = audit.split("## When the class rises to High", 1)[1]
+    assert "with who could be harmed and how, as the lenses call for (`## Risk`)" in rise
+    assert "threat model" not in rise
+    assert "the `risk-assessor`'s new or changed answers in the spec" in audit
+    design = flat(Path("skills/design/SKILL.md").read_text(encoding="utf-8"))
+    assert "a threat model sized to the attacker" not in design and "who could be harmed, sized to the attacker" in design

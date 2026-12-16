@@ -196,6 +196,13 @@ def test_no_spec_register_in_the_risk_skill() -> None:
     assert "`MNC<n>` is the `## Must not change` row for the behaviour the control gives" in closed
 
 
+def test_the_entry_point_is_named_with_the_offer_not_the_assumptions() -> None:
+    """G6: code assumptions go to the design, so the entry point isn't kept in the spec's assumptions (#162 D22)."""
+    s = flat(text(CLOSED))
+    assert "named in the spec's assumptions surface" not in s
+    assert "The entry point is named in the offer and then in the `## Closed risks` row" in s
+
+
 def test_closed_rule_is_stated_once() -> None:
     """P2: the recording format lives in closed.md; other files point to it."""
     allowed = {CLOSED, RISK, "skills/specifying-work-items/references/spec-template.md"}
@@ -256,7 +263,7 @@ def test_ac4_spec_risk_reference() -> None:
 def test_ac5b_amendment_reruns_the_assessor() -> None:
     s = flat(text(SPEC_RISK))
     assert "Before the amendment's self-review, run the assessor again, scoped like the amendment's audit: the amended sections and every section that cites a superseded decision id." in s
-    assert "A new High row goes to the owner with the amendment's sign-off request." in s
+    assert "A new High risk goes to the owner with the amendment's sign-off request." in s  # #162 D22: no register in a spec
     amend = flat(section(SWI, "## Amending an approved spec"))
     assert "For High, run the `risk-assessor` on it before its self-review" in amend and "references/spec-risk.md" in amend
 
@@ -268,7 +275,7 @@ def test_ac5_rise_to_high_runs_the_assessor() -> None:
 
 def test_ac5b_amendment_audit_checks_the_new_rows() -> None:
     s = flat(section(AUDIT, "## Auditing an amendment"))
-    assert "for a High spec, the `risk-assessor`'s new or changed rows in `## Risk`" in s
+    assert "for a High spec, the `risk-assessor`'s new or changed answers in the spec" in s  # #162 D22
 
 
 def test_specifying_work_items_fits_compaction() -> None:

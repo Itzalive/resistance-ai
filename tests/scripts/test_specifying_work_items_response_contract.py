@@ -472,9 +472,10 @@ def test_the_threat_model_is_sized_to_the_attacker() -> None:
         assert "controls already in place" not in text, name
         assert "CIA" not in text, name
     plans = flat(Path("skills/writing-plans/SKILL.md").read_text(encoding="utf-8"))
-    assert ("it holds the threat model: the controls in place against the spec's attacker (human review of the output "
-            "included), the gap each of confidentiality, integrity and availability is left with (or \"none\"), and each "
-            "gap's control (file and symbol) and test.") in plans
+    assert ("it holds the threat model: the controls in place against the spec's attacker (with no spec, first the "
+            "attacker, their access and what must never happen; human review of the output counts), the gap each of "
+            "confidentiality, integrity and availability is left with (or \"none\"), and a control (file and symbol) "
+            "and test for each gap, never mechanism without one.") in plans  # G6, G7
 
 
 def test_one_audit_round() -> None:
