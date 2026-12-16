@@ -114,6 +114,20 @@ def test_gather_skips_raised_by_outside_the_pair(tmp_path: Path) -> None:
     }
 
 
+def test_gather_counts_only_well_formed_first_round_pair_audits(tmp_path: Path) -> None:
+    # Survivability M5 and chaos C1: hand-edited entries the CLI would refuse are not counted.
+    base = {"ts": "2026-12-01T00:00:00Z", "item_id": "s", "skill": "specifying-work-items", "round": 1,
+            "verdict": "REJECTED", "orchestrator": "opus", "reviewer_model": "opus+sonnet",
+            "independence": "fresh-context", "risk_class": "high",
+            "findings": [{"severity": "important", "kind": "spec-hole", "text": "a", "raised_by": ["opus"]}]}
+    rows = [{**base, "phase": "CHECKPOINT_REVIEW", "pair": ["opus", "sonnet"]},
+            {**base, "phase": "INDEPENDENT_AUDIT", "pair": ["opus", None]},
+            {**base, "phase": "INDEPENDENT_AUDIT", "pair": ["opus", "opus"]},
+            {**base, "phase": "INDEPENDENT_AUDIT", "pair": {"opus": 1, "sonnet": 2}}]
+    (tmp_path / ".review_log.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+    assert gather(tmp_path)["counts"]["audit_pair"] == {}
+
+
 def test_gather_leaves_the_pair_out_when_none_ran(tmp_path: Path) -> None:
     assert append(tmp_path, "important:spec-hole:x", model="opus").returncode == 0
     assert gather(tmp_path)["counts"]["audit_pair"] == {}

@@ -357,8 +357,9 @@ def count_audit_pair(reviews: list[dict]) -> dict[str, dict]:
     for entry in reviews:
         pair = entry.get("pair")
         if entry.get("phase") != "INDEPENDENT_AUDIT" or entry.get("round") != 1 or not (
-                isinstance(pair, list) and len(pair) == 2):
-            continue
+                isinstance(pair, list) and len(pair) == 2 and all(isinstance(m, str) and m for m in pair)
+                and pair[0] != pair[1]):
+            continue  # only a well-formed first-round pair audit counts, whatever a hand-edited log holds
         row = pairs.setdefault("+".join(map(str, pair)), {"audits": 0, "blocking": {str(pair[0]): 0, str(pair[1]): 0, "both": 0}})
         row["audits"] += 1
         for finding in entry.get("findings") or []:
