@@ -86,9 +86,11 @@ def test_the_text_says_what_decides_whether_the_pair_stays() -> None:
             "goes back to `opus` alone.") in text
     assert "The owner's verdict on each of those findings is recorded with the decision." in text
     # G8: the whole bullet is pinned, so no second, looser keep rule can be appended to it.
-    bullet = next(line for line in (SKILL / "references/audit.md").read_text(encoding="utf-8").splitlines()
-                  if line.startswith("- **What decides it:**"))
-    assert bullet == KEEP_RULE, bullet
+    lines = [line for line in (SKILL / "references/audit.md").read_text(encoding="utf-8").splitlines() if line.strip()]
+    at = next(i for i, line in enumerate(lines) if line.startswith("- **What decides it:**"))
+    assert lines[at] == KEEP_RULE, lines[at]
+    # G8 round 2: the keep rule ends the trial block, so no looser rule can follow it.
+    assert lines[at + 1] == "## Auditing an amendment", lines[at + 1]
     assert "`gather.py --all` counts the pair's first-round audits, amendments left out," in text  # code review, Task 8
     # G5 (T4, T9): no second rule for when the pair stays, and nothing has Sonnet replace Opus.
     assert text.count("stays") == 1, text
