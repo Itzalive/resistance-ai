@@ -163,7 +163,7 @@ def test_ac3_recording_and_reopen_check() -> None:
     assert "With no mutant, or a mutant the test survives, the risk stays open." in s
     assert "the test file, the entry point (the outermost function, command or endpoint that callers outside the change reach, even where the test enters below it), and the control's file and lines. A row with no entry point leaves its risk open." in s
     assert "remove the control in a scratch worktree (`git worktree add" in s and "`git worktree remove --force <path>`" in s
-    assert "The command and the failing output go in the spec's evidence section." in s
+    assert "The command and the failing output go in the spec's `## Closed risks`." in s  # #162 D24
     assert "the test's body or its fixtures" in s and "the work re-triages" in s
     assert "the test's body or its fixtures; - the control's cited lines; - the call path from the entry point to the control" in s
     assert "for a preparatory test, its own commit" in s
@@ -172,7 +172,8 @@ def test_ac3_recording_and_reopen_check() -> None:
     assert "`Closed: MNC<n> @ <commit>`" in s
     assert "`git merge-base HEAD <default branch>`" in s
     assert "after a rebase, re-record the row with the new commit" in s
-    assert "A spec with such a row has a register" in s and "whatever its class" in s
+    assert "A spec with such a row has `## Closed risks`, whatever its class; it is the only register a spec keeps (#162)." in s
+    assert "A row in the spec's `## Closed risks` (the plan's `## Must not change` for a risk the plan closes)" in s
     assert "the call path from the entry point to the control" in s
     assert "This is a judgment, not a fixed set of files or lines." in s
     assert "`git diff <commit> HEAD -- <test file> <control file>`" in s
@@ -378,7 +379,7 @@ def test_ac14_closed_risks_placeholder() -> None:
     s = flat(text(REVIEW))
     assert "- A risk escalation (the diff is above its triaged class, or a carried Closed risk reopened), or a row under the reviewer's **Closed rows since approval** heading, stops the merge until the owner" in s
     assert "has seen it, or, for a listed row, confirmed it; for an escalation, the higher class's steps" in s
-    assert "- `{CLOSED_RISKS}` - The spec's and each plan's paths, then each risk their `## Risk` and `## Risk register` record as Closed by a control already in the code, copied with its must-not-change row, entry point and commit, values quoted as written (`resistance-engine:assessing-risk`, closed risks), or \"none\"" in s
+    assert "- `{CLOSED_RISKS}` - The spec's and each plan's paths, then each risk the spec's `## Closed risks` and each plan's `## Risk register` record as Closed by a control already in the code, copied with its must-not-change row, entry point and commit, values quoted as written (`resistance-engine:assessing-risk`, closed risks), or \"none\"" in s
 
 
 def test_ac14_code_reviewer_runs_the_reopen_check() -> None:

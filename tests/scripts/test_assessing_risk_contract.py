@@ -207,11 +207,15 @@ def test_security_threat_model_is_split_between_intent_and_design() -> None:
     assert "For High, write a threat model sized to the attacker." in depth
     # Checkpoint G4: D5 and D16 keep a gap per pillar; the design half has a home with no plan.
     # Code review: a Medium spec raised to High at plan time keeps the threat model's intent half in the plan.
+    # #162 D24 (owner, 2026-12-16): the spec keeps the attacker and what must never happen; the controls in place
+    # and the gaps they leave move to the design with each gap's control and test.
     assert ("The spec (with no spec, or when the class rose to High after the spec was approved, the plan; with no plan, "
-            "the PR) says who the attacker is, the controls already in place, and the gap "
-            "each of confidentiality, integrity and availability is left with (or \"none\")") in depth
-    assert ("the design (the plan; with no plan, the PR) gives each gap the control that closes it (file and symbol) and "
-            "the test that proves it") in depth
+            "the PR) says who the attacker is, with what access, and what must never happen") in depth
+    assert ("the design (the plan; with no plan, the PR) names the controls already in place, the gap each of "
+            "confidentiality, integrity and availability is left with (or \"none\"), and gives each gap the control "
+            "that closes it (file and symbol) and the test that proves it") in depth
+    spec_half = depth.split("the design (the plan;", 1)[0]
+    assert "controls already in place" not in spec_half and "confidentiality" not in spec_half
     assert "a control you expect but can't find is a finding" in depth
 
 
