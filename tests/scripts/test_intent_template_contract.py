@@ -123,3 +123,11 @@ def test_a_rise_to_high_asks_who_could_be_harmed() -> None:
     assert "the `risk-assessor`'s new or changed answers in the spec" in audit
     design = flat(Path("skills/design/SKILL.md").read_text(encoding="utf-8"))
     assert "a threat model sized to the attacker" not in design and "who could be harmed, sized to the attacker" in design
+
+
+def test_a_proposed_acceptance_waits_for_sign_off_not_the_draft() -> None:
+    # e10 (2026-12-16): with "owner and date" alone, a High run stopped before the body to ask an acceptance
+    # question that main's run asked at sign-off. A proposed acceptance goes with the sign-off request.
+    template = flat(raw("spec-template.md"))
+    assert ("**Accepted risks**: each with the owner and date, or \"none\"; one you propose is an open question "
+            "for the owner's `[SPEC-APPROVED]` request, not a reason to stop the draft.") in template

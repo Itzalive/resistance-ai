@@ -28,7 +28,8 @@ A spec that was ever High and is moved to Medium still ends with the owner's `[S
 6. **`## Risk`** — the class and lenses, then:
    - **Who could be harmed, and how**: for a High security, privacy or AI lens, the attacker and the access they have;
    - **Must never happen**: each with the rule or criterion that checks it;
-   - **Accepted risks**: each with the owner and date, or "none".
+   - **Accepted risks**: each with the owner and date, or "none"; one you propose is an open question for the
+     owner's `[SPEC-APPROVED]` request, not a reason to stop the draft.
 
    A risk that changes the intent goes into a behaviour rule, a non-goal or a criterion, not here. The scored
    register, the controls in place, the gaps they leave and the control for each gap are the design's.
