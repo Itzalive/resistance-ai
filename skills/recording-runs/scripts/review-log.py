@@ -187,8 +187,10 @@ def parse_pair(phase: str, reviewer_model: str) -> list[str] | None:
         return None
     require(phase == "INDEPENDENT_AUDIT", f"pair: only an INDEPENDENT_AUDIT can name two reviewer models; got {phase}")
     models = reviewer_model.split("+")
-    require(len(models) == 2 and all(m.strip() == m and m for m in models) and models[0] != models[1],
-            f"pair: --reviewer-model must be two different models joined by '+'; got {reviewer_model!r}")
+    require(len(models) == 2 and all(re.fullmatch(r"[a-z]+", m) and m != "both" for m in models)
+            and models[0] != models[1],
+            f"pair: --reviewer-model must be two different lowercase aliases joined by '+' (opus+sonnet), "
+            f"never model ids; got {reviewer_model!r}")
     return models
 
 

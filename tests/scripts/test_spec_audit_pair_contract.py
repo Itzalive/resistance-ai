@@ -57,6 +57,7 @@ def test_each_finding_records_the_models_that_raised_it() -> None:
     assert "Log the pair's round as one entry with `--reviewer-model <first>+<second>` (`opus+sonnet` when the first is `opus`)" in text
     assert "`--finding <severity>:<kind>:<models>:<text>`" in text
     assert "`<models>` is one model's name or both joined by `+`" in text
+    assert "use the aliases (`opus`, `sonnet`), never model ids, so the counts don't split" in text
     assert "Log a confirmation as round 2 in the same form, each finding naming the model that confirmed it." in text
 
 
@@ -66,7 +67,7 @@ def test_the_text_says_what_decides_whether_the_pair_stays() -> None:
     assert ("After ten paired audits, the pair stays only if the `sonnet` auditor raised a blocking finding the "
             "`opus` one missed") in text
     assert "otherwise the trial ends and the spec audit goes back to `opus` alone. The owner decides." in text
-    assert "`gather.py` counts" in text
+    assert "`gather.py --all` counts the pair's first-round audits, amendments left out," in text  # code review, Task 8
     # G5 (T4, T9): no second rule for when the pair stays, and nothing has Sonnet replace Opus.
     assert text.count("stays") == 1, text
     assert not re.search(r"replac|instead of|in place of", text, re.I)

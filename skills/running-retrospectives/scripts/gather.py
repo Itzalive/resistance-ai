@@ -360,6 +360,8 @@ def count_audit_pair(reviews: list[dict]) -> dict[str, dict]:
                 isinstance(pair, list) and len(pair) == 2 and all(isinstance(m, str) and m for m in pair)
                 and pair[0] != pair[1]):
             continue  # only a well-formed first-round pair audit counts, whatever a hand-edited log holds
+        if str(entry.get("reason") or "").startswith("amendment"):
+            continue  # an amendment's scoped audit isn't one of the trial's audits (audit.md)
         row = pairs.setdefault("+".join(map(str, pair)), {"audits": 0, "blocking": {str(pair[0]): 0, str(pair[1]): 0, "both": 0}})
         row["audits"] += 1
         for finding in entry.get("findings") or []:

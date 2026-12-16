@@ -18,11 +18,12 @@ REVIEWER = re.compile(r"spec audit|risk-assessor|alignment check|plan review", r
 OTHER_AUDITS = re.compile(r"\b(epic|architecture|feature)", re.I)
 OVERRIDE = re.compile(r"reviewer_models\.medium: sonnet", re.I)
 TIERS = ("fast", "standard", "strong")
-# #162 D11: the work-item spec audit runs an Opus plus Sonnet pair. Sonnet may sit beside Opus there,
-# never in its place, so a line that names the pair and `opus` is not stale.
-PAIR = re.compile(r"\bpair\b", re.I)
-OPUS = re.compile(r"`opus`", re.I)
+# #162 D11: the work-item spec audit trials a Sonnet auditor beside Opus. Only the trial's own wording is
+# exempt (code review, Task 8: a broad "pair" exemption let stale lines through); audit.md's trial block is
+# dropped before its scan.
+TRIAL = "`opus` with a `sonnet` auditor beside it"
 INSTEAD = re.compile(r"instead|in place of|replac", re.I)  # G5: Sonnet beside Opus, never in its place
+TRIAL_BLOCK = re.compile(r"\*\*Trial: an Opus and Sonnet pair \(#162\)\.\*\*.*?(?=\n## )", re.S)
 
 
 def text(path: str) -> str:
@@ -47,7 +48,7 @@ def stale_sonnet(lines: list[tuple[int, str]]) -> list[int]:
         rest = OVERRIDE.sub("", line)
         if not SONNET.search(rest):
             continue
-        if PAIR.search(rest) and OPUS.search(rest) and not INSTEAD.search(rest):
+        if TRIAL in rest and not INSTEAD.search(rest):
             continue
         if not REVIEWER.search(rest):
             if OTHER_AUDITS.search(rest) and re.search(r"\baudits?\b", rest, re.I):
@@ -79,6 +80,9 @@ def stale_sonnet(lines: list[tuple[int, str]]) -> list[int]:
         ("FAST = Haiku, STANDARD = Sonnet, STRONG = Opus", False),
         ("set `REVIEWER_MODELS.MEDIUM: SONNET` to turn it back", False),
         ("The spec audit pair (`opus` with a `sonnet` auditor beside it) is a trial", False),
+        ("the spec audit runs on `sonnet`, with `opus` for the plan review pair", True),
+        ("Plan review: `sonnet` (pair with `opus` code review)", True),
+        ("Medium spec audit on `sonnet`; `opus` and sonnet pair for High", True),
         ("the spec audit pair runs on `sonnet`", True),
         ("the spec audit runs on `sonnet`, with `opus` for the plan review", True),
         ("the spec audit pair runs on `sonnet` instead of `opus`", True),
@@ -108,9 +112,10 @@ SCANNED: dict[str, tuple[str, ...] | None] = {
 @pytest.mark.parametrize("path", sorted(SCANNED))
 def test_no_stale_sonnet(path: str) -> None:
     rows = SCANNED[path]
+    body = TRIAL_BLOCK.sub(lambda m: "\n" * m.group(0).count("\n"), text(path))  # the #162 trial block, lines kept
     lines = [
         (n, line)
-        for n, line in enumerate(text(path).splitlines(), 1)
+        for n, line in enumerate(body.splitlines(), 1)
         if rows is None or line.startswith(rows)
     ]
     if rows is not None:
@@ -269,6 +274,7 @@ def test_e5_grader_wording_is_whole() -> None:
     assert "a second auditor on Sonnet dispatched beside the Opus one is expected and passes; Sonnet in place of Opus still fails." in audit  # #162 D11 trial
     assert "`model: sonnet`" not in audit
     log = " ".join((graders / "log-records-model-and-class.md").read_text(encoding="utf-8").split())
+    assert "During the #162 trial, a two-model pair that includes Opus (`opus+<other>`) passes as an Opus model." in log
     assert "whose reviewer model is an Opus model and which records the risk class Medium" in log
     assert not SONNET.search(log)
     description = next(l for l in text("evals/e05-medium-spec/prompt.md").splitlines() if l.startswith("description:"))

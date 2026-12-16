@@ -57,6 +57,9 @@ def test_a_pair_entry_records_who_raised_each_finding(tmp_path: Path) -> None:
     ("important:spec-hole:opus:a gap", " opus+sonnet", "pair"),          # G5 F8: whitespace in a model name
     ("important:spec-hole:opus:a gap", "opus+ sonnet", "pair"),
     ("important:spec-hole:opus :a gap", "opus+sonnet", "raised-by"),
+    ("important:spec-hole:opus:a gap", "claude-opus-5-5+claude-sonnet-5-5", "aliases"),  # code review: ids split counts
+    ("important:spec-hole:Opus:a gap", "Opus+Sonnet", "aliases"),
+    ("important:spec-hole:opus:a gap", "opus+both", "aliases"),                          # collides with the "both" key
 ])
 def test_a_pair_entry_without_valid_models_is_refused(tmp_path: Path, finding: str, model: str, message: str) -> None:
     result = append(tmp_path, finding, model=model)
@@ -126,6 +129,20 @@ def test_gather_counts_only_well_formed_first_round_pair_audits(tmp_path: Path) 
             {**base, "phase": "INDEPENDENT_AUDIT", "pair": {"opus": 1, "sonnet": 2}}]
     (tmp_path / ".review_log.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
     assert gather(tmp_path)["counts"]["audit_pair"] == {}
+
+
+def test_gather_leaves_amendment_audits_out_of_the_trial(tmp_path: Path) -> None:
+    # Code review, Task 8: an amendment's scoped audit is not one of the trial's ten.
+    base = {"ts": "2026-12-01T00:00:00Z", "item_id": "s", "skill": "specifying-work-items",
+            "phase": "INDEPENDENT_AUDIT", "round": 1, "verdict": "REJECTED", "orchestrator": "opus",
+            "reviewer_model": "opus+sonnet", "independence": "fresh-context", "risk_class": "high",
+            "pair": ["opus", "sonnet"],
+            "findings": [{"severity": "important", "kind": "spec-hole", "text": "a", "raised_by": ["sonnet"]}]}
+    rows = [base, {**base, "reason": "amendment D4"}, {**base, "reason": "rise to High"}]
+    (tmp_path / ".review_log.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+    assert gather(tmp_path)["counts"]["audit_pair"] == {
+        "opus+sonnet": {"audits": 2, "blocking": {"opus": 0, "sonnet": 2, "both": 0}},
+    }
 
 
 def test_gather_leaves_the_pair_out_when_none_ran(tmp_path: Path) -> None:
