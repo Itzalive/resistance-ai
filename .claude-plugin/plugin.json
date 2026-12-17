@@ -1,7 +1,7 @@
 {
   "name": "resistance-engine",
   "description": "A risk-scaled agentic software engineering workflow for Claude Code, GitHub Copilot CLI and Pi: intent and freedom to build, with deterministic checks, mutation-checked tests and independent review at the gates",
-  "version": "0.21.0",
+  "version": "0.22.0",
   "author": {
     "name": "Pete Forrest",
     "email": "petemforrest@gmail.com"
