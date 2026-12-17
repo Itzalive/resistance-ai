@@ -40,7 +40,7 @@ AI collapses the cost of **Build**. Without **Measure** and **Learn** keeping pa
 
 Borrowing from Lean Startup's Build–Measure–Learn loop, plan the loop in reverse:
 
-- **Decide what proves success before writing code.** Pre-merge gates prove a change is safe to deploy; post-merge telemetry proves it solved the problem. Name the production metric, log, or behaviour that confirms the outcome before execution starts, and verify the diff actually emits it.
+- **Decide what proves success before writing code.** Pre-merge gates prove a change is safe to deploy; post-merge telemetry proves it solved the problem. Where the outcome is user- or production-visible, name the metric, log, or behaviour that confirms it before execution starts, and verify the diff actually emits it.
 - **Treat reversible shortcuts as experiments, not debt.** Deliberate deferrals and assumptions are hypotheses waiting on real-world signal. Record what is deferred, why it is cheap to change, and the concrete signal that triggers revisiting or undoing it.
 - **Measure outcomes, not output.** Merged PRs and closed tickets are vanity metrics. Ship in small, frequent batches so real production data—not speculation—decides whether to harden a feature, change direction, or delete it.
 
