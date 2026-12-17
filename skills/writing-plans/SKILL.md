@@ -34,7 +34,7 @@ Load each reference at the step that names it, not before.
 
 ## Scope: one plan or several
 
-Keep changes in one plan only when they share an acceptance surface, a verification path and a dependency chain; otherwise split them before writing tasks. If the spec needs workarounds, data-model hacks or mock setups it doesn't define, ask the owner whether a simpler spec would do, rather than absorbing the complexity. With a spec, a design that needs more than one document is a missed shard: take it back to `specifying-work-items`' shard step rather than writing a second plan.
+Keep changes in one plan only when they share an acceptance surface, a verification path and a dependency chain; otherwise split them before writing tasks. If the spec needs workarounds, data-model hacks or mock setups it doesn't define, ask the owner whether a simpler spec would do, rather than absorbing the complexity. With or without a spec, if the outcome doesn't justify the complexity or the ongoing cost of owning the code, recommend not building it, or solving it without new code, before writing tasks. With a spec, a design that needs more than one document is a missed shard: take it back to `specifying-work-items`' shard step rather than writing a second plan.
 
 ## Open decisions and assumptions
 

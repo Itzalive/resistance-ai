@@ -78,6 +78,11 @@ context.
 depth as a public-facing product launch. Get a read on stakes early and let that shape how
 hard you push.
 
+**Test whether it is worth building.** Before shaping the epic, weigh the expected user and
+business outcome against the upfront build and the ongoing cost of owning it, and explicitly
+recommend doing nothing, or solving it without new software, when the value does not
+justify an epic.
+
 **Don't do the thinking for them.** Echo back what you hear, name what is unclear, and
 ask the question that forces them to think harder. The spec must feel like their creation,
 not yours.
