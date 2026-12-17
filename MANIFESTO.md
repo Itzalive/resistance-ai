@@ -34,6 +34,16 @@ When a human or agent hits a trade-off, weigh these decision heuristics:
 
    When removing a check without knowing the counterfactual, treat it as a reversible experiment: delete directly if a downstream gate backstops it, or demote first (blocking → advisory, inner-loop → outer-loop) for high blast-radius areas, then watch the run logs. If the failure reappears, restore a sharper version; if not, keep the deletion.
 
+### Merge is the midpoint, not the finish line
+
+AI collapses the cost of **Build**. Without **Measure** and **Learn** keeping pace, faster coding just builds a faster feature factory—shipping unvalidated changes without ever knowing whether they worked. The cheapest, most reliable code is the code you never write: before building, verify the outcome justifies both the upfront work and the ongoing cost of owning it.
+
+Borrowing from Lean Startup's Build–Measure–Learn loop, plan the loop in reverse:
+
+- **Decide what proves success before writing code.** Pre-merge gates prove a change is safe to deploy; post-merge telemetry proves it solved the problem. Where the outcome is user- or production-visible, name the metric, log, or behaviour that confirms it before execution starts, and verify the diff actually emits it.
+- **Treat reversible shortcuts as experiments, not debt.** Deliberate deferrals and assumptions are hypotheses waiting on real-world signal. Record what is deferred, why it is cheap to change, and the concrete signal that triggers revisiting or undoing it.
+- **Measure outcomes, not output.** Merged PRs and closed tickets are vanity metrics. Ship in small, frequent batches so real production data—not speculation—decides whether to harden a feature, change direction, or delete it.
+
 ## 3. Why We Made the Decisions We Made
 
 | Workflow Stage | Decision | What We Avoid | Why (The Principle Behind It) |
