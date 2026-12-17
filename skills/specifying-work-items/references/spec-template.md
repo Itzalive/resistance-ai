@@ -1,7 +1,6 @@
 # Spec template
 
-Load this file at step 10, when you write the spec body, and for High at step 9, once the assumptions surface is
-approved. The spec holds only the intent the owner signs off. How the change is built belongs in the design document
+Load this file at step 10 to write the spec body (High: step 9, after the assumptions surface is approved). The spec holds only the intent the owner signs off. How the change is built belongs in the design document
 (`writing-plans`): file references, tests, the scored register, the controls.
 
 ## Header
@@ -55,7 +54,7 @@ Then `## Decision log`, last.
 
 Append-only: a row is never edited or deleted. A later decision that changes an earlier one is a new row that names
 the old one under **Supersedes**. Record the owner's decisions and the alternatives rejected; for a default you chose
-in the owner's place, cite its assumption id (`A3`) rather than restating it.
+in the owner's place, cite its assumption id from the assumptions surface (`A3`) rather than restating it.
 
 | id | Decision | Alternatives rejected, and why | Decided by | Gates or thresholds it crosses, and what happens at each | Supersedes |
 |---|---|---|---|---|---|
