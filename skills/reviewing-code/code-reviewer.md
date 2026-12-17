@@ -111,6 +111,8 @@ covered, so this is the last check on it.
 - Documentation complete?
 - No obvious bugs?
 - Critical operations atomic where needed?
+- Emits the logs, metrics or events the design's `## Measuring impact` section relies on (when present)?
+- If this silently fails or degrades in production, would we see it?
 
 Apply any repo-specific review rules in `CLAUDE.md` or `AGENTS.md` on top of this checklist.
 
