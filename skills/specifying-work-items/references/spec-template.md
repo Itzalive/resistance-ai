@@ -13,7 +13,7 @@ A spec that was ever High and is moved to Medium still ends with the owner's `[S
 
 ## The sections
 
-1. **`## Problem`** — what is wrong or missing, for whom, and what triggers it; what this item and adjacent items own.
+1. **`## Problem`** — what is wrong or missing, for whom, and what triggers it.
 2. **`## Slices`** — the change in ranked slices, each shippable and testable alone, each naming the criteria it
    delivers, the smallest worth shipping first.
 3. **`## Behaviour rules`** — the rules the change follows, in runtime terms. A rule that applies an owner's decision
@@ -38,7 +38,7 @@ A spec that was ever High and is moved to Medium still ends with the owner's `[S
    behaviour each, with concrete values: the user-visible behaviour today that must still hold. The tests that pin each, and their files, are the
    design's: each passes on today's code before anything changes. Required for Medium and High; work with no
    existing code to keep writes "None".
-9. **`## Non-goals`** — what the change deliberately doesn't do, and who owns it. One binding later items goes to `decisions/`.
+9. **`## Non-goals`** — what the change deliberately doesn't do, and who owns it. Cross-cutting ones (binding later items) go to the owner, and to `decisions/` (`defining-architecture`) where an architecture model exists.
 
 Only when they have content:
 
@@ -55,7 +55,7 @@ Then `## Decision log`, last.
 
 Append-only: a row is never edited or deleted. A later decision that changes an earlier one is a new row that names
 the old one under **Supersedes**. Record the owner's decisions and the alternatives rejected; for a default you chose
-in the owner's place, cite its assumption id from the assumptions surface (`A3`) rather than restating it.
+in the owner's place, cite its assumption id (`A3`) rather than restating it.
 
 | id | Decision | Alternatives rejected, and why | Decided by | Gates or thresholds it crosses, and what happens at each | Supersedes |
 |---|---|---|---|---|---|

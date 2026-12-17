@@ -76,7 +76,7 @@ Work enters through four slash-command phases. Each phase triages the work first
 
 When unsure, start with `/resistance-engine:build`. Bugs start with `/resistance-engine:debugging`; skill edits start with `/resistance-engine:writing-skills`.
 
-### Risk-scaled gates
+### How decisions scale with risk
 
 `assessing-risk` scores each risk by impact and likelihood, with hard High-risk floors for one-way doors (data loss/corruption, migrations, external contracts, auth, secrets, and paths listed in `RISK.md`):
 
@@ -120,7 +120,7 @@ Repositories can layer optional root-level overlays (`RISK.md`, `SPEC_DESIGN.md`
 * `AGENTS.md` — Instructions for working on this repository
 * `skills/` — Phase, stage, and shared skills with their deterministic scripts and references
 * `agents/` — Read-only reviewer subagents (`auditor`, `risk-assessor`, `code-reviewer`, `retro-grouper`, `retro-judge`)
-* `hooks/` — Claude Code hooks (`session-start` router, `risk-paths.py`, `pr-gate-check.py`)
+* `hooks/` — `hooks.json` and the `session-start` router; the hook scripts (`risk-paths.py`, `pr-gate-check.py`) live with their skills
 * `docs/evidence/` — Eval baselines and field evidence behind workflow decisions
 
 ---
