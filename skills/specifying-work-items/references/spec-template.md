@@ -1,7 +1,6 @@
 # Spec template
 
-Load this file at step 10, when you write the spec body, and for High at step 9, once the assumptions surface is
-approved. The spec holds only the intent the owner signs off. How the change is built belongs in the design document
+Load this file at step 10 to write the spec body (High: step 9, after the assumptions surface is approved). The spec holds only the intent the owner signs off. How the change is built belongs in the design document
 (`writing-plans`): file references, tests, the scored register, the controls.
 
 ## Header
@@ -13,7 +12,7 @@ A spec that was ever High and is moved to Medium still ends with the owner's `[S
 
 ## The sections
 
-1. **`## Problem`** — what is wrong or missing, for whom, and what triggers it; what this item and adjacent items own.
+1. **`## Problem`** — what is wrong or missing, for whom, and what triggers it.
 2. **`## Slices`** — the change in ranked slices, each shippable and testable alone, each naming the criteria it
    delivers, the smallest worth shipping first.
 3. **`## Behaviour rules`** — the rules the change follows, in runtime terms. A rule that applies an owner's decision
@@ -38,7 +37,7 @@ A spec that was ever High and is moved to Medium still ends with the owner's `[S
    behaviour each, with concrete values: the user-visible behaviour today that must still hold. The tests that pin each, and their files, are the
    design's: each passes on today's code before anything changes. Required for Medium and High; work with no
    existing code to keep writes "None".
-9. **`## Non-goals`** — what the change deliberately doesn't do, and who owns it. One binding later items goes to `decisions/`.
+9. **`## Non-goals`** — what the change deliberately doesn't do, and who owns it. Cross-cutting ones (binding later items) go to the owner, and to `decisions/` (`defining-architecture`) where an architecture model exists.
 
 Only when they have content:
 

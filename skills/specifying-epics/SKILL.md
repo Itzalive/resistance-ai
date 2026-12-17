@@ -154,8 +154,8 @@ Every epic spec workflow must establish the following before the handoff:
   `writing-plans` inside one item)
 - Technical tasks, delivery stages or a feature order (features are formed in
   `planning-features`)
-- Repository verification or code-level security patterns (those belong in
-  `writing-plans`)
+- Repository verification: capability grounding belongs in `specifying-work-items`;
+  code-level verification and security patterns belong in `writing-plans`
 - Performance, deployment, or infrastructure constraints (those belong in
   `specifying-work-items`)
 

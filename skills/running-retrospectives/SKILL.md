@@ -30,7 +30,7 @@ It **proposes and never applies**: no edit to an overlay, a skill or a setting, 
 1. **Subtract before adding:** Actively flag any gate, rubric, or review pass that is subsumed by a cheaper layer, silent/noisy in the logs, outgrown by newer models, or disproportionate to its blast radius.
 2. **Treat removals as reversible experiments:** Delete directly when a downstream gate backstops it; demote first (blocking to advisory, or inner-loop to outer-loop) for high blast-radius areas, then watch future logs.
 3. **Earn every proposal:** Propose a new rule or check only for a failure observed in the run logs—and prefer a deterministic script over more prompt text.
-4. **Optimise for total loop time:** Flag slow inner-loop checks, unbounded review loops, and repeated cold-start bounces over local thoroughness.
+4. **Optimise for total loop time:** Weigh total loop time against local thoroughness: flag slow inner-loop checks, unbounded review loops, and repeated cold-start bounces.
 
 ## Steps
 
