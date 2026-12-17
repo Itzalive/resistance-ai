@@ -104,6 +104,7 @@ covered, so this is the last check on it.
 - Implementation matches spec?
 - No scope creep?
 - Breaking changes documented?
+- Deliberate deferrals / MVP shortcuts recorded in the design are not defects—verify that the MVP behaviour is concrete, genuinely cheap to change once the decision is made, and does not violate a High-risk floor.
 
 **Production Readiness:**
 - Migration strategy (if schema changes)?

@@ -96,7 +96,7 @@ Take **Risk** from the spec when there is one; with no spec, classify the change
 
 Then, in order:
 
-- **`## Approach`:** the design in a few paragraphs, then each decision you made with its reason and the alternative it rejected.
+- **`## Approach`:** the design in a few paragraphs, then each decision you made with its reason and the alternative it rejected. Record each **deliberate deferral** (MVP shortcut) there too: a shape left undecided on purpose because it waits on real-world signal, not because deciding it is hard. Give the concrete MVP behaviour the executor builds now, what is deferred, why it is cheap to change later, and its revisit trigger in `## Measuring impact`.
 - **`## Known issues`** (when the spec hands any down): each `K<n>`, fixed by a task or kept with the reason.
 - **`## Assumptions`** (when there are any, the spec's assumptions about code included) and **`## Must not change`** (the test for each spec `MNC` row, and rows the plan adds, `references/spec-register.md`).
 - **`## Callers and blast radius`**, and **`## Planned dependencies`** where the repository has an architecture model.
@@ -142,6 +142,6 @@ A checkpoint closes a **group**: the tasks between two checkpoints that share fi
 
 ## No gaps
 
-The executor fills a gap by guessing, so these are plan failures: "TBD", "TODO", "implement later", "add appropriate error handling", "handle edge cases"; "update all callers" without naming each caller; a type, function or field no task defines and the repository doesn't have; a task with no acceptance criterion and no reason.
+The executor fills a gap by guessing, so these are plan failures: "TBD", "TODO", "implement later", "add appropriate error handling", "handle edge cases"; "update all callers" without naming each caller; a type, function or field no task defines and the repository doesn't have; a task with no acceptance criterion and no reason. Deferring something because it is inconvenient or unexamined is a gap. A deliberate deferral recorded under `## Approach` is not: its MVP behaviour is concrete, undoing it is cheap, and the decision waits on a named signal.
 
 If the plan can't establish the user's intent or scope, ask one specific question before writing tasks. If neither the spec nor the repository shows the architecture the plan needs, reject the work as `[REJECTED - SPEC INCOMPLETE]` rather than guessing.
