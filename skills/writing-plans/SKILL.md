@@ -101,6 +101,7 @@ Then, in order:
 - **`## Assumptions`** (when there are any, the spec's assumptions about code included) and **`## Must not change`** (the test for each spec `MNC` row, and rows the plan adds, `references/spec-register.md`).
 - **`## Callers and blast radius`**, and **`## Planned dependencies`** where the repository has an architecture model.
 - **`## Trust-boundary table`** when step 8 requires it, and **`## Risk register`** for Medium and High. Under a High security, privacy or AI lens it holds the threat model: the controls in place against the spec's attacker (with no spec, first the attacker, their access and what must never happen; human review of the output counts), the gap each of confidentiality, integrity and availability is left with (or "none"), and a control (file and symbol) and test for each gap, never mechanism without one.
+- **`## Measuring impact`** (optional; skip it for pure refactors, docs and internal tooling): the **outcome signal**, the production metric, log or user behaviour that proves the change solved the problem; and a **revisit trigger** for each deliberate MVP shortcut or Medium row in `## Assumptions`, the signal that says to revisit or undo it.
 - **`## Checkpoints`**, then the tasks.
 
 Code-level grounding belongs here: signatures, schema fields, config keys, dependencies, file paths. Code doesn't. Exact text is allowed only where it *is* the contract, such as a High trust-boundary check or a stored format: put the line `**Contract:**` with its reason right before the block, and nothing else in a code block.
