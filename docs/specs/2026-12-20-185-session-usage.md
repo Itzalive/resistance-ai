@@ -1,7 +1,7 @@
 # #185: Record each session's real usage in run records
 
-**Status:** Draft, under review. Q1–Q3 answered (D1–D3); waiting for the reviews, then the owner's `[SPEC-APPROVED]`.
-**Triage:** Work item. Risk: High (floor: changes the stored shape of `.run_records.jsonl`, an append-only log that is never rewritten). Lenses: data-integrity, correctness, ai-and-model. Starts at: specifying-work-items.
+**Status:** Draft, under review. Q1–Q3 answered (D1–D3). Open questions Q4–Q7 (High, from the risk-assessor) wait for the owner, with the request for approval.
+**Triage:** Work item. Risk: High (floor: changes the stored shape of `.run_records.jsonl`, an append-only log that is never rewritten). Lenses: data-integrity, correctness, ai-and-model, privacy. Starts at: specifying-work-items.
 **Shards:** one document. #185 names no feature, the repo has no architecture model, and the change is one behaviour (record usage) across one schema, one script and the skills that call it.
 **Issue:** #185 (discovered from #63, whose E11 measurement consumes this shape).
 
@@ -19,17 +19,17 @@ The figures exist: in a cloud session, `get_session` returns the session's cumul
 ## Behaviour rules
 
 - **R1 (D1).** Usage goes in a new optional run-record field `usage`. `tokens` and the review entry's `--tokens` keep their shape and meaning.
-- **R2 (D2).** A reading is `get_session`'s `external_metadata.usage` copied as returned (`input_tokens`, `output_tokens`, `cache_read_tokens`, `cache_write_tokens`, `cost_usd`), with the calling session's id, the item, the phase that ended, and the time the CLI wrote it. No reading holds a computed figure, and the model never subtracts.
+- **R2 (D2).** A reading is the `claude-code-remote` server's `get_session` `external_metadata.usage`, copied as returned under the same names (`input_tokens`, `output_tokens`, `cache_read_tokens`, `cache_write_tokens`, `cost_usd`), with the id of the session it describes (`ccr.id` in the same response), the item, the phase that ended, and the time the CLI wrote it. No reading holds a computed figure, and the model never subtracts.
 - **R3 (D3).** A reading is written only by `review-log.py usage`, to a sidecar log in the log folder. It is append-only, kept by the same folder rule and `committed`/`main-checkout` setting as the other two logs, and committed with them by `review-log.py commit`, with a union merge like theirs.
 - **R4 (A4).** A phase (`explore`, `design`, `build`, `ship`) takes one reading when it ends: when it hands off to another phase, and when the run stops in it, before the run record. `ship` takes its reading just before writing the record. A reading reflects the session as of its last completed turn (F3).
-- **R5 (A8).** `run-record` folds into the record, as `usage.readings`, every reading of the record's item logged after that item's last run record, in log order. This is the same "only this run's" rule that reviews follow. With no such reading, the record has no `usage` field. A caller-supplied `usage` field is refused: only the CLI writes it.
-- **R6 (A5).** When the `get_session` tool isn't available, or it returns no `usage`, the phase writes no reading and says so in one line of its final message. Nothing is estimated, and nothing is written as zero.
+- **R5 (A8).** `run-record` folds into the record, as `usage.readings`, every reading of the record's item that none of the item's earlier run records already holds. A reading is identified by its session id, phase and `ts`. Readings are ordered by `ts`. Matching by identity rather than by time keeps a reading and a record written in the same second, or on containers with skewed clocks, from being dropped or counted twice. With no such reading, the record has no `usage` field. A caller-supplied `usage` field is refused: only the CLI writes it.
+- **R6 (A5).** When the `get_session` tool isn't available, or it returns no `usage`, the phase writes no reading and says so in one line of its final message. Nothing is estimated, and nothing is written as zero. When the CLI refuses a reading (R7), the phase reports the refusal the same way and never re-enters changed figures.
 - **R7 (A6).** The CLI refuses (exit 2, nothing written) a reading with:
   - a count that isn't a non-negative integer, or a `cost_usd` that isn't a non-negative number;
   - a phase outside the four;
-  - a session id that isn't `session_` followed by letters and digits;
-  - any figure lower than the same session's previous reading in the sidecar. Cumulative figures never fall, so a lower one is a transcription error.
-- **R8 (A7).** `gather.py` reports, for each reading of a record it reads, the difference from the previous reading of the same session across the records it reads. A session's first reading is reported as cumulative from the session's start and marked so. `gather.py` judges nothing: comparing items and phases is the retrospective's work.
+  - a session id that isn't `session_` followed by letters, digits, `-` or `_`;
+  - any figure lower than the highest value of that figure already in the sidecar for the same session. Cumulative figures never fall, so a lower one is a transcription error. Comparing with the maximum rather than the previous line keeps the check valid when union merges interleave lines.
+- **R8 (A7).** `gather.py` reports, for each reading of a record in its scope, the difference from the same session's previous reading. That previous reading comes from the whole run-records log and the sidecar, whatever the scope, ordered by `ts` and then by figures. A reading with no earlier reading of its session anywhere in the logs is reported as cumulative from the session's start and marked so. "First in scope" is never treated as "first in the session". `gather.py` judges nothing: comparing items and phases is the retrospective's work.
 
 ## Capability grounding
 
@@ -81,10 +81,10 @@ Record shape (illustrative; the design document fixes the exact names):
 
 ```json
 "usage": {"readings": [
-  {"session_id": "session_01…", "phase": "design", "input": 21, "output": 4153,
-   "cache_read": 812984, "cache_write": 117391, "cost_usd": 0.94, "ts": "2026-12-20T19:12:42Z"},
-  {"session_id": "session_01…", "phase": "build", "input": 578, "output": 12838,
-   "cache_read": 1636788, "cache_write": 142257, "cost_usd": 1.44, "ts": "2026-12-20T19:16:24Z"}
+  {"session_id": "session_01…", "phase": "design", "input_tokens": 21, "output_tokens": 4153,
+   "cache_read_tokens": 812984, "cache_write_tokens": 117391, "cost_usd": 0.94, "ts": "2026-12-20T19:12:42Z"},
+  {"session_id": "session_01…", "phase": "build", "input_tokens": 578, "output_tokens": 12838,
+   "cache_read_tokens": 1636788, "cache_write_tokens": 142257, "cost_usd": 1.44, "ts": "2026-12-20T19:16:24Z"}
 ]}
 ```
 
@@ -103,10 +103,7 @@ Risk: High (floor: a new stored shape in an append-only log, and a new stored fi
 - A log-only commit hiding a `CODE_REVIEW` from the PR gate (AC8, MNC4).
 - A reading lost between a phase end and the record, at compaction or across a session hand-off (R3, AC2).
 
-**Accepted risks** (proposed for sign-off with `[SPEC-APPROVED]`):
-- **AR1.** A session's last turn after its last reading isn't counted (F3). The error is one turn per session, and #63 can read a finished session's exact total with `get_session(session_id)`.
-- **AR2.** The model copies the figures into the CLI by hand. R7's never-falls check catches a figure typed too low, but not one typed too high.
-- **AR3.** `cost_usd` is committed with the logs, so a public repository publishes it. A user who doesn't want that sets `run_logs: main-checkout`.
+**Accepted risks:** none yet. Q4–Q7 propose them for the owner's sign-off with `[SPEC-APPROVED]`.
 
 ## Acceptance criteria
 
@@ -117,11 +114,33 @@ Risk: High (floor: a new stored shape in an append-only log, and a new stored fi
 - **AC5.** Given a run-record input that contains `usage`, when `run-record` runs, then it exits 2 and writes nothing.
 - **AC6.** Given a session where `get_session` is unavailable or returns no `usage`, when a phase ends, then no reading is written and the final message says usage wasn't available.
 - **AC7.** Given records whose readings for session S have outputs 4,153 then 12,838, when `gather.py` reads them, then it reports the first as cumulative from S's start (4,153, marked so) and the second as 8,685. Every other figure is handled the same way.
+- **AC9.** Given session S read for item A and then for item B, when `gather.py --item B` runs, then B's first reading's difference is taken from A's reading, not reported as cumulative from S's start.
+- **AC10.** Given sidecar lines for session S out of `ts` order after a union merge, when a new reading for S at least as high as every earlier figure is written, then the CLI accepts it, and `gather.py` derives differences in `ts` order.
+- **AC11.** Given a reading and a run record for the same item written in the same second, when the item's next run record is written, then the reading appears in exactly one of the two records.
 - **AC8.** Given a commit by `review-log.py commit` that touches only the logs, the sidecar and `.gitattributes`, when the logs-only checks look at it, then each treats it as log-only. The PR gate still finds the earlier `CODE_REVIEW` for HEAD. `changes.py` counts the commit as log-only. `.gitattributes` has a `merge=union` line for the sidecar. Neither `ship` nor `configure` stops on the sidecar.
+
+## Open questions
+
+High risks from the risk-assessor (R1–R4 of its register). Each goes to the owner with the `[SPEC-APPROVED]` request, with a recommendation.
+
+- **Q4 (risk R1): the turn lag is bigger than one turn.** A reading reflects the session only as of its last completed turn (F3). So a phase that finishes inside its session's first turn records nothing; that is #63's session-per-phase case. Phases that end in the same turn all get the same figures, and that turn's work is charged to whichever phase reads next. The options:
+  - **(a)** Accept this as it is, and restate the acceptance as "real figures as of each reading's last completed turn".
+  - **(b) Recommended.** Also allow a final reading of a *finished* session, taken by id by a later session (the next phase's session under #63, or the session that started it). It is written with the same CLI and marked `final`. `gather.py` uses it for that session's last difference. Self-readings stay as R4 says. With (b), a session that nobody reads afterwards still loses its last turn: in a run with no #63 hand-off, that is the turn the run ends in.
+  - **(c)** Take the reading at the start of the next turn. Rejected: the session may never have a next turn, and a model can't reliably defer a step to a turn it doesn't know will come.
+- **Q5 (risk R2): readings carried between sessions.** A run that stops in a phase already writes its run record, which folds the readings, and commits the logs under `committed`. A hand-off inside one session keeps the same working tree. What remains is a hand-off to another session (#63) before any record is written, and `main-checkout` mode in a cloud container, where nothing is committed. **Recommended:** an accepted risk. Carrying uncommitted readings across sessions belongs to #63's handover, which commits and pushes them. Under `main-checkout`, readings live and die with the container, as its logs already do.
+- **Q6 (risk R3): figures the CLI can't check.** The model copies the figures. The CLI can't tell a copied figure from an invented one, or a wrong item id. One too-high figure makes the never-falls check (R7) refuse every later correct reading from that session. **Recommended:** pass the `get_session` response whole to `review-log.py usage --from <file>`, so the CLI takes the session id and the five figures from known paths and refuses anything else. That leaves the model one copy of a JSON blob, not a choice of fields. Accept the rest: an invented or mistyped blob, and the block one too-high figure causes, which the phase reports (R6).
+- **Q7 (risk R4): published spend.** `run_logs` defaults to `committed`, so after an upgrade every plugin user commits `cost_usd` and session ids, and a public repository publishes them. Once pushed, they can't be recalled. The options:
+  - **(a) Recommended.** Accept it, and say so where users read before upgrading: the release note, and the README's logs line (`README.md:101`).
+  - **(b)** Record usage only when `.claude/resistance-engine.json` opts in. That file is a High path, and the owner's own repos would then need the setting.
+
+## Known issues
+
+- **K1** (minor). Under an explicit `run-record --log PATH`, where `run-record` reads the sidecar from: beside the given log, or from an explicit flag. The design fixes it, and MNC1 holds either way.
+- **K2** (minor). A contract test that finds every logs-only list (two-log tuples and prose), so a fourth place isn't missed later.
 
 ## Must not change
 
-- **MNC1.** Given the SKILL.md example record (`{"item_id": "fix-title-message", "skill": "build", …, "tokens": {}, "friction": []}`), when `run-record` runs with no readings logged, then the line it writes is the input plus `ts`, as today.
+- **MNC1.** Given the SKILL.md example record (`{"item_id": "fix-title-message", "skill": "build", …, "tokens": {}, "friction": []}`), when `run-record` runs with no readings logged, with or without `--log`, then the line it writes is the input plus `ts`, as today.
 - **MNC2.** Given a record without `tokens`, or with `tokens: {"planning": "x"}`, when `run-record` runs, then it exits 2, as today.
 - **MNC3.** Given `append --tokens 85000`, when the entry is written, then it holds `"tokens": 85000`, as today.
 - **MNC4.** Given a branch whose last commit touches only `.review_log.jsonl` and `.run_records.jsonl` after an approved `CODE_REVIEW`, when the PR gate runs, then it gives no "no `CODE_REVIEW`" warning, as today.
