@@ -1,7 +1,7 @@
 # A fresh session per phase, with amendments handed back to the spec session (#63, part of #47 step 10)
 
 Triage: Work item. Risk: High. Lenses: ai-and-model, availability-and-cost. Starts at: specifying-work-items.
-**Status:** Draft. Q1–Q3 answered by the owner (D1–D3). Risk-assessor, self-review and audit round 1 applied; Q4–Q9 open for the owner. Waiting for review and `[SPEC-APPROVED]`.
+**Status:** Draft. Q1–Q3 answered by the owner (D1–D3). Independent audit approved (opus+sonnet, round 2, `APPROVED - INDEPENDENT AUDIT`); Q4–Q9 open for the owner, then `[SPEC-APPROVED]`. Waiting for review and `[SPEC-APPROVED]`.
 **Shards:** one document. The hand-back rule is part of the handover contract (the handover prompt names the session that owns the spec), so neither can be reviewed or reverted alone. The E11 measurement is a slice of this spec; its usage fields follow #185 once that settles.
 
 ## Problem
@@ -152,9 +152,9 @@ Risk: High. Lenses: ai-and-model, availability-and-cost.
 - **Q4 (R1, High).** While an amendment runs, who may push? Recommendation: rule 6 as written. The requester stops all pushes from request to pull. Alternatives: the amendment goes on its own branch, which the requester merges; or accept a possible conflict in `.review_log.jsonl`.
 - **Q5 (R2, High).** Rule 13 makes the execution session write every plan field `ship` needs to the tracker. Recommendation: accept rule 13. The alternative is to accept losing those fields from run records for phase-session items.
 - **Q6 (R3, High).** D5 turns the default on before AC8 has measured anything. Recommendation: keep it on, and accept the spend as a named risk with rule 9 as its bound, because a cold start costs about $0.40 against $109 for one long session (A6). The alternative is opt-in until E11's cost case shows the phase-session arm costs less, including an amendment run in an idle spec session.
-- **Q7 (R4, High).** Only the owner's first session becomes a hub (rule 9). Recommendation: accept it. The alternative is to let shard children act as hubs under a cap per run.
+- **Q7 (R4, High).** Only the hub creates sessions, at most one per phase per work item plus one fallback amendment session (rule 9). Recommendation: accept it. The alternative is a cap per run that phase sessions share; it only matters if Q9 brings shard children back in.
 - **Q8 (R5, High).** Only the owner's own message in the spec session counts as an answer or a sign-off (rule 12). Recommendation: accept it. It restates `specifying-work-items` step 3 for sessions.
-- **Q9.** Parallel shards and audit fan-out in child sessions (#63's original scope) move to a new issue, and #63 closes with this work. Recommendation: accept; they are separate behaviours with their own evidence to gather.
+- **Q9 (Medium, scope).** Parallel shards and audit fan-out in child sessions (#63's original scope) move to a new issue, and #63 closes with this work. Recommendation: accept; they are separate behaviours with their own evidence to gather.
 ## Decision log
 
 | id | Decision | Alternatives rejected, and why | Decided by | Gates or thresholds it crosses, and what happens at each | Supersedes |
