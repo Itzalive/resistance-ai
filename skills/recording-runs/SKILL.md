@@ -198,6 +198,7 @@ through `build`, for example:
 | `friction` | list of `{kind, note}` | One note per thing that went wrong (kinds below); `[]` when nothing did. A `re-triage` note also has `from` and `to`, the classes before and after |
 | `feature` | string, optional | Feature the work item belongs to; omit when it isn't part of one |
 | `cutoff` | `{runs, reviews}`, retrospective markers only | The number of complete lines in each log when `gather.py` read them, copied from its output; the next retrospective starts after these lines. The CLI warns when a marker has none |
+| `usage` | set by CLI | The session's tokens since its previous line in either log. The CLI refuses it in your input |
 | `plan` | string, plan runs only | Path to the plan file |
 | `tasks` | integer, plan runs only | Number of tasks executed |
 | `tiers` | `{tier: count}`, plan runs only | Tasks per executor tier or model, e.g. `{"haiku": 3, "sonnet": 2}` |

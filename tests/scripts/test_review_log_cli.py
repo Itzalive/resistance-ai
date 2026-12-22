@@ -1,16 +1,29 @@
 from __future__ import annotations
 
+import errno
 import importlib.util
 import json
 import os
 import re
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
 
-from log_support import isolated  # noqa: F401 (autouse)
+from log_support import git, init, isolated  # noqa: F401 (isolated is autouse)
+from test_session_usage import (  # noqa: F401 (transcripts is a fixture)
+    MODEL,
+    SHORT_HASH,
+    Transcripts,
+    at,
+    counts,
+    message,
+    said,
+    transcripts,
+    window,
+)
 
 CLI = Path("skills/recording-runs/scripts/review-log.py").resolve()
 
@@ -1073,3 +1086,303 @@ def test_survivability_pass_refuses_any_critical_finding(tmp_path: Path, round_:
                  "--mutation-lane", "skipped", "--finding", "critical:real-bug:timeout not handled")
     assert result.returncode == 2
     assert "review-log: pass-over-failure:" in result.stderr
+
+
+# The session's tokens on each line (#185).
+
+LINES = {"append": (append_args(), None, ".review_log.jsonl"),
+         "run-record": (["run-record", "--from", "-"], json.dumps(RUN_RECORD), ".run_records.jsonl")}
+both_commands = pytest.mark.parametrize("command", LINES)
+
+
+def write(tmp_path: Path, command: str = "append") -> tuple[dict | None, list[str]]:
+    """Write a line through the CLI; its `usage` and what stderr said."""
+    args, stdin, log = LINES[command]
+    result = run(tmp_path, *args, stdin=stdin)
+    assert result.returncode == 0, result.stderr
+    line = read_log(tmp_path, log)[-1]
+    assert json.loads(result.stdout) == line
+    return line.get("usage"), result.stderr.splitlines()
+
+
+@pytest.fixture
+def cli(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """The CLI as a module, for a fault that only a patch can cause. It writes to the same logs as `write`."""
+    monkeypatch.chdir(tmp_path)
+    return load_cli()
+
+
+def test_an_audit_entry_carries_the_main_thread_and_its_auditor(tmp_path: Path, transcripts: Transcripts) -> None:
+    """AC1"""
+    transcripts.say(message("m1", 1))
+    write(tmp_path)
+    transcripts.say(message("m2", 2, (10, 20, 30, 40)), message("m3", 5, (1, 1, 1, 1)))
+    transcripts.agent("a", "resistance-engine:auditor", message("s1", 3, (5, 6, 7, 8), "claude-sub"))
+
+    assert write(tmp_path) == ({
+        "session": SHORT_HASH, "from": at(1), "through": at(5), "main": {MODEL: counts(11, 21, 31, 41)},
+        "subagents": [{"agent_type": "resistance-engine:auditor", "models": {"claude-sub": counts(5, 6, 7, 8)}}],
+    }, [])
+
+
+def test_a_run_record_carries_what_came_after_the_last_entry(tmp_path: Path, transcripts: Transcripts) -> None:
+    transcripts.say(said("m1", 1, 1))
+    write(tmp_path)
+    transcripts.say(said("m2", 2, 2))
+    usage, _ = write(tmp_path, "run-record")
+    assert window(usage) == (at(1), at(2), 2)
+
+
+def test_a_run_record_with_no_entry_carries_the_whole_run(tmp_path: Path, transcripts: Transcripts) -> None:
+    """AC8"""
+    transcripts.say(said("m1", 1, 1), said("m2", 2, 2))
+    usage, _ = write(tmp_path, "run-record")
+    assert window(usage) == (None, at(2), 3)
+
+
+@both_commands
+def test_a_session_without_a_transcript_warns_once(tmp_path: Path, transcripts: Transcripts, command: str) -> None:
+    """AC4; MNC1 and MNC5 cover a call with no session."""
+    transcripts.main.unlink()
+    assert write(tmp_path, command) == (
+        None, ["review-log: this session has no transcript; the line has no usage"])
+
+
+@pytest.mark.parametrize("usage", [None, {"session": SHORT_HASH}], ids=["null", "object"])
+def test_usage_is_refused_in_a_run_records_input(tmp_path: Path, transcripts: Transcripts, usage: object) -> None:
+    """AC5"""
+    transcripts.say(said("m1", 1, 1))
+    result = run(tmp_path, "run-record", "--from", "-", stdin=json.dumps({**RUN_RECORD, "usage": usage}))
+    assert (result.returncode, result.stderr) == (
+        2, "review-log: usage: the CLI writes it from the session's transcript; leave it out\n")
+    assert not (tmp_path / ".run_records.jsonl").exists()
+    assert not transcripts.folder.exists()
+
+
+def test_a_refused_entry_leaves_its_messages_to_the_next(tmp_path: Path, transcripts: Transcripts) -> None:
+    transcripts.say(said("m1", 1, 1))
+    refused = run(tmp_path, *survivability_args(**{"--round": "2"}), "--mutation-lane", "full", "--first-slate", "1/1")
+    assert (refused.returncode, "round-order" in refused.stderr) == (2, True)
+    assert not transcripts.folder.exists()
+    assert window(write(tmp_path)[0]) == (None, at(1), 1)
+
+
+def test_each_of_the_readers_warnings_is_printed_and_the_line_written(tmp_path: Path, transcripts: Transcripts) -> None:
+    transcripts.say(said("m1", 1, 1), "{")
+    transcripts.folder.mkdir()
+    transcripts.cursor.write_text("{", encoding="utf-8")
+    usage, warnings = write(tmp_path)
+    assert window(usage) == (None, at(1), 1)
+    assert warnings == ["review-log: the session's usage cursor is damaged; using the logs instead",
+                        "review-log: 1 transcript line can't be read; usage leaves them out"]
+
+
+def test_an_unreadable_line_is_warned_about_on_one_line_only(tmp_path: Path, transcripts: Transcripts) -> None:
+    """The cursor notes it even though the line it was warned about on has no `usage`."""
+    transcripts.say(said("m1", 1, 1))
+    write(tmp_path)
+    transcripts.say("{")
+    assert write(tmp_path) == (
+        None, ["review-log: no new message can be read (1 transcript line can't be read); the line has no usage"])
+    usage, warnings = write(tmp_path)
+    assert (window(usage), warnings) == ((at(1), at(1), 0), [])
+
+
+@both_commands
+def test_a_transcript_that_cannot_be_opened_costs_only_the_usage(
+        tmp_path: Path, transcripts: Transcripts, command: str) -> None:
+    """R2; and the next line covers the gap."""
+    transcripts.say(said("m1", 1, 1))
+    write(tmp_path)
+    transcripts.say(said("m2", 2, 2))
+    unreadable = transcripts.folder / "subagents" / "agent-x.jsonl"
+    unreadable.mkdir(parents=True)
+
+    usage, [warning] = write(tmp_path, command)
+    assert usage is None
+    assert re.fullmatch(r"review-log: the session's tokens can't be read \(.*agent-x\.jsonl.*\); "
+                        "the line has no usage", warning)
+
+    unreadable.rmdir()
+    assert window(write(tmp_path)[0]) == (at(1), at(2), 2)
+
+
+def test_a_file_in_the_session_folders_place_costs_only_the_usage(tmp_path: Path, transcripts: Transcripts) -> None:
+    transcripts.say(said("m1", 1, 1))
+    transcripts.folder.write_text("", encoding="utf-8")
+    usage, [warning] = write(tmp_path)
+    assert usage is None
+    assert warning.endswith("; the line has no usage")
+
+
+@pytest.mark.parametrize("step", ["find_session", "read_usage"])
+def test_an_unexpected_reader_error_costs_only_the_usage(
+        tmp_path: Path, transcripts: Transcripts, cli, monkeypatch: pytest.MonkeyPatch, capsys, step: str) -> None:
+    def fail(*_: object) -> None:
+        raise KeyError("a transcript's text")
+
+    transcripts.say(said("m1", 1, 1))
+    monkeypatch.setattr(cli.session_usage, step, fail)
+    assert cli.main(append_args()) == 0
+    [line] = read_log(tmp_path)
+    assert "usage" not in line
+    # The error's own text could quote the transcript.
+    assert capsys.readouterr().err == (
+        "review-log: the session's tokens can't be read (KeyError); the line has no usage\n")
+
+
+@pytest.mark.parametrize("error", [PermissionError("no"), KeyError("no")], ids=["OSError", "unexpected"])
+def test_a_failed_cursor_write_costs_one_warning(tmp_path: Path, transcripts: Transcripts, cli,
+                                                 monkeypatch: pytest.MonkeyPatch, capsys, error: Exception) -> None:
+    def fail(*_: object) -> None:
+        raise error
+
+    transcripts.say(said("m1", 1, 1))
+    monkeypatch.setattr(cli.session_usage, "save_cursor", fail)
+    assert cli.main(append_args()) == 0
+    assert window(read_log(tmp_path)[0]["usage"]) == (None, at(1), 1)
+    [warning] = capsys.readouterr().err.splitlines()
+    assert warning.startswith("review-log: the line is written, but the session's usage cursor isn't (")
+    assert window(write(tmp_path)[0]) == (at(1), at(1), 0)  # the logs show it was counted
+
+
+def test_a_failed_append_fails_the_command_and_counts_nothing(tmp_path: Path, transcripts: Transcripts) -> None:
+    """R25"""
+    transcripts.say(said("m1", 1, 1))
+    result = run(tmp_path, *append_args(), "--log", str(tmp_path))
+    assert result.returncode != 0
+    assert "IsADirectoryError" in result.stderr
+    assert not transcripts.cursor.exists()
+    assert window(write(tmp_path)[0]) == (None, at(1), 1)
+
+
+@pytest.mark.parametrize("first, second", [("append", "run-record"), ("run-record", "append")])
+def test_a_line_in_another_log_reads_the_log_folders_two(
+        tmp_path: Path, transcripts: Transcripts, first: str, second: str) -> None:
+    """A3; from a subfolder, where the log folder is the checkout's root."""
+    init(tmp_path)
+    folder = tmp_path / "sub"
+    folder.mkdir()
+    transcripts.say(said("m1", 1, 1))
+    args, stdin, _ = LINES[first]
+    assert run(folder, *args, stdin=stdin).returncode == 0
+    transcripts.cursor.unlink()
+    transcripts.say(said("m2", 2, 2))
+
+    args, stdin, log = LINES[second]
+    result = run(folder, *args, "--log", str(tmp_path / "given.jsonl"), stdin=stdin)
+
+    assert (result.returncode, result.stderr) == (0, "")
+    assert window(read_log(tmp_path, "given.jsonl")[0]["usage"]) == (at(1), at(2), 2)
+    result = run(folder, *args, stdin=stdin)
+    assert window(read_log(tmp_path, log)[-1]["usage"]) == (at(2), at(2), 0)
+
+
+class Lock:
+    """The session's lock, as another process sees it."""
+
+    def __init__(self, transcripts: Transcripts) -> None:
+        self.fcntl = pytest.importorskip("fcntl")
+        self.path = transcripts.folder / "resistance-engine-usage.lock"
+
+    def take(self):
+        self.path.parent.mkdir(exist_ok=True)
+        lock = self.path.open("a")
+        self.fcntl.flock(lock, self.fcntl.LOCK_EX | self.fcntl.LOCK_NB)
+        return lock
+
+    def is_held(self) -> bool:
+        try:
+            self.take().close()
+        except BlockingIOError:
+            return True
+        return False
+
+
+@pytest.fixture
+def lock(transcripts: Transcripts) -> Lock:
+    return Lock(transcripts)
+
+
+def test_a_second_call_waits_for_the_first_and_shares_no_message_with_it(
+        tmp_path: Path, transcripts: Transcripts, lock: Lock) -> None:
+    """R4. The first call's log is a pipe, so its append blocks until the test reads it: it has read the transcript
+    and not yet moved the cursor."""
+    transcripts.say(said("m1", 1, 1))
+    pipe = tmp_path / "pipe"
+    os.mkfifo(pipe)
+    popen = dict(cwd=tmp_path, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    first = subprocess.Popen([sys.executable, str(CLI), *append_args(), "--log", str(pipe)], **popen)
+    deadline = time.monotonic() + 20
+    while not lock.is_held():
+        assert time.monotonic() < deadline, "the first call never took the lock"
+        time.sleep(0.02)
+    time.sleep(0.3)  # let it reach the append
+    second = subprocess.Popen([sys.executable, str(CLI), *append_args()], **popen)
+    time.sleep(0.7)
+    assert not (tmp_path / ".review_log.jsonl").exists()
+
+    line = json.loads(pipe.read_text(encoding="utf-8"))
+    assert [(call.communicate(timeout=20)[1], call.returncode) for call in (first, second)] == [("", 0), ("", 0)]
+    assert window(line["usage"]) == (None, at(1), 1)
+    assert window(read_log(tmp_path)[0]["usage"]) == (at(1), at(1), 0)
+
+
+@pytest.mark.parametrize("append_fails", [False, True], ids=["written", "append fails"])
+def test_the_lock_is_held_from_the_reading_to_the_cursor(tmp_path: Path, transcripts: Transcripts, lock: Lock, cli,
+                                                         monkeypatch: pytest.MonkeyPatch, append_fails: bool) -> None:
+    transcripts.say(said("m1", 1, 1))
+    held = []
+    for owner, step in ((cli.session_usage, "read_usage"), (cli, "append_line"), (cli.session_usage, "record_line")):
+        def probed(*args: object, step=step, call=getattr(owner, step)) -> object:
+            held.append((step, lock.is_held()))
+            if append_fails and step == "append_line":
+                raise PermissionError("no")
+            return call(*args)
+        monkeypatch.setattr(owner, step, probed)
+
+    if append_fails:
+        with pytest.raises(PermissionError):
+            cli.main(append_args())
+    else:
+        assert cli.main(append_args()) == 0
+
+    steps = ["read_usage", "append_line"] + ["record_line"] * (not append_fails)
+    assert held == [(step, True) for step in steps]
+    assert not lock.is_held()
+
+
+def test_a_stuck_lock_delays_the_line_by_two_seconds_and_no_more(
+        tmp_path: Path, transcripts: Transcripts, lock: Lock) -> None:
+    """R25"""
+    transcripts.say(said("m1", 1, 1))
+    stuck = lock.take()
+    began = time.monotonic()
+    usage, warnings = write(tmp_path)
+    took = time.monotonic() - began
+    stuck.close()
+    assert (window(usage), warnings) == ((None, at(1), 1), [])
+    assert 2 <= took < 8
+
+
+@pytest.mark.parametrize("missing", ["module", "file", "support"])
+def test_where_no_lock_can_be_had_the_line_goes_on_at_once(
+        tmp_path: Path, transcripts: Transcripts, monkeypatch: pytest.MonkeyPatch, capsys, missing: str) -> None:
+    """R4: on Windows, with a lock file that can't be opened, and on a file system without locks."""
+    def refuse(*_: object) -> None:
+        raise OSError(errno.ENOLCK, "No locks available")
+
+    transcripts.say(said("m1", 1, 1))
+    if missing == "module":
+        monkeypatch.setitem(sys.modules, "fcntl", None)  # importing it now fails
+    elif missing == "file":
+        (transcripts.folder / "resistance-engine-usage.lock").mkdir(parents=True)
+    else:
+        monkeypatch.setattr(pytest.importorskip("fcntl"), "flock", refuse)
+    monkeypatch.chdir(tmp_path)
+    cli = load_cli()
+    monkeypatch.setattr(cli.time, "sleep", lambda _: pytest.fail("waited for a lock it can't have"))
+
+    assert cli.main(append_args()) == 0
+    assert capsys.readouterr().err == ""
+    assert window(read_log(tmp_path)[0]["usage"]) == (None, at(1), 1)
