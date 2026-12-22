@@ -21,7 +21,8 @@ def test_cost_is_fitted_from_gathers_per_item_sums(skill: str, heading: str, sec
     assert "`usage.items`" in fit and "sums `usage` over both logs" in fit
     assert "a run record's own `usage` is only what came after the last review entry" in fit
     assert "From these, fit a fixed cost per plan" in fit and "from the project's `.run_records.jsonl`" not in fit
-    assert "whose `no_usage` and `malformed` are 0 and whose `tokens` aren't empty" in fit  # a part isn't the cost
+    assert ("whose `no_usage` and `malformed` are 0, whose `tokens` aren't empty, and that `usage.overlaps` doesn't list"
+            in fit)  # a part isn't the cost
     assert "no such item in `usage.items`" in section_text(text, heading)  # unknown tokens are a guess, not a cost of zero
 
 
