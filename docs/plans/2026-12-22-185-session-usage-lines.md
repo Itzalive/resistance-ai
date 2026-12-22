@@ -31,20 +31,20 @@ A new standard-library module, `skills/recording-runs/scripts/session_usage.py`,
 - it has a `message.id`, a `message.model` and a `timestamp`;
 - its `message.usage` has all four of `input_tokens`, `output_tokens`, `cache_read_input_tokens` and `cache_creation_input_tokens` as non-negative integers.
 
-It reads nothing else from the line. Each other line is either not an assistant line, which is ignored (`cost-state`, `user`, `attachment` and so on), or a malformed one, which is skipped and counted. A message seen on several lines, or in several files (a fork's copy), is one message. Its time is its earliest timestamp anywhere, and it belongs to the file where that earliest line is: the main thread, or the subagent named by that file's `meta.json` `agentType` (`unknown` when the file is missing or unreadable).
+It reads nothing else from the line. Each other line is either not an assistant line, which is ignored (`cost-state`, `user`, `attachment` and so on), or a malformed one, which is skipped and counted. A line with another session's `sessionId` is ignored; an assistant line with none is malformed, since that could be a format change. A model name or agent type must be 1 to 100 printable characters. A line half-written when the CLI reads it warns once and is counted by the next call. A message seen on several lines, or in several files (a fork's copy), is one message. Its time is its earliest timestamp anywhere, and it belongs to the file where that earliest line is: the main thread, or the subagent named by that file's `meta.json` `agentType` (`unknown` when the file is missing or unreadable).
 
 **What a line counts (R4, D20, D23, D25, D26).** A line counts every recognised message whose id the cursor doesn't hold. The cursor file is `<session folder>/resistance-engine-usage.json`, where the session folder is `<session id>/` beside the transcript, created when missing. It holds:
 - `counted`: the ids of every message counted so far, those the fallback treated as counted included;
 - `skipped`: a hash of each malformed line already reported, so an old one doesn't warn again or hide a true zero;
 - `through`: the latest message time counted so far;
 - `ts`: the later of its previous value and the `ts` of the line that wrote it, since two calls can append out of `ts` order;
-- `line`: a hash of that line.
+- `lines`: the hashes of every line with that `ts`, since an entry and a record can be written in the same second.
 
 The line's `from` is the previous `through`, and its new `through` is the later of that and the latest message counted, so windows meet end to end.
 
-The cursor is trusted when it has that shape and the session's newest line in the log folder's two logs has no later `usage.through`, no later `ts`, and, when the `ts` is equal, the same hash. Otherwise every message at or before that line's `through` counts as counted too, along with any ids a well-formed cursor holds, and `from` is that `through` (AR10). With no such line either, the window starts at the session's start (`from: null`).
+The cursor is trusted when it has that shape and the session's newest line in the log folder's two logs has no later `usage.through`, no later `ts`, and, when the `ts` is equal, a hash the cursor holds. Otherwise every message at or before the latest `through` known, from the session's lines and any readable cursor, counts as counted too, and `from` is that `through` (AR10). It is the latest one, not the newest line's, because lines can be appended out of `ts` order. With no such line either, the window starts at the session's start (`from: null`).
 
-`review-log.py` takes a lock on a file in the session folder, reads the cursor, appends the line, writes the cursor through a temporary file and `os.replace`, and releases the lock. It waits at most two seconds for the lock (A6), then goes on without it. The cursor is written only when the line carries `usage`, so a line without it never uses up messages (AC17). `append_line` stays outside the catch-all around the reader and the cursor: a failed append still fails the command.
+`review-log.py` takes a lock on a file in the session folder, reads the cursor, appends the line, writes the cursor through a temporary file and `os.replace`, and releases the lock. It waits at most two seconds for the lock (A6), then goes on without it. A line without `usage` never uses up messages (AC17). It writes the cursor only to note the malformed lines it warned about, so they are warned about once. `append_line` stays outside the catch-all around the reader and the cursor: a failed append still fails the command.
 
 **The shape** (K2). This is a stored format, so it is the contract:
 
@@ -291,3 +291,7 @@ Risk: High. Lenses: data-integrity, correctness, privacy, test-integrity, availa
 **Decisions:** R5, R10
 **After:** Task 6
 **Tests:** a contract test asserts that each file's cost line names `gather.py` and both logs' `usage`, and no longer tells the model to fit cost from `.run_records.jsonl` alone. `check-skill.py` passes on both skills.
+
+## Change list
+
+- **G1** (2026-12-22, from the executor's deviations, judged right by the checkpoint reviewer): the cursor's `lines` field; a line without `usage` notes its reported malformed lines; the fallback's `from` is the latest `through` known; lines with no `sessionId` are malformed, and labels must be printable.
