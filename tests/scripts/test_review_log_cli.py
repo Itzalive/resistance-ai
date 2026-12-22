@@ -1283,6 +1283,23 @@ def test_a_stdout_that_cannot_encode_the_line_does_not_fail_the_command(
     assert [entry["reason"] for entry in (*read_log(tmp_path), json.loads(result.stdout))] == ["Approuvé"] * 2
 
 
+@pytest.mark.skipif(not Path("/dev/full").exists(), reason="needs /dev/full")
+def test_a_full_stderr_does_not_make_the_line_look_failed(tmp_path: Path, transcripts: Transcripts) -> None:
+    transcripts.main.unlink()  # so there is a warning to print
+    with open("/dev/full", "w") as full:
+        result = subprocess.run([sys.executable, str(CLI), *append_args()], cwd=tmp_path, stdout=subprocess.PIPE,
+                                stderr=full, text=True)
+    assert (result.returncode, result.stdout.splitlines()) == (0, [json.dumps(read_log(tmp_path)[0])])
+
+
+def test_a_closed_stderr_does_not_put_the_warning_on_stdout(tmp_path: Path, transcripts: Transcripts) -> None:
+    transcripts.main.unlink()
+    code = "import os, sys; os.close(2); os.execv(sys.executable, [sys.executable, *sys.argv[1:]])"
+    result = subprocess.run([sys.executable, "-c", code, str(CLI), *append_args()], cwd=tmp_path,
+                            stdout=subprocess.PIPE, text=True)
+    assert (result.returncode, result.stdout.splitlines()) == (0, [json.dumps(read_log(tmp_path)[0])])
+
+
 def test_a_closed_stdout_does_not_cost_the_line(tmp_path: Path) -> None:
     code = "import os, sys; os.close(1); os.execv(sys.executable, [sys.executable, *sys.argv[1:]])"
     result = subprocess.run([sys.executable, "-c", code, str(CLI), *append_args()], cwd=tmp_path,

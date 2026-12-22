@@ -73,7 +73,7 @@ At step 4, each feature's counts are derived from the capabilities whose ACs it 
 
 ## Cost
 
-- With run records (`.run_records.jsonl`): run `python <skills-dir>/running-retrospectives/scripts/gather.py --all` once. `usage.items` sums `usage` over both logs (a run record's own `usage` is only what came after the last review entry). Use only items whose `no_usage` and `malformed` are 0, whose `tokens` aren't empty, and that `usage.overlaps` doesn't list: for the others part of the cost is unknown. `plan` and `tasks` in `.run_records.jsonl` give the plans and tasks. From these, fit a fixed cost per plan and a cost per task, apply it to the feature's likely plans and tasks, and name the records used.
+- With run records (`.run_records.jsonl`): run `python <skills-dir>/running-retrospectives/scripts/gather.py --all` once. `usage.items` sums `usage` over both logs (a run record's own `usage` is only what came after the last review entry). Use only items whose `no_usage` and `malformed` are 0, whose `tokens` aren't empty, and that `usage.overlaps` doesn't list: for the others part of the cost is unknown. `plan` and `tasks` in `.run_records.jsonl` give the plans and tasks. From these, fit a fixed cost per plan and a cost per task for each count and model on its own (their prices differ, so don't add them up), apply it to the feature's likely plans and tasks, and name the records used.
 - With no records, or no such item in `usage.items`: mark the figure `guess`.
 - A cost is reported for ordering. It is never given to a writer as a target or a cap; a number handed over as a limit becomes what the work is sized to.
 

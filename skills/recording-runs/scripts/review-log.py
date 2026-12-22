@@ -547,6 +547,17 @@ def take_lock(session: session_usage.Session) -> IO[str] | None:
         time.sleep(LOCK_POLL)
 
 
+def warn_after_writing(text: str) -> None:
+    """A warning about a line already in the log. A stderr that can't take it must not make the line look failed, or
+    the caller logs it again."""
+    if sys.stderr is None:
+        return  # print would send it to stdout, ahead of the JSON
+    try:
+        print(text, file=sys.stderr)
+    except OSError:
+        sys.stderr = None  # what it still holds would fail again at exit
+
+
 def reason_for(error: Exception) -> str:
     """Why the usage step failed, on one line. An unexpected error's own text could quote the transcript."""
     return str(error) if isinstance(error, OSError) else type(error).__name__
@@ -581,8 +592,8 @@ def session_tokens(entry: dict[str, object]) -> Iterator[None]:
     finally:
         if lock:
             lock.close()
-    for warning in warnings:  # once the line is safe, whatever happens to stderr
-        print(warning, file=sys.stderr)
+    for warning in warnings:
+        warn_after_writing(warning)
 
 
 def has_round_one(path: Path, entry: dict[str, object]) -> bool:
@@ -831,10 +842,10 @@ def main(argv: list[str] | None = None) -> int:
     with session_tokens(entry):
         append_line(path, entry)
     if args.log is None and (warning := split_warning(args.command, entry, path)):
-        print(warning, file=sys.stderr)
+        warn_after_writing(warning)
     if args.command == "run-record" and is_marker(entry) and "cutoff" not in entry:
-        print("review-log: warning: a retrospective marker with no cutoff; the next retrospective falls back to"
-              " the marker's line and time. Copy cutoff from gather.py's output.", file=sys.stderr)
+        warn_after_writing("review-log: warning: a retrospective marker with no cutoff; the next retrospective falls"
+                           " back to the marker's line and time. Copy cutoff from gather.py's output.")
     try:
         print(json.dumps(entry, ensure_ascii=False))
     except UnicodeEncodeError:  # the line is already written, so this must not look like a failure

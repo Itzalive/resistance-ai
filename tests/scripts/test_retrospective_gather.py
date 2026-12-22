@@ -472,6 +472,12 @@ def test_usage_is_summed_per_item_phase_and_agent_type(tmp_path: Path) -> None: 
     }
 
 
+def test_usage_logged_under_an_old_phase_name_is_summed_under_the_current_one(tmp_path: Path) -> None:
+    # review-log.py append still accepts this pair (#106), so a line with `usage` can have it.
+    usage = usage_of(tmp_path, reviews=[entry("X", used(None, 1, 1), skill="reviewing-code", phase="PLAN_SELF_REVIEW")])
+    assert usage["phases"] == {"CODE_SELF_REVIEW": {"main": {"opus": counts(1)}, "subagents": {}}}
+
+
 def test_unknown_tokens_never_read_as_zero(tmp_path: Path) -> None:
     usage = usage_of(tmp_path, reviews=[review("unknown-only", "2026-12-01T00:00:00Z"), entry("zero", used(3, 3))],
                      runs=[run_record("zero", "2026-12-01T00:00:00Z"), run_record("zero", "2026-12-01T00:01:00Z")])
