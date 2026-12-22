@@ -265,7 +265,7 @@ Risk: High. Lenses: data-integrity, correctness, privacy, test-integrity, availa
 
 ### Task 6: `gather.py` sums usage per item, review phase and agent type, once per window
 
-**Covers:** AC9, AC13, AC14, MNC6
+**Covers:** AC9, AC13, AC14, AC23, AC24, MNC6
 **Files:** `skills/running-retrospectives/scripts/gather.py`, `skills/running-retrospectives/SKILL.md` (line 47's account of the output: the `usage` key, and rows without it), `tests/scripts/test_retrospective_gather.py`
 **Callers:** none of `summarise`'s callers change; the new key is built beside it in `main()` and `gather_change()`
 **Decisions:** D16, D21, D25
@@ -277,9 +277,9 @@ Risk: High. Lenses: data-integrity, correctness, privacy, test-integrity, availa
 - A `usage` that isn't an object, or has a bad count or no `through`, is tallied as malformed and never summed (R9).
 - The printed `runs` and `reviews` rows carry no `usage` (R11).
 - AC9's fixture: item X has a `SPEC_REVIEW` entry with a `fork` subagent, a `CHECKPOINT_REVIEW` entry with a reviewer, a record with `usage` and one without. The output shows X's total across both logs, each phase's main thread apart from its subagents by agent type, the fork as its own figure, the records' remainder, and one line with no usage.
-- The same line twice is counted once (AC13). An empty line and a late-message line with the same window both count (D25).
+- The same line twice is counted once (AC13). An empty line and a late-message line with the same single-point window both count (AC23).
 - Two overlapping windows under different items: the later-starting one is left out of its item's total and listed. The other item's total is unchanged, also under `--item` for either item (AC14).
-- Two windows that share only an endpoint both count. A single-point window strictly inside another overlaps it, and one at either end doesn't (R22). Identical lines are compared as raw text, before `gather.py` normalises them.
+- Two windows that share only an endpoint both count. A single-point window strictly inside another overlaps it, and one at either end doesn't (AC24, R22). Identical lines are compared as raw text, before `gather.py` normalises them.
 
 ### Task 7: The two cost standards fit cost from `gather.py`'s per-item sums
 
