@@ -98,7 +98,7 @@ Every change—even a Trivial one-line edit—pays a minimum safety floor: triag
 | `writing-plans` & `executing-plans` | Code-free design doc, checkpoint groups, diff-scoped mutation checks, survivability | `check-plan.py`, checkpoints, code review, survivability |
 
 * **Architecture models:** Optional. Uses LikeC4 (`.c4` files) and a Node-based delta tool (`architecture-delta.mjs`). All architecture steps are skipped in repos without a model.
-* **Run telemetry:** Review outcomes and run records are appended to `.review_log.jsonl` and `.run_records.jsonl` via `recording-runs` so retrospectives can calibrate risk thresholds and prune noisy checks.
+* **Run telemetry:** Review outcomes, run records and, in Claude Code, each session's token counts (never cost) are appended to `.review_log.jsonl` and `.run_records.jsonl` via `recording-runs` so retrospectives can calibrate risk thresholds and prune noisy checks.
 
 ---
 
