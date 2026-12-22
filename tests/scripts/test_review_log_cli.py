@@ -1108,6 +1108,7 @@ def write(tmp_path: Path, command: str = "append") -> tuple[dict | None, list[st
     assert result.returncode == 0, result.stderr
     line = read_log(tmp_path, log)[-1]
     assert json.loads(result.stdout) == line
+    assert line.get("usage", "absent") is not None  # left out, never null
     return line.get("usage"), result.stderr.splitlines()
 
 
@@ -1116,6 +1117,14 @@ def cli(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     """The CLI as a module, for a fault that only a patch can cause. It writes to the same logs as `write`."""
     monkeypatch.chdir(tmp_path)
     return load_cli()
+
+
+def append_in_process(cli) -> int | str:
+    """The exit code of an append, or the error that would end it."""
+    try:
+        return cli.main(append_args())
+    except Exception as error:
+        return repr(error)
 
 
 def test_an_audit_entry_carries_the_main_thread_and_its_auditor(tmp_path: Path, transcripts: Transcripts) -> None:
@@ -1229,7 +1238,7 @@ def test_an_unexpected_reader_error_costs_only_the_usage(
 
     transcripts.say(said("m1", 1, 1))
     monkeypatch.setattr(cli.session_usage, step, fail)
-    assert cli.main(append_args()) == 0
+    assert append_in_process(cli) == 0
     [line] = read_log(tmp_path)
     assert "usage" not in line
     # The error's own text could quote the transcript.
@@ -1245,11 +1254,31 @@ def test_a_failed_cursor_write_costs_one_warning(tmp_path: Path, transcripts: Tr
 
     transcripts.say(said("m1", 1, 1))
     monkeypatch.setattr(cli.session_usage, "save_cursor", fail)
-    assert cli.main(append_args()) == 0
+    assert append_in_process(cli) == 0
     assert window(read_log(tmp_path)[0]["usage"]) == (None, at(1), 1)
-    [warning] = capsys.readouterr().err.splitlines()
-    assert warning.startswith("review-log: the line is written, but the session's usage cursor isn't (")
+    assert re.fullmatch(r"review-log: the line is written, but the session's usage cursor isn't \(.+\)\n",
+                        capsys.readouterr().err)
     assert window(write(tmp_path)[0]) == (at(1), at(1), 0)  # the logs show it was counted
+
+
+def test_a_warning_that_cannot_be_printed_does_not_cost_the_line(
+        tmp_path: Path, transcripts: Transcripts, cli, monkeypatch: pytest.MonkeyPatch) -> None:
+    class Closed:
+        def write(self, _: str) -> None:
+            raise BrokenPipeError
+
+    transcripts.main.unlink()
+    monkeypatch.setattr(sys, "stderr", Closed())
+    append_in_process(cli)
+    assert (tmp_path / ".review_log.jsonl").exists()
+
+
+def test_a_late_message_is_on_the_next_line(tmp_path: Path, transcripts: Transcripts) -> None:
+    """AC19, through the CLI: the cursor knows the line as it was written, so it isn't taken to be behind."""
+    transcripts.say(said("m1", 5, 1))
+    assert run(tmp_path, *append_args(), "--reason", "Approuvé").returncode == 0
+    transcripts.agent("a", "auditor", said("s1", 3, 2))
+    assert window(write(tmp_path)[0]) == (at(5), at(5), 0, 2)
 
 
 def test_a_failed_append_fails_the_command_and_counts_nothing(tmp_path: Path, transcripts: Transcripts) -> None:
@@ -1267,8 +1296,9 @@ def test_a_line_in_another_log_reads_the_log_folders_two(
         tmp_path: Path, transcripts: Transcripts, first: str, second: str) -> None:
     """A3; from a subfolder, where the log folder is the checkout's root."""
     init(tmp_path)
-    folder = tmp_path / "sub"
+    folder, given = tmp_path / "sub", tmp_path / "elsewhere" / "given.jsonl"
     folder.mkdir()
+    given.parent.mkdir()
     transcripts.say(said("m1", 1, 1))
     args, stdin, _ = LINES[first]
     assert run(folder, *args, stdin=stdin).returncode == 0
@@ -1276,10 +1306,10 @@ def test_a_line_in_another_log_reads_the_log_folders_two(
     transcripts.say(said("m2", 2, 2))
 
     args, stdin, log = LINES[second]
-    result = run(folder, *args, "--log", str(tmp_path / "given.jsonl"), stdin=stdin)
+    result = run(folder, *args, "--log", str(given), stdin=stdin)
 
     assert (result.returncode, result.stderr) == (0, "")
-    assert window(read_log(tmp_path, "given.jsonl")[0]["usage"]) == (at(1), at(2), 2)
+    assert window(read_log(given.parent, given.name)[0]["usage"]) == (at(1), at(2), 2)
     result = run(folder, *args, stdin=stdin)
     assert window(read_log(tmp_path, log)[-1]["usage"]) == (at(2), at(2), 0)
 
@@ -1387,8 +1417,9 @@ def test_where_no_lock_can_be_had_the_line_goes_on_at_once(
         monkeypatch.setattr(pytest.importorskip("fcntl"), "flock", refuse)
     monkeypatch.chdir(tmp_path)
     cli = load_cli()
-    monkeypatch.setattr(cli.time, "sleep", lambda _: pytest.fail("waited for a lock it can't have"))
+    waits = []
+    monkeypatch.setattr(cli.time, "sleep", waits.append)
 
-    assert cli.main(append_args()) == 0
-    assert capsys.readouterr().err == ""
+    assert append_in_process(cli) == 0
+    assert (waits, capsys.readouterr().err) == ([], "")
     assert window(read_log(tmp_path)[0]["usage"]) == (None, at(1), 1)
