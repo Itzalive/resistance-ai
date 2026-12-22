@@ -296,3 +296,8 @@ Risk: High. Lenses: data-integrity, correctness, privacy, test-integrity, availa
 
 - **G1** (2026-12-22, from the executor's deviations, judged right by the checkpoint reviewer): the cursor's `lines` field; a line without `usage` notes its reported malformed lines; the fallback's `from` is the latest `through` known; lines with no `sessionId` are malformed, and labels must be printable.
 - **G2** (2026-12-22, checkpoint finding): a session folder that can't be made costs the cursor, not the `usage`. An unexpected error's warning names only its type, since its text could quote the transcript.
+- **G3** (2026-12-22, checkpoint findings and deviations judged right):
+  - The cost standards run `gather.py --all` once, since `--item` for each item prints far more, and use only items with no `no_usage` or `malformed` line and with tokens.
+  - A line left out as an overlap doesn't push out another. That loses the fewest tokens and counts none twice; R9 leaves it open.
+  - On the last tie, review entries come before run records, and an unreadable `ts` sorts last.
+  - `gather.py` also reports `duplicates`, and `no_usage` and `malformed` per item. Its counts cover the lines in scope, while duplicates and overlaps are looked for in both whole logs.
