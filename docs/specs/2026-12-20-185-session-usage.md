@@ -1,6 +1,6 @@
 # #185: Record each session's real usage in run records
 
-**Status:** Draft, under review. Redesigned on 2026-12-22 after the owner's answers (D10, D11, D13, D18): usage is read mechanically from the session transcript, not from `get_session`, and written on each review entry and run record. Waiting for the reviews of the redesign, then the owner's approval.
+**Status:** Draft, under review. Redesigned on 2026-12-22 after the owner's answers (D10, D11, D13, D18): usage is read mechanically from the session transcript, not from `get_session`, and written on each review entry and run record. The risk-assessor's High risks R1 and R4 are open questions Q8 and Q9; waiting for the self-review and audit of the redesign, then the owner's answers and approval.
 **Triage:** Work item. Risk: High (floor: changes the stored shape of both append-only logs, `.review_log.jsonl` and `.run_records.jsonl`, which are never rewritten). Lenses: data-integrity, correctness, privacy. Starts at: specifying-work-items.
 **Shards:** one document. #185 names no feature and the repo has no architecture model. The change is one behaviour (record usage) in one CLI (`review-log.py`, both of its writers), its reader (`gather.py`) and the `recording-runs` docs. No phase skill changes.
 **Issue:** #185 (discovered from #63, whose E11 measurement consumes this shape).
@@ -13,20 +13,21 @@ The figures exist in the session's own transcript, message by message (T1–T5).
 
 ## Slices
 
-1. **Usage on every line** (AC1–AC8, AC10, MNC1–MNC5): `append` and `run-record` read the session transcript and add `usage` to the line they write. This is shippable alone, and #63 can consume it.
-2. **Usage in retrospectives** (AC9, MNC6): `gather.py` sums `usage` per item, per review phase and per agent type.
+1. **Usage on every line** (AC1–AC8, AC10–AC12, MNC1–MNC5): `append` and `run-record` read the session transcript and add `usage` to the line they write. This is shippable alone, and #63 can consume it.
+2. **Usage in retrospectives** (AC9, AC13, MNC6): `gather.py` sums `usage` per item, per review phase and per agent type.
 
 ## Behaviour rules
 
 - **R1 (D1, D18).** Usage goes in a new optional field `usage`, on both review entries and run records. `tokens` and the review entry's `--tokens` keep their shape and meaning.
-- **R2 (D10).** `review-log.py` (`append` and `run-record`) finds the current session's transcript itself, from the session id Claude Code gives the shell (T4), and reads the subagent transcripts beside it (T3). The caller passes no figures. A `usage` field in a run record's input is refused, and `append` has no flag for one: only the CLI writes it.
-- **R3 (D10, D13).** Each API message is counted once, whatever the number of transcript lines it spans (T2). Its four token counts (input, output, cache read, cache write) are summed per model. No cost is recorded.
-- **R4 (D14).** A line covers the session's messages after the session's previous line in either log that carries `usage`, or from the session's start when there is none. The line names the session and the time of the last message it counted, so the next line starts after it. So a review entry holds what led up to that review, and a run record holds what came after the run's last entry.
+- **R2 (D10).** `review-log.py` (`append` and `run-record`) finds the current session's transcript itself: the file named by the session id Claude Code gives the shell (T4), searched for under Claude Code's projects folder (honouring `CLAUDE_CONFIG_DIR`), never derived from the working directory, so a call from a linked worktree finds it too. It reads the subagent transcripts beside it (T3). The caller passes no figures. A `usage` field in a run record's input is refused, and `append` has no flag for one: only the CLI writes it.
+- **R3 (D10, D13).** Each API message is counted once across the main transcript and every subagent transcript of the session, whatever the number of lines it spans (T2) and even when a fork's transcript copies it from its parent (T9). Its four token counts (input, output, cache read, cache write) are summed per model, the model being the one the message names (`message.model`), not the alias a subagent was requested with. No cost is recorded. The figures count only the calls the transcript shows (AR6).
+- **R4 (D20, Q8).** A line covers the session's messages, main thread and subagents, timestamped after the session's previous line, or from the session's start when there is none. Each line records its window: the session, the time of the first and the last message it counted. Where the previous line's end is kept so that a branch switch, a fresh branch or a worktree can't hide it is Q8. So a review entry holds what led up to that review, and a run record holds what came after the run's last entry.
 - **R5 (D18).** There is no split inside a window. A run that stops with no review entry (a `design` run waiting on the owner before any self-review) has all its usage on the run record. Phase figures are as fine as the entries are.
-- **R6 (D12).** The main thread's tokens are given per model. Each subagent started in the window is listed once on that line, with its agent type, its model and its tokens per model. Nothing is counted twice. A reviewer subagent's tokens therefore land on the entry logged after it. A subagent still running when the record is written is counted as far as its transcript goes, and marked unfinished.
+- **R6 (D12, D19).** The main thread's tokens are given per model. Each subagent with messages in the window is listed on that line, with its agent type and its tokens per model for those messages. A subagent that outlives a line (one in the background) has its later messages on the next line, so nothing is lost or counted twice. A reviewer subagent's tokens therefore land on the entry logged after it.
 - **R7 (D17).** Only numbers and these labels reach a line: session id, times, agent types and model names. No message text, tool input, subagent description or file path from the transcript is copied.
 - **R8 (D15).** When the session id or the transcript can't be found, or nothing in the window can be read, the line is written without `usage`, and the CLI prints one line saying why. Nothing is estimated or written as zero. A transcript line that can't be parsed is skipped, and the warning gives the count.
-- **R9 (D16).** `gather.py` reports, for the lines in its scope, tokens per item, per review phase (the entry's main thread plus its subagents), for the run records' remainder, and per agent type, by model. A line without `usage` is counted as "no usage", never as zero.
+- **R9 (D16).** A line whose window repeats one already read (a duplicate after a union merge or a cherry-pick) is counted once, and windows of one session that overlap are reported, not summed.
+- **R10 (D16).** `gather.py` reports, for the lines in its scope, tokens per item, per review phase (the entry's main thread plus its subagents), for the run records' remainder, and per agent type, by model. A line without `usage` is counted as "no usage", never as zero.
 
 ## Capability grounding
 
@@ -42,6 +43,7 @@ The figures exist in the session's own transcript, message by message (T1–T5).
 
 | id | Fact | Status | Evidence |
 |---|---|---|---|
+| T9 | A fork's transcript copies one parent message (the same `message.id`); a running subagent's `meta.json` has no `finished` key; its `model` is the requested alias; a subagent's first lines can carry stale timestamps, but its assistant lines are in order; a subagent's shell has the parent's session id | VERIFIED | Risk-assessor's check of this session's 8 subagent folders, 2026-12-22 |
 | F1–F3 | `get_session` returns cumulative `usage` including subagents, but only as of the last completed turn | VERIFIED | #185 comment of 2026-12-20. Kept as the reason D10 moved away from it |
 | T1 | The session transcript (`<projects-dir>/<slug>/<session id>.jsonl`) has one line per content block of each assistant message, each with `message.id`, `message.model` and `message.usage` (`input_tokens`, `output_tokens`, `cache_read_input_tokens`, `cache_creation_input_tokens`), and a `timestamp` | VERIFIED | This session, 2026-12-22: 151 assistant lines, 70 message ids |
 | T2 | Lines of one message repeat the same `usage` | VERIFIED | 48 split messages, 0 with differing usage |
@@ -54,7 +56,7 @@ The figures exist in the session's own transcript, message by message (T1–T5).
 
 | id | Assumption | Status | Class | Evidence | Undo |
 |---|---|---|---|---|---|
-| A10 | The window is "since the session's previous line with `usage`, in either log" (R4) | VERIFIED (decided: D14) | Medium, *applied unless you object* | A run is what the person starts up to a record (`recording-runs`, "Run record") | Change the window rule; the records name their window |
+| A10 | The window is "messages timestamped after the session's previous line" (R4) | VERIFIED (decided: D20, D19) | Medium, *applied unless you object* | A run is what the person starts up to a record (`recording-runs`, "Run record") | Change the window rule; the records name their window |
 | A11 | Missing session id or transcript means no `usage` and one warning line (R8) | VERIFIED (decided: D15) | Medium, *applied unless you object* | Issue acceptance: "usage absent, not zero" | Revert R8 |
 | A12 | `gather.py` sums per item, phase and agent type (R9) | UNVERIFIED | Medium, *applied unless you object* | Issue scope: compare by cost and cost per phase | Revert |
 | A13 | Subagent descriptions are left out of the record (R7). They are model-written text, and the record is committed | UNVERIFIED | Medium, *applied unless you object* | Q7's answer (keep cost out of committed files) points the same way | Add a capped description field later |
@@ -76,6 +78,7 @@ Risk: High (floor: a new stored shape in both append-only logs). Lenses: data-in
 **Accepted risks** (proposed for sign-off with the approval):
 - **AR1.** The transcript format is Claude Code's, internal and undocumented. An update can change it. R8 turns an unreadable window into "no usage", and a fixture test pins the format the CLI expects. A change that keeps the keys but changes their meaning would go unnoticed.
 - **AR2.** The messages after a session's last line, the run's final message among them, aren't counted. That is one or two messages per run.
+- **AR6.** `usage` counts only the calls the transcript shows. Some side calls, such as classifiers, aren't in it: on 2026-12-22, `get_session` gave 2,964 uncached input tokens against 318 in the transcript, while output and cache figures agreed within the one-turn lag. The figures are a slight lower bound, and the SKILL.md field table says so.
 - **AR5.** Phase figures are only as fine as the review entries. A run with no entry has one figure, on its record (R5).
 - **AR3.** Other harnesses (Copilot CLI, Codex, pi) and any layout other than T1–T4 record no usage.
 - **AR4** (owner, 2026-12-22, Q5). A session that hands off to another session without writing a run record leaves its usage unrecorded until it writes one. #63's handover owns this.
@@ -87,34 +90,51 @@ Risk: High (floor: a new stored shape in both append-only logs). Lenses: data-in
 - **AC3.** Given a session that already wrote a review entry with `usage`, when it writes a run record, then the record counts only messages after that entry's last counted message, and the two lines share no message.
 - **AC4.** Given no `CLAUDE_CODE_SESSION_ID`, or no transcript for it, when `append` or `run-record` runs, then the line is written without `usage` and stderr has one line saying why.
 - **AC5.** Given a run-record input that contains `usage`, when `run-record` runs, then it exits 2 and writes nothing.
-- **AC6.** Given a transcript whose messages, tool inputs and subagent descriptions contain a marker string, when `run-record` runs, then the record doesn't contain the marker, and `usage` holds only the keys R7 allows.
+- **AC6.** Given a transcript whose messages, tool inputs, `meta.json` descriptions and `cost-state` lines contain a marker string, when a line is written, then it doesn't contain the marker, `usage` holds only the keys R7 allows, and no key names a cost.
 - **AC7.** Given a transcript with a line that isn't JSON, when `run-record` runs, then the line is skipped, the record is written, and the warning gives the count of skipped lines.
 - **AC8.** Given a run that wrote no review entry, when its run record is written, then the record's `usage` covers the whole run since the session's previous line.
 - **AC9.** Given item X with two review entries and a run record carrying `usage`, and one record without, when `gather.py --item X` runs, then it reports X's tokens per review phase, for the records' remainder, and per agent type by model, and says that one line has no usage.
-- **AC10.** Given a subagent whose `meta.json` has `finished: false`, when `run-record` runs, then it is listed with the tokens written so far and marked unfinished.
+- **AC10.** Given a background subagent with messages before and after an `append`, when the next line is written, then its earlier messages are on the entry and its later ones on the next line, and no message is on both.
 
 ## Must not change
 
-- **MNC1.** Given the SKILL.md example record (`{"item_id": "fix-title-message", "skill": "build", …, "tokens": {}, "friction": []}`) and no transcript, when `run-record` runs, with or without `--log`, then the line it writes is the input plus `ts`, as today.
+- **MNC1.** Given the SKILL.md example record (`{"item_id": "fix-title-message", "skill": "build", …, "tokens": {}, "friction": []}`) and no session id in the environment, when `run-record` runs, with or without `--log`, then the line it writes is the input plus `ts`, as today.
 - **MNC2.** Given a record without `tokens`, or with `tokens: {"planning": "x"}`, when `run-record` runs, then it exits 2, as today.
 - **MNC3.** Given `append --tokens 85000`, when the entry is written, then it holds `"tokens": 85000`, as today.
 - **MNC4.** Given an append and a run record, when `commit` runs, then it stages exactly `.review_log.jsonl`, `.run_records.jsonl` and, when it adds their union lines, `.gitattributes`, as today.
-- **MNC5.** Given an `append` with no transcript, when it runs, then the entry is the same as today's.
+- **MNC5.** Given an `append` with no session id in the environment, when it runs, then the entry is the same as today's.
+- **AC11.** Given a fork whose transcript copies a parent message, when a line is written, then that message is counted once.
+- **AC12.** Given an `append` run from a linked worktree of the checkout, when it writes the entry, then the entry has `usage`.
+- **AC13.** Given the same line twice in a log after a union merge, when `gather.py` reads it, then it is counted once.
 - **MNC6.** Given logs with no `usage`, when `gather.py` runs in any scope, then its output is the same as today's apart from the "no usage" count.
 
 ## Non-goals
 
 - `get_session`, readings taken by the model, the sidecar log and cost in dollars (D10, D11, D13).
 - A split inside a window, by phase-skill loads or otherwise (R5).
+- Attributing the fixes a review prompts to that review (owner, 2026-12-22). A review's own cost is its subagent on its entry. The fixes are the writer's work and land on the session's next line. A self-review run in context, with no fork, has no separate figure.
 - Changes to the phase skills: no step is added.
 - Estimating usage for other harnesses or layouts (AR3).
 - #63's E11 measurement, its handover rules, and the friction kind for a hand-back that didn't happen (proposed on #63, 2026-12-12), which #63 owns. What #63 can rely on: each session's record covers that session, so per-session figures add up across sessions.
 - Judging cost in retrospectives (proposals, thresholds). `gather.py` only sums (R9).
 - Rewriting existing records.
 
+## Open questions
+
+High risks from the risk-assessor's second pass (its R1 and R4). Each goes to the owner with the approval request, with a recommendation.
+
+- **Q8 (risk R1): where the end of the previous line is kept.** Under `committed` the logs are per branch. A session that moves to a fresh branch (the next item, a retrospective marker's branch, a worktree under `main-checkout`) can't see its earlier lines, so its next line would count the whole session again, and after both merge the double count is permanent. The options:
+  - **(a) Recommended.** The CLI keeps a small cursor file per session beside the session's transcript, outside the repository: the end of the last window it wrote. Every branch and worktree of the session sees it, and it lives exactly as long as the transcript. If it is missing, the CLI falls back to the newest line of the session in the logs it can see. R9's overlap report catches what that misses.
+  - **(b)** Read the CLI's own previous output back from the transcript's tool results. This needs no new file, but it breaks when output was piped away or cut short.
+  - **(c)** Keep the cursor in the logs only, and accept the double counts across branches. R9 reports them rather than summing them.
+- **Q9 (risk R4): what labels are committed.** Lines would carry Claude Code's local session id (an opaque UUID, not the claude.ai session link) and the agent type of each subagent, including a user's own agent names. A public repository publishes both. The options:
+  - **(a) Recommended.** Accept both. The id grants no access and only matches lines, and agent types are labels the user chose.
+  - **(b)** Store a short hash of the session id, and record only built-in and plugin agent types (others as `custom`).
+
 ## Known issues
 
-- **K1** (minor). Where the CLI looks for the projects folder (the `CLAUDE_CONFIG_DIR` override, the cwd slug, or a search by session id), and a test-only way to point it at a fixture transcript.
+- **K1** (minor). A test-only way to point the CLI at a fixture transcript. The tests' autouse fixture also removes `CLAUDE_CODE_SESSION_ID` and `CLAUDE_CONFIG_DIR`, so the suite never reads a live transcript (the risk-assessor's R6).
+- **K5** (minor). Each call parses only transcript lines after the cursor, not the whole file (R12).
 - **K2** (minor). The exact names in `usage` and the SKILL.md table pinned by `test_schema_doc_matches_cli`.
 - **K3** (minor). How the CLI finds the session's previous line in both logs cheaply, and what it does when the two logs live in different folders (`main-checkout`).
 - **K4** (minor). Where `gather.py` puts the sums: `summary["counts"]` or a top-level key, in both `main()` and `gather_change()`.
@@ -137,7 +157,9 @@ Risk: High (floor: a new stored shape in both append-only logs). Lenses: data-in
 | D12 | Split by phase, and list each subagent separately | Phase only: no per-review cost. Tokens on review entries too: changes the review-log shape | Owner, 2026-12-22 | — | — |
 | D13 | Tokens only; no `cost_usd` in committed files | Record cost and document it; opt in through config (a High path) | Owner, 2026-12-22 (Q7, option c) | — | — |
 | D14 | A record covers the session's messages since its previous run record | Since the item's previous record: wrong when one session runs several items | default, Medium, A10 | — | — |
+| D20 | A line covers the session's messages since the session's previous line in either log (R4) | D14's "previous run record": with review entries carrying usage too (D18), the previous line is the boundary | default, Medium, A10 | — | D14 |
 | D15 | No transcript, no usage: one warning line, record still written | Fail the record: loses the rest of the record. Write zeros: figures that look real | default, Medium, A11 | — | D5 |
 | D16 | `gather.py` sums per item, phase and agent type | Leave reading to models: they would sum by hand | default, Medium, A12 | — | D7, D9 |
 | D18 | Usage on every review entry and run record, each covering the session's messages since its previous line; review entries mark phase ends closely enough | Split the run record at phase-skill loads: needs a transcript marker for each way a phase starts, and gives no per-review figure | Owner, 2026-12-22 | Changes the review-log shape too: a second stored shape | D12 |
+| D19 | Every message is counted by its own timestamp; a subagent is listed on each line it has messages in | Whole subagents on the line where they start: a background subagent's tail is lost or doubled | default, Medium, A10 | — | — |
 | D17 | Only numbers and fixed labels leave the transcript; no subagent description | A capped description: model-written text in a committed log | default, Medium, A13 | — | — |
