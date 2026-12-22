@@ -65,6 +65,11 @@ def test_every_run_names_its_core_fields(tmp_path: Path, field: str) -> None:
     refused(tmp_path, {k: v for k, v in TRIVIAL_RUN.items() if k != field}, field)
 
 
+def test_usage_mnc2_a_token_count_is_a_number(tmp_path: Path) -> None:
+    """#185 MNC2: `tokens` keeps its shape."""
+    refused(tmp_path, {**TRIVIAL_RUN, "tokens": {"planning": "x"}}, "tokens[planning]")
+
+
 @pytest.mark.parametrize("triage, message", [
     ({"size": "tiny", "risk_class": "low"}, "size"),
     ({"size": "trivial", "risk_class": "none"}, "risk_class"),

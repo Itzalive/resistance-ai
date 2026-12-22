@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import re
 import subprocess
 import sys
@@ -63,6 +64,46 @@ def test_append_writes_one_schema_entry(tmp_path: Path) -> None:
     assert entry["tokens"] == 120000
     assert entry["reason"] == "Approved after r1."
     assert entry["ts"].endswith("Z")
+
+
+SESSION_VARIABLES = ("CLAUDE_CODE_SESSION_ID", "CLAUDE_CONFIG_DIR")
+
+
+@pytest.fixture(scope="module")
+def leaked_session():
+    with pytest.MonkeyPatch.context() as patch:
+        for name in SESSION_VARIABLES:
+            patch.setenv(name, "leaked")
+        yield
+
+
+def test_no_test_sees_a_live_session(leaked_session: None) -> None:
+    """Even when a wider-scoped fixture sets the variables."""
+    assert [name for name in SESSION_VARIABLES if name in os.environ] == []
+
+
+def test_importing_conftest_removes_a_live_session() -> None:
+    """So that no wider-scoped fixture sees it either."""
+    code = "import os, conftest; print([n for n in os.environ if n in conftest.SESSION_VARIABLES])"
+    result = subprocess.run([sys.executable, "-c", code], cwd=Path(__file__).parents[1], capture_output=True,
+                            text=True, env={**os.environ, **dict.fromkeys(SESSION_VARIABLES, "leaked")})
+    assert (result.stdout.strip(), result.stderr) == ("[]", "")
+
+
+def test_usage_mnc5_append_without_a_session_writes_only_the_given_fields(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """#185 MNC5: with no session id, an entry holds these keys and no others, and nothing is said about it."""
+    monkeypatch.delenv("CLAUDE_CODE_SESSION_ID", raising=False)
+
+    result = run(tmp_path, *append_args(), "--tokens", "120000")
+
+    assert (result.returncode, result.stderr) == (0, "")
+    [entry] = read_log(tmp_path)
+    assert list(entry.items())[1:] == [
+        ("item_id", "re-11"), ("skill", "specifying-work-items"), ("phase", "INDEPENDENT_AUDIT"), ("round", 1),
+        ("verdict", "APPROVED"), ("orchestrator", "claude-opus-5-5"), ("reviewer_model", "claude-sonnet-5-5"),
+        ("independence", "fresh-context"), ("findings", []), ("risk_class", "medium"), ("tokens", 120000)]
+    assert list(entry)[0] == "ts"
 
 
 def test_findings_keep_colons_backslashes_and_quotes_in_text(tmp_path: Path) -> None:
@@ -208,6 +249,22 @@ def test_run_record_from_stdin_appends_validated_record(tmp_path: Path) -> None:
     [record] = read_log(tmp_path, ".run_records.jsonl")
     assert record["ts"].endswith("Z")
     assert {k: v for k, v in record.items() if k != "ts"} == RUN_RECORD
+
+
+@pytest.mark.parametrize("log", [None, "given.jsonl"], ids=["default log", "--log"])
+def test_usage_mnc1_the_documented_record_is_written_as_given_plus_ts(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch, log: str | None) -> None:
+    """#185 MNC1: with no session id, SKILL.md's example record gains `ts` and nothing else."""
+    monkeypatch.delenv("CLAUDE_CODE_SESSION_ID", raising=False)
+    doc = (CLI.parent.parent / "SKILL.md").read_text(encoding="utf-8")
+    start = doc.index('{"item_id": "fix-title-message"')
+    example = json.loads(doc[start:doc.index("```", start)])
+
+    result = run(tmp_path, "run-record", "--from", "-", *(["--log", log] if log else []), stdin=json.dumps(example))
+
+    assert (result.returncode, result.stderr) == (0, "")
+    [record] = read_log(tmp_path, log or ".run_records.jsonl")
+    assert list(record.items()) == [("ts", record["ts"]), *example.items()]
 
 
 def test_run_record_rejects_unknown_finding_kind_and_writes_nothing(tmp_path: Path) -> None:
