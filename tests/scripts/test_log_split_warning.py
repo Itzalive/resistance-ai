@@ -24,6 +24,18 @@ def test_split_warning_only_for_lines_this_log_lacks(repo: Path, worktree: Path)
     assert append(worktree, item="x").stderr == "", "lines compare after rstrip() (spec rule 1)"
 
 
+@pytest.mark.skipif(not Path("/dev/full").exists(), reason="needs /dev/full")
+def test_a_split_warning_that_cannot_be_printed_does_not_make_the_line_look_failed(repo: Path, worktree: Path) -> None:
+    line = json.dumps({"ts": "2026-01-01T00:00:00Z", "item_id": "x", "phase": "CODE_REVIEW"})
+    (repo / ".review_log.jsonl").write_text(line + "\n", encoding="utf-8")
+    with open("/dev/full", "w") as full:
+        result = subprocess.run([sys.executable, str(CLI), "append", "--item-id", "x", "--skill", "reviewing-code",
+                                 "--phase", "CODE_SELF_REVIEW", "--round", "1", "--verdict", "APPROVED",
+                                 "--orchestrator", "m", "--reviewer-model", "m", "--independence", "self"],
+                                cwd=worktree, stdout=subprocess.PIPE, stderr=full, text=True)
+    assert (result.returncode, items(worktree / ".review_log.jsonl")) == (0, ["x"])
+
+
 def test_split_warning_strips_the_other_logs_lines_too(repo: Path, worktree: Path) -> None:
     line = json.dumps({"ts": "2026-01-01T00:00:00Z", "item_id": "x", "phase": "CODE_REVIEW"})
     (repo / ".review_log.jsonl").write_text(line + " \t\n", encoding="utf-8")

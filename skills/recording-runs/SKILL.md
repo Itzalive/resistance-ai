@@ -47,6 +47,7 @@ Load this skill when another skill requires review outcomes to be appended to
 | `risk_class` | for `INDEPENDENT_AUDIT`, `PLAN_REVIEW`, `CODE_REVIEW` | `low`, `medium` or `high`: the class recorded at triage when the review ran (`--risk-class`). The reviewer's model follows it, so the retrospective compares findings by model and class. |
 | `findings` | yes | List of `{severity, kind, text}`; may be empty only on `APPROVED` or `PASS` |
 | `tokens` | no | Tokens spent on this review round |
+| `usage` | set by CLI | The session's tokens that none of its earlier lines counted, a lower bound ([Token usage](#token-usage)) |
 | `reason` | no | Short raw note from the reviewer, such as the approval note |
 | `faults` | no, `CHECKPOINT_REVIEW` only | The weak-test record: `{point, fault, outcome, by}` per fault put into changed code; `outcome` is `caught` or `added` (`by` names the test) or `accepted` (`by` is the reason) |
 | `mnc_tests` | no, `CHECKPOINT_REVIEW` only | The must-not-change test ids the checkpoint's tasks wrote (`path` or `path::name`) |
@@ -198,6 +199,7 @@ through `build`, for example:
 | `friction` | list of `{kind, note}` | One note per thing that went wrong (kinds below); `[]` when nothing did. A `re-triage` note also has `from` and `to`, the classes before and after |
 | `feature` | string, optional | Feature the work item belongs to; omit when it isn't part of one |
 | `cutoff` | `{runs, reviews}`, retrospective markers only | The number of complete lines in each log when `gather.py` read them, copied from its output; the next retrospective starts after these lines. The CLI warns when a marker has none |
+| `usage` | set by CLI | The session's tokens after the run's last review entry, not the run's cost; a lower bound ([Token usage](#token-usage)) |
 | `plan` | string, plan runs only | Path to the plan file |
 | `tasks` | integer, plan runs only | Number of tasks executed |
 | `tiers` | `{tier: count}`, plan runs only | Tasks per executor tier or model, e.g. `{"haiku": 3, "sonnet": 2}` |
@@ -220,6 +222,20 @@ through `build`, for example:
 | `hook-escalation` | A hook (the `RISK.md` path hook) flagged an edit |
 | `surviving-mutants` | Survivability's first run left survivors that failed round 1, or a chaos probe found a real bug. The CLI refuses survivability findings without it |
 | `silent-child-session` | A child session didn't report back |
+
+## Token usage
+
+The CLI writes `usage` itself, from the session's transcript, and refuses a record that has it.
+It is `{session, from, through, main: {model: counts}, subagents: [{agent_type, models: {model: counts}}]}`,
+where `counts` is `{input, output, cache_read, cache_write}`.
+
+- A run's cost is the sum of its lines in both logs: each line holds only what the session's
+  earlier lines didn't, so a run record holds the remainder after the last review entry.
+- The figures are a lower bound: they leave out calls the transcript doesn't show.
+- A line without `usage` means the tokens are unknown, not zero: the transcript couldn't be
+  read, or the harness has none. The next line that has it covers the gap.
+- A `usage` warning with exit code 0 needs nothing from you: the line is written, and logging it
+  again would duplicate it.
 
 ## Where the logs live and how they reach the default branch
 

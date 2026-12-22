@@ -21,6 +21,9 @@ The schema is documented in ../SKILL.md (the recording-runs skill). Standard lib
   review-log.py commit [--message MSG]
       commits both logs in the log folder; nothing outside git, under main-checkout or on the default branch
 
+append and run-record add `usage`, the tokens the session's transcript shows that none of the session's earlier lines
+counted (#185). A line whose usage can't be read is written without it, with a warning and exit code 0.
+
 Exit codes: 0 written (or nothing to commit), 1 commit refused or a git call failed, 2 invalid input (nothing
 written).
 """
@@ -32,21 +35,34 @@ import json
 import re
 import subprocess
 import sys
+import time
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import IO, Iterator
+
+try:
+    import fcntl
+except ImportError:  # Windows
+    fcntl = None
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import session_usage  # noqa: E402
 from log_paths import (  # noqa: E402
     CONFIG,
     checkout_root,
     default_branch,
     folder_for,
     git,
+    log_dir,
     main_checkout_root,
     run_logs_mode,
 )
 
 LOG_NAMES = {"append": ".review_log.jsonl", "run-record": ".run_records.jsonl"}
+LOCK_NAME = "resistance-engine-usage.lock"
+LOCK_WAIT = 2.0  # seconds
+LOCK_POLL = 0.02
 COMMIT_MESSAGE = "chore(log): run logs"
 GITATTRIBUTES = ".gitattributes"
 
@@ -135,7 +151,8 @@ RUN_RECORD_FIELDS = ("item_id", "skill", "triage", "reviews", "findings", "token
 # Present together, and only when the run executed a plan.
 PLAN_RUN_FIELDS = ("plan", "tasks", "tiers", "escalations", "attempts", "plan_changes", "slips")
 # cutoff: only on a retrospective across items; the line counts gather.py read (#84).
-OPTIONAL_RUN_RECORD_FIELDS = ("feature", "cutoff")
+# usage: written by this CLI, refused in the input (#185).
+OPTIONAL_RUN_RECORD_FIELDS = ("feature", "cutoff", "usage")
 RETROSPECTIVE = "running-retrospectives"
 
 
@@ -458,6 +475,8 @@ def is_marker(record: dict[str, object]) -> bool:
 
 def validate_run_record(record: object) -> dict[str, object]:
     require(isinstance(record, dict), "run record must be a JSON object")
+    require("usage" not in record,  # type: ignore[operator]
+            "usage: the CLI writes it from the session's transcript; leave it out")
     missing = [field for field in RUN_RECORD_FIELDS if field not in record]  # type: ignore[operator]
     require(missing == [], f"run record is missing: {', '.join(missing)}")
     allowed = RUN_RECORD_FIELDS + PLAN_RUN_FIELDS + OPTIONAL_RUN_RECORD_FIELDS
@@ -504,6 +523,77 @@ def append_line(path: Path, entry: dict[str, object]) -> None:
         if needs_newline:
             log.write("\n")
         log.write(line + "\n")
+
+
+def take_lock(session: session_usage.Session) -> IO[str] | None:
+    """The session's lock, held until the file is closed; None where it can't be had in LOCK_WAIT seconds, since the
+    log line matters more than an exact count (R25)."""
+    if fcntl is None:
+        return None
+    try:
+        lock = (session.make_folder() / LOCK_NAME).open("a")
+    except OSError:
+        return None
+    deadline = time.monotonic() + LOCK_WAIT
+    while True:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return lock
+        except OSError as error:
+            # Anything but BlockingIOError is a file system without locks.
+            if not isinstance(error, BlockingIOError) or time.monotonic() >= deadline:
+                lock.close()
+                return None
+        time.sleep(LOCK_POLL)
+
+
+def warn_after_writing(text: str) -> None:
+    """A warning about a line already in the log. A stderr that can't take it must not make the line look failed, or
+    the caller logs it again."""
+    if sys.stderr is None:
+        return  # print would send it to stdout, ahead of the JSON
+    try:
+        print(text, file=sys.stderr)
+    except OSError:
+        pass
+
+
+def reason_for(error: Exception) -> str:
+    """Why the usage step failed, on one line. An unexpected error's own text could quote the transcript."""
+    return str(error) if isinstance(error, OSError) else type(error).__name__
+
+
+@contextmanager
+def session_tokens(entry: dict[str, object]) -> Iterator[None]:
+    """Give the entry the session's `usage` for the caller to append inside the block, and count those messages as
+    logged once it has (#185). A failure here costs the usage and one warning, never the line; the caller's own
+    failure passes through and counts nothing."""
+    session = reading = lock = None
+    try:
+        session, warning = session_usage.find_session()
+        warnings = [warning] if warning else []
+        if session:
+            folder = log_dir(Path.cwd())
+            lock = take_lock(session)
+            reading = session_usage.read_usage(session, [folder / name for name in LOG_NAMES.values()])
+            warnings = reading.warnings
+    except Exception as error:
+        warnings = [session_usage.no_usage(f"the session's tokens can't be read ({reason_for(error)})")]
+    try:
+        if reading and reading.usage is not None:
+            entry["usage"] = reading.usage
+        yield
+        if reading:
+            try:
+                session_usage.record_line(session, reading, entry)
+            except Exception as error:
+                warnings.append(
+                    f"review-log: the line is written, but the session's usage cursor isn't ({reason_for(error)})")
+    finally:
+        if lock:
+            lock.close()
+    for warning in warnings:
+        warn_after_writing(warning)
 
 
 def has_round_one(path: Path, entry: dict[str, object]) -> bool:
@@ -749,13 +839,17 @@ def main(argv: list[str] | None = None) -> int:
         elsewhere = other if other is not None and has_round_one(other, entry) else None
         print(round_order_message(entry, path, elsewhere), file=sys.stderr)
         return 2
-    append_line(path, entry)
+    with session_tokens(entry):
+        append_line(path, entry)
     if args.log is None and (warning := split_warning(args.command, entry, path)):
-        print(warning, file=sys.stderr)
+        warn_after_writing(warning)
     if args.command == "run-record" and is_marker(entry) and "cutoff" not in entry:
-        print("review-log: warning: a retrospective marker with no cutoff; the next retrospective falls back to"
-              " the marker's line and time. Copy cutoff from gather.py's output.", file=sys.stderr)
-    print(json.dumps(entry, ensure_ascii=False))
+        warn_after_writing("review-log: warning: a retrospective marker with no cutoff; the next retrospective falls"
+                           " back to the marker's line and time. Copy cutoff from gather.py's output.")
+    try:
+        print(json.dumps(entry, ensure_ascii=False))
+    except UnicodeEncodeError:  # the line is already written, so this must not look like a failure
+        print(json.dumps(entry))
     return 0
 
 

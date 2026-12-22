@@ -1,0 +1,10 @@
+{"timestamp": "2026-10-01T00:00:00Z", "bead_id": "old", "stage": "brainstorming", "phase": "CROSS_MODEL_AUDIT", "status": "[REJECTED - SPEC HOLE]", "model": "gpt-5.4"}
+{"ts": "2026-11-01T00:00:00Z", "item_id": "a", "skill": "specifying-work-items", "phase": "SPEC_REVIEW", "round": 1, "verdict": "APPROVED", "orchestrator": "opus", "reviewer_model": "opus", "independence": "self", "findings": []}
+{"ts": "2026-11-01T01:00:00Z", "item_id": "a", "skill": "specifying-work-items", "phase": "INDEPENDENT_AUDIT", "round": 1, "verdict": "REJECTED", "orchestrator": "opus", "reviewer_model": "opus+sonnet", "independence": "fresh-context", "risk_class": "high", "pair": ["opus", "sonnet"], "findings": [{"severity": "important", "kind": "real-bug", "text": "x", "raised_by": ["sonnet"]}]}
+{"ts": "2026-11-03T00:00:00Z", "item_id": "a", "skill": "reviewing-code", "phase": "PLAN_SELF_REVIEW", "round": 1, "verdict": "PASS", "orchestrator": "opus", "reviewer_model": "opus", "independence": "self", "findings": null}
+{"ts": "2026-11-03T01:00:00Z", "item_id": "a", "skill": "reviewing-code", "phase": "CODE_REVIEW", "round": 1, "verdict": "REJECTED", "orchestrator": "opus", "reviewer_model": "opus", "independence": "fresh-context", "risk_class": "high", "tokens": 5200, "findings": [{"severity": "critical", "kind": "real-bug", "text": "x"}]}
+{"ts": "2026-11-03T02:00:00Z", "item_id": "a", "skill": "reviewing-code", "phase": "CODE_REVIEW", "round": 2, "verdict": "APPROVED", "orchestrator": "opus", "reviewer_model": "opus", "independence": "fresh-context", "risk_class": "high", "findings": []}
+{"ts": "2026-11-04T00:00:00Z", "item_id": "b", "skill": "executing-plans", "phase": "CHECKPOINT_REVIEW", "round": 1, "verdict": "APPROVED", "orchestrator": "opus", "reviewer_model": "opus", "independence": "fresh-context", "risk_class": "medium", "findings": []}
+["not an object"]
+{"ts": "2026-11-05T00:00:00Z", "item_id": "b", "phase": ["odd"], "verdict": "APPROVED"}
+{"ts": "2026-11-06T00:00:00Z", "item_id": "c", "phase": "NEW_PHASE", "verdict": "APPROVED"}
