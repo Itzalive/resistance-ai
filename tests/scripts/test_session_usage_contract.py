@@ -16,12 +16,13 @@ def test_cost_is_fitted_from_gathers_per_item_sums(skill: str, heading: str, sec
     text = standards.read_text(encoding="utf-8")
     [fit] = [line for line in section_text(text, heading).splitlines() if "fit a fixed cost per plan" in line]
     script = "running-retrospectives/scripts/gather.py"
-    assert re.findall(r"`python <skills-dir>/(\S+) --item <id>`", fit) == [script] and (SKILLS / script).is_file()
+    assert re.findall(r"`python <skills-dir>/(\S+) --all`", fit) == [script] and (SKILLS / script).is_file()
     assert "`<skills-dir>` in the commands below is the plugin's `skills/` folder (two levels above this file)" in text
     assert "`usage.items`" in fit and "sums `usage` over both logs" in fit
     assert "a run record's own `usage` is only what came after the last review entry" in fit
     assert "From these, fit a fixed cost per plan" in fit and "from the project's `.run_records.jsonl`" not in fit
-    assert "no item in `usage.items`" in section_text(text, heading)  # unknown tokens are a guess, not a cost of zero
+    assert "whose `no_usage` and `malformed` are 0 and whose `tokens` aren't empty" in fit  # a part isn't the cost
+    assert "no such item in `usage.items`" in section_text(text, heading)  # unknown tokens are a guess, not a cost of zero
 
 
 def test_the_retrospective_says_what_usage_sums_and_leaves_out() -> None:

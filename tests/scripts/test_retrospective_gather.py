@@ -7,7 +7,9 @@ import sys
 from pathlib import Path
 
 import pytest
-from log_support import CONFIG, REPO, git, init, isolated, load  # noqa: F401 (autouse isolation)
+from log_support import CONFIG, REPO, append, git, init, isolated, load  # noqa: F401 (autouse isolation)
+from log_support import run_record as run_record_cli
+from test_session_usage import Transcripts, message, transcripts  # noqa: F401 (transcripts is a fixture)
 
 GATHER = Path("skills/running-retrospectives/scripts/gather.py").resolve()
 
@@ -518,6 +520,7 @@ def test_the_later_of_two_overlapping_windows_is_left_out(tmp_path: Path, second
     assert totals(usage) == expected
     assert usage["overlaps"] == ([{"log": second_log, "line": len(rows[second_log]), "item_id": "second",
                                    "session": SESSION, "from": at(2), "through": at(6)}] if listed else [])
+    assert usage["no_usage"] == usage["malformed"] == usage["duplicates"] == 0  # its tokens are known, so only listed
 
 
 @pytest.mark.parametrize("point_first", [True, False])
@@ -561,9 +564,10 @@ EARLY, LATE = "2026-12-01T01:00:00Z", "2026-12-01T02:00:00+00:00"
 @pytest.mark.parametrize(("loser", "winner"), [
     (entry("loser", used(1, 9, 1)), entry("winner", used(None, 2, 1))),  # null starts before every time
     (entry("loser", used(1, 3, 1), ts=EARLY), entry("winner", used(1, 4, 1), ts=LATE)),  # then the later end
+    (entry("loser", used(None, 3, 1), ts=EARLY), entry("winner", used(None, 4, 1), ts=LATE)),  # as after a lost cursor
     (entry("loser", used(1, 3, 1), ts=LATE), entry("winner", used(1, 3, 1), ts=EARLY)),  # then the earlier ts
     (entry("loser", used(1, 3, 1), ts=None), entry("winner", used(1, 3, 1), ts=LATE)),  # an unreadable ts is last
-], ids=["null start", "later end", "earlier ts", "no ts"])
+], ids=["null start", "later end", "later end of two null starts", "earlier ts", "no ts"])
 def test_ties_between_overlapping_windows(tmp_path: Path, loser: dict, winner: dict) -> None:
     usage = usage_of(tmp_path, reviews=[loser, winner])
     assert totals(usage) == {"winner": 1} and left_out(usage) == [("reviews", 1)]
@@ -598,6 +602,12 @@ def test_a_damaged_usage_is_counted_as_malformed_and_never_used(tmp_path: Path, 
     assert report["malformed"] == 1 and report["no_usage"] == 0 and report["overlaps"] == []
 
 
+def test_an_item_with_no_line_that_counts_is_not_there(tmp_path: Path) -> None:
+    # What cost is fitted from: an item that is there with no tokens would read as free.
+    usage = usage_of(tmp_path, reviews=[entry("damaged", {}), entry("whole", used(1, 4, 5)), entry("left out", used(2, 3, 1))])
+    assert list(usage["items"]) == ["whole"] and usage["malformed"] == 1
+
+
 def test_a_row_the_counts_leave_out_pushes_out_no_line(tmp_path: Path) -> None:
     write(tmp_path / ".review_log.jsonl", [entry("X", used(1, 9, 5), phase=["odd"]), entry("X", used(3, 4, 2)),
                                            '{"n": ' + "1" * 5000 + "}", "[" * 100_000])
@@ -613,6 +623,13 @@ def test_a_line_before_the_cutoff_still_counts_against_one_after_it(tmp_path: Pa
     write(tmp_path / ".run_records.jsonl", [marker_at("2026-12-01T01:00:00Z", 0, 2)])
     usage = gather(tmp_path)["usage"]
     assert totals(usage) == {"X": 1} and usage["duplicates"] == 1 and left_out(usage) == [("reviews", 3)]
+
+
+def test_a_last_line_still_being_written_is_summed_by_the_next_retrospective(tmp_path: Path) -> None:
+    done, unfinished = json.dumps(entry("X", used(1, 2, 5))), json.dumps(entry("X", used(2, 3, 1)))
+    (tmp_path / ".review_log.jsonl").write_text(f"{done}\n{unfinished}", encoding="utf-8")
+    assert totals(gather(tmp_path)["usage"]) == {"X": 5}  # the cut-off lies before it
+    assert totals(gather(tmp_path, "--all")["usage"]) == {"X": 6}
 
 
 def test_the_rows_are_printed_without_usage(tmp_path: Path) -> None:
@@ -648,6 +665,17 @@ def test_a_changes_line_that_overlaps_one_on_the_base_is_left_out(tmp_path: Path
     assert left_out(summary["usage"]) == [("reviews", 4), ("reviews", 6), ("runs", 2)]
     assert summary["usage"]["malformed"] == 0  # the damaged line is the base's
     assert not any("usage" in row for row in [*summary["reviews"], *summary["runs"]])
+
+
+def test_a_changes_logs_are_read_at_its_own_head(tmp_path: Path) -> None:
+    summary = change_of(tmp_path, {"reviews": [entry("base", used(1, 4, 5))]},
+                        {"reviews": [entry("X", used(2, 5, 7)), entry("X", used(5, 6, 1))]})
+    repo, change = tmp_path / "repo", summary["change"]["head"]
+    write(repo / ".review_log.jsonl", [entry("later", used(6, 7, 9))])  # as after the logs were pruned
+    git(repo, "commit", "-qam", "later")
+    for spec in (change, f"{change}^...{change}"):
+        usage = gather(repo, "--change", spec)["usage"]
+        assert usage == summary["usage"] and totals(usage) == {"X": 1} and left_out(usage) == [("reviews", 2)]
 
 
 def test_a_changes_line_already_on_the_base_is_counted_there(tmp_path: Path) -> None:
@@ -694,6 +722,46 @@ def test_gather_reads_usage_as_the_logging_cli_writes_it() -> None:
         assert reader.when(time) == (moment and moment.timestamp()), time
     for label in ("claude-x[1m]", "", "x" * 100, "x" * 101, "two\nlines", None):
         assert reader.is_label(label) == writer.is_label(label), label
+
+
+def test_the_sums_of_a_sessions_lines_equal_its_transcript(tmp_path: Path, transcripts: Transcripts) -> None:  # noqa: F811
+    """Transcript, logging CLI and gather.py together: each message is in the sums once, on the item it was logged for."""
+    logs = tmp_path / "logs"
+    logs.mkdir()
+
+    def log(write_line, item: str) -> None:
+        result = write_line(logs, item)
+        assert (result.returncode, result.stderr) == (0, "")
+
+    copied = message("m1", 5, (1, 10, 100, 1000))
+    transcripts.say(copied, copied)  # one message over two lines, and a fork's copy of it
+    transcripts.agent("a", "fork", copied, message("s1", 6, (2, 20, 200, 2000)))
+    log(append, "X")
+    log(run_record_cli, "X")  # nothing new
+    transcripts.agent("a", "fork", message("s2", 3, (4, 40, 400, 4000)))  # it reached its file late
+    log(append, "Y")
+    transcripts.say(message("m2", 10, (8, 80, 800, 8000)))
+    log(run_record_cli, "Y")
+    transcripts.cursor.unlink()
+    transcripts.say(message("m3", 20, (16, 160, 1600, 16000)))
+    log(append, "X")
+    transcripts.agent("b", "auditor", message("s3", 15, (32, 320, 3200, 32000)))  # late again, after the cursor's return
+    log(run_record_cli, "X")
+
+    def tokens(n: int) -> dict:
+        return {"claude-main-1": counts(n)}
+
+    expected = {
+        "items": {"X": {"tokens": tokens(1 + 2 + 16 + 32), "no_usage": 0, "malformed": 0},
+                  "Y": {"tokens": tokens(4 + 8), "no_usage": 0, "malformed": 0}},
+        "phases": {"CODE_SELF_REVIEW": {"main": tokens(1 + 16), "subagents": {"fork": tokens(2 + 4)}}},
+        "records": {"main": tokens(8), "subagents": {"auditor": tokens(32)}},
+        "no_usage": 0, "malformed": 0, "duplicates": 0, "overlaps": [],
+    }
+    assert gather(logs, "--all")["usage"] == expected
+    for name in (".review_log.jsonl", ".run_records.jsonl"):  # as after a union merge
+        (logs / name).write_bytes((logs / name).read_bytes() * 2)
+    assert gather(logs, "--all")["usage"] == {**expected, "duplicates": 6}
 
 
 def test_item_scope_still_reads_an_item_named_all(tmp_path: Path) -> None:
