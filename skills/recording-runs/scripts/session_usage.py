@@ -229,7 +229,7 @@ def skipped_text(count: int) -> str:
 
 def line_hash(entry: Mapping[str, object]) -> str:
     """The same for an entry about to be written and for the line read back."""
-    return digest(json.dumps(entry, sort_keys=True).encode("ascii"))
+    return digest(json.dumps(entry).encode("ascii"))
 
 
 def logged_lines(session: Session, logs: Iterable[Path]) -> list[Logged]:
@@ -279,22 +279,20 @@ def is_behind(cursor: Cursor, logged: list[Logged]) -> bool:
 
 
 def caught_up(cursor: Cursor | None, logged: list[Logged], messages: Mapping[str, Message]) -> Cursor | None:
-    """The cursor the logs vouch for: every message up to their latest end counts as counted, and so do the ids a
-    cursor that is only behind holds. A late message among them is lost (AR10), but none is counted twice."""
+    """The cursor the logs vouch for: every message up to the latest end known counts as counted, which takes in
+    every id a cursor that is only behind holds. A late message among them is lost (AR10), but none counts twice."""
     if not logged:
         return None
-    known = [cursor] if cursor else []
-    through = max((state.through for state in [*logged, *known]), key=when)
-    ts = max((state.ts for state in [*logged, *known]), key=when)
-    lines = {line.hash for line in logged if when(line.ts) == when(ts)}
-    end = when(through)
-    earlier = {message_id for message_id, message in messages.items() if message.moment <= end}
+    known = [*logged, *([cursor] if cursor else [])]
+    through = max((state.through for state in known), key=when)
+    ts = max((state.ts for state in known), key=when)
+    end, latest = when(through), when(ts)
     return Cursor(
-        counted=frozenset(earlier).union(*(state.counted for state in known)),
-        skipped=frozenset().union(*(state.skipped for state in known)),
+        counted=frozenset(message_id for message_id, message in messages.items() if message.moment <= end),
+        skipped=cursor.skipped if cursor else frozenset(),
         through=through,
         ts=ts,
-        lines=frozenset(lines).union(*(state.lines for state in known if when(state.ts) == when(ts))),
+        lines=frozenset(line.hash for line in logged if when(line.ts) == latest),
     )
 
 

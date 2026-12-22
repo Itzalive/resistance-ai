@@ -129,6 +129,19 @@ def test_a_copy_belongs_to_the_transcript_it_is_earliest_in(transcripts: Transcr
     assert [agent["agent_type"] for agent in transcripts.usage()["subagents"]] == ["parent"]
 
 
+def test_a_tie_between_subagents_goes_to_the_first_by_name(transcripts: Transcripts) -> None:
+    for name in ("d", "b", "a", "c"):
+        transcripts.agent(name, f"agent {name}", message("s1", 5))
+    assert [agent["agent_type"] for agent in transcripts.usage()["subagents"]] == ["agent a"]
+
+
+def test_a_line_separator_inside_a_message_does_not_split_its_line(transcripts: Transcripts) -> None:
+    line = message("m1", 1)
+    line["message"]["content"][0]["text"] = "one\u2028two\x85three"
+    transcripts.say(json.dumps(line, ensure_ascii=False))
+    assert transcripts.usage()["main"] == {MODEL: counts(1, 2, 3, 4)}
+
+
 def test_each_subagent_is_listed_in_a_stable_order(transcripts: Transcripts) -> None:
     transcripts.say(message("m1", 1))
     transcripts.agent("a", "reviewer", message("s1", 9, (9, 0, 0, 0)))
@@ -182,6 +195,8 @@ MALFORMED = {
     "no timestamp": without("timestamp"),
     "text timestamp": message("bad", 2, timestamp=MARKER),
     "impossible timestamp": message("bad", 2, timestamp="2026-02-31T10:00:00Z"),
+    "timestamp in another shape": message("bad", 2, timestamp="20261222T100002Z"),
+    "empty id": message("", 2),
     "timestamp with no offset": message("bad", 2, timestamp="2026-12-22T10:00:02"),
     "no session": without("sessionId"),
 }
@@ -310,9 +325,9 @@ def said(message_id: str, second: int, tokens: int) -> dict:
     return message(message_id, second, (tokens, 0, 0, 0))
 
 
-def window(usage: dict) -> tuple:
+def window(usage: dict | None) -> tuple | None:
     """(from, through, the main thread's input, the subagents' inputs)."""
-    return (usage["from"], usage["through"], *(sum(model["input"] for model in models.values()) for models in
+    return usage and (usage["from"], usage["through"], *(sum(model["input"] for model in models.values()) for models in
                                                [usage["main"], *(agent["models"] for agent in usage["subagents"])]))
 
 
@@ -431,8 +446,8 @@ def test_with_no_cursor_and_no_line_of_the_session_everything_counts(transcripts
     transcripts.say(said("m1", 1, 1))
     other = {"session": "another", "from": None, "through": at(1), "main": {}, "subagents": []}
     good = {"ts": at(9), "usage": {**other, "session": SHORT_HASH}}
-    transcripts.add(transcripts.logs[0], {"ts": at(9), "usage": other}, {"item_id": SHORT_HASH}, "{" + SHORT_HASH,
-                    f'"{SHORT_HASH}"', {**good, "ts": "soon"}, {**good, "usage": {**good["usage"], "through": None}})
+    transcripts.add(transcripts.logs[0], {"ts": at(9), "item_id": SHORT_HASH, "usage": other},
+                    {"item_id": SHORT_HASH}, "{" + SHORT_HASH, f'"{SHORT_HASH}"', {**good, "ts": "soon"}, {**good, "usage": {**good["usage"], "through": None}})
     assert window(transcripts.usage()) == (None, at(1), 1)
 
 
@@ -458,6 +473,25 @@ def test_a_failed_cursor_write_is_noticed_when_only_a_late_message_was_counted(
     assert window(transcripts.log(30)) == (at(5), at(5), 0)
     transcripts.agent("a", "auditor", said("s2", 4, 4))
     assert window(transcripts.log(40)) == (at(5), at(5), 0, 4)
+
+
+def test_a_failed_cursor_write_is_noticed_on_a_line_with_an_older_ts(transcripts: Transcripts) -> None:
+    transcripts.say(said("m1", 1, 1))
+    transcripts.log(20)
+    transcripts.say(said("m2", 5, 2))
+    transcripts.log(10, saved=False)
+    assert window(transcripts.usage()) == (at(5), at(5), 0)
+
+
+def test_one_failed_cursor_write_costs_only_one_fallback(transcripts: Transcripts) -> None:
+    """Even when the line that repairs the cursor falls in the lost line's second, and malformed lines stay reported."""
+    transcripts.say("{", said("m1", 5, 1))
+    transcripts.log(10)
+    transcripts.log(10, saved=False)
+    assert transcripts.read().warnings == []
+    transcripts.log(10)
+    transcripts.agent("a", "auditor", said("s1", 3, 2))
+    assert window(transcripts.usage()) == (at(5), at(5), 0, 2)
 
 
 def test_a_cursor_that_is_only_behind_keeps_its_ids(transcripts: Transcripts) -> None:
