@@ -2,7 +2,7 @@
 
 **Status:** Draft, under review. Redesigned on 2026-12-22 after the owner's answers (D10, D11, D13, D18): usage is read mechanically from the session transcript, not from `get_session`, and written on each review entry and run record. The risk-assessor's High risks R1 and R4 are open questions Q8 and Q9; waiting for the self-review and audit of the redesign, then the owner's answers and approval.
 **Triage:** Work item. Risk: High (floor: changes the stored shape of both append-only logs, `.review_log.jsonl` and `.run_records.jsonl`, which are never rewritten). Lenses: data-integrity, correctness, privacy. Starts at: specifying-work-items.
-**Shards:** one document. #185 names no feature and the repo has no architecture model. The change is one behaviour (record usage) in one CLI (`review-log.py`, both of its writers), its reader (`gather.py`) and the `recording-runs` docs. No phase skill changes. About ten decisions are live, above the shard trigger's eight, but they settle one behaviour; the rest of the log is superseded history.
+**Shards:** one document. #185 names no feature and the repo has no architecture model. The change is one behaviour (record usage) in one CLI (`review-log.py`, both of its writers), its reader (`gather.py`), the `recording-runs` docs and the two cost standards (`planning-features` and `specifying-features` `references/standards.md`). No phase skill changes. About ten decisions are live, above the shard trigger's eight, but they settle one behaviour; the rest of the log is superseded history.
 **Issue:** #185 (discovered from #63, whose E11 measurement consumes this shape).
 
 ## Problem
@@ -26,7 +26,7 @@ The figures exist in the session's own transcript, message by message (T1–T5).
 - **R6 (D18, D19).** The main thread's tokens are given per model. Each subagent with messages in the window is listed on that line, with its agent type and its tokens per model for those messages. A subagent that outlives a line (one in the background) has its later messages on the next line, so nothing is lost or counted twice. A reviewer subagent's tokens therefore land on the entry logged after it, as their own figure. A subagent whose `meta.json` is missing or unreadable is listed as agent type `unknown`.
 - **R7 (D17).** Only numbers and these labels reach a line: session id, times, agent types and model names. No message text, tool input, subagent description or file path from the transcript is copied.
 - **R8 (D15, D22).** With no session id in the environment (another harness), the line is written without `usage`, silently. When a session id is set but its transcript can't be found, or nothing in the window can be read, the line is written without `usage`, and the CLI prints one line saying why. Nothing is estimated or written as zero. A transcript line that can't be parsed is skipped, and the warning gives the count. So is an assistant message missing any of the four counts, a non-integer count, its `message.id`, its `message.model` or its timestamp: it is skipped and counted in the warning, never read as zero. If every message in a window is skipped, the line has no `usage`.
-- **R9 (D21).** Duplicates and overlaps are found across every line of the session in both logs, whatever the scope being reported. A line whose window repeats one already read (a duplicate after a union merge or a cherry-pick) is counted once. When two windows of one session overlap (they share more than an endpoint), the earlier line counts and the later one is left out of every total and listed with its window and item, as an overlap.
+- **R9 (D21).** Duplicates and overlaps are found across every line of the session in both logs, whatever the scope being reported. A line whose window repeats one already read (a duplicate after a union merge or a cherry-pick) is counted once. When two windows of one session overlap (they share more than an endpoint), the line whose window starts earlier counts and the other is left out of every total and listed with its window and item, as an overlap.
 - **R10 (D16).** `gather.py` reports, for the lines in its scope and by model: tokens per item, the sum of its entries and records in both logs; and per review phase, the entries' main thread apart from their subagents, the subagents broken down by agent type. The run records' remainder is reported on its own. So a self-review's cost is the `fork` figure on `SPEC_REVIEW` entries, apart from the writer's drafting. A line without `usage` is counted as "no usage", never as zero.
 
 ## Capability grounding
@@ -44,7 +44,7 @@ The figures exist in the session's own transcript, message by message (T1–T5).
 | id | Fact | Status | Evidence |
 |---|---|---|---|
 | T9 | A fork's transcript copies one parent message (the same `message.id`); a running subagent's `meta.json` has no `finished` key; its `model` is the requested alias; a subagent's first lines can carry stale timestamps, but its assistant lines are in order; a subagent's shell has the parent's session id | VERIFIED | Risk-assessor's check of this session's 8 subagent folders, 2026-12-22 |
-| T10 | Every line of this session's transcript carries `sessionId` equal to `CLAUDE_CODE_SESSION_ID`; `derived-from` lines name the session's origin (`via: launch`) | VERIFIED (cloud) | This session, 2026-12-22. Resumed and `--fork-session` layouts are unverified; R3's `sessionId` filter covers them either way |
+| T10 | Every line of this session's transcript carries `sessionId` equal to `CLAUDE_CODE_SESSION_ID`; `derived-from` lines name the session's origin (`via: launch`) | VERIFIED (cloud) | This session, 2026-12-22. Resumed and `--fork-session` layouts are unverified. R3's `sessionId` filter covers copied lines that keep their original id; copied lines rewritten with the new id would not be caught (K7) |
 | F1–F3 | `get_session` returns cumulative `usage` including subagents, but only as of the last completed turn | VERIFIED | #185 comment of 2026-12-20. Kept as the reason D10 moved away from it |
 | T1 | The session transcript (`<projects-dir>/<slug>/<session id>.jsonl`) has one line per content block of each assistant message, each with `message.id`, `message.model` and `message.usage` (`input_tokens`, `output_tokens`, `cache_read_input_tokens`, `cache_creation_input_tokens`), and a `timestamp` | VERIFIED | This session, 2026-12-22: 151 assistant lines, 70 message ids |
 | T2 | Lines of one message repeat the same `usage` | VERIFIED | 48 split messages, 0 with differing usage |
@@ -58,7 +58,7 @@ The figures exist in the session's own transcript, message by message (T1–T5).
 | id | Assumption | Status | Class | Evidence | Undo |
 |---|---|---|---|---|---|
 | A10 | The window is "messages timestamped after the session's previous line" (R4) | UNVERIFIED (a default: D20, D19) | Medium, *applied unless you object* | D18 puts usage on every line, so the previous line is the boundary; T1 gives every message a timestamp | Change the window rule; the records name their window |
-| A11 | Missing session id or transcript means no `usage` and one warning line (R8) | VERIFIED (decided: D15) | Medium, *applied unless you object* | Issue acceptance: "usage absent, not zero" | Revert R8 |
+| A11 | No session id means no `usage`, silently; a session id with no readable transcript means no `usage` and one warning line (R8) | UNVERIFIED (a default: D15, D22) | Medium, *applied unless you object* | Issue acceptance: "usage absent, not zero" | Revert R8 |
 | A12 | `gather.py` sums per item, review phase and agent type (R10) | UNVERIFIED | Medium, *applied unless you object* | Issue scope: compare by cost and cost per phase | Revert |
 | A15 | Duplicate windows count once and overlapping windows are reported (R9) | UNVERIFIED | Medium, *applied unless you object* | Union merges and cherry-picks can repeat lines | Revert R9 |
 | A13 | Subagent descriptions are left out of the record (R7). They are model-written text, and the record is committed | UNVERIFIED | Medium, *applied unless you object* | Q7's answer (keep cost out of committed files) points the same way | Add a capped description field later |
@@ -86,6 +86,7 @@ Risk: High (floor: a new stored shape in both append-only logs). Lenses: data-in
 - **AR5.** Phase figures are only as fine as the review entries. A run with no entry has one figure, on its record (R5).
 - **AR6.** `usage` counts only the calls the transcript shows, so it is a lower bound. Against the transcript's own `cost-state` snapshots on 2026-12-22, output and cache write agreed, cache read was about 5% short (15.94M against 16.83M), and uncached input about 90% short (266 against 2,961, tiny in absolute terms). The SKILL.md field table says so.
 - **AR7.** With no session id (another harness) nothing is said on each line; the record's missing `usage` is the only sign.
+- **AR8.** Until K7 checks the layout: if a resumed or `--fork-session` session rewrites copied lines with its new `sessionId`, it counts its copied history again. R9 doesn't catch it, since the copies belong to a different session.
 
 ## Acceptance criteria
 
@@ -137,8 +138,8 @@ High risks from the risk-assessor's second pass (its R1 and R4). Each goes to th
   - **(a) Recommended.** The CLI keeps a small cursor file per session beside the session's transcript, outside the repository: the end of the last window it wrote. Every branch and worktree of the session sees it, and it lives exactly as long as the transcript. If it is missing, the CLI falls back to the newest line of the session in the logs it can see. R9's overlap report catches what that misses. Its costs: a line on a branch that is discarded or never merged takes its window with it, since the cursor has moved past those messages; and the CLI must write outside the checkout, which a sandboxed shell may refuse (then the fallback applies).
   - **(b)** Read the CLI's own previous output back from the transcript's tool results. This needs no new file, but it breaks when output was piped away or cut short.
   - **(c)** Keep the cursor in the logs only, and accept the double counts across branches. R9 reports them rather than summing them.
-- **Q9 (risk R4): what labels are committed.** Lines would carry Claude Code's local session id (an opaque UUID, not the claude.ai session link), the model ids, and the agent type of each subagent, including a user's own agent names. A public repository publishes both. The options:
-  - **(a) Recommended.** Accept both. The id grants no access and only matches lines, and agent types are labels the user chose.
+- **Q9 (risk R4): what labels are committed.** Lines would carry Claude Code's local session id (an opaque UUID, not the claude.ai session link), the model ids, and the agent type of each subagent, including a user's own agent names. A public repository publishes all three. The options:
+  - **(a) Recommended.** Accept all three. The id grants no access and only matches lines, and agent types are labels the user chose.
   - **(b)** Store a short hash of the session id, and record only built-in and plugin agent types (others as `custom`).
 
 ## Known issues
@@ -149,6 +150,7 @@ High risks from the risk-assessor's second pass (its R1 and R4). Each goes to th
 - **K4** (minor). Where `gather.py` puts the sums: `summary["counts"]` or a top-level key, in both `main()` and `gather_change()`.
 - **K5** (minor). Each call parses only transcript lines after the cursor, not the whole file (the risk-assessor's R12). A message whose lines or fork copy straddle the cursor is placed by its earliest timestamp across all transcripts.
 - **K6** (minor). Where the Q8 cursor lives and how it is written atomically; timestamp precision against the cursor, with ties broken by `message.id`; whether the API call that runs the CLI falls in its own window; `cost-state` lines are skipped.
+- **K7** (minor). Check how a resumed or `--fork-session` session's transcript holds copied history, with a fixture, and whether copied lines keep their original `sessionId`; if not, find another marker for them.
 
 ## Decision log
 
@@ -175,4 +177,4 @@ High risks from the risk-assessor's second pass (its R1 and R4). Each goes to th
 | D19 | Every message is counted by its own timestamp; a subagent is listed on each line it has messages in | Whole subagents on the line where they start: a background subagent's tail is lost or doubled | default, Medium, A10 | — | — |
 | D20 | A line covers the session's messages since the session's previous line in either log (R4) | D14's "previous run record": with review entries carrying usage too (D18), the previous line is the boundary | default, Medium, A10 | — | D14 |
 | D21 | Repeated windows count once; overlapping windows are reported, not summed | Sum every line: a merged duplicate doubles the figures | default, Medium, A15 | — | — |
-| D22 | No session id: no `usage`, silently; a session id without a readable transcript: no `usage`, one warning | Warn on every line in other harnesses: noise | default, Medium, A11 | — | — |
+| D22 | No session id: no `usage`, silently; a session id without a readable transcript: no `usage`, one warning | Warn on every line in other harnesses: noise | default, Medium, A11 | — | D15 |
