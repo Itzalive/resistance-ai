@@ -1,0 +1,228 @@
+# Session usage on every log line (#185) Design
+
+> **For agentic workers:** load resistance-engine:executing-plans to carry out this design group by group.
+
+**Goal:** `review-log.py append` and `run-record` read the session's token usage from the Claude Code transcript themselves and write it on every line they append. `gather.py` sums it per item, review phase and agent type.
+
+**Spec:** `docs/specs/2026-12-20-185-session-usage.md` (both slices) — decisions applied: D1, D10, D11, D13, D15, D16, D17, D18, D19, D20, D21, D22, D23, D24
+
+**Architecture:** no model
+
+**Open decisions:** none — assumptions: A1–A5
+
+**Size:** 7 tasks in 3 groups, 3 entry paths (`review-log.py append`, `review-log.py run-record`, `gather.py`): one over the rule's two, kept on purpose (Approach, first decision)
+
+**Trust boundary:** unchanged — the transcript is read as data. Only integers, timestamps, model names and agent types leave it, and nothing from it reaches a shell, a query, a template or a prompt.
+
+**Risk:** High — lenses: data-integrity, correctness, privacy, test-integrity
+
+**Confidence:** 85% — the reader is plain JSON aggregation; unknowns: a local CLI's layout (spec T7, AR3), resumed sessions (K7, AR8), and whether the assistant message that runs the CLI is already in the transcript when the CLI reads it (A4)
+
+## Approach
+
+A new standard-library module, `skills/recording-runs/scripts/session_usage.py`, owns everything about the transcript. `review-log.py` calls it once per line it writes. That keeps `review-log.py` (763 lines) from growing a second concern, and lets the tests drive the reader directly.
+
+**Finding the transcript (R2).** The session id comes from `CLAUDE_CODE_SESSION_ID`. The projects folder is `$CLAUDE_CONFIG_DIR/projects` when that is set, else `~/.claude/projects`. The transcript is the one `*/<session id>.jsonl` under it, found by name, never derived from the working directory, so worktrees work (AC12). The tests use the same two variables to point the CLI at fixture transcripts, so no test-only path exists in the code (K1).
+
+**Reading messages (R3, R7, R8).** The reader scans the main transcript and every `subagents/agent-*.jsonl` beside it. It keeps an assistant line only when:
+- its `sessionId` is the session's;
+- it has a `message.id`, a `message.model` and a `timestamp`;
+- its `message.usage` has all four of `input_tokens`, `output_tokens`, `cache_read_input_tokens` and `cache_creation_input_tokens` as non-negative integers.
+
+It reads nothing else from the line. Each other line is either not an assistant line, which is ignored (`cost-state`, `user`, `attachment` and so on), or a malformed one, which is skipped and counted. A message seen on several lines, or in several files (a fork's copy), is one message. Its time is its earliest timestamp anywhere, and it belongs to the file where that earliest line is: the main thread, or the subagent named by that file's `meta.json` `agentType` (`unknown` when the file is missing or unreadable).
+
+**The window (R4, D20, D23).** A line covers messages whose time is after the session's previous end and at or before the latest message read. The previous end comes from the cursor file `<session folder>/resistance-engine-usage.json` (`{"through": "<timestamp>"}`), where the session folder is `<session id>/` beside the transcript. When the file is missing or unreadable, the end comes from the newest `usage.through` for the session's hash in the two logs of the log folder. When there is none, the window starts at the session's start (`from: null`). The cursor is written after the line is appended, through a temporary file and `os.replace`, and only when the line carries `usage`. A failed write prints one warning, and the line stands. So a line without `usage` never moves the boundary (AC17).
+
+**The shape** (K2). This is a stored format, so it is the contract:
+
+**Contract:** the `usage` object on a review entry and on a run record; field names are permanent once released.
+
+```json
+{"session": "<first 12 hex of sha256(session id)>", "from": "<timestamp or null>", "through": "<timestamp>",
+ "main": {"<model>": {"input": 0, "output": 0, "cache_read": 0, "cache_write": 0}},
+ "subagents": [{"agent_type": "<agentType>", "models": {"<model>": {"input": 0, "output": 0, "cache_read": 0, "cache_write": 0}}}]}
+```
+
+`subagents` holds one entry per subagent transcript with messages in the window, sorted by agent type and then by first message time, so the line is deterministic. Agent ids aren't stored (R7). An empty window has `from` and `through` both equal to the previous end, `main: {}` and `subagents: []`. It is written only when the transcript has at least one recognised message (R4). When the transcript has none, the line has no `usage` and the CLI warns (R8, AC18).
+
+**When `usage` is left out (R8, D22).**
+- No `CLAUDE_CODE_SESSION_ID`: silent.
+- A session id with no transcript, or with no recognised message: one warning line naming the reason.
+- Malformed lines in the window: the warning gives their count, and `usage` is still written from the good ones.
+
+The warning goes to stderr. It never changes the exit code, so `append` and `run-record` keep exit codes 0 and 2 as today.
+
+**Refusing a caller's `usage` (R2, AC5).** `usage` joins `OPTIONAL_RUN_RECORD_FIELDS`, so the field table test stays true. `validate_run_record` refuses it in the input with its own message, because only the CLI writes it. `append` gets no flag for it.
+
+**One plan for three entry paths** (Medium, *applied unless you object*). The sizing rule allows two entry paths per plan. Slice 2 is one reader, `gather.py`, plus two lines of standards text. Splitting it off would mean sharding an approved spec for two tasks, and slice 2 can't be checked before slice 1 writes the shape it reads. Group G3 keeps it apart, with its own checkpoint.
+
+**`gather.py` (R9, R10).** A new `usage` key sits next to `counts` in both `main()` and `gather_change()`:
+- the duplicate and overlap set is computed over every line of both logs, whatever the scope;
+- the sums cover the lines in scope;
+- the sums are per item, per review phase (main thread and per agent type), and the records' remainder;
+- it also lists the overlapping lines, and counts the lines with no `usage`.
+
+Two lines are duplicates when they have the same `session`, `from` and `through`. They overlap when their windows share more than an endpoint. The line whose window starts earlier counts.
+
+Rejected alternatives:
+- Storing byte offsets in the cursor so the CLI skips the scanned part: offsets break when a subagent file is added or a fork copies a line. A full scan of a 2.5 MB transcript takes well under a second.
+- Counting a window up to "now" instead of the latest message: R4 fixes the end as the last message counted.
+
+**Deliberate deferrals:**
+- **A full transcript scan on every call** (K5). The MVP reads every line and filters by time. It's cheap to change later because the cursor already holds the window's end. Revisit when a call takes over a second (`## Measuring impact`).
+- **Resumed and `--fork-session` layouts** (K7). The MVP filters by `sessionId` only (R3) and accepts AR8. Revisit when a resumed session's line shows a total larger than its own visible work.
+
+## Known issues
+
+- **K1:** fixed by Tasks 1 and 2. `CLAUDE_CONFIG_DIR` and `CLAUDE_CODE_SESSION_ID` are the test hook, and `tests/conftest.py` clears both for the whole suite.
+- **K2:** fixed by the contract above and Task 5's field tables.
+- **K3:** fixed by Task 3. The fallback reads the log folder's two logs for the session hash. Under `main-checkout` that folder is the main checkout's, the same one the line is written to.
+- **K4:** fixed by Task 6: a top-level `usage` key in both `main()` and `gather_change()`.
+- **K5:** kept as a deliberate deferral (above).
+- **K6:** fixed by Task 3. The cursor is written atomically. Times are compared as parsed UTC datetimes, not strings. `cost-state` lines are ignored as non-assistant lines (Task 2). The call that runs the CLI is counted if its line is already written (A4), and otherwise falls in the next window. A tie at the cursor is A3.
+- **K7:** kept as a deliberate deferral (above), with AR8.
+
+## Assumptions
+
+| Id | Assumption | Class | Evidence | If it changes |
+|---|---|---|---|---|
+| A1 | Two messages of one session never share a timestamp to the millisecond across the cursor, so `time > previous end` loses none | Low | Timestamps carry milliseconds (spec T1); one session's calls are sequential per thread | Task 3 adds the ids at the boundary to the cursor; no stored shape changes |
+| A2 | The session hash is the first 12 hex digits of SHA-256 of the session id: enough to match lines, not reversible in practice | Medium | D24 | The stored `session` values can't be changed after release; a longer hash later would need readers to match both lengths |
+| A3 | With `--log PATH` the line still carries `usage` and moves the cursor, like any other line | Medium | The flag only chooses the file; the spec draws no distinction | A scratch `--log` write in a real session takes its window with it (like AR9). Task 4 would skip usage under `--log` instead |
+| A4 | The assistant message whose tool call runs the CLI may or may not be in the transcript when the CLI reads it; either way it is counted once, on this line or the next | Low | The window rule counts each message once by time | — |
+| A5 | A subagent transcript's lines carry the parent's `sessionId` | Low | Spec T9 and T10 | Task 2's filter would drop subagents; AC1's test catches it |
+
+## Must not change
+
+| Row | Test | State |
+|---|---|---|
+| MNC1 | `tests/scripts/test_review_log_cli.py`: the SKILL.md example record, with no session id in the environment, is written as the input plus `ts`, with and without `--log` | add in Task 1, passes on today's code |
+| MNC6 | `tests/scripts/test_retrospective_gather.py`: on logs with no `usage`, the output equals today's plus an empty `usage` key | add in Task 6 before the change; the comparison excludes only the new key |
+| MNC2 | Existing `tests/scripts/test_run_records.py` cases for a missing `tokens` and a non-integer count | existing; must stay green |
+| MNC3 | Existing `append --tokens` test in `tests/scripts/test_review_log_cli.py` | existing; must stay green |
+| MNC4 | Existing `tests/scripts/test_log_commit_scope.py` and `test_log_commit_union.py` | existing; must stay green (no new file in the checkout) |
+| MNC5 | `tests/scripts/test_review_log_cli.py`: an `append` with no session id gives exactly today's keys | add in Task 1, passes on today's code |
+
+## Callers and blast radius
+
+`build_entry` and `validate_run_record` keep their signatures. The usage is attached in `main()` after validation, so their direct callers in the tests are unaffected. Every test that runs the CLI as a subprocess inherits the environment. Task 1's suite-wide fixture removes the two variables, so those tests see no `usage` and keep passing unchanged. These read the logs and tolerate an extra field (spec grounding):
+- `gather.py`;
+- `candidates.py`;
+- `pr-gate-check.py`;
+- `changes.py`.
+
+Nothing else imports `review-log.py`.
+
+## Risk register
+
+To be filled from the `risk-assessor` (step 9).
+
+## Measuring impact
+
+- **Outcome signal:** run records and review entries written in cloud sessions after release carry `usage`, and #63's E11 sums them per session. Their totals agree with `get_session` within the spec's AR6 margins.
+- **Revisit triggers:**
+  - K5: a `review-log.py` call taking over a second on a long session.
+  - K7: a resumed session's line showing more tokens than its own work.
+  - A3: a scratch `--log` write found to have taken a real window.
+
+## Checkpoints
+
+| Group | Tasks | Shared context | Full suite |
+|---|---|---|---|
+| G1 | 1–3 | the test isolation and the new `session_usage.py` reader and cursor | no |
+| G2 | 4–5 | wiring into `review-log.py`, and the `recording-runs` docs | yes |
+| G3 | 6–7 | `gather.py`'s sums and the two cost standards that read them | yes |
+
+### Task 1: The test suite never reads a live transcript, and today's line shapes are pinned
+
+**Covers:** MNC1, MNC5 (preconditions for every later task)
+**Files:** `tests/conftest.py`, `tests/scripts/test_review_log_cli.py`
+**Callers:** none
+**Decisions:** K1
+**Tests:**
+- An autouse fixture in `tests/conftest.py` removes `CLAUDE_CODE_SESSION_ID` and `CLAUDE_CONFIG_DIR` for every test.
+- A test asserts the fixture works by checking both variables are absent inside a test.
+- The MNC1 and MNC5 tests above, which pass on today's code before any other change.
+
+### Task 2: The reader counts a session's messages once, by model and by subagent, and copies nothing else
+
+**Covers:** AC2, AC6, AC7, AC11, AC12, AC18; part of AC1 and AC10 (the counting)
+**Files:** `skills/recording-runs/scripts/session_usage.py`, `tests/scripts/test_session_usage.py`
+**Callers:** none yet (Task 4 calls it)
+**Decisions:** D10, D13, D17, D19, D24, A2, A5
+**Tests:** these build fixture transcripts in `tmp_path` under a fake `CLAUDE_CONFIG_DIR`:
+- A message split over three lines is counted once (AC2).
+- A fork that copies a parent message counts it once, on the main thread (AC11).
+- A message with another `sessionId` isn't counted.
+- A line that isn't JSON, and an assistant line missing `cache_creation_input_tokens` or with a string count, are skipped and counted. A transcript with no recognised message gives no usage, not zeros (AC7, AC18).
+- A marker string placed in message text, tool input, a `meta.json` `description` and a `cost-state` line appears nowhere in the result, and the result's keys are exactly the contract's (AC6).
+- The transcript is found from a working directory that differs from its slug (AC12).
+- A missing `meta.json` gives agent type `unknown`.
+- A subagent's tokens go under its `agentType`, per `message.model`, not the `meta.json` model alias.
+
+### Task 3: A window starts where the session's previous line ended, wherever that line was written
+
+**Covers:** AC3, AC15, AC17; the windowing half of AC10
+**Files:** `skills/recording-runs/scripts/session_usage.py`, `tests/scripts/test_session_usage.py`
+**Callers:** none yet
+**Decisions:** D20, D23, A1, A4
+**After:** Task 2
+**Tests:**
+- With a cursor at T, only messages after T count, and `from` is T (AC3).
+- With no cursor but a log line for the session hash, the window starts at that line's `through`. With neither, `from` is null.
+- A window with no new messages gives `from == through ==` the previous end and empty `main` and `subagents` (AC15).
+- The cursor isn't moved when the caller reports that the line was written without `usage`, so the next window covers the gap (AC17).
+- A background subagent's messages before and after T fall in the two windows, with none in both (AC10).
+- A cursor file that isn't JSON falls back to the logs, with a warning.
+- The cursor write goes through a temporary file and a rename.
+
+### Task 4: `append` and `run-record` write `usage` on every line, and refuse it from the caller
+
+**Covers:** AC1, AC4, AC5, AC8, MNC2, MNC3, MNC4 (MNC1–MNC5 stay green)
+**Files:** `skills/recording-runs/scripts/review-log.py`, `tests/scripts/test_review_log_cli.py`
+**Callers:** none of the signatures change; the usage is attached in `main()`
+**Decisions:** D1, D15, D18, D22, A3
+**After:** Task 3
+**Tests:** these run through the CLI as a subprocess with a fixture transcript:
+- An `INDEPENDENT_AUDIT` entry after an auditor subagent carries the main thread's tokens and one `resistance-engine:auditor` subagent (AC1).
+- A run record after that entry carries only what came after it. A run with no entry carries the whole run (AC8).
+- With no session id the line has no `usage` and stderr is empty. With a session id and no transcript, the line has no `usage` and stderr has one line (AC4).
+- A run-record input with `usage` exits 2 and writes nothing (AC5).
+- The exit code is 0 whatever the reader reports.
+- The cursor moves after a line with `usage` and not after one without.
+
+### Task 5: The recording-runs docs describe `usage` as written, and say what it isn't
+
+**Covers:** none directly. It documents R1, R5 and AR6, and `test_schema_doc_matches_cli` (with `usage` now in `OPTIONAL_RUN_RECORD_FIELDS`) proves the table matches.
+**Files:** `skills/recording-runs/SKILL.md`, `skills/recording-runs/scripts/review-log.py` (module docstring)
+**Callers:** none
+**Decisions:** D18, R5, AR6
+**After:** Task 4
+**Tests:** `test_schema_doc_matches_cli` passes with a `usage` row in the run-record table, and the review-entry table gains a `usage` row. `check-skill.py skills/recording-runs` passes. The text says:
+- the CLI writes `usage` itself, from the transcript;
+- a run record's `usage` is the remainder after the run's last review entry, so a run's cost is its lines in both logs;
+- the figures are a lower bound;
+- `usage` is absent, never zero, when the transcript can't be read.
+
+### Task 6: `gather.py` sums usage per item, review phase and agent type, once per window
+
+**Covers:** AC9, AC13, AC14, MNC6
+**Files:** `skills/running-retrospectives/scripts/gather.py`, `tests/scripts/test_retrospective_gather.py`
+**Callers:** none of `summarise`'s callers change; the new key is built beside it in `main()` and `gather_change()`
+**Decisions:** D16, D21
+**After:** Task 4
+**Tests:**
+- The MNC6 pin, written first.
+- AC9's fixture: item X has a `SPEC_REVIEW` entry with a `fork` subagent, a `CHECKPOINT_REVIEW` entry with a reviewer, a record with `usage` and one without. The output shows X's total across both logs, each phase's main thread apart from its subagents by agent type, the fork as its own figure, the records' remainder, and one line with no usage.
+- The same line twice is counted once (AC13).
+- Two overlapping windows under different items: the later-starting one is left out of its item's total and listed. The other item's total is unchanged, also under `--item` for either item (AC14).
+- Two windows that share only an endpoint both count.
+
+### Task 7: The two cost standards fit cost from `gather.py`'s per-item sums
+
+**Covers:** AC16
+**Files:** `skills/planning-features/references/standards.md`, `skills/specifying-features/references/standards.md`, `tests/scripts/test_session_usage_contract.py`
+**Callers:** none
+**Decisions:** R5, R10
+**After:** Task 6
+**Tests:** a contract test asserts that each file's cost line names `gather.py` and both logs' `usage`, and no longer tells the model to fit cost from `.run_records.jsonl` alone. `check-skill.py` passes on both skills.
