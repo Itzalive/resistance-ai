@@ -152,7 +152,8 @@ def test_each_subagent_is_listed_in_a_stable_order(transcripts: Transcripts) -> 
 
 
 def test_another_sessions_history_is_not_counted(transcripts: Transcripts) -> None:  # R3
-    transcripts.say(message("old", 1, sessionId="another"), message("m1", 2, (1, 2, 3, 4)))
+    transcripts.say(message("old", 1, sessionId="another"), {**without("message.usage"), "sessionId": "another"},
+                    message("m1", 2, (1, 2, 3, 4)))
     assert transcripts.usage()["main"] == {MODEL: counts(1, 2, 3, 4)}
 
 
@@ -404,6 +405,7 @@ DAMAGE = {
     "not JSON": "{", "a list": "[]", "empty": "{}", "bad through": {"through": "soon"}, "bad ts": {"ts": None},
     "impossible through": {"through": "2026-02-31T10:00:00Z"},
     "counted not a list": {"counted": "m1"}, "counted holds a list": {"counted": [["m1"]]},
+    "counted holds a number": {"counted": [1]},
     "no skipped": {"skipped": None}, "no lines": {"lines": None},
 }
 
@@ -441,6 +443,25 @@ def test_the_logs_newest_end_wins_wherever_its_line_is(transcripts: Transcripts)
     transcripts.log(10, first, saved=False)
     transcripts.cursor.unlink()
     assert window(transcripts.usage()) == (at(5), at(5), 0)
+
+
+def test_a_log_that_cannot_be_read_is_not_taken_for_an_empty_one(transcripts: Transcripts) -> None:
+    transcripts.say(said("m1", 1, 1))
+    transcripts.logs[1].mkdir()
+    with pytest.raises(OSError):
+        transcripts.read()
+
+
+def test_a_cursor_that_cannot_be_read_falls_back_to_the_logs(transcripts: Transcripts) -> None:  # R24
+    transcripts.say(said("m1", 1, 1))
+    transcripts.log(10)
+    transcripts.cursor.unlink()
+    transcripts.cursor.mkdir()
+    try:
+        reading = transcripts.read()
+    except OSError:
+        reading = None
+    assert reading is not None and window(reading.usage) == (at(1), at(1), 0)
 
 
 def test_with_no_cursor_and_no_line_of_the_session_everything_counts(transcripts: Transcripts) -> None:
@@ -567,6 +588,43 @@ def test_a_reported_malformed_line_neither_warns_again_nor_hides_a_zero(
     end = at(11) if readable else at(1)
     assert window(transcripts.log(30)) == (end, end, 0)
     assert window(transcripts.usage()) == (end, end, 0)
+
+
+def test_other_lines_after_a_malformed_message_do_not_make_it_a_zero(transcripts: Transcripts) -> None:  # AC22
+    """A tool result or a notice follows an assistant line in any live transcript."""
+    transcripts.say(said("m1", 1, 1))
+    transcripts.log(10)
+    transcripts.say(BAD, {"type": "user"}, message("n1", 12, model="<synthetic>"),
+                    message("old", 13, sessionId="another"))
+    assert transcripts.read()[:2] == (None, NOTHING_READ)
+
+
+def test_each_malformed_line_is_counted_in_one_warning(transcripts: Transcripts) -> None:  # AC7
+    transcripts.say("{1", "{2", said("m1", 1, 1))
+    transcripts.log(10)
+    transcripts.say(BAD)
+    reading = transcripts.read()
+    assert reading.warnings == NOTHING_READ
+    transcripts.log(20, reading)
+    assert window(transcripts.usage()) == (at(1), at(1), 0)
+
+
+def test_noting_a_malformed_line_does_not_count_the_messages_beside_it(transcripts: Transcripts) -> None:  # AC17
+    transcripts.say(said("m1", 1, 1))
+    transcripts.log(10)
+    transcripts.say(said("m2", 11, 2), BAD)
+    transcripts.log(20, usage=None)
+    assert window(transcripts.usage()) == (at(1), at(11), 2)
+
+
+def test_a_line_without_usage_repairs_a_cursor_that_is_behind(transcripts: Transcripts) -> None:
+    transcripts.say(said("m1", 5, 1))
+    transcripts.log(10)
+    transcripts.log(20, saved=False)
+    transcripts.say(BAD)
+    assert transcripts.log(30) is None
+    transcripts.agent("a", "auditor", said("s1", 3, 2))
+    assert window(transcripts.usage()) == (at(5), at(5), 0, 2)
 
 
 # The cursor file.
