@@ -1,6 +1,6 @@
 # Feature design standards
 
-Load this file at step 1.
+Load this file at step 1. `<skills-dir>` in the commands below is the plugin's `skills/` folder (two levels above this file).
 
 Contents: The feature design · Answering questions · The feature's elements · The shards file · Running the delta · Eval copies · Deciding each item · Shard-map rules · Reshard · Costing · One-feature epic
 
@@ -95,7 +95,7 @@ A change to an approved shard map:
 
 - **Entry paths per shard:** the distinct ways into the code the shard changes.
 - **Implementations per rule:** the places that implement each rule the feature changes. When three or more implementations of one rule would each be changed, a consolidation shard comes first, and the behaviour shards change the one place it leaves.
-- **Estimate:** fit a fixed cost per plan and a cost per task from the project's `.run_records.jsonl`, apply it to the shard map, and name the records used. With no records, mark the figure `guess`.
+- **Estimate:** run `python <skills-dir>/running-retrospectives/scripts/gather.py --item <id>` for the project's past items. `usage.items` sums `usage` over both logs (a run record's own `usage` is only what came after the last review entry), and `runs` gives the plans and tasks. From these, fit a fixed cost per plan and a cost per task, apply it to the shard map, and name the records used. With no records, or no past item in `usage.items`, mark the figure `guess`.
 - The estimate is reported. It is never given to a writer as a target or a cap.
 
 ## One-feature epic

@@ -1,6 +1,6 @@
 # Feature planning standards
 
-Load this file at step 1.
+Load this file at step 1. `<skills-dir>` in the commands below is the plugin's `skills/` folder (two levels above this file).
 
 ## Running the gate check
 
@@ -73,8 +73,8 @@ At step 4, each feature's counts are derived from the capabilities whose ACs it 
 
 ## Cost
 
-- With run records (`.run_records.jsonl`): fit a fixed cost per plan and a cost per task from the project's own records, apply it to the feature's likely plans and tasks, and name the records used.
-- With none: mark the figure `guess`.
+- With run records: run `python <skills-dir>/running-retrospectives/scripts/gather.py --item <id>` for the project's past items. `usage.items` sums `usage` over both logs (a run record's own `usage` is only what came after the last review entry), and `runs` gives the plans and tasks. From these, fit a fixed cost per plan and a cost per task, apply it to the feature's likely plans and tasks, and name the records used.
+- With no records, or no past item in `usage.items`: mark the figure `guess`.
 - A cost is reported for ordering. It is never given to a writer as a target or a cap; a number handed over as a limit becomes what the work is sized to.
 
 ## Work items
