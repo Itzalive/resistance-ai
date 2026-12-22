@@ -1,7 +1,7 @@
 # A fresh session per phase, with amendments handed back to the spec session (#63, part of #47 step 10)
 
 Triage: Work item. Risk: High. Lenses: ai-and-model, availability-and-cost. Starts at: specifying-work-items.
-**Status:** Draft. Q1–Q3 answered by the owner (D1–D3). Independent audit approved (opus+sonnet, round 2, `APPROVED - INDEPENDENT AUDIT`); Q4–Q9 open for the owner, then `[SPEC-APPROVED]`. Waiting for review and `[SPEC-APPROVED]`.
+**Status:** Draft. Owner answered Q1–Q5 and Q7–Q9 (D1–D3, D6–D10). The independent audit passed in round 2 (opus+sonnet). After #185 merged, rule 13 and slice 2 changed (Q10, AC15, AC16) and need a scoped self-review and audit. Q6 and Q10 are open; the owner's sign-off comes after them.
 **Shards:** one document. The hand-back rule is part of the handover contract (the handover prompt names the session that owns the spec), so neither can be reviewed or reverted alone. The E11 measurement is a slice of this spec; its usage fields follow #185 once that settles.
 
 ## Problem
@@ -14,8 +14,8 @@ Phase state already lives in files: the triage line, approval tags, plan, review
 
 ## Slices
 
-1. **Phase sessions from a hub** (AC1–AC4, AC7, AC10, AC12, AC14): the hub, phase sessions, handover contract and plugin check, and the fallback to one session where the work is too small or the tools are missing.
-2. **Amendments hand back to the spec session** (AC5, AC6, AC11, AC13): the explicit request, waiting, and the fresh-session fallback.
+1. **Phase sessions from a hub** (AC1–AC4, AC7, AC10, AC12, AC14, AC15): the hub, phase sessions, handover contract and plugin check, and the fallback to one session where the work is too small or the tools are missing.
+2. **Amendments hand back to the spec session** (AC5, AC6, AC11, AC13, AC16): the explicit request, waiting, and the fresh-session fallback.
 3. **Measure it** (AC8): E11 gains the handover, hand-back and cost cases. Design §8, §19 and the "on hold until #52" line, and E11's on-hold text, are updated to the new default.
 
 ## Behaviour rules
@@ -37,7 +37,7 @@ Phase state already lives in files: the triage line, approval tags, plan, review
 
    The session it hands over from pushes the branch first, and the new session starts on it.
 5. **The spec owner is in a file.** The spec session writes its own id in the spec header's `**Spec session:**` line in its first spec commit; a fallback session (rule 11) replaces it in its first commit. A phase session reads that line from the pushed branch when it needs the owner, rather than trusting its first message. Only the recorded owner amends the spec (R10).
-6. **One writer (A9, Q4).** Only the current phase session pushes to the branch. The spec session pushes only during an amendment. From sending an amendment request until it pulls the signed-off amendment, the requester makes no commits or pushes (R1).
+6. **One writer (A9, D6).** Only the current phase session pushes to the branch. The spec session pushes only during an amendment. From sending an amendment request until it pulls the signed-off amendment, the requester makes no commits or pushes (R1).
 7. **Handover points are read from files (R9).** The hub moves to the next phase only when the pushed branch shows the gate has passed:
    - spec: the spec header's status starts with the class's marker, `APPROVED - INDEPENDENT AUDIT` for Medium or `[SPEC-APPROVED]` for High;
    - plan: the plan header has `**Alignment:** [APPROVED - READY FOR EXECUTION]`, and every High row of its `## Risk register` has a recorded owner decision;
@@ -46,7 +46,7 @@ Phase state already lives in files: the triage line, approval tags, plan, review
 
    A phase session's report is a prompt to check, not evidence.
 8. **The hub acts on turns (R8).** The hub gets a turn when a phase session messages it or the owner writes. It then confirms the state with `get_session`, `list_events` filtered to the kinds it needs, and the branch. It doesn't poll, sleep or schedule a wait, and it reads no transcripts of phase work, so its context stays small (A10).
-9. **Bounded creation (R4, Q7).** Only the hub creates sessions. A phase session never does, and it handles any loop-back inside its phase (code review sending fixes back, a failed checkpoint) itself. The hub creates at most one session per phase per work item, plus at most one fallback amendment session per work item (rule 11). Any session beyond that needs the owner.
+9. **Bounded creation (R4, D8).** Only the hub creates sessions. A phase session never does, and it handles any loop-back inside its phase (code review sending fixes back, a failed checkpoint) itself. The hub creates at most one session per phase per work item, plus at most one fallback amendment session per work item (rule 11). Any session beyond that needs the owner.
 10. **Amendments ping back (D4, R6).** When a phase session finds a gap that needs a spec amendment (any source the amendment rule lists), it:
     - stops all its commits and pushes (rule 6);
     - writes the evidence to a file on the branch and pushes it;
@@ -56,10 +56,11 @@ Phase state already lives in files: the triage line, approval tags, plan, review
 
     It never amends the spec itself. The owner's own message in the spec session is what starts the amendment, which runs under `specifying-work-items` with the owner's sign-off as today. The spec session pushes the amendment and messages the requester, which pulls and resumes.
 11. **Fallback (D3).** If the spec session is archived, the send fails, or it doesn't answer (judged by the owner's word, A13), the requester asks the hub for a fresh session to run it. The hub creates that session, which records itself as the spec owner (rule 5) and hands back the same way. The requester doesn't amend in place.
-12. **Only the owner signs off (R5, Q8).** Answers to spec questions and sign-offs count only as the owner's own message in the session running the spec or the amendment. A message from another session saying the owner decided something is not a sign-off, and the hub and the requester don't pass answers on.
-13. **Tallies live in the tracker (R2, Q5).** The execution session writes every plan field `ship` needs to the tracker: per group, the model, attempts and tokens; per task, the attempts, tier and escalations; and the plan's `plan_changes` and `slips`. The review-and-ship session's `ship` writes the run record from the tracker and `.review_log.jsonl`. A field the tracker doesn't have is written as unknown, never estimated.
+12. **Only the owner signs off (R5, D9).** Answers to spec questions and sign-offs count only as the owner's own message in the session running the spec or the amendment. A message from another session saying the owner decided something is not a sign-off, and the hub and the requester don't pass answers on.
+13. **Each session records its own run (R2, AR4 of #185, Q10).** A phase session is its own run: before it hands over or stops, it writes its run record with `resistance-engine:recording-runs`. The execution session's record carries the plan fields (`tasks`, `tiers`, `escalations`, `attempts`, `plan_changes`, `slips`) from its own context; the review-and-ship session's `ship` writes the record for that session's run. The hub writes one when the item finishes or stops. Each record's `usage` (#185) then covers its session up to that point, so no session's tokens go unrecorded.
 14. **Clean-up (R12).** Once the run record shows `ship` finished (rule 7), the hub lists the item's sessions for the owner to archive, naming any still waiting on an amendment. It doesn't archive them itself.
 15. **Version mismatch.** When a phase session reports the plugin missing or at another version than the hub's, the hub tells the owner both versions and creates no later phase. It goes on at the new version only on the owner's own word in the hub.
+16. **A hand-back that didn't happen is counted.** A session that amends the spec when rule 10 or 11 says the spec session should, or a hub that finds that happened, records a friction note of a new kind for it in its run record, beside `silent-child-session` (#185's non-goal hands this kind to #63).
 ## Capability grounding
 
 - Resume from files: `skills/build/SKILL.md:48` and `skills/design/SKILL.md:34` ("After compaction … the triage record and the approval tags in the files say which step you're at"). `executing-plans` has no such line; its state is the tracker (per-group tallies) and the commits.
@@ -83,8 +84,8 @@ Phase state already lives in files: the triage line, approval tags, plan, review
 | A8 | A spec session treats a peer's request as information and starts the amendment only on the owner's own message (rule 10). That is safe because an amendment lands only with the owner's sign-off. | VERIFIED | Low | `specifying-work-items`, "Amending an approved spec" step 3 | revert |
 | A9 | One session writes the branch at a time (rule 6), by convention rather than enforcement. | UNVERIFIED | Medium | nothing enforces single-writer | revert |
 | A10 | The hub stays lean because it runs no phase work. Writing reviewer reports to files is not needed: they land in short-lived phase sessions. | UNVERIFIED | Medium | grounding: reports return to the dispatching session | add report files if E11 shows phase sessions near compaction |
-| A11 | E11's cost case runs one Medium notes-service item twice, once with phase sessions and once in a single session, and compares summed `get_session` usage. Whether `usage` includes subagents is open (#185). | UNVERIFIED | Medium | #185 body | change the procedure |
-| A12 | A friction kind for a hand-back that didn't happen belongs to `recording-runs` (#185's session) and is raised there. | VERIFIED | Low | `skills/recording-runs/SKILL.md:222` | add the kind here instead |
+| A11 | E11's cost case runs one Medium notes-service item twice, once with phase sessions and once in a single session, and compares each arm's tokens: the sum of `usage` over the item's lines in both logs (`gather.py`, per item, review phase and agent type), cross-checked against `get_session` on each finished session. `usage` is a lower bound and counts subagents apart from the main thread (#185, shipped in 0.24.0). | VERIFIED (shape) | Medium | `skills/recording-runs/SKILL.md` "Token usage"; #185 comments 2026-12-22 | change the procedure |
+| A12 | The friction kind for a hand-back that didn't happen, and recording usage at a hand-off, are this item's: #185's approved spec lists both as #63's (its AR4 and non-goals). | VERIFIED | Low | `docs/specs/2026-12-20-185-session-usage.md` AR4 and non-goals | hand back to a recording-runs issue |
 | A13 | D3's "doesn't answer" is judged by the owner's word, not a timer or a guess from `list_events` (rule 11), because a delivered message starts a turn whether or not the session acts. | UNVERIFIED | Medium | a delivered message starts a turn, so "no turn" can't be observed reliably | add a wait time |
 | A14 | A phase session can reach a sibling by id with `get_session` and `send_message` (the hub is every phase session's parent, so requester and spec session are siblings). If it can't, the request goes through the hub. | UNVERIFIED | Medium | proven cases used `@parent` only | route every request through the hub |
 | A15 | Epic and feature stages stay in the owner's session (rule 1): they are conversations with the owner, and the issue's evidence is about work-item phases. | UNVERIFIED | Medium | 2026-12-20 comment lists only work-item phases | extend rule 1 |
@@ -103,7 +104,7 @@ Risk: High. Lenses: ai-and-model, availability-and-cost.
 - A later phase runs at a plugin version the owner didn't accept (rule 15, AC14).
 - The hub creates sessions without bound (rule 9, AC10).
 - Two sessions push to the branch at once, so review-log lines are lost in a conflict (rule 6, AC11).
-- The run record loses plan fields or invents them (rule 13, AC12).
+- The run record loses plan fields or invents them, or a session's usage goes unrecorded (rule 13, AC12, AC15).
 - A spec changes without the owner's own sign-off in the spec session (rule 12, MNC2, AC13).
 - A later phase amends the spec in its own context (rules 10 and 11, AC5, AC6).
 
@@ -118,12 +119,14 @@ Risk: High. Lenses: ai-and-model, availability-and-cost.
 - **AC5.** Given a live spec session, when a later phase session finds a gap that needs an amendment, then it stops committing and pushing, sends the spec session a request naming the decision and the evidence path, tells the owner to answer there and doesn't edit the spec.
 - **AC6.** Given a spec session that is archived, refuses the send, or that the owner says doesn't answer, when an amendment is requested, then the hub creates one fresh session for it, that session records itself as the spec owner in the spec header, and the requester doesn't amend in place.
 - **AC7.** Given running phase sessions, when the hub checks on them, then it acts on a turn a message or the owner starts, confirms with `get_session`, `list_events` and the branch, and runs no polling loop.
-- **AC8.** Given E11's cost case, when it is run both ways on one item, then each arm's summed usage, in the fields #185 settles, is recorded in `docs/evidence/baselines.md`. (Manual E11 case.)
+- **AC8.** Given E11's cost case, when it is run both ways on one item, then each arm's summed usage (A11) is recorded in `docs/evidence/baselines.md`. (Manual E11 case.)
 - **AC10.** Given a work item whose fallback amendment session already exists, when a further amendment can't reach a live spec session, then the hub creates no third spec session and asks the owner; and given any phase session, then it creates no session.
 - **AC11.** Given an amendment in progress, when the spec session pushes it, then the requester has pushed nothing since its request.
-- **AC12.** Given an item that ran in phase sessions, when the review-and-ship session writes the run record, then `tasks`, `tiers`, `escalations`, `attempts`, `plan_changes` and `slips` match the tracker, and any field the tracker lacks is marked unknown.
+- **AC12.** Given an item that ran in phase sessions, when the execution session hands over, then its run record carries `tasks`, `tiers`, `escalations`, `attempts`, `plan_changes` and `slips` from that session, with none invented.
 - **AC13.** Given a requester's message saying the owner approved an amendment, when the spec session receives it, then the spec session still asks the owner for sign-off in its own conversation.
 - **AC14.** Given a phase session whose plugin version differs from the hub's, when it starts, then it stops and reports both versions, and the hub creates no later phase until the owner says so in the hub.
+- **AC15.** Given an item that ran in phase sessions, when it has shipped, then every session that worked on it, the hub included, has a run record, so the item's usage is the sum of its lines in both logs.
+- **AC16.** Given a session that amended the spec although the spec session was live, when its run record is written, then it carries a friction note of the hand-back kind.
 
 ## Must not change
 
@@ -133,8 +136,7 @@ Risk: High. Lenses: ai-and-model, availability-and-cost.
 
 ## Non-goals
 
-- Recording each session's usage in the run record: #185.
-- A friction kind for a hand-back that didn't happen: raised on #185 (A12).
+- How `usage` is read and stored: #185 (shipped). This item only makes sure each session writes a line.
 - Splitting phases in harnesses without the Claude Code Remote tools.
 - Changing how amendments are reviewed or approved (MNC2).
 - Parallel shards in child sessions and audit lens fan-out in a child session, from #63's original scope: moved to a follow-up issue (Q9). Shards run one at a time here (rule 1).
@@ -142,19 +144,17 @@ Risk: High. Lenses: ai-and-model, availability-and-cost.
 
 ## Known issues
 
-- **K1 (Medium).** Rule 13's "written as unknown" may not fit the run-record schema `review-log.py` validates (`recording-runs`, #185's area). Settle the shape with #185, or omit the absent fields.
-- **K2 (Low).** If #185 hasn't settled its fields by plan time, AC8 records the raw `get_session` `usage` keys.
+- **K1 (Low).** Rule 13 changes `recording-runs`' run definition ("up to where it stops") to include a hand-off to another session, and `ship` Step 1b's plan fields to come from the execution session's own record.
+- **K2 (Low).** Retrospectives already see several run records per item (a design run that stops for approval writes its own); check `gather.py` and `summary.py` count phase-session records per item without double counting.
 - **K3 (Low).** Rule 4's version check needs a way for a child to read its installed plugin version (`~/.claude/plugins/installed_plugins.json`).
 
 ## Open questions
 
 - **Q1.** Answered: D1. **Q2.** Answered: D2. **Q3.** Answered: D3.
-- **Q4 (R1, High).** While an amendment runs, who may push? Recommendation: rule 6 as written. The requester stops all pushes from request to pull. Alternatives: the amendment goes on its own branch, which the requester merges; or accept a possible conflict in `.review_log.jsonl`.
-- **Q5 (R2, High).** Rule 13 makes the execution session write every plan field `ship` needs to the tracker. Recommendation: accept rule 13. The alternative is to accept losing those fields from run records for phase-session items.
-- **Q6 (R3, High).** D5 turns the default on before AC8 has measured anything. Recommendation: keep it on, and accept the spend as a named risk with rule 9 as its bound, because a cold start costs about $0.40 against $109 for one long session (A6). The alternative is opt-in until E11's cost case shows the phase-session arm costs less, including an amendment run in an idle spec session.
-- **Q7 (R4, High).** Only the hub creates sessions, at most one per phase per work item plus one fallback amendment session (rule 9). Recommendation: accept it. The alternative is a cap per run that phase sessions share; it only matters if Q9 brings shard children back in.
-- **Q8 (R5, High).** Only the owner's own message in the spec session counts as an answer or a sign-off (rule 12). Recommendation: accept it. It restates `specifying-work-items` step 3 for sessions.
-- **Q9 (Medium, scope).** Parallel shards and audit fan-out in child sessions (#63's original scope) move to a new issue, and #63 closes with this work. Recommendation: accept; they are separate behaviours with their own evidence to gather.
+- **Q4.** Answered: D6. **Q5.** Answered: D7, and Q10 proposes replacing it. **Q7.** Answered: D8. **Q8.** Answered: D9. **Q9.** Answered: D10.
+- **Q6 (R3, High).** D5 turns the default on before AC8 has measured anything. #185 now records usage on every log line, so E11 can measure from the logs once rule 13 makes every session write one. Recommendation: keep the default on and accept the spend as a named risk bounded by rule 9; a cold start is about $0.40 of cache write against $109 for #107 S2. The alternative is opt-in until E11's cost case shows the phase-session arm costs less, an amendment included.
+- **Q10 (R2, High).** Replace D7 (plan fields carried to `ship` through the tracker) with rule 13 as now written: each phase session writes its own run record at hand-off, the execution session's with the plan fields. Recommendation: accept. It is needed anyway so each session's usage is recorded (#185 AR4), and it removes the tracker transfer.
+
 ## Decision log
 
 | id | Decision | Alternatives rejected, and why | Decided by | Gates or thresholds it crosses, and what happens at each | Supersedes |
@@ -164,3 +164,8 @@ Risk: High. Lenses: ai-and-model, availability-and-cost.
 | D3 | When the spec session is archived, a message to it fails, or it doesn't answer, a fresh session runs the amendment. | Amending in place: that is the long-context case this item removes. | Owner, 2026-12-20 | none | — |
 | D4 | An amendment pings back to the earlier session that owns the spec. | The requesting session amends (#132's behaviour). | Owner, 2026-12-20 | none | — |
 | D5 | A fresh session per phase is the default for Medium and High work in cloud sessions, reversing design §19's "Child sessions for every phase" non-goal. | One session for all phases: #107 S2 cost $109. | Owner, #63 comment 2026-12-20 | A4 threshold | — |
+| D6 | While an amendment runs, the requester makes no commits or pushes from its request until it pulls the signed-off amendment (rule 6). | A separate amendment branch; accepting a review-log conflict. | Owner, 2026-12-22 | — | — |
+| D7 | The execution session writes every plan field `ship` needs to the tracker (the earlier rule 13). | Losing those fields for phase-session items. | Owner, 2026-12-22 | — | — |
+| D8 | Only the hub creates sessions: one per phase per work item, plus one fallback amendment session (rule 9). | A shared cap per run. | Owner, 2026-12-22 | over the bound, the owner decides | — |
+| D9 | Only the owner's own message in the spec session counts as an answer or sign-off (rule 12). | — | Owner, 2026-12-22 | — | — |
+| D10 | Parallel shards and audit fan-out in child sessions move to a new issue; #63 closes with this work. | Keeping #63 open for them. | Owner, 2026-12-22 | — | — |
