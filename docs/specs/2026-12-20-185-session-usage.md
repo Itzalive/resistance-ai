@@ -1,6 +1,6 @@
 # #185: Record each session's real usage in run records
 
-**Status:** `[SPEC-APPROVED]` by the owner, 2026-12-22, with Q8 and Q9 answered (D23, D24) and AR1–AR8 accepted. The audit pair's round 2 left two fixes unconfirmed by an auditor (T10's wording, D22's Supersedes); the owner approved with them. Amended: D25 and D26 (late messages are counted on the next line; the owner chose the outcome on 2026-12-22); the amended text waits for the owner's sign-off.
+**Status:** `[SPEC-APPROVED]` by the owner, 2026-12-22, with Q8 and Q9 answered (D23, D24) and AR1–AR8 accepted. The audit pair's round 2 left two fixes unconfirmed by an auditor (T10's wording, D22's Supersedes); the owner approved with them. Amended: D25 and D26 (late messages are counted on the next line; the owner chose the outcome on 2026-12-22); signed off by the owner, 2026-12-22, with AR10 accepted, after both auditors approved the amendment.
 **Triage:** Work item. Risk: High (floor: changes the stored shape of both append-only logs, `.review_log.jsonl` and `.run_records.jsonl`, which are never rewritten). Lenses: data-integrity, correctness, privacy. Starts at: specifying-work-items.
 **Shards:** one document. #185 names no feature and the repo has no architecture model. The change is one behaviour (record usage) in one CLI (`review-log.py`, both of its writers), its reader (`gather.py`), the `recording-runs` docs and the two cost standards (`planning-features` and `specifying-features` `references/standards.md`). No phase skill changes. About ten decisions are live, above the shard trigger's eight, but they settle one behaviour; the rest of the log is superseded history.
 **Issue:** #185 (discovered from #63, whose E11 measurement consumes this shape).
@@ -96,7 +96,7 @@ Risk: High (floor: a new stored shape in both append-only logs). Lenses: data-in
 - **AR7.** With no session id (another harness) nothing is said on each line; the record's missing `usage` is the only sign.
 - **AR8.** Until K7 checks the layout: if a resumed or `--fork-session` session rewrites copied lines with its new `sessionId`, it counts its copied history again. R9 doesn't catch it, since the copies belong to a different session.
 - **AR9** (owner, 2026-12-22). Usage on a branch that is discarded or never merged is lost: the cursor has moved past it (D23).
-- **AR10** (proposed with D25). When the cursor file can't be used, the logs give only the end of the newest line, so a message that reached its file late is missed. Where the file can never be written, that holds for every line. Where no lock can be taken either, two lines written at the same moment can both count the same late messages, and R9 doesn't see it. An overlapping line left out of the totals (R9) takes any late messages it held with it. The figures are then slightly off, usually low.
+- **AR10** (owner, 2026-12-22). When the cursor file can't be used, the logs give only the end of the newest line, so a message that reached its file late is missed. Where the file can never be written, that holds for every line. Where no lock can be taken either, two lines written at the same moment can both count the same late messages, and R9 doesn't see it. An overlapping line left out of the totals (R9) takes any late messages it held with it. The figures are then slightly off, usually low.
 
 ## Acceptance criteria
 
