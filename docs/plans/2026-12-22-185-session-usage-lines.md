@@ -4,7 +4,7 @@
 
 **Goal:** `review-log.py append` and `run-record` read the session's token usage from the Claude Code transcript themselves and write it on every line they append. `gather.py` sums it per item, review phase and agent type.
 
-**Spec:** `docs/specs/2026-12-20-185-session-usage.md` (both slices) — decisions applied: D1, D10, D11, D13, D15, D16, D17, D18, D19, D20, D21, D22, D23, D24
+**Spec:** `docs/specs/2026-12-20-185-session-usage.md` (both slices) — decisions applied: D1, D10, D11, D13, D15, D16, D17, D18, D19, D20, D21, D22, D23, D24, D25
 
 **Architecture:** no model
 
@@ -31,7 +31,11 @@ A new standard-library module, `skills/recording-runs/scripts/session_usage.py`,
 
 It reads nothing else from the line. Each other line is either not an assistant line, which is ignored (`cost-state`, `user`, `attachment` and so on), or a malformed one, which is skipped and counted. A message seen on several lines, or in several files (a fork's copy), is one message. Its time is its earliest timestamp anywhere, and it belongs to the file where that earliest line is: the main thread, or the subagent named by that file's `meta.json` `agentType` (`unknown` when the file is missing or unreadable).
 
-**The window (R4, D20, D23).** A line covers messages whose time is after the session's previous end and at or before the latest message read. The previous end comes from the cursor file `<session folder>/resistance-engine-usage.json` (`{"through": "<timestamp>"}`), where the session folder is `<session id>/` beside the transcript. When the file is missing or unreadable, the end comes from the newest `usage.through` for the session's hash in the two logs of the log folder. When there is none, the window starts at the session's start (`from: null`). The cursor is written after the line is appended, through a temporary file and `os.replace`, and only when the line carries `usage`. A failed write prints one warning, and the line stands. So a line without `usage` never moves the boundary (AC17).
+**The window (R4, D20, D23, D25).** A line counts each message that is later than the last message already read from its own transcript file. The boundaries come from the cursor file `<session folder>/resistance-engine-usage.json`, where the session folder is `<session id>/` beside the transcript, created when missing. It holds `through` (the latest message time counted so far) and `files` (for each transcript file name, the time of the last message read from it). A file the cursor doesn't name, such as a new subagent's, is counted from its start. The line's `from` is the previous `through`, and its new `through` is the later of that and the latest message counted, so windows meet end to end and never overlap while the cursor works.
+
+The fallback applies when the cursor is missing, unreadable or behind the newest `usage.through` for the session's hash in the log folder's two logs. That `through` is then the boundary for every file (AR10). With no such line either, the window starts at the session's start (`from: null`).
+
+The cursor is written after the line is appended, through a temporary file and `os.replace`, and only when the line carries `usage`. A failed write prints one warning, and the line stands. So a line without `usage` never moves a boundary (AC17). `review-log.py` holds a lock on a file in the session folder from reading the cursor to writing it, and goes on without one where locking isn't available.
 
 **The shape** (K2). This is a stored format, so it is the contract:
 
@@ -62,7 +66,7 @@ The warning goes to stderr. It never changes the exit code, so `append` and `run
 - the sums are per item, per review phase (main thread and per agent type), and the records' remainder;
 - it also lists the overlapping lines, and counts the lines with no `usage`.
 
-Two lines are duplicates when they have the same `session`, `from` and `through`. They overlap when their windows share more than an endpoint. The line whose window starts earlier counts.
+Two lines are duplicates when they are identical in full (D25). They overlap when their windows share more than an endpoint. The line whose window starts earlier counts.
 
 Rejected alternatives:
 - Storing byte offsets in the cursor so the CLI skips the scanned part: offsets break when a subagent file is added or a fork copies a line. A full scan of a 2.5 MB transcript takes well under a second.
@@ -86,7 +90,7 @@ Rejected alternatives:
 
 | Id | Assumption | Class | Evidence | If it changes |
 |---|---|---|---|---|
-| A1 | Two messages of one session never share a timestamp to the millisecond across the cursor, so `time > previous end` loses none | Low | Timestamps carry milliseconds (spec T1); one session's calls are sequential per thread | Task 3 adds the ids at the boundary to the cursor; no stored shape changes |
+| A1 | Two messages in one transcript file never share a timestamp to the millisecond across a boundary, so "later than the last one read" loses none | Low | Timestamps carry milliseconds (spec T1); calls in one file are sequential | Task 3 adds the ids at the boundary to the cursor; no stored shape changes |
 | A2 | The session hash is the first 12 hex digits of SHA-256 of the session id: enough to match lines, not reversible in practice | Medium | D24 | The stored `session` values can't be changed after release; a longer hash later would need readers to match both lengths |
 | A3 | With `--log PATH` the line still carries `usage` and moves the cursor, like any other line | Medium | The flag only chooses the file; the spec draws no distinction | A scratch `--log` write in a real session takes its window with it (like AR9), and if its cursor write fails, the next line counts that window again, since the fallback doesn't read the `--log` file (R12). Task 4 would skip usage under `--log` instead |
 | A4 | The assistant message whose tool call runs the CLI may or may not be in the transcript when the CLI reads it; either way it is counted once, on this line or the next | Low | The window rule counts each message once by time | — |
@@ -119,7 +123,7 @@ Risk: High. Lenses: data-integrity, correctness, privacy, test-integrity, availa
 
 | id | Risk | Lens | I × L | Class | Mitigation |
 |---|---|---|---|---|---|
-| R1 | A line reaches its file after its timestamp (up to 52.6 s here). A subagent message under way when the main thread logs is older than the new cursor, so no line ever counts it | data-integrity | 3 × 3 | High (floor) | Owner decides |
+| R1 | A line reaches its file after its timestamp (up to 52.6 s here). A subagent message under way when the main thread logs is older than the new cursor, so no line ever counts it | data-integrity | 3 × 3 | High (floor) | Decided: D25, a boundary per transcript file. Task 3 (AC19, AC20) |
 | R2 | An unexpected reader error stops the entry or record from being written | data-integrity | 3 × 2 | High (floor) | Task 4: any reader or cursor error warns and leaves `usage` out |
 | R3 | The session folder may not exist, so every cursor write fails | data-integrity | 3 × 2 | High (floor) | Task 3 creates it |
 | R4 | Two calls at once read the same cursor | data-integrity | 3 × 2 | High (floor) | Task 4 holds a lock from cursor read to cursor write |
@@ -188,13 +192,16 @@ Risk: High. Lenses: data-integrity, correctness, privacy, test-integrity, availa
 
 ### Task 3: A window starts where the session's previous line ended, wherever that line was written
 
-**Covers:** AC3, AC15, AC17; the windowing half of AC10
+**Covers:** AC3, AC15, AC17, AC19, AC20; the windowing half of AC10
 **Files:** `skills/recording-runs/scripts/session_usage.py`, `tests/scripts/test_session_usage.py`
 **Callers:** none yet
-**Decisions:** D20, D23, A1, A4
+**Decisions:** D20, D23, D25, A1, A4
 **After:** Task 2
 **Tests:**
-- With a cursor at T, only messages after T count, and `from` is T (AC3).
+- With a cursor at T, only messages later than their own file's boundary count, and `from` is T (AC3).
+- After a first call, a subagent file gains a message stamped before `through`: the next call counts it once, and the call after that doesn't (AC19).
+- A cursor behind the session's newest log line isn't trusted: that line's `through` is the boundary for every file (AC20).
+- A line that counts only a late message has `from == through` and its tokens.
 - With no cursor but a log line for the session hash, the window starts at that line's `through`. With neither, `from` is null.
 - A window with no new messages gives `from == through ==` the previous end and empty `main` and `subagents` (AC15).
 - The cursor isn't moved when the caller reports that the line was written without `usage`, so the next window covers the gap (AC17).
@@ -246,7 +253,7 @@ Risk: High. Lenses: data-integrity, correctness, privacy, test-integrity, availa
 - A `usage` that isn't an object, or has a bad count or no `through`, is tallied as malformed and never summed (R9).
 - The printed `runs` and `reviews` rows carry no `usage` (R11).
 - AC9's fixture: item X has a `SPEC_REVIEW` entry with a `fork` subagent, a `CHECKPOINT_REVIEW` entry with a reviewer, a record with `usage` and one without. The output shows X's total across both logs, each phase's main thread apart from its subagents by agent type, the fork as its own figure, the records' remainder, and one line with no usage.
-- The same line twice is counted once (AC13).
+- The same line twice is counted once (AC13). An empty line and a late-message line with the same window both count (D25).
 - Two overlapping windows under different items: the later-starting one is left out of its item's total and listed. The other item's total is unchanged, also under `--item` for either item (AC14).
 - Two windows that share only an endpoint both count.
 
