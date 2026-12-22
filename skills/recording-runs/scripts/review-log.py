@@ -555,7 +555,7 @@ def warn_after_writing(text: str) -> None:
     try:
         print(text, file=sys.stderr)
     except OSError:
-        sys.stderr = None  # what it still holds would fail again at exit
+        pass
 
 
 def reason_for(error: Exception) -> str:

@@ -612,6 +612,14 @@ def test_a_marker_without_cutoff_is_written_with_a_warning(tmp_path: Path) -> No
     assert "cutoff" not in run(tmp_path, "run-record", "--from", "-", stdin=json.dumps(RUN_RECORD)).stderr
 
 
+@pytest.mark.skipif(not Path("/dev/full").exists(), reason="needs /dev/full")
+def test_a_marker_whose_cutoff_warning_cannot_be_printed_does_not_look_failed(tmp_path: Path) -> None:
+    with open("/dev/full", "w") as full:
+        result = subprocess.run([sys.executable, str(CLI), "run-record", "--from", "-"], cwd=tmp_path, text=True,
+                                input=json.dumps(MARKER), stdout=subprocess.PIPE, stderr=full)
+    assert (result.returncode, len(read_log(tmp_path, ".run_records.jsonl"))) == (0, 1)
+
+
 @pytest.mark.parametrize("entry", [{**RUN_RECORD, "cutoff": {"runs": 1, "reviews": 1}},
                                    {**MARKER, "item_id": "re-13", "cutoff": {"runs": 1, "reviews": 1}},
                                    {**RUN_RECORD, "item_id": "all", "cutoff": {"runs": 1, "reviews": 1}}])
