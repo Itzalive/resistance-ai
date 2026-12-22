@@ -1280,7 +1280,15 @@ def test_a_stdout_that_cannot_encode_the_line_does_not_fail_the_command(
     monkeypatch.setenv("PYTHONIOENCODING", "ascii")
     result = run(tmp_path, *append_args(), "--reason", "Approuvé")
     assert (result.returncode, result.stderr) == (0, "")
-    assert [entry["reason"] for entry in read_log(tmp_path)] == ["Approuvé"]
+    assert [entry["reason"] for entry in (*read_log(tmp_path), json.loads(result.stdout))] == ["Approuvé"] * 2
+
+
+def test_a_closed_stdout_does_not_cost_the_line(tmp_path: Path) -> None:
+    code = "import os, sys; os.close(1); os.execv(sys.executable, [sys.executable, *sys.argv[1:]])"
+    result = subprocess.run([sys.executable, "-c", code, str(CLI), *append_args()], cwd=tmp_path,
+                            stderr=subprocess.PIPE, text=True)
+    assert (result.returncode, result.stderr) == (0, "")
+    assert len(read_log(tmp_path)) == 1
 
 
 def test_a_late_message_is_on_the_next_line(tmp_path: Path, transcripts: Transcripts) -> None:

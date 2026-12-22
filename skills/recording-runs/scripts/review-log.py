@@ -835,11 +835,12 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "run-record" and is_marker(entry) and "cutoff" not in entry:
         print("review-log: warning: a retrospective marker with no cutoff; the next retrospective falls back to"
               " the marker's line and time. Copy cutoff from gather.py's output.", file=sys.stderr)
-    print(json.dumps(entry, ensure_ascii=False))
+    try:
+        print(json.dumps(entry, ensure_ascii=False))
+    except UnicodeEncodeError:  # the line is already written, so this must not look like a failure
+        print(json.dumps(entry))
     return 0
 
 
 if __name__ == "__main__":
-    # The line is already written when it is printed, so a stdout that can't encode it must not look like a failure.
-    sys.stdout.reconfigure(errors="backslashreplace")
     sys.exit(main())
