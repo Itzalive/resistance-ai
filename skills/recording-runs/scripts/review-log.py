@@ -525,13 +525,13 @@ def append_line(path: Path, entry: dict[str, object]) -> None:
         log.write(line + "\n")
 
 
-def take_lock(folder: Path) -> IO[str] | None:
+def take_lock(session: session_usage.Session) -> IO[str] | None:
     """The session's lock, held until the file is closed; None where it can't be had in LOCK_WAIT seconds, since the
     log line matters more than an exact count (R25)."""
     if fcntl is None:
         return None
     try:
-        lock = (folder / LOCK_NAME).open("a")
+        lock = (session.make_folder() / LOCK_NAME).open("a")
     except OSError:
         return None
     deadline = time.monotonic() + LOCK_WAIT
@@ -563,7 +563,7 @@ def session_tokens(entry: dict[str, object]) -> Iterator[None]:
         warnings = [warning] if warning else []
         if session:
             folder = log_dir(Path.cwd())
-            lock = take_lock(session.make_folder())
+            lock = take_lock(session)
             reading = session_usage.read_usage(session, [folder / name for name in LOG_NAMES.values()])
             warnings = reading.warnings
     except Exception as error:
@@ -840,4 +840,6 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
+    # The line is already written when it is printed, so a stdout that can't encode it must not look like a failure.
+    sys.stdout.reconfigure(errors="backslashreplace")
     sys.exit(main())

@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from log_support import git, init, isolated  # noqa: F401 (isolated is autouse)
+from log_support import git, init, isolated, set_mode  # noqa: F401 (isolated is autouse)
 from test_session_usage import (  # noqa: F401 (transcripts is a fixture)
     MODEL,
     SHORT_HASH,
@@ -1101,12 +1101,13 @@ LINES = {"append": (append_args(), None, ".review_log.jsonl"),
 both_commands = pytest.mark.parametrize("command", LINES)
 
 
-def write(tmp_path: Path, command: str = "append") -> tuple[dict | None, list[str]]:
-    """Write a line through the CLI; its `usage` and what stderr said."""
+def write(tmp_path: Path, command: str = "append", logs: Path | None = None) -> tuple[dict | None, list[str]]:
+    """Write a line through the CLI; its `usage` and what stderr said. `logs` is the log folder, when it isn't the
+    working directory."""
     args, stdin, log = LINES[command]
     result = run(tmp_path, *args, stdin=stdin)
     assert result.returncode == 0, result.stderr
-    line = read_log(tmp_path, log)[-1]
+    line = read_log(logs or tmp_path, log)[-1]
     assert json.loads(result.stdout) == line
     assert line.get("usage", "absent") is not None  # left out, never null
     return line.get("usage"), result.stderr.splitlines()
@@ -1222,12 +1223,13 @@ def test_a_transcript_that_cannot_be_opened_costs_only_the_usage(
     assert window(write(tmp_path)[0]) == (at(1), at(2), 2)
 
 
-def test_a_file_in_the_session_folders_place_costs_only_the_usage(tmp_path: Path, transcripts: Transcripts) -> None:
+def test_a_file_in_the_session_folders_place_costs_only_the_cursor(tmp_path: Path, transcripts: Transcripts) -> None:
     transcripts.say(said("m1", 1, 1))
     transcripts.folder.write_text("", encoding="utf-8")
-    usage, [warning] = write(tmp_path)
-    assert usage is None
-    assert warning.endswith("; the line has no usage")
+    usage, [damaged, unsaved] = write(tmp_path)
+    assert window(usage) == (None, at(1), 1)
+    assert "cursor is damaged" in damaged
+    assert "the line is written, but the session's usage cursor isn't" in unsaved
 
 
 @pytest.mark.parametrize("step", ["find_session", "read_usage"])
@@ -1271,6 +1273,14 @@ def test_a_warning_that_cannot_be_printed_does_not_cost_the_line(
     monkeypatch.setattr(sys, "stderr", Closed())
     append_in_process(cli)
     assert (tmp_path / ".review_log.jsonl").exists()
+
+
+def test_a_stdout_that_cannot_encode_the_line_does_not_fail_the_command(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("PYTHONIOENCODING", "ascii")
+    result = run(tmp_path, *append_args(), "--reason", "Approuvé")
+    assert (result.returncode, result.stderr) == (0, "")
+    assert [entry["reason"] for entry in read_log(tmp_path)] == ["Approuvé"]
 
 
 def test_a_late_message_is_on_the_next_line(tmp_path: Path, transcripts: Transcripts) -> None:
@@ -1341,7 +1351,7 @@ def lock(transcripts: Transcripts) -> Lock:
 
 
 def test_a_second_call_waits_for_the_first_and_shares_no_message_with_it(
-        tmp_path: Path, transcripts: Transcripts, lock: Lock) -> None:
+        tmp_path: Path, transcripts: Transcripts, lock: Lock, request: pytest.FixtureRequest) -> None:
     """R4. The first call's log is a pipe, so its append blocks until the test reads it: it has read the transcript
     and not yet moved the cursor."""
     transcripts.say(said("m1", 1, 1))
@@ -1349,12 +1359,14 @@ def test_a_second_call_waits_for_the_first_and_shares_no_message_with_it(
     os.mkfifo(pipe)
     popen = dict(cwd=tmp_path, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
     first = subprocess.Popen([sys.executable, str(CLI), *append_args(), "--log", str(pipe)], **popen)
+    request.addfinalizer(first.kill)  # a failed test would leave it blocked on the pipe for good
     deadline = time.monotonic() + 20
     while not lock.is_held():
         assert time.monotonic() < deadline, "the first call never took the lock"
         time.sleep(0.02)
     time.sleep(0.3)  # let it reach the append
     second = subprocess.Popen([sys.executable, str(CLI), *append_args()], **popen)
+    request.addfinalizer(second.kill)
     time.sleep(0.7)
     assert not (tmp_path / ".review_log.jsonl").exists()
 
@@ -1423,3 +1435,74 @@ def test_where_no_lock_can_be_had_the_line_goes_on_at_once(
     assert append_in_process(cli) == 0
     assert (waits, capsys.readouterr().err) == ([], "")
     assert window(read_log(tmp_path)[0]["usage"]) == (None, at(1), 1)
+
+
+def test_a_worktree_that_shares_the_main_checkouts_logs_reads_those(tmp_path: Path, transcripts: Transcripts) -> None:
+    """AC20 under `run_logs: main-checkout`: with no cursor, the lines in the main checkout's logs stand in for it."""
+    main, linked = init(tmp_path / "main"), tmp_path / "linked"
+    git(main, "worktree", "add", "-q", "-b", "other", str(linked))
+    set_mode(linked, "main-checkout")
+    transcripts.say(said("m1", 1, 1))
+    write(linked, logs=main)
+    transcripts.cursor.unlink()
+    transcripts.say(said("m2", 2, 2))
+    assert window(write(linked, logs=main)[0]) == (at(1), at(2), 2)
+
+
+def test_a_line_written_without_the_lock_still_moves_the_cursor(
+        tmp_path: Path, transcripts: Transcripts, cli, monkeypatch: pytest.MonkeyPatch) -> None:
+    """R25 with AC19: the logs alone would lose the late message."""
+    monkeypatch.setattr(cli, "take_lock", lambda _: None)
+    transcripts.say(said("m1", 5, 1))
+    assert append_in_process(cli) == 0
+    transcripts.agent("a", "auditor", said("s1", 3, 2))
+    assert window(write(tmp_path)[0]) == (at(5), at(5), 0, 2)
+
+
+def test_a_failed_append_without_the_lock_fails_the_command_and_counts_nothing(
+        tmp_path: Path, transcripts: Transcripts, lock: Lock) -> None:
+    transcripts.say(said("m1", 1, 1))
+    stuck = lock.take()
+    result = run(tmp_path, *append_args(), "--log", str(tmp_path))
+    stuck.close()
+    assert (result.returncode != 0, "IsADirectoryError" in result.stderr) == (True, True)
+    assert not transcripts.cursor.exists()
+
+
+def test_a_failed_cursor_write_keeps_the_readers_warning(
+        tmp_path: Path, transcripts: Transcripts, cli, monkeypatch: pytest.MonkeyPatch, capsys) -> None:
+    def fail(*_: object) -> None:
+        raise PermissionError("no")
+
+    transcripts.say(said("m1", 1, 1), "{")
+    monkeypatch.setattr(cli.session_usage, "save_cursor", fail)
+    assert append_in_process(cli) == 0
+    assert capsys.readouterr().err.splitlines() == [
+        "review-log: 1 transcript line can't be read; usage leaves them out",
+        "review-log: the line is written, but the session's usage cursor isn't (no)"]
+
+
+@pytest.mark.parametrize("first_line", [True, False])
+def test_a_session_folder_that_cannot_be_made_costs_only_the_cursor(
+        tmp_path: Path, transcripts: Transcripts, cli, monkeypatch: pytest.MonkeyPatch, capsys, first_line) -> None:
+    """AR10: the logs stand in for a cursor that can never be written."""
+    def refuse(*_: object, **__: object) -> None:
+        raise PermissionError("no")
+
+    transcripts.say(said("m1", 1, 1))
+    monkeypatch.setattr(cli.session_usage.Session, "make_folder", refuse)
+    assert append_in_process(cli) == 0
+    if not first_line:
+        transcripts.say(said("m2", 2, 2))
+        assert append_in_process(cli) == 0
+    assert len(capsys.readouterr().err.splitlines()) == (1 if first_line else 2)
+    assert window(read_log(tmp_path)[-1]["usage"]) == ((None, at(1), 1) if first_line else (at(1), at(2), 2))
+
+
+def test_the_docs_say_what_usage_is_not() -> None:
+    """#185 R5, AR6, R8"""
+    doc = (CLI.parent.parent / "SKILL.md").read_text(encoding="utf-8")
+    section = " ".join(doc.split("## Token usage\n", 1)[-1].split("\n## ", 1)[0].split())
+    for rule in ("A run's cost is the sum of its lines in both logs", "The figures are a lower bound",
+                 "means the tokens are unknown, not zero"):
+        assert rule in section
