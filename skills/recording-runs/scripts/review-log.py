@@ -21,6 +21,9 @@ The schema is documented in ../SKILL.md (the recording-runs skill). Standard lib
   review-log.py commit [--message MSG]
       commits both logs in the log folder; nothing outside git, under main-checkout or on the default branch
 
+append and run-record add `usage`, the tokens the session's transcript shows that none of the session's earlier lines
+counted (#185). A line whose usage can't be read is written without it, with a warning and exit code 0.
+
 Exit codes: 0 written (or nothing to commit), 1 commit refused or a git call failed, 2 invalid input (nothing
 written).
 """

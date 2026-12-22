@@ -497,6 +497,12 @@ def test_schema_doc_matches_cli() -> None:
     assert set(re.findall(r"`([^`]+)`", run_skills_text)) == set(cli.RUN_SKILLS) - set(cli.SKILLS)
 
 
+def test_schema_doc_describes_usage_on_a_review_entry() -> None:  # #185 R17: this table isn't tied to the CLI
+    doc = (CLI.parent.parent / "SKILL.md").read_text(encoding="utf-8")
+    entry_table = doc.split("## Review entry schema", 1)[1].split("**`skill`:**", 1)[0]
+    assert re.search(r"^\| `usage` \| set by CLI \|", entry_table, re.M)
+
+
 def test_schema_doc_independence_matches_cli() -> None:
     cli = load_cli()
     doc = (CLI.parent.parent / "SKILL.md").read_text(encoding="utf-8")
