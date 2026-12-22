@@ -20,5 +20,12 @@ def test_cost_is_fitted_from_gathers_per_item_sums(skill: str, heading: str, sec
     assert "`<skills-dir>` in the commands below is the plugin's `skills/` folder (two levels above this file)" in text
     assert "`usage.items`" in fit and "sums `usage` over both logs" in fit
     assert "a run record's own `usage` is only what came after the last review entry" in fit
-    assert ".run_records.jsonl" not in fit
-    assert "`guess`" in section_text(text, heading)
+    assert "From these, fit a fixed cost per plan" in fit and "from the project's `.run_records.jsonl`" not in fit
+    assert "no item in `usage.items`" in section_text(text, heading)  # unknown tokens are a guess, not a cost of zero
+
+
+def test_the_retrospective_says_what_usage_sums_and_leaves_out() -> None:
+    text = (SKILLS / "running-retrospectives" / "SKILL.md").read_text(encoding="utf-8")
+    assert "`usage` sums tokens by model: per item, per review phase" in text
+    assert "Lines it lists under `overlaps`, or counts under `no_usage` or `malformed`, are in no sum" in text
+    assert "it also prints its records, without each line's `usage`" in text
