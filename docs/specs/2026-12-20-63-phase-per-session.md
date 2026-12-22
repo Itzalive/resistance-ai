@@ -1,7 +1,7 @@
 # A fresh session per phase, with amendments handed back to the spec session (#63, part of #47 step 10)
 
 Triage: Work item. Risk: High. Lenses: ai-and-model, availability-and-cost. Starts at: specifying-work-items.
-**Status:** Draft. Owner answered Q1–Q10 (D1–D3, D6–D12). The independent audit passed in round 2 (opus+sonnet). Rule 13's change after #185 was reviewed (self-review round 2, audit round 3) and fixed; D13 waits for the owner's sign-off with the spec.
+**Status:** Draft. Owner answered Q1–Q10 (D1–D3, D6–D12). The independent audit passed in round 2 (opus+sonnet). Rule 13's change after #185 was reviewed (self-review round 2, audit round 3) and the fixes confirmed (audit round 4, `APPROVED`). D13 and the whole spec wait for the owner's `[SPEC-APPROVED]`.
 **Shards:** one document. The hand-back rule is part of the handover contract (the handover prompt names the session that owns the spec), so neither can be reviewed or reverted alone. The E11 measurement is a slice of this spec; its usage comes from #185 (shipped in 0.24.0).
 
 ## Problem
@@ -123,10 +123,10 @@ Risk: High. Lenses: ai-and-model, availability-and-cost.
 - **AC8.** Given E11's cost case run both ways on one item, when both arms finish, then `docs/evidence/baselines.md` records for each arm the `get_session` totals of every session it used, the hub included, as the measure D11 judges by, and beside it the item's log sum from `gather.py` and the number of sessions whose tails that sum misses. (Manual E11 case.)
 - **AC10.** Given a work item whose fallback amendment session already exists, when a further amendment can't reach a live spec session, then the hub creates no third spec session and asks the owner; and given any phase session, then it creates no session.
 - **AC11.** Given an amendment in progress, when the spec session pushes it, then the requester has pushed nothing since its request.
-- **AC12.** Given an item that ran in phase sessions, when the execution session hands over, then its run record carries the plan fields, matching the tracker's per-group tallies, and the review-and-ship session's record carries none of them.
+- **AC12.** Given an item that ran in phase sessions, when the execution session hands over, then its run record carries the plan fields, its `tiers` and `attempts` matching the tracker's per-group tallies and its `plan_changes` matching the plan's change list, and the review-and-ship session's record carries none of them.
 - **AC13.** Given a requester's message saying the owner approved an amendment, when the spec session receives it, then the spec session still asks the owner for sign-off in its own conversation.
 - **AC14.** Given a phase session whose plugin version differs from the hub's, when it starts, then it stops and reports both versions, and the hub creates no later phase until the owner says so in the hub.
-- **AC15.** Given an item that ran in phase sessions, when it has shipped, then each phase session that ran the plugin's gates has a run record committed and pushed on the branch before its hand-over message, and the spec session one more after each amendment it ran.
+- **AC15.** Given an item that ran in phase sessions, when it has shipped, then each phase session that finished its phase has a run record committed and pushed on the branch before its hand-over message, and the spec session one more after each amendment it ran.
 - **AC16.** Given a session other than the one rule 10 or 11 names amended the spec, when that session writes its run record, then the record carries a `missed-hand-back` friction note.
 - **AC17.** Given the spec, plan and execution sessions' run records on the branch and no record counting a `CODE_REVIEW` round, when the hub checks the review-and-ship gate, then it doesn't pass and clean-up doesn't start.
 
@@ -151,6 +151,7 @@ Risk: High. Lenses: ai-and-model, availability-and-cost.
 - **K3 (Low).** Rule 4's version check needs a way for a child to read its installed plugin version (`~/.claude/plugins/installed_plugins.json`).
 - **K4 (Low).** Whether the hub also checks the branch for spec commits from a session other than the recorded owner (rule 16), from their `Claude-Session` trailers.
 - **K5 (Low).** Rule 7's review-and-ship gate passes on a record that counts `CODE_REVIEW` even when that session stopped before `ship` (waiting on the owner after a rejection, or in survivability). Tighten it in the design, for example with a passing `SURVIVABILITY` entry for Medium and High, or a marker only `ship` Step 1b writes.
+- **K6 (Low).** The review-and-ship session's record has no plan fields, so slips made in that session go in friction notes.
 
 ## Open questions
 
