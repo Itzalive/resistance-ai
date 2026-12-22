@@ -1,0 +1,9 @@
+{"ts": "2026-10-01T00:00:00Z", "item_id": "old", "plan": "docs/plans/p.md", "tasks": 2, "tiers": {}, "escalations": [], "attempts": {}, "tokens": {"planning": 1200}, "findings": {"checkpoint": {"slip": 1}}, "plan_changes": [], "slips": []}
+{"ts": "2026-11-01T00:00:00Z", "item_id": "a", "skill": "design", "triage": {"size": "small", "risk_class": "low"}, "reviews": {"SPEC_REVIEW": 1}, "findings": {}, "tokens": {}, "friction": []}
+{not json
+
+{"ts": "2026-11-02T00:00:00Z", "item_id": "all", "skill": "running-retrospectives", "triage": null, "reviews": {}, "findings": {}, "tokens": {}, "friction": [], "cutoff": {"runs": 4, "reviews": 2}}
+{"ts": "2026-11-03T00:00:00Z", "item_id": "a", "skill": "build", "triage": {"size": "small", "risk_class": "high"}, "reviews": {"CODE_REVIEW": 2}, "findings": {"code-review": {"real-bug": 1}}, "tokens": {"planning": 900, "execution": 4000}, "friction": [{"kind": "re-triage", "note": "It touched session handling.", "from": "low", "to": "high"}, {"kind": "rejection", "note": "A caller – missed."}]}
+{"ts": "2026-11-04T00:00:00Z", "item_id": "b", "skill": "subagent-driven-development", "triage": {"size": "small", "risk_class": "medium"}, "reviews": {"CHECKPOINT_REVIEW": 1}, "findings": {}, "tokens": {}, "friction": []}
+{"ts": "2026-11-04T00:00:00Z", "item_id": "b", "skill": "subagent-driven-development", "triage": {"size": "small", "risk_class": "medium"}, "reviews": {"CHECKPOINT_REVIEW": 1}, "findings": {}, "tokens": {}, "friction": []}
+{"ts": "2026-11-05T00:00:00Z", "item_id": "b", "skill": ["odd"], "triage": null, "reviews": {}, "findings": {}, "tokens": {}, "friction": []}

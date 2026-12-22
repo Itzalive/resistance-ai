@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 import pytest
-from log_support import isolated  # noqa: F401 (autouse)
+from log_support import REPO, git, init, isolated  # noqa: F401 (autouse isolation)
 
 GATHER = Path("skills/running-retrospectives/scripts/gather.py").resolve()
 
@@ -373,6 +373,34 @@ def test_a_marker_with_no_time_and_no_cutoff_keeps_every_review(tmp_path: Path) 
     summary = gather(tmp_path)
     assert summary["since"] is None and summary["counts"]["runs"] == 0
     assert summary["counts"]["rounds"]["CODE_REVIEW"]["entries"] == 1  # no time to scope by: none is dropped
+
+
+# --- #185: the tokens each line's `usage` holds, summed ----------------------------------------------
+
+GOLDEN = REPO / "tests" / "fixtures" / "gather"
+
+
+def golden_repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """A repository whose last commit added all but the first three lines of the fixture's logs."""
+    for name in ("GIT_AUTHOR_DATE", "GIT_COMMITTER_DATE"):  # so that the commit ids in the golden output hold
+        monkeypatch.setenv(name, "2026-12-01T00:00:00Z")
+    repo = init(tmp_path / "repo", branch="main")
+    for lines in (3, None):
+        for name in ("run_records.jsonl", "review_log.jsonl"):
+            kept = (GOLDEN / name).read_text(encoding="utf-8").split("\n")[:lines]
+            (repo / f".{name}").write_text("\n".join(kept) + ("\n" if lines else ""), encoding="utf-8")
+        git(repo, "add", "-A")
+        git(repo, "commit", "-qm", "log")
+    return repo
+
+
+@pytest.mark.parametrize("scope", ["", "--all", "--item a", "--change HEAD"])
+def test_mnc6_logs_without_usage_read_as_before(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, scope: str) -> None:
+    # golden.json is the output of gather.py as it was before #185. A failure here is a change to that output.
+    golden = json.loads((GOLDEN / "golden.json").read_text(encoding="utf-8"))
+    summary = gather(golden_repo(tmp_path, monkeypatch), *scope.split())
+    summary.pop("usage", None)
+    assert json.dumps(summary, indent=2) == json.dumps(golden[scope], indent=2)  # the order of the keys too
 
 
 def test_item_scope_still_reads_an_item_named_all(tmp_path: Path) -> None:

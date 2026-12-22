@@ -1,0 +1,865 @@
+{
+ "": {
+  "scope": "all",
+  "since": "2026-11-02T00:00:00Z",
+  "counts": {
+   "runs": 3,
+   "runs_with_friction": 1,
+   "friction": {
+    "re-triage": 1,
+    "rejection": 1
+   },
+   "overturned": {
+    "low": {
+     "items": 1,
+     "raised": 1,
+     "lowered": 0
+    },
+    "medium": {
+     "items": 1,
+     "raised": 0,
+     "lowered": 0
+    }
+   },
+   "findings": {
+    "code-review": {
+     "real-bug": 1
+    }
+   },
+   "rounds": {
+    "INDEPENDENT_AUDIT": {
+     "entries": 1,
+     "rejected": 1
+    },
+    "CODE_SELF_REVIEW": {
+     "entries": 1,
+     "rejected": 0
+    },
+    "CODE_REVIEW": {
+     "entries": 2,
+     "rejected": 1
+    },
+    "CHECKPOINT_REVIEW": {
+     "entries": 1,
+     "rejected": 0
+    }
+   },
+   "layers": {
+    "spec-audit": {
+     "entries": 1,
+     "rejected": 1
+    },
+    "self-review": {
+     "entries": 1,
+     "rejected": 0
+    },
+    "code-review": {
+     "entries": 2,
+     "rejected": 1
+    },
+    "checkpoint": {
+     "entries": 1,
+     "rejected": 0
+    }
+   },
+   "by_reviewer": [
+    {
+     "phase": "CHECKPOINT_REVIEW",
+     "reviewer_model": "opus",
+     "risk_class": "medium",
+     "entries": 1,
+     "rejected": 0,
+     "findings": {}
+    },
+    {
+     "phase": "CODE_REVIEW",
+     "reviewer_model": "opus",
+     "risk_class": "high",
+     "entries": 2,
+     "rejected": 1,
+     "findings": {
+      "real-bug": 1
+     }
+    },
+    {
+     "phase": "CODE_SELF_REVIEW",
+     "reviewer_model": "opus",
+     "risk_class": null,
+     "entries": 1,
+     "rejected": 0,
+     "findings": {}
+    },
+    {
+     "phase": "INDEPENDENT_AUDIT",
+     "reviewer_model": "opus+sonnet",
+     "risk_class": "high",
+     "entries": 1,
+     "rejected": 1,
+     "findings": {
+      "real-bug": 1
+     }
+    }
+   ],
+   "audit_pair": {
+    "opus+sonnet": {
+     "audits": 1,
+     "blocking": {
+      "opus": 0,
+      "sonnet": 1,
+      "both": 0
+     }
+    }
+   }
+  },
+  "friction_notes": [
+   {
+    "item_id": "a",
+    "skill": "build",
+    "ts": "2026-11-03T00:00:00Z",
+    "kind": "re-triage",
+    "note": "It touched session handling.",
+    "from": "low",
+    "to": "high"
+   },
+   {
+    "item_id": "a",
+    "skill": "build",
+    "ts": "2026-11-03T00:00:00Z",
+    "kind": "rejection",
+    "note": "A caller – missed."
+   }
+  ],
+  "legacy": {
+   "runs": 2,
+   "reviews": 1
+  },
+  "malformed": 4,
+  "cutoff": {
+   "runs": 9,
+   "reviews": 9
+  }
+ },
+ "--all": {
+  "scope": "all",
+  "since": null,
+  "counts": {
+   "runs": 5,
+   "runs_with_friction": 1,
+   "friction": {
+    "re-triage": 1,
+    "rejection": 1
+   },
+   "overturned": {
+    "low": {
+     "items": 1,
+     "raised": 1,
+     "lowered": 0
+    },
+    "medium": {
+     "items": 1,
+     "raised": 0,
+     "lowered": 0
+    }
+   },
+   "findings": {
+    "checkpoint": {
+     "slip": 1
+    },
+    "code-review": {
+     "real-bug": 1
+    }
+   },
+   "rounds": {
+    "INDEPENDENT_AUDIT": {
+     "entries": 2,
+     "rejected": 2
+    },
+    "SPEC_REVIEW": {
+     "entries": 1,
+     "rejected": 0
+    },
+    "CODE_SELF_REVIEW": {
+     "entries": 1,
+     "rejected": 0
+    },
+    "CODE_REVIEW": {
+     "entries": 2,
+     "rejected": 1
+    },
+    "CHECKPOINT_REVIEW": {
+     "entries": 1,
+     "rejected": 0
+    },
+    "NEW_PHASE": {
+     "entries": 1,
+     "rejected": 0
+    }
+   },
+   "layers": {
+    "spec-audit": {
+     "entries": 2,
+     "rejected": 2
+    },
+    "self-review": {
+     "entries": 2,
+     "rejected": 0
+    },
+    "code-review": {
+     "entries": 2,
+     "rejected": 1
+    },
+    "checkpoint": {
+     "entries": 1,
+     "rejected": 0
+    },
+    "unknown": {
+     "entries": 1,
+     "rejected": 0
+    }
+   },
+   "by_reviewer": [
+    {
+     "phase": "CHECKPOINT_REVIEW",
+     "reviewer_model": "opus",
+     "risk_class": "medium",
+     "entries": 1,
+     "rejected": 0,
+     "findings": {}
+    },
+    {
+     "phase": "CODE_REVIEW",
+     "reviewer_model": "opus",
+     "risk_class": "high",
+     "entries": 2,
+     "rejected": 1,
+     "findings": {
+      "real-bug": 1
+     }
+    },
+    {
+     "phase": "CODE_SELF_REVIEW",
+     "reviewer_model": "opus",
+     "risk_class": null,
+     "entries": 1,
+     "rejected": 0,
+     "findings": {}
+    },
+    {
+     "phase": "INDEPENDENT_AUDIT",
+     "reviewer_model": "gpt-5.4",
+     "risk_class": null,
+     "entries": 1,
+     "rejected": 1,
+     "findings": {}
+    },
+    {
+     "phase": "INDEPENDENT_AUDIT",
+     "reviewer_model": "opus+sonnet",
+     "risk_class": "high",
+     "entries": 1,
+     "rejected": 1,
+     "findings": {
+      "real-bug": 1
+     }
+    },
+    {
+     "phase": "NEW_PHASE",
+     "reviewer_model": "unknown",
+     "risk_class": null,
+     "entries": 1,
+     "rejected": 0,
+     "findings": {}
+    },
+    {
+     "phase": "SPEC_REVIEW",
+     "reviewer_model": "opus",
+     "risk_class": null,
+     "entries": 1,
+     "rejected": 0,
+     "findings": {}
+    }
+   ],
+   "audit_pair": {
+    "opus+sonnet": {
+     "audits": 1,
+     "blocking": {
+      "opus": 0,
+      "sonnet": 1,
+      "both": 0
+     }
+    }
+   }
+  },
+  "friction_notes": [
+   {
+    "item_id": "a",
+    "skill": "build",
+    "ts": "2026-11-03T00:00:00Z",
+    "kind": "re-triage",
+    "note": "It touched session handling.",
+    "from": "low",
+    "to": "high"
+   },
+   {
+    "item_id": "a",
+    "skill": "build",
+    "ts": "2026-11-03T00:00:00Z",
+    "kind": "rejection",
+    "note": "A caller – missed."
+   }
+  ],
+  "legacy": {
+   "runs": 3,
+   "reviews": 2
+  },
+  "malformed": 4,
+  "cutoff": {
+   "runs": 9,
+   "reviews": 9
+  }
+ },
+ "--item a": {
+  "scope": "item:a",
+  "since": null,
+  "counts": {
+   "runs": 2,
+   "runs_with_friction": 1,
+   "friction": {
+    "re-triage": 1,
+    "rejection": 1
+   },
+   "overturned": {
+    "low": {
+     "items": 1,
+     "raised": 1,
+     "lowered": 0
+    }
+   },
+   "findings": {
+    "code-review": {
+     "real-bug": 1
+    }
+   },
+   "rounds": {
+    "SPEC_REVIEW": {
+     "entries": 1,
+     "rejected": 0
+    },
+    "INDEPENDENT_AUDIT": {
+     "entries": 1,
+     "rejected": 1
+    },
+    "CODE_SELF_REVIEW": {
+     "entries": 1,
+     "rejected": 0
+    },
+    "CODE_REVIEW": {
+     "entries": 2,
+     "rejected": 1
+    }
+   },
+   "layers": {
+    "self-review": {
+     "entries": 2,
+     "rejected": 0
+    },
+    "spec-audit": {
+     "entries": 1,
+     "rejected": 1
+    },
+    "code-review": {
+     "entries": 2,
+     "rejected": 1
+    }
+   },
+   "by_reviewer": [
+    {
+     "phase": "CODE_REVIEW",
+     "reviewer_model": "opus",
+     "risk_class": "high",
+     "entries": 2,
+     "rejected": 1,
+     "findings": {
+      "real-bug": 1
+     }
+    },
+    {
+     "phase": "CODE_SELF_REVIEW",
+     "reviewer_model": "opus",
+     "risk_class": null,
+     "entries": 1,
+     "rejected": 0,
+     "findings": {}
+    },
+    {
+     "phase": "INDEPENDENT_AUDIT",
+     "reviewer_model": "opus+sonnet",
+     "risk_class": "high",
+     "entries": 1,
+     "rejected": 1,
+     "findings": {
+      "real-bug": 1
+     }
+    },
+    {
+     "phase": "SPEC_REVIEW",
+     "reviewer_model": "opus",
+     "risk_class": null,
+     "entries": 1,
+     "rejected": 0,
+     "findings": {}
+    }
+   ],
+   "audit_pair": {
+    "opus+sonnet": {
+     "audits": 1,
+     "blocking": {
+      "opus": 0,
+      "sonnet": 1,
+      "both": 0
+     }
+    }
+   }
+  },
+  "friction_notes": [
+   {
+    "item_id": "a",
+    "skill": "build",
+    "ts": "2026-11-03T00:00:00Z",
+    "kind": "re-triage",
+    "note": "It touched session handling.",
+    "from": "low",
+    "to": "high"
+   },
+   {
+    "item_id": "a",
+    "skill": "build",
+    "ts": "2026-11-03T00:00:00Z",
+    "kind": "rejection",
+    "note": "A caller – missed."
+   }
+  ],
+  "legacy": {
+   "runs": 0,
+   "reviews": 1
+  },
+  "malformed": 4,
+  "runs": [
+   {
+    "ts": "2026-11-01T00:00:00Z",
+    "item_id": "a",
+    "skill": "design",
+    "triage": {
+     "size": "small",
+     "risk_class": "low"
+    },
+    "reviews": {
+     "SPEC_REVIEW": 1
+    },
+    "findings": {},
+    "tokens": {},
+    "friction": []
+   },
+   {
+    "ts": "2026-11-03T00:00:00Z",
+    "item_id": "a",
+    "skill": "build",
+    "triage": {
+     "size": "small",
+     "risk_class": "high"
+    },
+    "reviews": {
+     "CODE_REVIEW": 2
+    },
+    "findings": {
+     "code-review": {
+      "real-bug": 1
+     }
+    },
+    "tokens": {
+     "planning": 900,
+     "execution": 4000
+    },
+    "friction": [
+     {
+      "kind": "re-triage",
+      "note": "It touched session handling.",
+      "from": "low",
+      "to": "high"
+     },
+     {
+      "kind": "rejection",
+      "note": "A caller – missed."
+     }
+    ]
+   }
+  ],
+  "reviews": [
+   {
+    "ts": "2026-11-01T00:00:00Z",
+    "item_id": "a",
+    "skill": "specifying-work-items",
+    "phase": "SPEC_REVIEW",
+    "round": 1,
+    "verdict": "APPROVED",
+    "orchestrator": "opus",
+    "reviewer_model": "opus",
+    "independence": "self",
+    "findings": []
+   },
+   {
+    "ts": "2026-11-01T01:00:00Z",
+    "item_id": "a",
+    "skill": "specifying-work-items",
+    "phase": "INDEPENDENT_AUDIT",
+    "round": 1,
+    "verdict": "REJECTED",
+    "orchestrator": "opus",
+    "reviewer_model": "opus+sonnet",
+    "independence": "fresh-context",
+    "risk_class": "high",
+    "pair": [
+     "opus",
+     "sonnet"
+    ],
+    "findings": [
+     {
+      "severity": "important",
+      "kind": "real-bug",
+      "text": "x",
+      "raised_by": [
+       "sonnet"
+      ]
+     }
+    ]
+   },
+   {
+    "ts": "2026-11-03T00:00:00Z",
+    "item_id": "a",
+    "skill": "reviewing-code",
+    "phase": "CODE_SELF_REVIEW",
+    "round": 1,
+    "verdict": "PASS",
+    "orchestrator": "opus",
+    "reviewer_model": "opus",
+    "independence": "self",
+    "findings": null
+   },
+   {
+    "ts": "2026-11-03T01:00:00Z",
+    "item_id": "a",
+    "skill": "reviewing-code",
+    "phase": "CODE_REVIEW",
+    "round": 1,
+    "verdict": "REJECTED",
+    "orchestrator": "opus",
+    "reviewer_model": "opus",
+    "independence": "fresh-context",
+    "risk_class": "high",
+    "tokens": 5200,
+    "findings": [
+     {
+      "severity": "critical",
+      "kind": "real-bug",
+      "text": "x"
+     }
+    ]
+   },
+   {
+    "ts": "2026-11-03T02:00:00Z",
+    "item_id": "a",
+    "skill": "reviewing-code",
+    "phase": "CODE_REVIEW",
+    "round": 2,
+    "verdict": "APPROVED",
+    "orchestrator": "opus",
+    "reviewer_model": "opus",
+    "independence": "fresh-context",
+    "risk_class": "high",
+    "findings": []
+   }
+  ]
+ },
+ "--change HEAD": {
+  "scope": "change:HEAD",
+  "change": {
+   "spec": "HEAD",
+   "base": "df79ee1a2bb6cbe70d39b116bf1fc6facd90a171",
+   "head": "a01d60c348f0feb90d1daf5c532b14cab7f8af06",
+   "parents": 1
+  },
+  "items": [
+   "a",
+   "b",
+   "c"
+  ],
+  "log_lines": 12,
+  "removed": 0,
+  "counts": {
+   "runs": 3,
+   "runs_with_friction": 1,
+   "friction": {
+    "re-triage": 1,
+    "rejection": 1
+   },
+   "overturned": {
+    "low": {
+     "items": 1,
+     "raised": 1,
+     "lowered": 0
+    },
+    "medium": {
+     "items": 1,
+     "raised": 0,
+     "lowered": 0
+    }
+   },
+   "findings": {
+    "code-review": {
+     "real-bug": 1
+    }
+   },
+   "rounds": {
+    "CODE_SELF_REVIEW": {
+     "entries": 1,
+     "rejected": 0
+    },
+    "CODE_REVIEW": {
+     "entries": 2,
+     "rejected": 1
+    },
+    "CHECKPOINT_REVIEW": {
+     "entries": 1,
+     "rejected": 0
+    },
+    "NEW_PHASE": {
+     "entries": 1,
+     "rejected": 0
+    }
+   },
+   "layers": {
+    "self-review": {
+     "entries": 1,
+     "rejected": 0
+    },
+    "code-review": {
+     "entries": 2,
+     "rejected": 1
+    },
+    "checkpoint": {
+     "entries": 1,
+     "rejected": 0
+    },
+    "unknown": {
+     "entries": 1,
+     "rejected": 0
+    }
+   },
+   "by_reviewer": [
+    {
+     "phase": "CHECKPOINT_REVIEW",
+     "reviewer_model": "opus",
+     "risk_class": "medium",
+     "entries": 1,
+     "rejected": 0,
+     "findings": {}
+    },
+    {
+     "phase": "CODE_REVIEW",
+     "reviewer_model": "opus",
+     "risk_class": "high",
+     "entries": 2,
+     "rejected": 1,
+     "findings": {
+      "real-bug": 1
+     }
+    },
+    {
+     "phase": "CODE_SELF_REVIEW",
+     "reviewer_model": "opus",
+     "risk_class": null,
+     "entries": 1,
+     "rejected": 0,
+     "findings": {}
+    },
+    {
+     "phase": "NEW_PHASE",
+     "reviewer_model": "unknown",
+     "risk_class": null,
+     "entries": 1,
+     "rejected": 0,
+     "findings": {}
+    }
+   ],
+   "audit_pair": {}
+  },
+  "friction_notes": [
+   {
+    "item_id": "a",
+    "skill": "build",
+    "ts": "2026-11-03T00:00:00Z",
+    "kind": "re-triage",
+    "note": "It touched session handling.",
+    "from": "low",
+    "to": "high"
+   },
+   {
+    "item_id": "a",
+    "skill": "build",
+    "ts": "2026-11-03T00:00:00Z",
+    "kind": "rejection",
+    "note": "A caller – missed."
+   }
+  ],
+  "legacy": {
+   "runs": 2,
+   "reviews": 1
+  },
+  "malformed": 3,
+  "runs": [
+   {
+    "ts": "2026-11-02T00:00:00Z",
+    "item_id": "all",
+    "skill": "running-retrospectives",
+    "triage": null,
+    "reviews": {},
+    "findings": {},
+    "tokens": {},
+    "friction": [],
+    "cutoff": {
+     "runs": 4,
+     "reviews": 2
+    }
+   },
+   {
+    "ts": "2026-11-03T00:00:00Z",
+    "item_id": "a",
+    "skill": "build",
+    "triage": {
+     "size": "small",
+     "risk_class": "high"
+    },
+    "reviews": {
+     "CODE_REVIEW": 2
+    },
+    "findings": {
+     "code-review": {
+      "real-bug": 1
+     }
+    },
+    "tokens": {
+     "planning": 900,
+     "execution": 4000
+    },
+    "friction": [
+     {
+      "kind": "re-triage",
+      "note": "It touched session handling.",
+      "from": "low",
+      "to": "high"
+     },
+     {
+      "kind": "rejection",
+      "note": "A caller – missed."
+     }
+    ]
+   },
+   {
+    "ts": "2026-11-04T00:00:00Z",
+    "item_id": "b",
+    "skill": "executing-plans",
+    "triage": {
+     "size": "small",
+     "risk_class": "medium"
+    },
+    "reviews": {
+     "CHECKPOINT_REVIEW": 1
+    },
+    "findings": {},
+    "tokens": {},
+    "friction": []
+   },
+   {
+    "ts": "2026-11-04T00:00:00Z",
+    "item_id": "b",
+    "skill": "executing-plans",
+    "triage": {
+     "size": "small",
+     "risk_class": "medium"
+    },
+    "reviews": {
+     "CHECKPOINT_REVIEW": 1
+    },
+    "findings": {},
+    "tokens": {},
+    "friction": []
+   }
+  ],
+  "reviews": [
+   {
+    "ts": "2026-11-03T00:00:00Z",
+    "item_id": "a",
+    "skill": "reviewing-code",
+    "phase": "CODE_SELF_REVIEW",
+    "round": 1,
+    "verdict": "PASS",
+    "orchestrator": "opus",
+    "reviewer_model": "opus",
+    "independence": "self",
+    "findings": null
+   },
+   {
+    "ts": "2026-11-03T01:00:00Z",
+    "item_id": "a",
+    "skill": "reviewing-code",
+    "phase": "CODE_REVIEW",
+    "round": 1,
+    "verdict": "REJECTED",
+    "orchestrator": "opus",
+    "reviewer_model": "opus",
+    "independence": "fresh-context",
+    "risk_class": "high",
+    "tokens": 5200,
+    "findings": [
+     {
+      "severity": "critical",
+      "kind": "real-bug",
+      "text": "x"
+     }
+    ]
+   },
+   {
+    "ts": "2026-11-03T02:00:00Z",
+    "item_id": "a",
+    "skill": "reviewing-code",
+    "phase": "CODE_REVIEW",
+    "round": 2,
+    "verdict": "APPROVED",
+    "orchestrator": "opus",
+    "reviewer_model": "opus",
+    "independence": "fresh-context",
+    "risk_class": "high",
+    "findings": []
+   },
+   {
+    "ts": "2026-11-04T00:00:00Z",
+    "item_id": "b",
+    "skill": "executing-plans",
+    "phase": "CHECKPOINT_REVIEW",
+    "round": 1,
+    "verdict": "APPROVED",
+    "orchestrator": "opus",
+    "reviewer_model": "opus",
+    "independence": "fresh-context",
+    "risk_class": "medium",
+    "findings": []
+   },
+   {
+    "ts": "2026-11-06T00:00:00Z",
+    "item_id": "c",
+    "phase": "NEW_PHASE",
+    "verdict": "APPROVED"
+   }
+  ]
+ }
+}
