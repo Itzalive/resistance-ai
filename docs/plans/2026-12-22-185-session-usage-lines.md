@@ -248,7 +248,7 @@ Risk: High. Lenses: data-integrity, correctness, privacy, test-integrity, availa
 - A run-record input with `usage` exits 2 and writes nothing (AC5).
 - The exit code is 0 whatever the reader reports.
 - The cursor moves after a line with `usage` and not after one without.
-- An `agent-x.jsonl` that is a directory, a regular file at the session folder's path, and a reader forced to raise an unexpected exception each leave the line written with one warning (R2).
+- An `agent-x.jsonl` that is a directory and a reader forced to raise an unexpected exception each leave the line written with one warning (R2). With a regular file at the session folder's path, the line keeps its `usage` and warns twice: the cursor can't be read, and can't be saved (R4, AR10).
 - A lock held by another process delays the line by the bounded wait and no more, and a failing append still exits non-zero (R25).
 - Two calls started together share no message, whatever order they append in. Where no lock is available, the call goes on without one (R4).
 
@@ -295,3 +295,4 @@ Risk: High. Lenses: data-integrity, correctness, privacy, test-integrity, availa
 ## Change list
 
 - **G1** (2026-12-22, from the executor's deviations, judged right by the checkpoint reviewer): the cursor's `lines` field; a line without `usage` notes its reported malformed lines; the fallback's `from` is the latest `through` known; lines with no `sessionId` are malformed, and labels must be printable.
+- **G2** (2026-12-22, checkpoint finding): a session folder that can't be made costs the cursor, not the `usage`. An unexpected error's warning names only its type, since its text could quote the transcript.
