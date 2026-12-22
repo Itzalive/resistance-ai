@@ -18,6 +18,8 @@
 
 **Confidence:** 85% — the reader is plain JSON aggregation; unknowns: a local CLI's layout (spec T7, AR3), resumed sessions (K7, AR8), and whether the assistant message that runs the CLI is already in the transcript when the CLI reads it (A4)
 
+**Alignment:** [APPROVED - READY FOR EXECUTION]
+
 ## Approach
 
 A new standard-library module, `skills/recording-runs/scripts/session_usage.py`, owns everything about the transcript. `review-log.py` calls it once per line it writes. That keeps `review-log.py` (763 lines) from growing a second concern, and lets the tests drive the reader directly.
