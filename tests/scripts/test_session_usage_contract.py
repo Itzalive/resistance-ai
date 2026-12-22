@@ -15,8 +15,8 @@ def test_cost_is_fitted_from_gathers_per_item_sums(skill: str, heading: str, sec
     standards = SKILLS / skill / "references" / "standards.md"
     text = standards.read_text(encoding="utf-8")
     [fit] = [line for line in section_text(text, heading).splitlines() if "fit a fixed cost per plan" in line]
-    script = re.search(r"`python <skills-dir>/(\S+) --item <id>`", fit).group(1)
-    assert script == "running-retrospectives/scripts/gather.py" and (SKILLS / script).is_file()
+    script = "running-retrospectives/scripts/gather.py"
+    assert re.findall(r"`python <skills-dir>/(\S+) --item <id>`", fit) == [script] and (SKILLS / script).is_file()
     assert "`<skills-dir>` in the commands below is the plugin's `skills/` folder (two levels above this file)" in text
     assert "`usage.items`" in fit and "sums `usage` over both logs" in fit
     assert "a run record's own `usage` is only what came after the last review entry" in fit

@@ -498,7 +498,7 @@ def overlapping(lines: list[LogLine]) -> set[tuple[str, int]]:
 
     counted: dict[str, list[tuple[float, float]]] = defaultdict(list)
     left_out = set()
-    for line in sorted((line for line in lines if line.window and not line.repeated), key=precedence):
+    for line in sorted((line for line in lines if line.window), key=precedence):
         start, end = line.window
         windows = counted[line.row["usage"]["session"]]
         if any(start < other_end and other_start < end for other_start, other_end in windows):

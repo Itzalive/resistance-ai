@@ -456,16 +456,16 @@ def test_usage_is_summed_per_item_phase_and_agent_type(tmp_path: Path) -> None: 
                        phase="CHECKPOINT_REVIEW"),
                  entry("X", used(3, 4, 1), phase="CHECKPOINT_REVIEW")],
         runs=[record("X", used(4, 5, 6, [("Explore", {"sonnet": counts(2)})])),
-              run_record("X", "2026-12-01T01:00:00Z")])
+              run_record("X", "2026-12-01T01:00:00Z"), record("X", used(5, 6, 2))])
     assert usage == {
-        "items": {"X": {"tokens": {"opus": counts(26), "sonnet": counts(8)}, "no_usage": 1, "malformed": 0}},
+        "items": {"X": {"tokens": {"opus": counts(28), "sonnet": counts(8)}, "no_usage": 1, "malformed": 0}},
         "phases": {
             "SPEC_REVIEW": {"main": {"opus": counts(1)}, "subagents": {"fork": {"opus": counts(2)}}},
             "CHECKPOINT_REVIEW": {
                 "main": {"opus": counts(4)},
                 "subagents": {"code-reviewer": {"opus": counts(4), "sonnet": counts(6)}, "fork": {"opus": counts(9)}}},
         },
-        "records": {"main": {"opus": counts(6)}, "subagents": {"Explore": {"sonnet": counts(2)}}},
+        "records": {"main": {"opus": counts(8)}, "subagents": {"Explore": {"sonnet": counts(2)}}},
         "no_usage": 1, "malformed": 0, "duplicates": 0, "overlaps": [],
     }
 
@@ -542,6 +542,11 @@ def test_a_line_left_out_pushes_out_no_other(tmp_path: Path) -> None:
     assert totals(usage) == {"c": 1, "a": 1} and left_out(usage) == [("reviews", 2), ("reviews", 4)]
 
 
+def test_a_single_point_counted_in_between_hides_no_overlap(tmp_path: Path) -> None:
+    usage = usage_of(tmp_path, reviews=[entry("a", used(1, 4, 1)), entry("point", used(1, 1, 2)), entry("b", used(2, 6, 4))])
+    assert totals(usage) == {"a": 1, "point": 2} and left_out(usage) == [("reviews", 3)]
+
+
 def test_sessions_do_not_overlap_each_other(tmp_path: Path) -> None:
     other = "ba9876543210"
     usage = usage_of(tmp_path, reviews=[entry("a", used(None, 4, 1)), entry("b", used(None, 3, 2, session=other)),
@@ -582,6 +587,7 @@ def changed(change: dict, usage: dict | None = None) -> dict:
     changed({"main": {"opus": {"input": 1, "output": 1, "cache_read": 1}}}),
     *(changed({"main": {"opus": {**counts(1), "output": bad}}}) for bad in (-1, 1.5, True, "1", None)),
     changed({"subagents": None}), changed({"subagents": ["fork"]}), changed({"subagents": [{"models": {}}]}),
+    changed({"subagents": [{"agent_type": 7, "models": {}}]}),
     changed({"subagents": [{"agent_type": "fork", "models": {"opus": {**counts(1), "input": -1}}}]}),
 ])
 def test_a_damaged_usage_is_counted_as_malformed_and_never_used(tmp_path: Path, usage: object) -> None:
@@ -635,11 +641,11 @@ def test_a_changes_line_that_overlaps_one_on_the_base_is_left_out(tmp_path: Path
     summary = change_of(
         tmp_path,
         {"reviews": ["not json", entry("base", used(1, 4, 5)), entry("bad", {**used(5, 9, 1), "main": None})],
-         "runs": [record("base", used(4, 5, 5))]},
-        {"reviews": [entry("X", used(2, 5, 7)), entry("X", used(5, 6, 1))], "runs": [record("X", used(3, 5, 9)),
-                                                                                    record("X", used(6, 7, 2))]})
+         "runs": [record("base", used(7, 9, 5))]},
+        {"reviews": [entry("X", used(2, 5, 7)), entry("X", used(5, 6, 1)), entry("X", used(8, 11, 4))],
+         "runs": [record("X", used(3, 5, 9)), record("X", used(6, 7, 2))]})
     assert totals(summary["usage"]) == {"X": 3}
-    assert left_out(summary["usage"]) == [("reviews", 4), ("runs", 2)]
+    assert left_out(summary["usage"]) == [("reviews", 4), ("reviews", 6), ("runs", 2)]
     assert summary["usage"]["malformed"] == 0  # the damaged line is the base's
     assert not any("usage" in row for row in [*summary["reviews"], *summary["runs"]])
 
@@ -648,6 +654,17 @@ def test_a_changes_line_already_on_the_base_is_counted_there(tmp_path: Path) -> 
     again, new = entry("X", used(1, 2, 5)), entry("X", used(2, 3, 1))
     usage = change_of(tmp_path, {"reviews": [again]}, {"top": [again], "reviews": [new, new]})["usage"]
     assert totals(usage) == {"X": 1} and usage["duplicates"] == 2 and usage["overlaps"] == []
+
+
+def test_a_carriage_return_makes_no_new_line_of_a_changes_line(tmp_path: Path) -> None:
+    repo = init(tmp_path / "repo", branch="main")
+    again, new = json.dumps(entry("X", used(1, 2, 5))), json.dumps(entry("X", used(2, 3, 1)))
+    for text in (f"{again}\r\n", f"{again}\r\n{again}\n{new}\r\n"):
+        (repo / ".review_log.jsonl").write_bytes(text.encode())
+        git(repo, "add", "-A")
+        git(repo, "commit", "-qm", "log")
+    usage = gather(repo, "--change", "HEAD")["usage"]
+    assert totals(usage) == {"X": 1} and usage["duplicates"] == 1
 
 
 @pytest.mark.parametrize(("place", "expected"), [("top", {"X": 2}), ("reviews", {})])
