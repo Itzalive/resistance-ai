@@ -27,6 +27,13 @@ own line, and to its time (`since`) for reviews; so does a log now shorter than 
 `cutoff_ignored`. `since` is always the marker's time; with a usable cutoff it no longer scopes reviews. A marker copies the
 cutoff of a default-scope run only: --all counts a last line still being written, which its cutoff leaves out.
 
+The output's `usage` sums, by model, the tokens the log lines in scope hold (#185): `items` per work item over both
+logs, `phases` per review phase and `records` for the run records, each with the main thread apart from its
+subagents by agent type. An item or phase is there only when one of its lines was counted, and `records` is null when
+no record was. `no_usage` and `malformed` count the lines whose tokens are unknown; `duplicates` counts the lines
+identical to an earlier one. `overlaps` lists the lines left out because another line of the session counts part of
+the same time. Both are looked for in the whole of both logs, whatever the scope.
+
 Prints one JSON object. Older entries are read under their current names (the rules are in
 the recording-runs skill, "Reading older entries"); lines that aren't JSON are skipped and
 counted. Reads only; writes nothing. Standard library only. Exit codes: 0 done, 2 bad input.
@@ -40,7 +47,9 @@ import re
 import subprocess
 import sys
 from collections import Counter, defaultdict
+from datetime import datetime
 from pathlib import Path
+from typing import NamedTuple
 
 # A copy of recording-runs/scripts/log_paths.py (#82 rule 2); tests/scripts/test_log_gather_folder.py checks that
 # both find the same folder, not that the text matches: edit both together.
@@ -165,7 +174,7 @@ def parse_lines(texts: list[str]) -> tuple[list[tuple[int, dict]], int]:
             continue
         try:
             row = json.loads(line)
-        except json.JSONDecodeError:
+        except (ValueError, RecursionError):
             malformed += 1
             continue
         if isinstance(row, dict):
@@ -175,16 +184,15 @@ def parse_lines(texts: list[str]) -> tuple[list[tuple[int, dict]], int]:
     return rows, malformed
 
 
-def read_lines(path: Path) -> tuple[list[tuple[int, dict]], int, int]:
-    """Rows with their 1-based line numbers, the malformed count, and the number of complete lines.
+def read_lines(path: Path) -> tuple[list[str], int]:
+    """A log's lines and the number of complete ones.
 
     Lines split on "\n" only: a JSON string may hold U+2028 and the like raw. A last line with no newline
     yet is still being written, so it is numbered past the complete-line count."""
     if not path.exists():
-        return [], 0, 0
-    text = path.read_text(encoding="utf-8")
-    rows, malformed = parse_lines(text.split("\n"))
-    return rows, malformed, text.count("\n")
+        return [], 0
+    texts = path.read_text(encoding="utf-8").split("\n")
+    return texts, len(texts) - 1
 
 
 def clean(raw_runs: list[tuple[int, dict]], raw_reviews: list[tuple[int, dict]]) -> tuple[list, list, int]:
@@ -414,6 +422,149 @@ def friction_notes(runs: list[dict]) -> list[dict]:
     ]
 
 
+# Copies of COUNTS' names, TIME, when() and is_label() in recording-runs/scripts/session_usage.py, which writes `usage`;
+# a test keeps what they accept equal.
+COUNTS = ("input", "output", "cache_read", "cache_write")
+TIME = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]{3}([0-9]{3})?)?"
+                  r"(Z|[+-][0-9]{2}:[0-9]{2})")
+
+
+def when(text: object) -> float | None:
+    """A log time as a number, or None when it isn't one."""
+    if not isinstance(text, str) or not TIME.fullmatch(text):
+        return None
+    try:
+        return datetime.fromisoformat(text.replace("Z", "+00:00")).timestamp()
+    except ValueError:  # the 31st of February
+        return None
+
+
+def is_label(value: object) -> bool:
+    return isinstance(value, str) and 0 < len(value) <= 100 and value.isprintable()
+
+
+def well_formed_models(models: object) -> bool:
+    return isinstance(models, dict) and all(
+        is_label(model) and isinstance(counts, dict)
+        and all(type(counts.get(name)) is int and counts[name] >= 0 for name in COUNTS)  # type: a bool isn't a count
+        for model, counts in models.items())
+
+
+def usage_window(usage: object) -> tuple[float, float] | None:
+    """Where a line's `usage` starts and ends, or None when any part of it isn't as review-log.py writes it.
+
+    A session's first line starts at null, which is before every time."""
+    if not isinstance(usage, dict) or "from" not in usage or not is_label(usage.get("session")):
+        return None
+    start = float("-inf") if usage["from"] is None else when(usage["from"])
+    end, agents = when(usage.get("through")), usage.get("subagents")
+    if start is None or end is None or start > end or not isinstance(agents, list):
+        return None
+    if not all(isinstance(agent, dict) and is_label(agent.get("agent_type")) for agent in agents):
+        return None
+    if not all(map(well_formed_models, [usage.get("main"), *(agent.get("models") for agent in agents)])):
+        return None
+    return start, end
+
+
+class LogLine(NamedTuple):
+    log: str  # "reviews" or "runs"
+    number: int
+    row: dict
+    repeated: bool  # identical to an earlier line
+    window: tuple[float, float] | None  # None without a well-formed `usage`
+
+
+def log_lines(texts: dict[str, list[str]], rows: dict[str, list[tuple[int, dict, bool]]]) -> list[LogLine]:
+    """Both logs' rows, reviews first: a run's record follows its entries. Duplicates are identical as written (D25)."""
+    lines, seen = [], set()
+    for log in ("reviews", "runs"):
+        for number, row, _ in rows[log]:
+            text = texts[log][number - 1].rstrip("\r")
+            lines.append(LogLine(log, number, row, text in seen, usage_window(row.get("usage"))))
+            seen.add(text)
+    return lines
+
+
+def overlapping(lines: list[LogLine]) -> set[tuple[str, int]]:
+    """The (log, number) of each line whose tokens another line of its session may have counted (D21).
+
+    Of two overlapping windows, the one that starts earlier counts; on a tie the one that ends later, then the one
+    with the earlier `ts`, then the first in `lines`. A line left out doesn't push out another. Windows that share
+    only an endpoint don't overlap, nor do two single points at one time."""
+    def precedence(line: LogLine) -> tuple[float, float, float]:
+        (start, end), ts = line.window, when(line.row.get("ts"))
+        return start, -end, float("inf") if ts is None else ts
+
+    counted: dict[str, list[tuple[float, float]]] = defaultdict(list)
+    left_out = set()
+    for line in sorted((line for line in lines if line.window), key=precedence):
+        start, end = line.window
+        windows = counted[line.row["usage"]["session"]]
+        if any(start < other_end and other_start < end for other_start, other_end in windows):
+            left_out.add((line.log, line.number))
+        else:
+            windows.append(line.window)
+    return left_out
+
+
+def add_tokens(totals: dict[str, dict[str, int]], models: dict[str, dict[str, int]]) -> None:
+    for model, counts in models.items():
+        total = totals.setdefault(model, dict.fromkeys(COUNTS, 0))
+        for name in COUNTS:
+            total[name] += counts[name]
+
+
+def sum_usage(texts: dict[str, list[str]], rows: dict[str, list[tuple[int, dict, bool]]],
+              scope: dict[str, set[int]]) -> dict:
+    """The tokens of the lines in scope, given the whole of both logs and the line numbers in scope of each."""
+    lines = log_lines(texts, rows)
+    left_out = overlapping(lines)
+    items: dict[str, dict[str, dict[str, int]]] = defaultdict(dict)
+    phases: dict[str, dict[str, dict]] = {}
+    records = None
+    duplicates, no_usage, malformed, overlaps = 0, Counter(), Counter(), []
+    for line in lines:
+        if line.number not in scope[line.log]:
+            continue
+        row, usage = line.row, line.row.get("usage")
+        item = row.get("item_id") or "unknown"
+        if line.repeated:
+            duplicates += 1
+        elif "usage" not in row:
+            no_usage[item] += 1
+        elif line.window is None:
+            malformed[item] += 1
+        elif (line.log, line.number) in left_out:
+            overlaps.append({"log": line.log, "line": line.number, "item_id": row.get("item_id"),
+                             **{name: usage[name] for name in ("session", "from", "through")}})
+        else:
+            if line.log == "runs":
+                part = records = records or {"main": {}, "subagents": {}}
+            else:
+                part = phases.setdefault(row.get("phase") or "unknown", {"main": {}, "subagents": {}})
+            for total in (items[item], part["main"]):
+                add_tokens(total, usage["main"])
+            for agent in usage["subagents"]:
+                for total in (items[item], part["subagents"].setdefault(agent["agent_type"], {})):
+                    add_tokens(total, agent["models"])
+    return {
+        "items": {item: {"tokens": tokens, "no_usage": no_usage[item], "malformed": malformed[item]}
+                  for item, tokens in items.items()},
+        "phases": phases,
+        "records": records,
+        "no_usage": sum(no_usage.values()),
+        "malformed": sum(malformed.values()),
+        "duplicates": duplicates,
+        "overlaps": overlaps,
+    }
+
+
+def without_usage(rows: list[dict]) -> list[dict]:
+    """The rows as printed: `usage` sums them, and each line's own figures would only cost the reader tokens."""
+    return [{key: value for key, value in row.items() if key != "usage"} for row in rows]
+
+
 class ChangeError(Exception):
     """A --change spec that can't be read; the message is the one line printed."""
 
@@ -490,6 +641,27 @@ def changed_lines(root: Path, base: str, head: str, name: str) -> tuple[list[str
     return kept, sum(gone.values())
 
 
+def added_numbers(texts: list[str], added: list[str]) -> set[int]:
+    """Where the lines a change added stand in the log at its head. Of identical lines, the last are the change's."""
+    left = Counter(line.rstrip("\r") for line in added)
+    numbers = set()
+    for number in range(len(texts), 0, -1):
+        text = texts[number - 1].rstrip("\r")
+        if left[text]:
+            left[text] -= 1
+            numbers.add(number)
+    return numbers
+
+
+def change_usage(root: Path, head: str, added: dict[str, list[str]]) -> dict:
+    """The tokens of the lines a change added. The logs at its head show which of them earlier lines count too."""
+    names = {"runs": ".run_records.jsonl", "reviews": ".review_log.jsonl"}
+    texts = {log: (git_utf8(root, "cat-file", "blob", f"{head}:{name}") or "").split("\n") for log, name in names.items()}
+    runs, reviews, _ = clean(*(parse_lines(texts[log])[0] for log in ("runs", "reviews")))
+    return sum_usage(texts, {"runs": runs, "reviews": reviews},
+                     {log: added_numbers(texts[log], added[log]) for log in names})
+
+
 def first_seen(rows: list[dict]) -> list[str]:
     return list(dict.fromkeys(row["item_id"] for row in rows if isinstance(row.get("item_id"), str)))
 
@@ -521,11 +693,12 @@ def gather_change(spec: str) -> tuple[dict | None, str | None]:
         "log_lines": len(run_texts) + len(review_texts),
         "removed": removed_runs + removed_reviews,
         "counts": summarise(runs, reviews),
+        "usage": change_usage(root, change["head"], {"runs": run_texts, "reviews": review_texts}),
         "friction_notes": friction_notes(runs),
         "legacy": legacy,
         "malformed": malformed + bad_runs + bad_reviews,
-        "runs": runs,
-        "reviews": reviews,
+        "runs": without_usage(runs),
+        "reviews": without_usage(reviews),
     }, None
 
 
@@ -558,10 +731,13 @@ def main(argv: list[str] | None = None) -> int:
     folder = log_dir(Path.cwd()) if args.runs is None or args.log is None else None  # MNC3: no git when both given
     runs_path = Path(args.runs) if args.runs is not None else folder / ".run_records.jsonl"
     log_path = Path(args.log) if args.log is not None else folder / ".review_log.jsonl"
-    raw_runs, bad_runs, run_lines = read_lines(runs_path)
-    raw_reviews, bad_reviews, review_lines = read_lines(log_path)
+    run_texts, run_lines = read_lines(runs_path)
+    review_texts, review_lines = read_lines(log_path)
+    raw_runs, bad_runs = parse_lines(run_texts)
+    raw_reviews, bad_reviews = parse_lines(review_texts)
     runs, reviews, malformed = clean(raw_runs, raw_reviews)
     malformed += bad_runs + bad_reviews
+    whole = {"runs": runs, "reviews": reviews}
 
     since = None
     ignored: list[str] = []
@@ -596,6 +772,8 @@ def main(argv: list[str] | None = None) -> int:
                                                    else row[0] > review_start)]
     legacy_runs = sum(legacy for _, _, legacy in runs)
     legacy_reviews = sum(legacy for _, _, legacy in reviews)
+    usage = sum_usage({"runs": run_texts, "reviews": review_texts}, whole,
+                      {"runs": {n for n, _, _ in runs}, "reviews": {n for n, _, _ in reviews}})
     runs = [r for _, r, _ in runs]
     reviews = [r for _, r, _ in reviews]
 
@@ -603,6 +781,7 @@ def main(argv: list[str] | None = None) -> int:
         "scope": f"item:{args.item}" if args.item is not None else "all",
         "since": since,
         "counts": summarise(runs, reviews),
+        "usage": usage,
         "friction_notes": friction_notes(runs),
         "legacy": {"runs": legacy_runs, "reviews": legacy_reviews},
         "malformed": malformed,
@@ -612,8 +791,8 @@ def main(argv: list[str] | None = None) -> int:
     if ignored:
         summary["cutoff_ignored"] = ignored
     if args.item is not None:  # one item's records are few enough to read whole
-        summary["runs"] = runs
-        summary["reviews"] = reviews
+        summary["runs"] = without_usage(runs)
+        summary["reviews"] = without_usage(reviews)
     print(json.dumps(summary, ensure_ascii=False, indent=2))
     return 0
 
