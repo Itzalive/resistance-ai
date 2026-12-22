@@ -402,6 +402,7 @@ def test_a_first_line_written_without_usage_leaves_no_cursor(transcripts: Transc
 
 DAMAGE = {
     "not JSON": "{", "a list": "[]", "empty": "{}", "bad through": {"through": "soon"}, "bad ts": {"ts": None},
+    "impossible through": {"through": "2026-02-31T10:00:00Z"},
     "counted not a list": {"counted": "m1"}, "counted holds a list": {"counted": [["m1"]]},
     "no skipped": {"skipped": None}, "no lines": {"lines": None},
 }
@@ -447,7 +448,8 @@ def test_with_no_cursor_and_no_line_of_the_session_everything_counts(transcripts
     other = {"session": "another", "from": None, "through": at(1), "main": {}, "subagents": []}
     good = {"ts": at(9), "usage": {**other, "session": SHORT_HASH}}
     transcripts.add(transcripts.logs[0], {"ts": at(9), "item_id": SHORT_HASH, "usage": other},
-                    {"item_id": SHORT_HASH}, "{" + SHORT_HASH, f'"{SHORT_HASH}"', {**good, "ts": "soon"}, {**good, "usage": {**good["usage"], "through": None}})
+                    {"item_id": SHORT_HASH}, "{" + SHORT_HASH, f'"{SHORT_HASH}"', {**good, "ts": "soon"},
+                    {**good, "usage": {**good["usage"], "through": None}})
     assert window(transcripts.usage()) == (None, at(1), 1)
 
 
@@ -483,13 +485,14 @@ def test_a_failed_cursor_write_is_noticed_on_a_line_with_an_older_ts(transcripts
     assert window(transcripts.usage()) == (at(5), at(5), 0)
 
 
-def test_one_failed_cursor_write_costs_only_one_fallback(transcripts: Transcripts) -> None:
-    """Even when the line that repairs the cursor falls in the lost line's second, and malformed lines stay reported."""
+@pytest.mark.parametrize("repaired_at", [20, 15], ids=["in the lost line's second", "with an older ts"])
+def test_one_failed_cursor_write_costs_only_one_fallback(transcripts: Transcripts, repaired_at: int) -> None:
+    """The next line repairs the cursor whatever its `ts`, and malformed lines stay reported."""
     transcripts.say("{", said("m1", 5, 1))
     transcripts.log(10)
-    transcripts.log(10, saved=False)
+    transcripts.log(20, saved=False)
     assert transcripts.read().warnings == []
-    transcripts.log(10)
+    transcripts.log(repaired_at)
     transcripts.agent("a", "auditor", said("s1", 3, 2))
     assert window(transcripts.usage()) == (at(5), at(5), 0, 2)
 
