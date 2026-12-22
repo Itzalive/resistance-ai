@@ -1,7 +1,7 @@
 # A fresh session per phase, with amendments handed back to the spec session (#63, part of #47 step 10)
 
 Triage: Work item. Risk: High. Lenses: ai-and-model, availability-and-cost. Starts at: specifying-work-items.
-**Status:** Draft. Owner answered Q1–Q10 (D1–D3, D6–D12). The independent audit passed in round 2 (opus+sonnet). Rule 13's change after #185 was reviewed (self-review round 2, audit round 3) and the fixes confirmed (audit round 4, `APPROVED`). D13 and the whole spec wait for the owner's `[SPEC-APPROVED]`.
+**Status:** `[SPEC-APPROVED]` by the owner, 2026-12-22, after independent audit (opus+sonnet, round 2, and the scoped rounds 3–4 for rule 13). D13 and D14 were signed off with it.
 **Shards:** one document. The hand-back rule is part of the handover contract (the handover prompt names the session that owns the spec), so neither can be reviewed or reverted alone. The E11 measurement is a slice of this spec; its usage comes from #185 (shipped in 0.24.0).
 
 ## Problem
@@ -175,5 +175,5 @@ Risk: High. Lenses: ai-and-model, availability-and-cost.
 | D10 | Parallel shards and audit fan-out in child sessions move to a new issue; #63 closes with this work. | Keeping #63 open for them. | Owner, 2026-12-22 | — | — |
 | D11 | Phase-per-session is on by default now (D5), and its spend is an accepted risk bounded by rule 9 until E11's cost case (AC8) measures it. | Opt-in until E11 shows savings. | Owner, 2026-12-22 | E11 shows the phase-session arm costs more: revert the default | — |
 | D12 | Each phase session, and the orchestrator at the end, writes its own run record; the execution session's carries the plan fields (rule 13). | D7's tracker transfer: leaves each hand-off's usage unrecorded (#185 AR4). | Owner, 2026-12-22 | — | D7 |
-| D13 | The orchestrator writes no run record; its usage is read with `get_session` in E11 (rule 13). | The orchestrator writing one at the end (D12): it never pushes, so the record can't reach the logs. | Proposed 2026-12-22; owner to sign off with the spec | — | D12, the orchestrator clause only |
+| D13 | The orchestrator writes no run record; its usage is read with `get_session` in E11 (rule 13). | The orchestrator writing one at the end (D12): it never pushes, so the record can't reach the logs. | Owner, 2026-12-22, signed off with the spec | — | D12, the orchestrator clause only |
 | D14 | Usage stays in the log lines (rule 13); the tail after each session's last line is not captured. E11 sizes it (AC8). If the tails exceed 5% of the phase-session arm's total, file a follow-up for the orchestrator to record each finished session's `get_session` total as a git note (`refs/notes/usage`). | Orchestrator-written git notes now: exact, but a third store (fetch, de-duplication against log lines, squash-merged commits) on an unproven `usage` key. A push hook: `hooks/**` is High and runs on every push, and the tail after the push is still lost. | Claude, under the owner's instruction of 2026-12-22 ("if notes are better than a log, do it; otherwise stick to what we had") | tails over 5%: file the notes follow-up | — |
