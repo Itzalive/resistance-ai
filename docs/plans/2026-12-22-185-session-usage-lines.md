@@ -14,7 +14,7 @@
 
 **Trust boundary:** unchanged — the transcript is read as data. Only integers, timestamps, model names and agent types leave it, and nothing from it reaches a shell, a query, a template or a prompt.
 
-**Risk:** High — lenses: data-integrity, correctness, privacy, test-integrity
+**Risk:** High — lenses: data-integrity, correctness, privacy, test-integrity, availability-and-cost
 
 **Confidence:** 85% — the reader is plain JSON aggregation; unknowns: a local CLI's layout (spec T7, AR3), resumed sessions (K7, AR8), and whether the assistant message that runs the CLI is already in the transcript when the CLI reads it (A4)
 
@@ -32,13 +32,15 @@ A new standard-library module, `skills/recording-runs/scripts/session_usage.py`,
 It reads nothing else from the line. Each other line is either not an assistant line, which is ignored (`cost-state`, `user`, `attachment` and so on), or a malformed one, which is skipped and counted. A message seen on several lines, or in several files (a fork's copy), is one message. Its time is its earliest timestamp anywhere, and it belongs to the file where that earliest line is: the main thread, or the subagent named by that file's `meta.json` `agentType` (`unknown` when the file is missing or unreadable).
 
 **What a line counts (R4, D20, D23, D25, D26).** A line counts every recognised message whose id the cursor doesn't hold. The cursor file is `<session folder>/resistance-engine-usage.json`, where the session folder is `<session id>/` beside the transcript, created when missing. It holds:
-- `counted`: the ids of every message counted so far;
+- `counted`: the ids of every message counted so far, those the fallback treated as counted included;
+- `skipped`: a hash of each malformed line already reported, so an old one doesn't warn again or hide a true zero;
 - `through`: the latest message time counted so far;
-- `ts`: the `ts` of the line that wrote it.
+- `ts`: the later of its previous value and the `ts` of the line that wrote it, since two calls can append out of `ts` order;
+- `line`: a hash of that line.
 
 The line's `from` is the previous `through`, and its new `through` is the later of that and the latest message counted, so windows meet end to end.
 
-The cursor is trusted when it has that shape and the session's newest line in the log folder's two logs has neither a later `usage.through` nor a later `ts`. Otherwise every message at or before that line's `through` counts as counted too, along with any ids a well-formed cursor holds, and `from` is that `through` (AR10). With no such line either, the window starts at the session's start (`from: null`).
+The cursor is trusted when it has that shape and the session's newest line in the log folder's two logs has no later `usage.through`, no later `ts`, and, when the `ts` is equal, the same hash. Otherwise every message at or before that line's `through` counts as counted too, along with any ids a well-formed cursor holds, and `from` is that `through` (AR10). With no such line either, the window starts at the session's start (`from: null`).
 
 `review-log.py` takes a lock on a file in the session folder, reads the cursor, appends the line, writes the cursor through a temporary file and `os.replace`, and releases the lock. It waits at most two seconds for the lock (A6), then goes on without it. The cursor is written only when the line carries `usage`, so a line without it never uses up messages (AC17). `append_line` stays outside the catch-all around the reader and the cursor: a failed append still fails the command.
 
@@ -52,12 +54,14 @@ The cursor is trusted when it has that shape and the session's newest line in th
  "subagents": [{"agent_type": "<agentType>", "models": {"<model>": {"input": 0, "output": 0, "cache_read": 0, "cache_write": 0}}}]}
 ```
 
-`subagents` holds one entry per subagent transcript with messages in the window, sorted by agent type and then by first message time, so the line is deterministic. Agent ids aren't stored (R7). An empty window has `from` and `through` both equal to the previous end, `main: {}` and `subagents: []`. It is written only when the transcript has at least one recognised message and no malformed assistant line follows the last counted message in any file (R4). Otherwise the line has no `usage` and the CLI warns (R8, AC18, AC22).
+`subagents` holds one entry per subagent transcript with messages in the window, sorted by agent type and then by first message time, so the line is deterministic. Agent ids aren't stored (R7). An empty window has `from` and `through` both equal to the previous end, `main: {}` and `subagents: []`. It is written only when the transcript has at least one recognised message and no malformed assistant line that hasn't been reported follows the last counted message in any file (R4). Otherwise the line has no `usage` and the CLI warns (R8, AC18, AC22).
 
 **When `usage` is left out (R8, D22).**
 - No `CLAUDE_CODE_SESSION_ID`: silent.
 - A session id with no transcript, or with no recognised message: one warning line naming the reason.
-- Malformed lines after a file's last counted message: the warning gives their count, and `usage` is still written from the good ones.
+- Nothing new counted, but new malformed assistant lines: one warning line (AC22).
+
+When some new messages are readable and others malformed, `usage` is written from the good ones, and the warning gives the count of the rest.
 
 The warning goes to stderr. It never changes the exit code, so `append` and `run-record` keep exit codes 0 and 2 as today.
 
@@ -98,7 +102,7 @@ Rejected alternatives:
 | A1 | A message's id is unique within a session | Low | Spec T1 and T9: an id repeats only across one message's lines and a fork's copies | Task 2's dedupe would merge two messages |
 | A2 | The session hash is the first 12 hex digits of SHA-256 of the session id: enough to match lines, not reversible in practice | Medium | D24 | The stored `session` values can't be changed after release; a longer hash later would need readers to match both lengths |
 | A3 | With `--log PATH` the line still carries `usage` and moves the cursor, like any other line | Medium | The flag only chooses the file; the spec draws no distinction | A scratch `--log` write in a real session takes its window with it (like AR9), and if its cursor write fails, the next line counts that window again, since the fallback doesn't read the `--log` file (R12). Task 4 would skip usage under `--log` instead |
-| A4 | The assistant message whose tool call runs the CLI may or may not be in the transcript when the CLI reads it; either way it is counted once, on this line or the next | Low | The window rule counts each message once by time | — |
+| A4 | The assistant message whose tool call runs the CLI may or may not be in the transcript when the CLI reads it; either way it is counted once, on this line or the next | Low | Each message is counted once, by id | — |
 | A5 | A subagent transcript's lines carry the parent's `sessionId` | Low | Spec T9 and T10 | Task 2's filter would drop subagents; AC1's test catches it |
 | A6 | Two seconds is long enough to wait for the lock | Low | The locked section is one file scan and two small writes | Change the constant; a call that gives up can leave an overlap, which R9 reports |
 
@@ -108,7 +112,7 @@ Rejected alternatives:
 |---|---|---|
 | MNC1 | `tests/scripts/test_review_log_cli.py`: the SKILL.md example record, with no session id in the environment, is written as the input plus `ts`, with and without `--log` | add in Task 1, passes on today's code |
 | MNC6 | `tests/scripts/test_retrospective_gather.py`: on logs with no `usage`, the output without its `usage` key equals today's golden output | add in Task 6 before the change; the comparison excludes only the new key |
-| MNC2 | Existing `tests/scripts/test_run_records.py` cases for a missing `tokens` and a non-integer count | existing; must stay green |
+| MNC2 | `tests/scripts/test_run_records.py`: a missing `tokens` exits 2 (existing), and `tokens: {"planning": "x"}` exits 2 | the second is added in Task 1 and passes on today's code |
 | MNC3 | Existing `append --tokens` test in `tests/scripts/test_review_log_cli.py` | existing; must stay green |
 | MNC4 | Existing `tests/scripts/test_log_commit_scope.py` and `test_log_commit_union.py` | existing; must stay green (no new file in the checkout) |
 | MNC5 | `tests/scripts/test_review_log_cli.py`: an `append` with no session id gives exactly today's keys | add in Task 1, passes on today's code |
@@ -121,7 +125,7 @@ Rejected alternatives:
 - `pr-gate-check.py`;
 - `changes.py`.
 
-Nothing else imports `review-log.py`.
+Nothing else imports `review-log.py`. `running-retro-of-retros/scripts/window.py:134` calls `gather_change()` and reads only `counts` and `items`, so the new key doesn't reach it.
 
 ## Risk register
 
@@ -130,7 +134,7 @@ Risk: High. Lenses: data-integrity, correctness, privacy, test-integrity, availa
 | id | Risk | Lens | I × L | Class | Mitigation |
 |---|---|---|---|---|---|
 | R1 | A line reaches its file after its timestamp (up to 52.6 s here). A subagent message under way when the main thread logs is older than the new cursor, so no line ever counts it | data-integrity | 3 × 3 | High (floor) | Decided: D25 and D26, counting by message id. Task 3 (AC19, AC20). The fallback's loss is AR10, for sign-off |
-| R2 | An unexpected reader error stops the entry or record from being written | data-integrity | 3 × 2 | High (floor) | Task 4: any reader or cursor error warns and leaves `usage` out |
+| R2 | An unexpected reader error stops the entry or record from being written | data-integrity | 3 × 2 | High (floor) | Task 4: a reader error warns and leaves `usage` out; a failed cursor write warns and keeps the line as written |
 | R3 | The session folder may not exist, so every cursor write fails | data-integrity | 3 × 2 | High (floor) | Task 3 creates it |
 | R4 | Two calls at once read the same cursor | data-integrity | 3 × 2 | High (floor) | Task 4 holds a lock from cursor read to cursor write, waiting a bounded time (R25) |
 | R5 | A wider-scoped fixture would run the CLI against the live session and move its cursor | test-integrity | 3 × 1 | High (impact 3) | Task 1 clears the variables before collection |
@@ -148,7 +152,7 @@ Risk: High. Lenses: data-integrity, correctness, privacy, test-integrity, availa
 | R17 | The review-entry table isn't pinned | test-integrity | 1 × 2 | Low | Task 5 |
 | R18 | Python before 3.11 can't parse a trailing `Z` | correctness | 1 × 2 | Low | Task 2 |
 | R19 | A fork's copy with its parent's timestamp is counted twice | correctness | 3 × 2 | High (floor) | D26; Tasks 2 and 3 (AC21) |
-| R20 | A late-only line whose cursor write failed leaves `through` unchanged, so the cursor looks current | data-integrity | 3 × 2 | High (floor) | Task 3 compares `ts` as well. A failure within the same second stays open: `ts` has one-second resolution |
+| R20 | A late-only line whose cursor write failed leaves `through` unchanged, so the cursor looks current | data-integrity | 3 × 2 | High (floor) | Task 3 compares `ts`, and the line's hash when the `ts` is equal |
 | R21 | A format change in mid-session reads as a true zero | correctness | 3 × 2 | High (floor) | Task 3 (AC22) |
 | R22 | A single-point window sits inside a larger one | correctness | 2 × 2 | Medium | Task 6 (R9 in the spec) |
 | R23 | An overlapping line left out takes its late messages with it | correctness | 2 × 2 | Medium | AR10; `gather.py` lists the line |
@@ -167,21 +171,21 @@ Risk: High. Lenses: data-integrity, correctness, privacy, test-integrity, availa
 
 | Group | Tasks | Shared context | Full suite |
 |---|---|---|---|
-| G1 | 1–3 | the test isolation and the new `session_usage.py` reader and cursor | no |
+| G1 | 1–3 | the test isolation (suite-wide) and the new `session_usage.py` reader and cursor | yes |
 | G2 | 4–5 | wiring into `review-log.py`, and the `recording-runs` docs | yes |
 | G3 | 6–7 | `gather.py`'s sums and the two cost standards that read them | yes |
 
 ### Task 1: The test suite never reads a live transcript, and today's line shapes are pinned
 
-**Covers:** MNC1, MNC5 (preconditions for every later task)
-**Files:** `tests/conftest.py`, `tests/scripts/test_review_log_cli.py`
+**Covers:** MNC1, MNC2, MNC5 (preconditions for every later task)
+**Files:** `tests/conftest.py`, `tests/scripts/test_review_log_cli.py`, `tests/scripts/test_run_records.py`
 **Callers:** none
 **Decisions:** K1
 **Tests:**
 - `tests/conftest.py` removes both variables when it is imported, before collection, so no fixture scope sees them (R5).
 - An autouse fixture there also removes `CLAUDE_CODE_SESSION_ID` and `CLAUDE_CONFIG_DIR` for every test.
 - A test asserts the fixture works by checking both variables are absent inside a test.
-- The MNC1 and MNC5 tests above, which pass on today's code before any other change.
+- The MNC1, MNC2 and MNC5 tests above, which pass on today's code before any other change.
 
 ### Task 2: The reader counts a session's messages once, by model and by subagent, and copies nothing else
 
@@ -203,7 +207,7 @@ Risk: High. Lenses: data-integrity, correctness, privacy, test-integrity, availa
 - An equal-timestamp copy belongs to the main thread (AC21).
 - A subagent's tokens go under its `agentType`, per `message.model`, not the `meta.json` model alias.
 
-### Task 3: A window starts where the session's previous line ended, wherever that line was written
+### Task 3: A line counts what no earlier line of the session counted, wherever that line was written
 
 **Covers:** AC3, AC15, AC17, AC19, AC20, AC21, AC22; the windowing half of AC10
 **Files:** `skills/recording-runs/scripts/session_usage.py`, `tests/scripts/test_session_usage.py`
@@ -220,14 +224,18 @@ Risk: High. Lenses: data-integrity, correctness, privacy, test-integrity, availa
 - With no cursor but a log line for the session hash, the window starts at that line's `through`. With neither, `from` is null.
 - A window with no new messages gives `from == through ==` the previous end and empty `main` and `subagents` (AC15).
 - The cursor isn't moved when the caller reports that the line was written without `usage`, so the next window covers the gap (AC17).
-- A background subagent's messages before and after T fall in the two windows, with none in both (AC10).
+- A background subagent's messages from before and after the first line are on the two lines, with none on both (AC10).
+- After a fallback call, a second call with the repaired cursor counts none of the old messages (AC20).
+- A failed cursor write is noticed when the next line falls in the same second (R20).
+- Two lines appended out of `ts` order leave the cursor trusted.
+- A malformed line already reported doesn't warn again, and a later line with nothing new is a true zero.
 - A cursor file that isn't JSON, is `[]`, or has a bad time falls back to the logs with a warning, and the next write repairs it (R24).
 - The cursor write goes through a temporary file in the same folder and a rename. A session with no folder yet gets one (R3).
 
 ### Task 4: `append` and `run-record` write `usage` on every line, and refuse it from the caller
 
 **Covers:** AC1, AC4, AC5, AC8, MNC2, MNC3, MNC4 (MNC1–MNC5 stay green)
-**Files:** `skills/recording-runs/scripts/review-log.py`, `tests/scripts/test_review_log_cli.py`
+**Files:** `skills/recording-runs/scripts/review-log.py`, `skills/recording-runs/SKILL.md` (the run-record table's `usage` row only: `test_schema_doc_matches_cli` ties it to the CLI's field list), `tests/scripts/test_review_log_cli.py`
 **Callers:** none of the signatures change; the usage is attached in `main()`
 **Decisions:** D1, D15, D18, D22, A3
 **After:** Task 3
@@ -240,16 +248,16 @@ Risk: High. Lenses: data-integrity, correctness, privacy, test-integrity, availa
 - The cursor moves after a line with `usage` and not after one without.
 - An `agent-x.jsonl` that is a directory, a regular file at the session folder's path, and a reader forced to raise an unexpected exception each leave the line written with one warning (R2).
 - A lock held by another process delays the line by the bounded wait and no more, and a failing append still exits non-zero (R25).
-- Two calls started together give two lines whose windows don't overlap. Where no lock is available, the call goes on without one (R4).
+- Two calls started together share no message, whatever order they append in. Where no lock is available, the call goes on without one (R4).
 
 ### Task 5: The recording-runs docs describe `usage` as written, and say what it isn't
 
 **Covers:** none directly. It documents R1, R5 and AR6, and `test_schema_doc_matches_cli` (with `usage` now in `OPTIONAL_RUN_RECORD_FIELDS`) proves the table matches.
-**Files:** `skills/recording-runs/SKILL.md`, `skills/recording-runs/scripts/review-log.py` (module docstring)
+**Files:** `skills/recording-runs/SKILL.md`, `skills/recording-runs/scripts/review-log.py` (module docstring), `tests/scripts/test_review_log_cli.py`
 **Callers:** none
 **Decisions:** D18, R5, AR6
 **After:** Task 4
-**Tests:** `test_schema_doc_matches_cli` passes with a `usage` row in the run-record table, and a new assertion finds a `usage` row in the review-entry table (R17). `check-skill.py skills/recording-runs` passes. The text says:
+**Tests:** `test_schema_doc_matches_cli` still passes, and a new assertion finds a `usage` row in the review-entry table (R17). `check-skill.py skills/recording-runs` passes. The text says:
 - the CLI writes `usage` itself, from the transcript;
 - a run record's `usage` is the remainder after the run's last review entry, so a run's cost is its lines in both logs;
 - the figures are a lower bound;
@@ -258,7 +266,7 @@ Risk: High. Lenses: data-integrity, correctness, privacy, test-integrity, availa
 ### Task 6: `gather.py` sums usage per item, review phase and agent type, once per window
 
 **Covers:** AC9, AC13, AC14, MNC6
-**Files:** `skills/running-retrospectives/scripts/gather.py`, `tests/scripts/test_retrospective_gather.py`
+**Files:** `skills/running-retrospectives/scripts/gather.py`, `skills/running-retrospectives/SKILL.md` (line 47's account of the output: the `usage` key, and rows without it), `tests/scripts/test_retrospective_gather.py`
 **Callers:** none of `summarise`'s callers change; the new key is built beside it in `main()` and `gather_change()`
 **Decisions:** D16, D21, D25
 **After:** Task 4
