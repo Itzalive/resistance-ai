@@ -6,7 +6,7 @@
 Fetches origin/BRANCH (with a timeout) and reads the spec, the plan and both run logs at that ref with `git show`,
 never the working tree, so a phase session's unpushed work doesn't count. Prints one line:
 
-  PASS <phase> class=<class>     exit 0; the class is the plan's **Risk** line, else the spec header's `Risk:`
+  PASS <phase> class=<class>     exit 0; the class is the higher of the plan's **Risk** line and the spec header's `Risk:`
   FAIL <phase>: <reason>         exit 1
 
 Exit 2 for bad arguments, before git runs: an argument starting with `-`, a branch or item with other characters
@@ -16,16 +16,19 @@ else `docs/specs` and `docs/plans`: the orchestrator's checkout is the owner's, 
 
 Every gate needs, besides its own marker, a run record for the item that counts the phase's review in `reviews`, with
 a `ts` at or after the item's latest entry of that phase, and a run record, the same or a later one, that shows the
-phase ended: at or after the latest commit that changed the marker's count in the file (spec and plan), or counting
+phase ended: at or after the latest commit that changed the header line holding the marker (spec and plan), or counting
 `SURVIVABILITY` at or after its latest entry (ship, Medium and High). They can differ: a session that stopped for the
 owner recorded the review then, and its last record counts only what followed (`review-log.py tally`). Spec: the
 header names the item, `**Status:**` starts with the class's marker, and it has a `**Spec session:**` line. Plan: the
 header names the spec and has the Alignment line, and every High register row cites a decision the owner made, in its
 Class cell or a later one: `decided: D<n>` (a decision-log row whose **Decided by** is the owner), `accepted: AR<n>`
-or `owner, YYYY-MM-DD` at a cell's start or after `decided:`, `accepted:` or `signed off:`. Execution: the latest checkpoint is APPROVED, there are as many APPROVED checkpoints as
-groups, and the record carries `plan` and `tasks` for this plan. Ship: the latest code review is APPROVED and, for
+or `owner, YYYY-MM-DD` at a cell's start or after `decided:`, `accepted:` or `signed off:`. Execution: the latest
+checkpoint is APPROVED, there are as many APPROVED checkpoints as groups, and the record carries `plan` and `tasks`
+for this plan. Ship: the latest code review is APPROVED and, for
 Medium and High, the latest survivability entry is PASS.
-Malformed log lines are skipped. Standard library only.
+The plan, execution and ship gates also need the spec's status to start with its marker still, so an amendment waiting
+for its sign-off holds them. A register row the gate can't read fails it. Malformed log lines are skipped. Standard
+library only.
 """
 
 from __future__ import annotations
@@ -59,11 +62,14 @@ FOLDER = re.compile(r"[\w.-]+(?:/[\w.-]+)*")
 FILE_NAME = re.compile(r"[\w.-]+\.md")
 TASK = re.compile(r"^### Task (\d+)\b", re.M)
 RANGE = re.compile(r"(\d+)\s*[–-]\s*(\d+)|(\d+)")
-CITED = re.compile(r"\b(?:decided|accepted):\s*((?:D|AR)\d+(?:,\s*(?:D|AR)\d+)*)", re.I)
+# A label counts only where a clause starts, so "to be decided:" and "not yet accepted:" cite nothing.
+CLAUSE = r"(?:^|[|;,.:(])[\s*_`]*(?:mitigation )?"
+CITED = re.compile(CLAUSE + r"(?:decided|accepted):[\s*_`]*((?:D|AR)\d+(?:,\s*(?:D|AR)\d+)*)", re.I)
 OWNER_DECIDED = re.compile(r"owner\b|[^,|]*\(owner\)", re.I)  # `Owner, <date>` or the spec template's `Sam (owner), <date>`
-# At a cell's start or after its label: "asked the owner, <date>" records a question, not a decision.
-OWNER_DATE = re.compile(r"(?:^|\||\b(?:decided|accepted|signed off):)\s*(?:owner|[^,;:|]*\(owner\)),\s*\d{4}-\d{2}-\d{2}\b",
-                        re.I)
+# "asked the owner, <date>" records a question, not a decision: `owner, <date>` opens a cell or follows a label, and a
+# named owner (`Sam (owner), <date>`) needs the label.
+OWNER_DATE = re.compile(r"(?:(?:^|\|)[\s*_`]*owner|" + CLAUSE + r"(?:decided|accepted|signed off):[\s*_`]*"
+                        r"(?:owner|[^,;:|]*\(owner\))),\s*\d{4}-\d{2}-\d{2}\b", re.I)
 
 
 class BadArgument(Exception):
@@ -133,6 +139,11 @@ def run_git(root: Path, args: list[str], timeout: float) -> subprocess.Completed
     return subprocess.CompletedProcess(process.args, process.returncode, out, err)
 
 
+def posix(literal: str) -> str:
+    """The literal as a POSIX extended regular expression, which `git log -G` takes."""
+    return re.sub(r"([][*().+?{}|^$\\])", r"\\\1", literal)
+
+
 class Ref:
     def __init__(self, root: Path, branch: str) -> None:
         self.root = root
@@ -162,9 +173,12 @@ class Ref:
             raise GateFailed(f"{path} is not on origin/{self.branch}")
         return text
 
-    def marker_time(self, marker: str, path: str) -> datetime | None:
-        """Commit time of the latest commit at the ref that changed how often `marker` occurs in `path`."""
-        result = run_git(self.root, ["log", "-1", f"-S{marker}", "--format=%cI", self.ref, "--", path], GIT_TIMEOUT)
+    def marker_time(self, field: str, marker: str, path: str) -> datetime | None:
+        """Commit time of the latest commit at the ref that added, changed or removed the header line that starts with
+        `field` and then `marker`. Counting the marker (`-S`) misses an approval that only moves it: a draft's status
+        that waits for `[SPEC-APPROVED]` already holds one."""
+        line = "^" + posix(field) + " *`*" + posix(marker)
+        result = run_git(self.root, ["log", "-1", f"-G{line}", "--format=%cI", self.ref, "--", path], GIT_TIMEOUT)
         return when(result.stdout.strip()) if result.returncode == 0 else None
 
 
@@ -256,24 +270,30 @@ def section(text: str, heading: str) -> str | None:
     return match.group(1) if match else None
 
 
-def table(body: str) -> tuple[list[str], list[list[str]]]:
-    """The header cells and the data rows of the first markdown table in body; a row is its list of cells."""
-    found = []
+def tables(body: str) -> list[tuple[list[str], list[list[str]]]]:
+    """Each markdown table in body as its header cells and its data rows; a row is its list of cells."""
+    blocks: list[list[list[str]]] = [[]]
     for line in body.splitlines():
         line = line.strip()
         if line.startswith("|"):
-            found.append([cell.strip() for cell in re.split(r"(?<!\\)\|", line.strip("|"))])
-        elif found:
-            break
-    data = [cells for cells in found[1:] if not all(set(cell) <= set("-: ") for cell in cells)]
-    return (found[0] if found else []), data
+            line = re.sub(r"(?<!\\)\|$", "", line[1:])
+            blocks[-1].append([cell.strip() for cell in re.split(r"(?<!\\)\|", line)])
+        elif blocks[-1]:
+            blocks.append([])
+    return [(block[0], [cells for cells in block[1:] if not all(set(cell) <= set("-: ") for cell in cells)])
+            for block in blocks if block]
+
+
+def table(body: str) -> tuple[list[str], list[list[str]]]:
+    """The first table in body."""
+    return next(iter(tables(body)), ([], []))
 
 
 def names_item(spec: str, item: str) -> bool:
     lines = header(spec)
     title = [line for line in lines if line.startswith("# ")][:1]
     triage = [line for line in lines if re.match(r"(?:\*\*)?Triage:", line)]
-    word = re.compile(rf"(?<![\w#])#?{re.escape(item)}(?!\w)")
+    word = re.compile(rf"(?<!part of )(?<!part of #)(?<![\w#])#?{re.escape(item)}(?!\w)")
     return any(word.search(line) for line in title + triage)
 
 
@@ -316,13 +336,28 @@ def task_count(plan: str) -> int:
 
 def decision_ids(spec: str) -> set[str]:
     """The decision-log ids whose **Decided by** is the owner; a row decided by default is not the owner's."""
+    return {row[0] for row in decision_rows(spec) if OWNER_DECIDED.match(row[1])}
+
+
+def decision_rows(spec: str) -> list[tuple[str, str]]:
+    """Each decision-log row as (id, **Decided by**)."""
     names, rows = table(section(spec, "Decision log") or "")
     names = [name.lower() for name in names]
     if "decided by" not in names:
-        return set()
+        return []
     column = names.index("decided by")
-    return {cells[0] for cells in rows if len(cells) > column and re.fullmatch(r"D\d+", cells[0])
-            and OWNER_DECIDED.match(cells[column])}
+    return [(cells[0], cells[column]) for cells in rows if len(cells) > column and re.fullmatch(r"D\d+", cells[0])]
+
+
+def accepted_ids(spec: str) -> set[str]:
+    """The accepted-risk ids the spec lists from "Accepted risks" to the next section, not another issue's
+    (`#185 AR2`, `AR4 of #185`)."""
+    found = set()
+    for block in re.findall(r"^\W*Accepted risks\b.*?(?=^## |\Z)", spec, re.M | re.S | re.I):
+        for other, own, of in re.findall(r"(#\d+(?:'s)?\s+)?\b(AR\d+)\b(\s+of\s+#\d+)?", block):
+            if not other and not of:
+                found.add(own)
+    return found
 
 
 def undecided_high_rows(plan: str, spec: str) -> list[str]:
@@ -330,23 +365,32 @@ def undecided_high_rows(plan: str, spec: str) -> list[str]:
     body = section(plan, "Risk register")
     if body is None:
         return ["no `## Risk register`"]
-    decisions = decision_ids(spec)
-    accepted = set(re.findall(r"\bAR\d+\b", spec))
-    names, rows = table(body)
-    names = [name.lower() for name in names]
-    if "class" not in names:
-        return ["the `## Risk register` table has no Class column"]
-    column = names.index("class")
+    decisions = decision_ids(spec) | accepted_ids(spec)
+    known = {number for number, _ in decision_rows(spec)} | accepted_ids(spec)
+    found = tables(body)
+    if not found:
+        return ["the `## Risk register` has no table"]
     problems = []
-    for cells in rows:
-        if column >= len(cells) or not cells[column].lstrip("*` ").lower().startswith("high"):
+    for names, rows in found:  # a row this can't read may be an undecided High one, so it fails too
+        first, names = names[0], [name.lower() for name in names]
+        if "class" not in names:
+            problems.append(f"a `## Risk register` table has no Class column (it starts {first!r})")
             continue
-        row = " | ".join(cells[column:])  # the class and what follows it, not the risk's own wording
-        ids = {found for cited in CITED.findall(row) for found in re.findall(r"[A-Z]+\d+", cited)}
-        cited = OWNER_DATE.search(row) or ids & (decisions | accepted)
-        if not cited:  # "owner decides", the register's placeholder, names no decision, so it cites nothing
-            problems.append(f"High row {cells[0]} cites no owner decision (`decided: D<n>` for a decision-log "
-                            "row the owner decided, `accepted: AR<n>` or `decided: owner, YYYY-MM-DD`)")
+        column = names.index("class")
+        for cells in rows:
+            if len(cells) != len(names):
+                problems.append(f"register row {cells[0]} has {len(cells)} cells for {len(names)} columns "
+                                "(escape a `|` inside a cell)")
+                continue
+            klass = cells[column].strip("*_` ").lower()
+            if klass.startswith(("low", "medium", "closed")) and not re.search(r"(?:→|->|\bto\b|\bnow\b)\W*high\b", klass):
+                continue
+            row = " | ".join(cells[column:])  # the class and what follows it, not the risk's own wording
+            ids = {one for cited in CITED.findall(row) for one in re.findall(r"[A-Z]+\d+", cited)}
+            if not (OWNER_DATE.search(row) or (ids <= known and ids & decisions)):
+                # "owner decides", the register's placeholder, names no decision, so it cites nothing
+                problems.append(f"High row {cells[0]} cites no owner decision (`decided: D<n>` for a decision-log "
+                                "row the owner decided, `accepted: AR<n>` or `decided: owner, YYYY-MM-DD`)")
     return problems
 
 
@@ -362,7 +406,8 @@ def gate(phase: str, ref: Ref, item: str, spec_path: str, plan_path: str | None)
         spec_line = [line for line in header(plan) if line.startswith("**Spec:**")]
         if not spec_line or not re.search(rf"(?<![\w./-]){re.escape(spec_path)}(?![\w./-])", spec_line[0]):
             raise GateFailed(f"the header of {plan_path} doesn't name the spec {spec_path}")
-    klass = (risk_class(plan, PLAN_RISK) if plan is not None else None) or risk_class(spec, SPEC_RISK)
+    named = [risk_class(spec, SPEC_RISK), risk_class(plan, PLAN_RISK) if plan is not None else None]
+    klass = max((name for name in named if name), key=("low", "medium", "high").index, default=None)
     if klass is None:
         raise GateFailed("no class: neither the plan's **Risk** line nor the spec header's `Risk:` names one")
     reviews = log_rows(ref.show(REVIEW_LOG), item)
@@ -374,21 +419,27 @@ def gate(phase: str, ref: Ref, item: str, spec_path: str, plan_path: str | None)
 
     if phase == "spec":
         marker = status_marker(spec, klass)
+        if marker == MEDIUM_MARKER:  # no owner stands behind this one, so the audit it names must have passed
+            verdict_is(last, review, "APPROVED")
         if not any(line.startswith("**Spec session:**") and line[len("**Spec session:**"):].strip()
                    for line in header(spec)):
             raise GateFailed("the spec header has no **Spec session:** line")
-        ends.append((f"the commit that added {marker}", ref.marker_time(marker, spec_path)))
-    elif phase == "plan":
+        ends.append((f"the commit that added {marker}", ref.marker_time("**Status:**", marker, spec_path)))
+    else:  # an amendment waiting for its sign-off holds every later phase
+        status_marker(spec, risk_class(spec, SPEC_RISK) or klass)
+    if phase == "plan":
         if ALIGNMENT not in (line.strip() for line in header(plan)):
             raise GateFailed(f"the plan header has no `{ALIGNMENT}` line")
         problems = undecided_high_rows(plan, spec)
         if problems:
             raise GateFailed("; ".join(problems))
-        ends.append(("the commit that added the Alignment line", ref.marker_time(ALIGNMENT, plan_path)))
+        ends.append(("the commit that added the Alignment line", ref.marker_time(*ALIGNMENT.split(" ", 1), plan_path)))
     elif phase == "execution":
         verdict_is(last, review, "APPROVED")
         approved = sum(1 for entry in of_phase(reviews, review) if entry[2].get("verdict") == "APPROVED")
         groups = checkpoint_groups(plan)
+        if not groups:
+            raise GateFailed(f"no checkpoint groups can be read from {plan_path}'s `## Checkpoints` table")
         if approved < groups:
             raise GateFailed(f"{approved} APPROVED {review} entries for {groups} checkpoint groups")
         tasks = task_count(plan)
@@ -399,7 +450,7 @@ def gate(phase: str, ref: Ref, item: str, spec_path: str, plan_path: str | None)
             if record.get("tasks") != tasks:
                 return f"the run record has tasks {record.get('tasks')!r}; the plan has {tasks}"
             return None
-    else:
+    elif phase == "ship":
         verdict_is(last, review, "APPROVED")
         if klass in ("medium", "high"):
             survived = latest(reviews, "SURVIVABILITY")
@@ -438,6 +489,9 @@ def main(argv: list[str] | None = None) -> int:
         klass = gate(args.phase, ref, item, spec_path, plan_path)
     except GateFailed as error:
         print(f"FAIL {args.phase}: {error}")
+        return 1
+    except subprocess.TimeoutExpired:
+        print(f"FAIL {args.phase}: git took longer than {GIT_TIMEOUT:g}s to read origin/{branch}")
         return 1
     print(f"PASS {args.phase} class={klass}")
     return 0

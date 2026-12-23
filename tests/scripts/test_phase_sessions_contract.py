@@ -402,6 +402,22 @@ def test_a_version_or_commit_mismatch_stops_later_phases() -> None:
     assert "Go on at the new version only on the owner's own word in this session." in version
 
 
+def test_a_session_stopped_by_a_mismatch_is_replaced_only_on_the_owners_yes() -> None:
+    """Rules 9 and 15: it was told to do nothing else and still counts toward the bound, so a replacement needs the
+    owner's word."""
+    version = flat(section(PHASE_SESSIONS, "## The plugin version"))
+    assert ("ask in the same question whether to replace it: with the owner's yes, create one replacement beyond the "
+            "bound") in version
+
+
+def test_a_spec_change_with_no_request_goes_to_the_running_phase_session() -> None:
+    """Rule 6: only a requester freezes the branch, so an amendment nobody requested would be a second writer."""
+    direct = bullet(SPEC_OWNER, "**With no request sent,**")
+    assert "a running phase session hasn't frozen the branch: don't start, and ask the owner to raise the change there" in direct
+    raised = bullet(TURNS, "**A spec change the owner raises here**")
+    assert "isn't yours to make" in raised and "send the owner to the phase session running now" in raised
+
+
 def test_main_checkout_logs_run_every_phase_in_one_session() -> None:
     """R9 (owner, 2026-12-23): no gate's record can be read from the branch, so phase sessions don't start."""
     start = bullet(section(PHASE_SESSIONS, "## When it applies"), "**Not under `run_logs: main-checkout`.**")
@@ -419,7 +435,7 @@ def test_work_approved_before_phase_sessions_goes_to_the_owner() -> None:
 def test_clean_up_lists_sessions_archives_none_and_returns_to_the_feature() -> None:
     """Rule 14, R11."""
     clean = flat(section(PHASE_SESSIONS, "## Clean-up"))
-    assert clean.startswith("Once the `ship` gate passes, list the item's sessions")
+    assert clean.startswith("Once the `ship` gate passes and the review-and-ship session has reported done (it writes its record before the owner chooses how to integrate), list the item's sessions")
     assert "naming any still waiting on an amendment. Archive none yourself." in clean
     assert "go back to the feature's next work item, in its order" in clean
     assert "archive_session" not in PHASE_SESSIONS
@@ -564,8 +580,9 @@ def test_the_requester_sends_the_owner_to_the_spec_session_and_waits() -> None:
             "on.") in tell
     assert wait.startswith("5. **Wait.** This isn't the end of your phase, so write no run record for it, though "
                            "you are blocked.")
-    assert ("pull the branch, and resume once the spec header's status records the sign-off of this amendment: the "
-            "message alone isn't evidence.") in wait
+    assert ("pull the branch, and resume once the spec header's status records the sign-off of this amendment and "
+            "the spec session's run record for it is on the branch: the message alone isn't evidence, and without the "
+            "record that session still has a push to make.") in wait
     assert "If the amendment raised the class, raise the plan's **Risk** line first: the next gate reads the class there." in wait
 
 
@@ -635,9 +652,9 @@ def test_a_missed_hand_back_is_recorded_by_the_session_rule_16_names() -> None:
 # wait"), so the text that keeps a spec change with the owner is frozen. Before you update a digest, check the new text
 # against AC5, AC6, AC11, AC13 and R8 in the spec and design.
 HAND_BACK_RULES = {
-    "hand-back.md": "3e1027dafcee2870d4a0350c82c330496b2fea033b18cc7df31a2c0a4c3d8717",
+    "hand-back.md": "91c05ad781a0651dc5717c36f62bfc98715d852edc57f68539867b163d5a83b4",
     "handover lead": "d7720b1a2019b97df1a8bd7d527f8be3772bd6df2552d46893e34c307507890b",
-    "turns and messages": "63e36452fedb17e034f5d3bb0964de809e4187ebc9ccfeabe5d5ec34e2f8e9c6",
+    "turns and messages": "89e507361854475a1de0fd88d050c276ce51334ca3a3d8e4418999293028fe32",
 }
 
 

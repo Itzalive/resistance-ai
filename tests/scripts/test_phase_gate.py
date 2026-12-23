@@ -336,9 +336,10 @@ def test_the_plan_gate_fails_when_the_plan_names_another_spec(repo: Repo) -> Non
     fails(repo.gate("plan"), "plan", f"doesn't name the spec {SPEC}")
 
 
-@pytest.mark.parametrize(("spec_risk", "plan_risk", "klass"), [("Medium", "High", "high"), ("High", "Medium", "medium")])
-def test_the_class_comes_from_the_plans_risk_line(repo: Repo, spec_risk: str, plan_risk: str, klass: str) -> None:
-    """A re-triage in a phase session reaches the next handover through the files (R5)."""
+@pytest.mark.parametrize(("spec_risk", "plan_risk", "klass"), [("Medium", "High", "high"), ("High", "Medium", "high")])
+def test_the_class_is_the_higher_of_the_plans_and_the_specs(repo: Repo, spec_risk: str, plan_risk: str, klass: str) -> None:
+    """A re-triage in a phase session reaches the next handover through the files (R5), and an amendment
+    that raised the spec's class reaches it when the plan's **Risk** line wasn't raised too."""
     status = "`[SPEC-APPROVED]` by the owner." if spec_risk == "High" else "`APPROVED - INDEPENDENT AUDIT`."
     repo.build(spec_text=spec(risk=spec_risk, status=status), plan_text=plan(risk=plan_risk))
     passes(repo.gate("plan"), "plan", klass)
@@ -434,7 +435,7 @@ def test_the_ship_gate_needs_a_survivability_pass_for_medium_and_high(repo: Repo
 def test_a_low_item_ships_with_no_survivability_entry(repo: Repo) -> None:
     reviews = [row for row in base_reviews() if row["phase"] != "SURVIVABILITY"]
     records = [*base_records()[:3], record("16:00:00", {"CODE_REVIEW": 1})]
-    repo.build(plan_text=plan(risk="Low"), reviews=reviews, records=records)
+    repo.build(spec_text=spec(risk="Low"), plan_text=plan(risk="Low"), reviews=reviews, records=records)
     passes(repo.gate("ship"), "ship", "low")
 
 
@@ -479,10 +480,11 @@ def test_only_a_decision_the_owner_made_decides_a_high_row(repo: Repo, decided_b
 
 @pytest.mark.parametrize("cells", [
     "High | signed off: Sam (owner), 2026-12-01",
-    "High | Sam (owner), 2026-12-01",
     "High | owner, 2026-12-01",
     "High: new; decided: owner, 2026-12-01 | Task 4",
     "High | Task 4; accepted: owner, 2026-12-01",
+    "High | Task 4. **Decided: owner, 2026-12-01**",
+    "High | Closes under rule 7; mitigation signed off: owner, 2026-12-01",
 ])
 def test_an_owners_dated_decision_counts_at_a_cells_start_or_after_its_label(repo: Repo, cells: str) -> None:
     repo.build(plan_text=with_row(f"| R7 | x | c | 3 × 3 | {cells} |"))

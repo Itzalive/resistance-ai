@@ -123,6 +123,23 @@ def test_an_entry_without_usage_is_listed_never_counted(tmp_path: Path, transcri
     assert found == {"session": SHORT_HASH, "reviews": {"CODE_SELF_REVIEW": 1}, "findings": {}, "no_usage": [3]}
 
 
+def test_a_record_without_usage_is_named_in_a_warning(tmp_path: Path, transcripts: Transcripts) -> None:
+    """It may be this session's own last record, which would move the start; the session's context says."""
+    unknown, other_item = record(2), record(2, item="63-y")
+    del unknown["usage"], other_item["usage"]
+    found, stderr = tally(tmp_path, [entry(1, "CODE_REVIEW")], [other_item, unknown])
+    assert found["reviews"] == {"CODE_REVIEW": 1}
+    assert "run records with no usage" in stderr and "line 2)" in stderr
+
+
+def test_an_entry_of_another_shape_does_not_stop_the_count(tmp_path: Path, transcripts: Transcripts) -> None:
+    odd_phase, odd_findings = entry(1, "CODE_REVIEW"), entry(2, "SPEC_REVIEW")
+    odd_phase["phase"], odd_findings["findings"] = ["CODE_REVIEW"], 3
+    found, _ = tally(tmp_path, [odd_phase, odd_findings, entry(3, "CODE_SELF_REVIEW", kinds=("slip",))])
+    assert found["reviews"] == {"SPEC_REVIEW": 1, "CODE_SELF_REVIEW": 1}
+    assert found["findings"] == {"self-review": {"slip": 1}}
+
+
 def test_another_items_entries_are_ignored(tmp_path: Path, transcripts: Transcripts) -> None:
     found, _ = tally(tmp_path, [entry(1, "CODE_REVIEW", item="63-y", kinds=("real-bug",)), entry(2, "PLAN_REVIEW")])
     assert found["reviews"] == {"PLAN_REVIEW": 1} and found["findings"] == {}

@@ -685,10 +685,11 @@ def tally(item: str, session: str | None, reviews: list[tuple[int, dict]], runs:
             unattributed.append(number)
             continue
         phase, rounds = row.get("phase"), row.get("round")
-        if session_of(row) != session or phase not in LAYER_OF or type(rounds) is not int:
+        if session_of(row) != session or not isinstance(phase, str) or phase not in LAYER_OF or type(rounds) is not int:
             continue
         counted[phase] = max(counted.get(phase, 0), rounds)
-        for finding in row.get("findings") or []:
+        listed = row.get("findings")
+        for finding in listed if isinstance(listed, list) else []:
             if isinstance(finding, dict) and finding.get("kind") in KINDS:
                 kinds = findings.setdefault(LAYER_OF[phase], {})
                 kinds[finding["kind"]] = kinds.get(finding["kind"], 0) + 1
@@ -710,6 +711,10 @@ def tally_session(args: argparse.Namespace) -> int:
     session = found.hash if found else None
     reviews = numbered_lines(log_path("append", None))
     runs = numbered_lines(log_path("run-record", None))
+    unknown = [str(number) for number, row in runs if row.get("item_id") == item and not isinstance(row.get("usage"), dict)]
+    if unknown:
+        warn_after_writing("review-log: run records with no usage can't be told apart (.run_records.jsonl line "
+                           f"{', '.join(unknown)}); if this session wrote one, count only the entries after it")
     print(json.dumps(tally(item, session, reviews, runs), ensure_ascii=False))
     return 0
 
