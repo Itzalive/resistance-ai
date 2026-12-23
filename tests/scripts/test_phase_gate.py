@@ -456,6 +456,8 @@ def with_decision(decided_by: str) -> str:
     "| R7 | x | c | 3 × 3 | **High** | owner decides |",
     "| R7 | x | c | 3 × 3 | high | owner decides |",
     "| R7 | `a \\| b` | c | 3 × 3 | High | owner decides |",
+    "| R7 | x | c | 3 × 3 | High | asked the owner, 2026-12-01, awaiting an answer |",
+    "| R7 | x | c | 3 × 3 | High | Task 4; asked Sam (owner), 2026-12-01 |",
 ])
 def test_an_undecided_high_row_fails_however_it_is_written(repo: Repo, row: str) -> None:
     """An unrelated decision id or date, emphasis, case or an escaped pipe doesn't hide the missing decision (R1)."""
@@ -475,8 +477,15 @@ def test_only_a_decision_the_owner_made_decides_a_high_row(repo: Repo, decided_b
         fails(repo.gate("plan"), "plan", "High row R7 cites no owner decision")
 
 
-def test_a_named_owners_dated_decision_counts(repo: Repo) -> None:
-    repo.build(plan_text=with_row("| R7 | x | c | 3 × 3 | High | signed off: Sam (owner), 2026-12-01 |"))
+@pytest.mark.parametrize("cells", [
+    "High | signed off: Sam (owner), 2026-12-01",
+    "High | Sam (owner), 2026-12-01",
+    "High | owner, 2026-12-01",
+    "High: new; decided: owner, 2026-12-01 | Task 4",
+    "High | Task 4; accepted: owner, 2026-12-01",
+])
+def test_an_owners_dated_decision_counts_at_a_cells_start_or_after_its_label(repo: Repo, cells: str) -> None:
+    repo.build(plan_text=with_row(f"| R7 | x | c | 3 × 3 | {cells} |"))
     passes(repo.gate("plan"), "plan")
 
 

@@ -12,7 +12,7 @@ Turn a change that needs decisions into a spec `build` can plan from. The stages
 1. **Triage.** If the work has no triage record (the epic, feature or spec header, the work item, or the PR description), load `resistance-engine:triaging-work`. Then:
    - **Epic or unclear:** load `resistance-engine:explore`, and stop here.
    - **Small, Trivial, or a Low work item**, and not High: load `resistance-engine:build`, and stop here.
-   - **A lone Medium or High work item, when phase sessions apply** (this session has `create_session` and its own title, from `get_session` with no `session_id`, isn't a phase title `<item> phase: <phase>`): load `resistance-engine:build`, and stop here. Its orchestrator runs the spec stage in a spec session.
+   - **A lone Medium or High work item, when phase sessions apply** (this session has `create_session`, `run_logs` in `.claude/resistance-engine.json` isn't `main-checkout`, and its own title, from `get_session` with no `session_id`, isn't a phase title `<item> phase: <phase>`): load `resistance-engine:build`, and stop here. Its orchestrator runs the spec stage in a spec session.
    - Otherwise go on.
 
 2. **Architecture**, when an approved epic has no architecture decided yet, or a later stage needs the architecture model changed: load `resistance-engine:defining-architecture`. Skip it for a single work item in a repository with no model.

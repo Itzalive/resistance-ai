@@ -265,3 +265,7 @@ Made during execution, each with the checkpoint that found it.
 - **G4, missed caller:** `evals/README.md`'s E11 row, and more design-doc lines than the three Task 7 named.
 - **G4, the single-session arm:** forced by a deny rule on `create_session` in that arm's repository, since `run_logs: main-checkout` would lose the logs the log sum needs. D11 is judged on `get_session`'s `cost_usd` and D14's share on its token counts added together, because the log sum has no cost.
 - **G4, effort:** `create_session` passes on the orchestrator's model but not its effort, and `phase-sessions.md` doesn't set one, so phase sessions run at the default. E11 runs both arms at the default; whether the orchestrator should pass effort on is left to the owner.
+- **Plan end, a blocked session resumes:** the handover told a session that had reported *blocked* to push nothing more and send the owner on, so a High spec waiting for its sign-off could never push the marker. Both rules now apply to a *done* report only.
+- **Plan end, R9's condition sits in the routes too:** under `run_logs: main-checkout`, `build` sent the item to `design` and `design` sent it back. Both now check `run_logs`.
+- **Plan end, work approved outside a phase session:** its gate can't pass and there is no session to go back to, so the orchestrator asks the owner how to go on.
+- **Plan end, R1's citation tightened again:** "asked the owner, <date>" passed. An owner's date counts only at a cell's start or after `decided:`, `accepted:` or `signed off:`.

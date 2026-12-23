@@ -220,11 +220,11 @@ def test_build_step_1_sends_a_medium_or_high_work_item_to_phase_sessions_with_cr
     """AC4: only with `create_session`, and never from a phase session; everything else keeps today's routes."""
     first = step(BUILD_STEPS, 1)
     route = bullet(first, "**Phase sessions first:**")
-    assert "a Medium or High work item, when this session has `create_session`" in route
+    assert "a Medium or High work item, when this session has `create_session`, `run_logs` isn't `main-checkout`" in route
     assert "its own title (`get_session` with no `session_id`) isn't a phase title (`<item> phase: <phase>`)" in route
     assert "load [references/phase-sessions.md](references/phase-sessions.md)" in route
-    assert ("Low, Small and Trivial work, a session without `create_session`, and a phase session take the routes "
-            "below as before") in route
+    assert ("Low, Small and Trivial work, a session without `create_session`, `run_logs: main-checkout`, and a phase "
+            "session take the routes below as before") in route
     assert "a phase session stops where its handover says" in route
     routes = bullets(first)
     assert routes.index(route) < routes.index(bullet(first, "**work item** that is Medium or High")), \
@@ -342,8 +342,18 @@ def test_the_report_instruction_pushes_first_and_nothing_after() -> None:
     report = flat(step(HANDOVER, 7))
     assert report.index("write and push your run record") < report.index("push the branch") < report.index(
         "send the orchestrator one message")
-    assert "Push nothing after that message" in report
+    assert "After a done report, push nothing more" in report
     assert "send them to the next phase's session" in report
+
+
+def test_a_blocked_session_resumes_on_the_owners_answer() -> None:
+    """A High spec waiting for `[SPEC-APPROVED]` reports blocked, then must still push the marker and its record: the
+    stop on pushes and the redirect to the next session belong to a done report only."""
+    report = flat(step(HANDOVER, 7))
+    blocked = ("After a blocked report, wait for the owner's answer in this session, then go on, and record, push and "
+               "report again when you finish or are blocked again.")
+    assert blocked in report
+    assert report.index("send them to the next phase's session") < report.index(blocked)
 
 
 def test_the_orchestrator_acts_on_turns_and_never_waits() -> None:
@@ -399,6 +409,13 @@ def test_main_checkout_logs_run_every_phase_in_one_session() -> None:
     assert "run every phase in this session" in start and "tell the owner why" in start
 
 
+def test_work_approved_before_phase_sessions_goes_to_the_owner() -> None:
+    """An approved spec no phase session wrote fails the spec gate for good: there is no session to go back to."""
+    earlier = bullet(section(PHASE_SESSIONS, "## When it applies"), "**Work approved outside a phase session**")
+    assert "Create nothing yet" in earlier and "ask whether to run the remaining phases in this session" in earlier
+    assert "Never write the missing lines or records yourself" in earlier
+
+
 def test_clean_up_lists_sessions_archives_none_and_returns_to_the_feature() -> None:
     """Rule 14, R11."""
     clean = flat(section(PHASE_SESSIONS, "## Clean-up"))
@@ -413,6 +430,8 @@ def test_design_routes_a_medium_or_high_work_item_to_build_when_phase_sessions_a
     first = step(DESIGN_STEPS, 1)
     lone = bullet(first, "**A lone Medium or High work item, when phase sessions apply**")
     assert "this session has `create_session`" in lone and "isn't a phase title `<item> phase: <phase>`" in lone
+    # build sends a main-checkout item back here, so without the same condition the two would loop
+    assert "`run_logs` in `.claude/resistance-engine.json` isn't `main-checkout`" in lone
     assert "load `resistance-engine:build`, and stop here" in lone
     assert first.index("**A lone Medium or High work item") < first.index("- Otherwise go on.")
     spec = flat(step(DESIGN_STEPS, 4))
@@ -456,7 +475,7 @@ def test_the_handover_says_what_each_phase_loads_and_what_its_gate_reads() -> No
     assert "load `resistance-engine:design`" in spec_part and "stop at the spec's gate" in spec_part
     assert "on a `**Spec session:**` line in the spec header in your first spec commit" in spec_part
     assert "at its step 2" in plan_part and "stop after the Alignment commit" in plan_part
-    assert "`decided: D<n>`, `accepted: AR<n>` or `owner, YYYY-MM-DD`" in plan_part
+    assert "`decided: D<n>`, `accepted: AR<n>` or `decided: owner, YYYY-MM-DD`" in plan_part
     assert "at its step 3; stop after the last group's checkpoint" in execution_part
     assert "every task of the plan in its `tasks`, those an earlier record of the session counted" in execution_part
     assert "at its step 3, and run plan end" in ship_part

@@ -1,7 +1,7 @@
 # Spec template
 
 Load this file at step 10 to write the spec body (High: step 9, after the assumptions surface is approved). The spec holds only the intent the owner signs off. How the change is built belongs in the design document
-(`writing-plans`).
+(`writing-plans`): file references, tests, the scored register, the controls.
 
 ## Header
 

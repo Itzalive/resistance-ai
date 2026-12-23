@@ -22,7 +22,7 @@ owner recorded the review then, and its last record counts only what followed (`
 header names the item, `**Status:**` starts with the class's marker, and it has a `**Spec session:**` line. Plan: the
 header names the spec and has the Alignment line, and every High register row cites a decision the owner made, in its
 Class cell or a later one: `decided: D<n>` (a decision-log row whose **Decided by** is the owner), `accepted: AR<n>`
-or `owner, YYYY-MM-DD`. Execution: the latest checkpoint is APPROVED, there are as many APPROVED checkpoints as
+or `owner, YYYY-MM-DD` at a cell's start or after `decided:`, `accepted:` or `signed off:`. Execution: the latest checkpoint is APPROVED, there are as many APPROVED checkpoints as
 groups, and the record carries `plan` and `tasks` for this plan. Ship: the latest code review is APPROVED and, for
 Medium and High, the latest survivability entry is PASS.
 Malformed log lines are skipped. Standard library only.
@@ -61,7 +61,9 @@ TASK = re.compile(r"^### Task (\d+)\b", re.M)
 RANGE = re.compile(r"(\d+)\s*[–-]\s*(\d+)|(\d+)")
 CITED = re.compile(r"\b(?:decided|accepted):\s*((?:D|AR)\d+(?:,\s*(?:D|AR)\d+)*)", re.I)
 OWNER_DECIDED = re.compile(r"owner\b|[^,|]*\(owner\)", re.I)  # `Owner, <date>` or the spec template's `Sam (owner), <date>`
-OWNER_DATE = re.compile(r"\bowner\)?,\s*\d{4}-\d{2}-\d{2}\b", re.I)
+# At a cell's start or after its label: "asked the owner, <date>" records a question, not a decision.
+OWNER_DATE = re.compile(r"(?:^|\||\b(?:decided|accepted|signed off):)\s*(?:owner|[^,;:|]*\(owner\)),\s*\d{4}-\d{2}-\d{2}\b",
+                        re.I)
 
 
 class BadArgument(Exception):
@@ -344,7 +346,7 @@ def undecided_high_rows(plan: str, spec: str) -> list[str]:
         cited = OWNER_DATE.search(row) or ids & (decisions | accepted)
         if not cited:  # "owner decides", the register's placeholder, names no decision, so it cites nothing
             problems.append(f"High row {cells[0]} cites no owner decision (`decided: D<n>` for a decision-log "
-                            "row the owner decided, `accepted: AR<n>` or `owner, YYYY-MM-DD`)")
+                            "row the owner decided, `accepted: AR<n>` or `decided: owner, YYYY-MM-DD`)")
     return problems
 
 
