@@ -10,6 +10,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -243,6 +244,15 @@ def test_the_marker_time_is_its_latest_change_not_the_files_latest_commit(repo: 
     passes(repo.gate("spec"), "spec")
 
 
+def test_a_record_from_before_a_re_approval_fails(repo: Repo) -> None:
+    """An amended High spec is approved again: the record must follow the latest approval, not the first."""
+    repo.build()
+    amended = spec(status="`[SPEC-APPROVED]` by the owner, 2026-12-01. Amended: D4. `[SPEC-APPROVED]` again.")
+    repo.write({SPEC: amended})
+    repo.commit("amend", at("19:00:00"))
+    fails(repo.gate("spec"), "spec", "the commit that added [SPEC-APPROVED]", "2026-12-01T19:00:00Z")
+
+
 # Spec gate (R4)
 
 
@@ -360,6 +370,14 @@ def test_the_execution_gate_passes_when_a_later_record_ends_the_phase(repo: Repo
     passes(repo.gate("execution"), "execution")
 
 
+def test_the_execution_gate_passes_when_any_record_after_the_last_checkpoint_carries_the_plan(repo: Repo) -> None:
+    """A record for another plan after the last checkpoint doesn't hide the one for this plan."""
+    records = [*base_records()[:2], record("15:00:00", {"CHECKPOINT_REVIEW": 1}, plan="docs/plans/x.md", tasks=1),
+               record("15:00:01", {"CHECKPOINT_REVIEW": 3}, plan=PLAN, tasks=5)]
+    repo.build(records=records)
+    passes(repo.gate("execution"), "execution")
+
+
 # Ship gate (K5, AC17)
 
 
@@ -367,6 +385,13 @@ def test_the_ship_gate_fails_when_the_latest_code_review_is_rejected(repo: Repo)
     reviews = [*base_reviews(), entry("CODE_REVIEW", "REJECTED", "16:30:00", reason="was APPROVED in round 1")]
     repo.build(reviews=reviews)
     fails(repo.gate("ship"), "ship", "the latest CODE_REVIEW entry is REJECTED")
+
+
+def test_the_latest_entry_is_the_latest_by_time_not_by_line(repo: Repo) -> None:
+    """A merge can leave the log out of time order: an older rejection below a newer approval doesn't count."""
+    reviews = [*base_reviews(), entry("CODE_REVIEW", "REJECTED", "15:30:00")]
+    repo.build(reviews=reviews)
+    passes(repo.gate("ship"), "ship")
 
 
 def test_the_ship_gate_fails_when_the_latest_survivability_entry_fails(repo: Repo) -> None:
@@ -423,8 +448,10 @@ def test_a_fetch_that_times_out_fails_the_gate(repo: Repo, tmp_path: Path) -> No
     hang.write_text("#!/bin/sh\nsleep 20\n", encoding="utf-8")
     hang.chmod(0o755)
     git(repo.orchestrator, "config", "remote.origin.uploadpack", str(hang))
+    started = time.monotonic()
     result = repo.gate("spec", env={"PHASE_GATE_FETCH_TIMEOUT": "1"})
     fails(result, "spec", f"git fetch origin {BRANCH} timed out after 1s")
+    assert time.monotonic() - started < 10, "the gate waited for the hung fetch's child processes"
 
 
 def test_a_branch_the_remote_lacks_fails_the_gate(repo: Repo) -> None:
@@ -489,6 +516,7 @@ def fake_git(tmp_path: Path) -> tuple[dict[str, str], Path]:
     ["--spec", SPEC, "--branch", "a..b"],
     ["--spec", SPEC, "--item=-63"],
     ["--spec", SPEC, "--item", "63 #64"],
+    ["--spec", SPEC, "--branch=-q"],  # passes the character class: only the leading-dash check stops it
 ])
 def test_bad_arguments_exit_2_before_git_runs(repo: Repo, fake_git: tuple[dict[str, str], Path],
                                               args: list[str]) -> None:

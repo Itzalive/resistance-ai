@@ -1,6 +1,6 @@
 # Phase sessions
 
-Loaded by `build` step 1 for a Medium or High work item when this session has `create_session` and its own title isn't a phase title. You are the **orchestrator**: you run each phase of the item in a session of its own, so no session carries every phase's context (#63). You triage, write the triage record, create one phase session at a time and check its gate. You don't run a phase, write a run record or push: each phase session writes and pushes its own record before it reports (`recording-runs`), and you never write to the branch.
+Loaded by `build` step 1 for a Medium or High work item when this session has `create_session` and its own title isn't a phase title. You are the **orchestrator**: each phase of the item runs in a session of its own, so no session carries every phase's context (#63). You triage, write the triage record, create one phase session at a time and check its gate. You don't run a phase, write a run record or push: each phase session writes and pushes its own record before it reports (`recording-runs`), and you never write to the branch.
 
 ## When it applies
 

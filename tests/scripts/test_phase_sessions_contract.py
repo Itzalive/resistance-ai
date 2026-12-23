@@ -245,10 +245,11 @@ def test_the_orchestrator_runs_no_phase_writes_no_record_and_never_pushes() -> N
     intro = flat(PHASE_SESSIONS.split("\n## ", 1)[0])
     assert "You don't run a phase, write a run record or push" in intro
     assert "you never write to the branch" in intro
+    assert not re.search(r"(?i)\byou (run|carry out|execute) (each|every|the|a) phase", PHASE_SESSIONS)
     outside = PHASE_SESSIONS.replace(HANDOVER, "")  # the handover is addressed to the phase session
-    assert "load `resistance-engine:" not in outside, "the orchestrator loads no phase skill"
+    assert "load `resistance-engine:" not in outside.lower(), "the orchestrator loads no phase skill"
     for command in ("git push", "git commit", "review-log.py", "recording-runs` and write"):
-        assert command not in outside, command
+        assert command not in outside.lower(), command
 
 
 def test_the_four_phases_and_where_each_stops() -> None:
