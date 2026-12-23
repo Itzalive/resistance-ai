@@ -18,6 +18,8 @@
 
 **Confidence:** 80% — the skill text is the usual kind; unknowns: whether a phase session reaches a sibling with `send_message` (spec A14; Task 6 routes through the orchestrator when it can't), whether the loaded base directory matches an `installed_plugins.json` entry (A2), and how models follow an orchestrator role they have never run (E11 measures it)
 
+**Alignment:** [APPROVED - READY FOR EXECUTION]
+
 ## Approach
 
 The spec settles *where* phases run and *how* an amendment returns; this design decides where each rule lives in the skills, and puts the checks a model would otherwise make by eye on every handover in scripts: the gate check (rule 7) and the attribution of review entries to a session (K2).
