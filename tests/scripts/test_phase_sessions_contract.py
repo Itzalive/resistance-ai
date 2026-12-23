@@ -735,8 +735,10 @@ def test_e11_cost_reads_every_session_and_sets_the_log_sum_beside_it() -> None:
 def test_e11_states_what_reverts_the_default_and_what_files_the_notes_follow_up() -> None:
     d11 = bullet(E11_COST, "**D11:**")
     assert "judge by the `get_session` totals, never the log sum" in d11
-    assert ("If the phase-session arm's `cost_usd` is higher than the single-session arm's, revert the default: phases "
-            "run in one session again.") in d11
+    assert d11.endswith("If the phase-session arm's `cost_usd` is higher than the single-session arm's, revert the "
+                        "default: phases run in one session again."), "D11 sets no margin and no exception"
+    assert ("If the log sum is higher in any count than the `get_session` totals without the orchestrator's, "
+            "`get_session` leaves something out: record it and draw neither conclusion below.") in flat(E11_COST)
     d14 = bullet(E11_COST, "**D14:**")
     assert "if the tails' share is over 5% in the phase-session arm, file a follow-up" in d14
     assert "`refs/notes/usage`" in d14
