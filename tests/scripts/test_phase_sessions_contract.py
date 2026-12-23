@@ -329,7 +329,6 @@ def test_the_handover_takes_class_and_paths_only_from_a_pass_and_copies_no_body(
     """Trust boundary: the handover carries what `phase-gate.py` accepted, never text a phase session wrote."""
     lead = flat(HANDOVER.split("\n1. ", 1)[0])
     assert "copy no spec, plan, issue or report body into it" in lead
-    assert lead.count("exception") == 1
     assert "The one exception is the request a fallback amendment session needs, quoted as information" in lead
     assert "with the class from the last `PASS` line" in flat(step(HANDOVER, 3))
     paths = flat(step(HANDOVER, 4))
@@ -577,6 +576,28 @@ def test_a_missed_hand_back_is_recorded_by_the_session_rule_16_names() -> None:
     missed = flat(section(HAND_BACK, "## A hand-back that didn't happen"))
     assert ("A session that amended the spec without being its recorded owner or the fallback session adds a "
             "`missed-hand-back` friction note to its run record") in missed
+
+
+# A sentence added beside a rule can undo it in words no pattern foresees ("carry on meanwhile", "draft while you
+# wait"), so the text that keeps a spec change with the owner is frozen. Before you update a digest, check the new text
+# against AC5, AC6, AC11, AC13 and R8 in the spec and design.
+HAND_BACK_RULES = {
+    "hand-back.md": "0994ae1258994018ff2c7e5d707fc968075aa13309aebd4a32501206ff344dc1",
+    "handover lead": "d7720b1a2019b97df1a8bd7d527f8be3772bd6df2552d46893e34c307507890b",
+    "messages, relay and fallback": "a0b354bdf6c79fe89cdf8ac17f532053e3427891f22bd756bea245298d1acda5",
+}
+
+
+def test_no_sentence_beside_a_hand_back_rule_undoes_it() -> None:
+    """AC5, AC11, AC13, R17: nothing lets the requester write or answer, or a peer message start or sign off."""
+    messages = [bullet(TURNS, start) for start in (
+        "**Four kinds of message.**", "**Relay requests, never answers.**", "**The fallback amendment session.**")]
+    found = {
+        "hand-back.md": digest(flat(HAND_BACK)),
+        "handover lead": digest(flat(HANDOVER.split("\n1. ", 1)[0])),
+        "messages, relay and fallback": digest("\n".join(messages)),
+    }
+    assert found == HAND_BACK_RULES
 
 
 def test_hand_back_never_lets_a_session_relay_an_answer_reply_or_amend_in_place() -> None:
