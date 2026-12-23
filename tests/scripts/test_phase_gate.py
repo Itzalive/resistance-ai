@@ -415,7 +415,7 @@ def test_the_ship_gate_fails_when_the_latest_survivability_entry_fails(repo: Rep
 def test_the_ship_gate_fails_on_a_record_before_the_latest_survivability_entry(repo: Repo) -> None:
     records = [*base_records()[:3], record("16:30:00", {"CODE_REVIEW": 1})]
     repo.build(records=records)
-    fails(repo.gate("ship"), "ship", "older than the latest SURVIVABILITY entry")
+    fails(repo.gate("ship"), "ship", "no run record for the item counts SURVIVABILITY")
 
 
 def test_the_ship_gate_fails_with_no_record_counting_code_review(repo: Repo) -> None:
@@ -436,6 +436,143 @@ def test_a_low_item_ships_with_no_survivability_entry(repo: Repo) -> None:
     records = [*base_records()[:3], record("16:00:00", {"CODE_REVIEW": 1})]
     repo.build(plan_text=plan(risk="Low"), reviews=reviews, records=records)
     passes(repo.gate("ship"), "ship", "low")
+
+
+# G2 checkpoint: what the gates let through
+
+
+def with_row(row: str) -> str:
+    return plan(rows=[*HIGH_ROWS, row])
+
+
+def with_decision(decided_by: str) -> str:
+    return spec().replace("| D3 |", f"| D5 | A tag cap. | None. | {decided_by} |\n| D3 |")
+
+
+@pytest.mark.parametrize("row", [
+    "| R7 | x | c | 3 × 3 | High: owner decides | applies D3 |",
+    "| R7 | x | c | 3 × 3 | High | owner decides; applies D3 |",
+    "| R7 | reported by the owner, 2026-12-01 | c | 3 × 3 | High | owner decides |",
+    "| R7 | x | c | 3 × 3 | **High** | owner decides |",
+    "| R7 | x | c | 3 × 3 | high | owner decides |",
+    "| R7 | `a \\| b` | c | 3 × 3 | High | owner decides |",
+])
+def test_an_undecided_high_row_fails_however_it_is_written(repo: Repo, row: str) -> None:
+    """An unrelated decision id or date, emphasis, case or an escaped pipe doesn't hide the missing decision (R1)."""
+    repo.build(plan_text=with_row(row))
+    fails(repo.gate("plan"), "plan", "High row R7 cites no owner decision")
+
+
+@pytest.mark.parametrize(("decided_by", "passed"), [
+    ("Owner, 2026-12-01", True), ("Sam (owner), 2026-12-01", True),
+    ("default, Medium, A3", False), ("default, High, R8 (for the owner's sign-off)", False),
+])
+def test_only_a_decision_the_owner_made_decides_a_high_row(repo: Repo, decided_by: str, passed: bool) -> None:
+    repo.build(spec_text=with_decision(decided_by), plan_text=with_row("| R7 | x | c | 3 × 3 | High | decided: D5 |"))
+    if passed:
+        passes(repo.gate("plan"), "plan")
+    else:
+        fails(repo.gate("plan"), "plan", "High row R7 cites no owner decision")
+
+
+def test_a_named_owners_dated_decision_counts(repo: Repo) -> None:
+    repo.build(plan_text=with_row("| R7 | x | c | 3 × 3 | High | signed off: Sam (owner), 2026-12-01 |"))
+    passes(repo.gate("plan"), "plan")
+
+
+def test_a_decision_id_the_log_lacks_does_not_count_when_the_spec_mentions_it(repo: Repo) -> None:
+    repo.build(spec_text=spec().replace("1. Notes can be tagged.", "1. Notes can be tagged (#12's D9)."),
+               plan_text=with_row("| R7 | x | c | 3 × 3 | High | decided: D9 |"))
+    fails(repo.gate("plan"), "plan", "High row R7 cites no owner decision")
+
+
+@pytest.mark.parametrize(("text", "reason"), [
+    (plan().replace("## Risk register", "## Risks"), "no `## Risk register`"),
+    (plan().replace("| Class |", "| Level |"), "no Class column"),
+    (plan(alignment=False) + "\n**Alignment:** [APPROVED - READY FOR EXECUTION]\n", "no `**Alignment:**"),
+])
+def test_the_plan_gate_fails_when_it_cannot_read_what_it_checks(repo: Repo, text: str, reason: str) -> None:
+    repo.build(plan_text=text)
+    fails(repo.gate("plan"), "plan", reason)
+
+
+def test_a_plan_with_no_risk_line_takes_the_specs_class(repo: Repo) -> None:
+    repo.build(plan_text=plan().replace("**Risk:** High — lenses: correctness", ""))
+    passes(repo.gate("plan"), "plan", "high")
+
+
+def test_the_spec_gate_accepts_the_owners_marker_on_a_medium_spec(repo: Repo) -> None:
+    """A spec that was ever High keeps `[SPEC-APPROVED]` (spec-template.md)."""
+    repo.build(spec_text=spec(risk="Medium"))
+    passes(repo.gate("spec", plan_path=None), "spec", "medium")
+
+
+def test_the_triage_line_can_name_the_item(repo: Repo) -> None:
+    repo.build(spec_text=spec(title="# Tags").replace("Triage: Work item.", "Triage: Work item #63."))
+    passes(repo.gate("spec", plan_path=None), "spec")
+
+
+def test_an_empty_spec_session_line_fails(repo: Repo) -> None:
+    repo.build(spec_text=spec().replace("**Spec session:** session_0123", "**Spec session:** "))
+    fails(repo.gate("spec", plan_path=None), "spec", "no **Spec session:** line")
+
+
+def test_the_marker_time_is_when_it_was_committed_not_authored(repo: Repo) -> None:
+    """An amended or cherry-picked approval keeps its old author date."""
+    repo.build(records=[record("10:30:00", {"INDEPENDENT_AUDIT": 1})])
+    repo.write({SPEC: spec(status="`[SPEC-APPROVED]` by the owner; `[SPEC-APPROVED]` again.")})
+    git(repo.work, "add", "-A")
+    git(repo.work, "commit", "-q", "-m", "approve", "--date", at("10:15:00"), when=at("19:00:00"))
+    git(repo.work, "push", "-q", "origin", f"HEAD:refs/heads/{BRANCH}")
+    fails(repo.gate("spec"), "spec", "2026-12-01T19:00:00Z")
+
+
+def test_a_marker_whose_commit_cannot_be_found_fails(repo: Repo) -> None:
+    """A marker added while resolving a merge shows in no commit's own diff: no time to compare, so no pass."""
+    repo.write({SPEC: spec(status="pending")})
+    repo.commit("spec", at("09:00:00"))
+    git(repo.work, "checkout", "-q", "-b", "side")
+    repo.write({"side.md": "side\n"})
+    repo.commit("side", at("09:01:00"), push=None)
+    git(repo.work, "checkout", "-q", BRANCH)
+    repo.write({"other.md": "other\n"})
+    repo.commit("other", at("09:02:00"))
+    git(repo.work, "merge", "-q", "--no-commit", "--no-ff", "side")
+    repo.write({SPEC: spec(), ".review_log.jsonl": jsonl(base_reviews()),
+                ".run_records.jsonl": jsonl([record("09:30:00", {"INDEPENDENT_AUDIT": 1})])})
+    repo.commit("merge", at("19:00:00"))
+    fails(repo.gate("spec", plan_path=None), "spec", "can't find the time of the commit that added [SPEC-APPROVED]")
+
+
+def test_another_sessions_record_does_not_finish_the_ship_phase(repo: Repo) -> None:
+    """The spec session's record after an amendment comes later than survivability, but the ship session, which
+    stopped for the owner after its review, hasn't written its last one."""
+    records = [*base_records()[:3], record("16:30:00", {"CODE_REVIEW": 1}),
+               record("17:30:00", {"INDEPENDENT_AUDIT": 3})]
+    repo.build(records=records)
+    fails(repo.gate("ship"), "ship", "no run record for the item counts SURVIVABILITY")
+
+
+def test_the_execution_gate_passes_when_the_session_stopped_after_its_last_checkpoint(repo: Repo) -> None:
+    records = [*base_records()[:3], record("15:30:00", {})]
+    repo.build(records=records)
+    passes(repo.gate("execution"), "execution")
+
+
+def test_the_ship_gate_reads_the_default_branch_once_the_branch_is_merged_and_gone(repo: Repo) -> None:
+    repo.build()
+    git(repo.work, "checkout", "-q", "main")
+    git(repo.work, "merge", "-q", "--squash", BRANCH)
+    repo.commit("Tags (#63)", at("20:00:00"), push="main")
+    git(repo.work, "push", "-q", "origin", f":refs/heads/{BRANCH}")
+    fails(repo.gate("ship"), "ship", f"git fetch origin {BRANCH} failed")
+    passes(repo.gate("ship", "--branch", "main"), "ship")
+
+
+def test_a_log_line_with_no_time_zone_is_skipped(repo: Repo) -> None:
+    late = {**entry("CODE_REVIEW", "REJECTED", "18:00:00"), "ts": "2026-12-01T18:00:00"}
+    repo.build(reviews=[*base_reviews(), late])
+    passes(repo.gate("ship"), "ship")
 
 
 # The pushed branch, not the working tree (R14)

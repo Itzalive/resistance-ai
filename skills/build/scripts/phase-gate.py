@@ -15,12 +15,13 @@ folder (--plan). The folders are `specs_dir` and `plans_dir` in the working tree
 else `docs/specs` and `docs/plans`: the orchestrator's checkout is the owner's, so a branch can't widen its own check.
 
 Every gate needs, besides its own marker, a run record for the item that counts the phase's review in `reviews`,
-with a `ts` at or after the item's latest entry of that phase, and a run record, the same or a later one, at or
-after what the phase ends with: the latest commit that changed the marker's count in the file (spec and plan), or
-the latest survivability entry (ship). They can differ: a session that stopped for the owner recorded the review
+with a `ts` at or after the item's latest entry of that phase, and a run record, the same or a later one, that shows
+the phase ended: at or after the latest commit that changed the marker's count in the file (spec and plan), or
+counting `SURVIVABILITY` at or after its latest entry (ship, Medium and High). They can differ: a session that stopped for the owner recorded the review
 then, and its last record counts only what followed (`review-log.py tally`). Spec: the header names the item, `**Status:**` starts with the
 class's marker, and it has a `**Spec session:**` line. Plan: the header names the spec and has the Alignment line,
-and every High register row cites a decision the owner made. Execution: the latest checkpoint is APPROVED, there
+and every High register row cites a decision the owner made, in its Class cell or a later one: `decided: D<n>` (a
+decision-log row whose **Decided by** is the owner), `accepted: AR<n>` or `owner, YYYY-MM-DD`. Execution: the latest checkpoint is APPROVED, there
 are as many APPROVED checkpoints as groups, and the record carries `plan` and `tasks` for this plan. Ship: the
 latest code review is APPROVED and, for Medium and High, the latest survivability entry is PASS.
 Malformed log lines are skipped. Standard library only.
@@ -57,7 +58,9 @@ FOLDER = re.compile(r"[\w.-]+(?:/[\w.-]+)*")
 FILE_NAME = re.compile(r"[\w.-]+\.md")
 TASK = re.compile(r"^### Task (\d+)\b", re.M)
 RANGE = re.compile(r"(\d+)\s*[–-]\s*(\d+)|(\d+)")
-OWNER_DATE = re.compile(r"\bowner,\s*\d{4}-\d{2}-\d{2}\b", re.I)
+CITED = re.compile(r"\b(?:decided|accepted):\s*((?:D|AR)\d+(?:,\s*(?:D|AR)\d+)*)", re.I)
+OWNER_DECIDED = re.compile(r"owner\b|[^,|]*\(owner\)", re.I)  # `Owner, <date>` or the spec template's `Sam (owner), <date>`
+OWNER_DATE = re.compile(r"\bowner\)?,\s*\d{4}-\d{2}-\d{2}\b", re.I)
 
 
 class BadArgument(Exception):
@@ -219,7 +222,9 @@ def record_for(records: list[tuple[datetime, int, dict]], review: str, last: dat
         if not counting:
             raise GateFailed(f"every run record counting {review} is older than the latest {review} entry ({iso(last)})")
     for what, moment in ends:
-        if moment is not None and not any(entry[0] >= moment for entry in records):
+        if moment is None:
+            raise GateFailed(f"can't find the time of {what}")
+        if not any(entry[0] >= moment for entry in records):
             raise GateFailed(f"every run record for the item is older than {what} ({iso(moment)})")
     if extra is not None:
         problems = [extra(entry[2]) for entry in counting]
@@ -254,7 +259,7 @@ def table(body: str) -> tuple[list[str], list[list[str]]]:
     for line in body.splitlines():
         line = line.strip()
         if line.startswith("|"):
-            found.append([cell.strip() for cell in line.strip("|").split("|")])
+            found.append([cell.strip() for cell in re.split(r"(?<!\\)\|", line.strip("|"))])
         elif found:
             break
     data = [cells for cells in found[1:] if not all(set(cell) <= set("-: ") for cell in cells)]
@@ -307,7 +312,14 @@ def task_count(plan: str) -> int:
 
 
 def decision_ids(spec: str) -> set[str]:
-    return {cells[0] for cells in table(section(spec, "Decision log") or "")[1] if re.fullmatch(r"D\d+", cells[0])}
+    """The decision-log ids whose **Decided by** is the owner; a row decided by default is not the owner's."""
+    names, rows = table(section(spec, "Decision log") or "")
+    names = [name.lower() for name in names]
+    if "decided by" not in names:
+        return set()
+    column = names.index("decided by")
+    return {cells[0] for cells in rows if len(cells) > column and re.fullmatch(r"D\d+", cells[0])
+            and OWNER_DECIDED.match(cells[column])}
 
 
 def undecided_high_rows(plan: str, spec: str) -> list[str]:
@@ -324,14 +336,14 @@ def undecided_high_rows(plan: str, spec: str) -> list[str]:
     column = names.index("class")
     problems = []
     for cells in rows:
-        if column >= len(cells) or not cells[column].startswith("High"):
+        if column >= len(cells) or not cells[column].lstrip("*` ").lower().startswith("high"):
             continue
-        row = " | ".join(cells)
-        cited = (OWNER_DATE.search(row) or any(d in decisions for d in re.findall(r"\bD\d+\b", row))
-                 or any(a in accepted for a in re.findall(r"\bAR\d+\b", row)))
+        row = " | ".join(cells[column:])  # the class and what follows it, not the risk's own wording
+        ids = {found for cited in CITED.findall(row) for found in re.findall(r"[A-Z]+\d+", cited)}
+        cited = OWNER_DATE.search(row) or ids & (decisions | accepted)
         if not cited:  # "owner decides", the register's placeholder, names no decision, so it cites nothing
-            problems.append(f"High row {cells[0]} cites no owner decision (a decision-log D<n>, a spec AR<n> "
-                            "or `owner, YYYY-MM-DD`)")
+            problems.append(f"High row {cells[0]} cites no owner decision (`decided: D<n>` for a decision-log "
+                            "row the owner decided, `accepted: AR<n>` or `owner, YYYY-MM-DD`)")
     return problems
 
 
@@ -389,8 +401,9 @@ def gate(phase: str, ref: Ref, item: str, spec_path: str, plan_path: str | None)
         if klass in ("medium", "high"):
             survived = latest(reviews, "SURVIVABILITY")
             verdict_is(survived, "SURVIVABILITY", "PASS")
-            ends.append(("the latest SURVIVABILITY entry", survived[0]))
     record_for(records, review, last[0] if last else None, ends, carries_plan)
+    if phase == "ship" and klass in ("medium", "high"):  # `tally` counts it in the record that follows it
+        record_for(records, "SURVIVABILITY", survived[0], [])
     return klass
 
 

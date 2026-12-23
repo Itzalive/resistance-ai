@@ -422,3 +422,32 @@ def test_writing_plans_and_executing_plans_stop_where_the_handover_says() -> Non
             "an execution session stops after the last group's checkpoint, before plan end, and a review-and-ship "
             "session starts at plan end.") in straight
     assert straight.index("run plan end straight through") < straight.index("A phase session (its title")
+
+
+def test_the_next_session_starts_on_the_pushed_branch() -> None:
+    """Rule 4: the new session starts on the branch the last one pushed; only the spec session starts elsewhere."""
+    create = flat(step(BEFORE_EACH, 3))
+    assert ("`source_revision` set to that branch once it is pushed (the spec session starts from the default "
+            "branch)") in create
+
+
+def test_the_handover_says_what_each_phase_loads_and_what_its_gate_reads() -> None:
+    """AC2: a session that follows its handover leaves what `phase-gate.py` checks."""
+    gates = flat(step(HANDOVER, 6))
+    spec_part, rest = gates.split("Plan: ", 1)
+    plan_part, rest = rest.split("Execution: ", 1)
+    execution_part, ship_part = rest.split("Review and ship: ", 1)
+    assert "load `resistance-engine:design`" in spec_part and "stop at the spec's gate" in spec_part
+    assert "on a `**Spec session:**` line in the spec header in your first spec commit" in spec_part
+    assert "at its step 2" in plan_part and "stop after the Alignment commit" in plan_part
+    assert "`decided: D<n>`, `accepted: AR<n>` or `owner, YYYY-MM-DD`" in plan_part
+    assert "at its step 3; stop after the last group's checkpoint" in execution_part
+    assert "every task of the plan in its `tasks`, those an earlier record of the session counted" in execution_part
+    assert "at its step 3, and run plan end" in ship_part
+    assert "every review entry and record has the item id `<id>`" in flat(step(HANDOVER, 7))
+
+
+def test_a_lower_class_waits_for_the_owner_and_a_merged_branch_is_read_on_the_default() -> None:
+    check = flat(step(BEFORE_EACH, 1))
+    assert "When the class is lower than the one you last handed over, create nothing until the owner accepts it" in check
+    assert "`ship` gate fails because the branch is gone, its pull request was merged: check it with `--branch` set to the default branch" in check
