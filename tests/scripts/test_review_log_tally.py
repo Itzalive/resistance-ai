@@ -106,7 +106,7 @@ def test_findings_go_to_the_layer_run_record_maps_each_phase_to(tmp_path: Path, 
 
 
 def test_an_entry_without_usage_is_listed_never_counted(tmp_path: Path, transcripts: Transcripts) -> None:
-    reviews = [entry(1, "CODE_REVIEW"),  # before this session's record: neither counted nor listed
+    reviews = [entry(1, "CODE_REVIEW", session=None),  # before this session's record: an earlier record's
                "not json",
                entry(3, "CODE_REVIEW", 2, session=None, kinds=("real-bug",)),
                entry(4, "CODE_SELF_REVIEW"),
