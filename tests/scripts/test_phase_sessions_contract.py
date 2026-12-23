@@ -123,3 +123,60 @@ AMENDMENT_STEPS = "809eaadd6cf1c19ffaf44a12a3a34a0e602c7bd37d7a82feec78b884107b4
 def test_mnc2_amendment_steps_1_to_3_are_unchanged() -> None:
     steps = "".join(step(AMENDING, n) for n in (1, 2, 3))
     assert digest(steps) == AMENDMENT_STEPS, "amendment steps 1-3 changed: #63 MNC2 freezes them"
+
+
+RUN_RECORD = section(text("recording-runs"), "## Run record (one per run)")
+STEP_1B = section(text("ship"), "### Step 1b: Write the Run Record")
+
+
+def test_ac15_a_hand_off_to_another_session_ends_a_run() -> None:
+    definition = flat(RUN_RECORD.split("\n\n", 2)[1])
+    assert "handed to another session" in definition
+    same = bullet(RUN_RECORD, "**The skill that ends the run writes it.**")
+    assert "A phase that hands off to another in the same session" in same and "writes none" in same
+
+
+def test_ac15_a_phase_session_pushes_its_record_before_it_hands_over() -> None:
+    own = bullet(RUN_RECORD, "**A phase session writes its own.**")
+    assert "a hand-off to another session is its end" in own
+    assert "commits it and pushes it with the branch before the message that hands over or reports" in own
+
+
+def test_ac15_the_spec_session_records_each_amendment_and_a_waiting_requester_none() -> None:
+    own = bullet(RUN_RECORD, "**A phase session writes its own.**")
+    assert "The spec session writes another after each amendment it runs, pushed before it messages the requester" in own
+    assert "a session waiting for an amendment writes none while it waits" in own
+
+
+def test_the_orchestrator_writes_no_record() -> None:
+    own = bullet(RUN_RECORD, "**A phase session writes its own.**")
+    assert "orchestrator writes none: it never pushes" in own
+
+
+def test_k2_a_phase_session_counts_its_reviews_with_tally() -> None:
+    reviews = bullet(RUN_RECORD, "**Only this run's reviews.**")
+    assert "`review-log.py tally --item <item_id>`" in reviews and "this session's entries after its own last record" in reviews
+    assert "`no_usage`" in reviews and "count one only if your own context shows you wrote it" in reviews
+    ship = flat(STEP_1B)
+    assert "after its last run record" in ship and "highest round" in ship  # kept for a run in one session
+    assert "In a phase session (its title `<item> phase: review-and-ship`), take them from `review-log.py tally" in ship
+
+
+def test_ac12_the_execution_session_carries_the_plan_fields_and_review_and_ship_none() -> None:
+    plan = bullet(RUN_RECORD, "**Plan fields only when a plan ran.**")
+    assert "In phase sessions the execution session's record carries them" in plan
+    assert "the review-and-ship session's leaves them out, since they would count twice" in plan
+    ship = flat(STEP_1B)
+    assert ("A review-and-ship session leaves them out: the execution session's record carries them, and copying "
+            "them would count them twice.") in ship
+    assert "Log a slip in this session as a `slip` finding" in ship  # K6: no plan field for it there
+    tracker = flat(section(text("executing-plans"), "## Choose the path"))
+    assert ("in an execution phase session, they go into that session's own record, with its plan changes and slips, "
+            "before it hands over") in tracker
+
+
+def test_build_and_design_say_a_phase_session_writes_its_own_record() -> None:
+    for name in ("build", "design"):
+        stops = bullet(section(text(name), "## Throughout"), "**When the run stops in this phase**")
+        assert "A hand-off to another phase in the same session writes none" in stops, name
+        assert "A phase session writes its own when it finishes its phase, before its hand-over message" in stops, name

@@ -31,7 +31,7 @@ Before the first group, say which path you are taking and why the plan qualifies
 
 The main session dispatches every executor and reviewer, since a subagent can't start one. One executor at a time in a shared checkout.
 
-Track every group in the project's tracker (`issue_tracker` in `.claude/resistance-engine.json`, else the one the repo's instructions name), not a session-only to-do list. Record per group: the executor's model, attempts and tokens. `ship` turns these into the run record.
+Track every group in the project's tracker (`issue_tracker` in `.claude/resistance-engine.json`, else the one the repo's instructions name), not a session-only to-do list. Record per group: the executor's model, attempts and tokens. `ship` turns these into the run record; in an execution phase session, they go into that session's own record, with its plan changes and slips, before it hands over (`recording-runs`).
 
 ## Forward only
 

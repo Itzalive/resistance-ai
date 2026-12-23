@@ -42,7 +42,7 @@ Check: `triaging-work` was loaded or a triage record already existed; the code r
 
 ## Throughout
 
-- **When the run stops in this phase** (it waits for the owner's approval or answer, or is abandoned), load `resistance-engine:recording-runs` and write the run record before your final message. A hand-off to another phase writes none: the skill that ends the run writes it, which is `ship` when the run gets there.
+- **When the run stops in this phase** (it waits for the owner's approval or answer, or is abandoned), load `resistance-engine:recording-runs` and write the run record before your final message. A hand-off to another phase in the same session writes none: the skill that ends the run writes it, which is `ship` when the run gets there. A phase session writes its own when it finishes its phase, before its hand-over message (`recording-runs`).
 - **Before a command that writes outside the working tree** (a database, cloud resources, git history, a deploy, a message), load `resistance-engine:assessing-risk` and apply its agent-actions lens.
 - **Re-triage when a step finds the class is higher** (a plan touches a `RISK.md` path, the reviewer escalates, the `RISK.md` hook flags an edit): update the record and follow step 1 again from the new class.
 - **After compaction,** load this skill again. The triage record says which gates apply; the state of the branch says which step you're at (a plan exists, tasks are committed, a review is logged).

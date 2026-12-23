@@ -153,22 +153,34 @@ code review entry.
 ## Run record (one per run)
 
 A run is what a person starts, a phase or a skill run directly, up to where it stops:
-shipped, handed to the owner (an approval to give, a question to answer), or abandoned.
-Each run gets one record, written at its last step, before the final message. It is
-written then because what happened is still in context; it is lost later. The
-retrospective (`running-retrospectives`) reads these records and counts across them.
+shipped, handed to the owner (an approval to give, a question to answer), handed to
+another session, or abandoned. Each run gets one record, written at its last step, before
+the final message. It is written then because what happened is still in context; it is
+lost later. The retrospective (`running-retrospectives`) reads these records and counts
+across them.
 
 - **The skill that ends the run writes it.** A phase that hands off to another in the
-  same run (`build` loads `ship`, `design` loads `build`) writes none; the one that ends
+  same session (`build` loads `ship`, `design` loads `build`) writes none; the one that ends
   the run does, and names in `skill` the skill the run started with.
+- **A phase session writes its own.** A session an orchestrator created for one phase
+  (titled `<item> phase: <phase>`) is its own run, so a hand-off to another session is its
+  end. When it finishes its phase it writes its record, commits it and pushes it with the
+  branch before the message that hands over or reports. The spec session writes another
+  after each amendment it runs, pushed before it messages the requester; a session waiting
+  for an amendment writes none while it waits. The orchestrator writes none: it never pushes.
 - **One line when nothing went wrong.** `friction` is `[]`. Add a friction note only for
   something that happened in this run (kinds below), in a sentence of prose: what
   happened and what it cost.
 - **Only this run's reviews.** Count the item's review entries written after its last
   run record; an earlier run of the same item counted its own. The CLI refuses findings
-  in a layer that `reviews` has no review for.
+  in a layer that `reviews` has no review for. Other sessions' lines share a phase
+  session's log, so it takes `reviews` and `findings` from `review-log.py tally --item
+  <item_id>`: this session's entries after its own last record. `no_usage` lists entries it
+  can't attribute; count one only if your own context shows you wrote it.
 - **Plan fields only when a plan ran.** `executing-plans`' tallies go in the plan
-  fields; a run with no plan leaves them all out.
+  fields; a run with no plan leaves them all out. In phase sessions the execution
+  session's record carries them; the review-and-ship session's leaves them out, since
+  they would count twice, and its slips go in `slip` findings or its report.
 
 Write the record as JSON to a temporary file (or pipe it), then:
 
@@ -232,7 +244,8 @@ where `counts` is `{input, output, cache_read, cache_write}`.
 
 - A run's cost is the sum of its lines in both logs: each line holds only what the session's
   earlier lines didn't, so a run record holds the remainder after the last review entry.
-- The figures are a lower bound: they leave out calls the transcript doesn't show.
+- The figures are a lower bound: they leave out calls the transcript doesn't show, and a
+  session's work after its last line (a phase session's push and hand-over message).
 - A line without `usage` means the tokens are unknown, not zero: the transcript couldn't be
   read, or the harness has none. The next line that has it covers the gap.
 - A `usage` warning with exit code 0 needs nothing from you: the line is written, and logging it

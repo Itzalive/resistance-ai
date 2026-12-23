@@ -12,7 +12,8 @@ SHIP = Path(__file__).resolve().parents[2] / "skills" / "ship" / "SKILL.md"
 FROZEN = {
     "### Step 1: Verify Tests": "86d6a30e6ba7e91fc0932b257931427fe334aa5a6beaf758188b6eb1edcf6d75",
     # Re-frozen by #159 Task 6: its friction-note line counts survivors that fail round 1.
-    "### Step 1b: Write the Run Record": "61e270e16caa4de9e12825a0fe69dabd42597954ea75ada69a688fa54efb20ca",
+    # Re-frozen by #63 Task 3: a review-and-ship phase session counts with `tally` and writes no plan fields.
+    "### Step 1b: Write the Run Record": "df077fac67021ce832430ec94b5da97606a07af7726966bd05c46e1f72284e57",
     "### Step 1c: Architecture Check": "51ab387a5c40b0417ade905dc007e51faf0104841392d3837ac5178814a3fa4d",
     "### Step 2: Determine Base Branch": "5c226327b372fbd0f6408ae4c9c9fa3f123e24b154343b648bd2b4a0d00ecc31",
     "### Step 3: Present Options": "6c9091957efdfd5527033692097a72eabe1f69b6d0455504c77287b7cad098bb",
