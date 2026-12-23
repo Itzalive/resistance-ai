@@ -146,6 +146,7 @@ FRICTION_KINDS = (
     "hook-escalation",
     "surviving-mutants",
     "silent-child-session",
+    "missed-hand-back",
 )
 RUN_RECORD_FIELDS = ("item_id", "skill", "triage", "reviews", "findings", "tokens", "friction")
 # Present together, and only when the run executed a plan.

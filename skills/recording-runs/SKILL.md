@@ -222,6 +222,7 @@ through `build`, for example:
 | `hook-escalation` | A hook (the `RISK.md` path hook) flagged an edit |
 | `surviving-mutants` | Survivability's first run left survivors that failed round 1, or a chaos probe found a real bug. The CLI refuses survivability findings without it |
 | `silent-child-session` | A child session didn't report back |
+| `missed-hand-back` | This session amended a spec whose `**Spec session:**` line names another session, and it isn't the fallback amendment session the orchestrator created |
 
 ## Token usage
 

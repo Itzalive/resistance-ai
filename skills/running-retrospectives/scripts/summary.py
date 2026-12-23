@@ -26,6 +26,7 @@ FRICTION_KINDS = (
     "hook-escalation",
     "surviving-mutants",
     "silent-child-session",
+    "missed-hand-back",
     "other",
 )
 KINDS = (

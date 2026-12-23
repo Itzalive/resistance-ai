@@ -60,11 +60,12 @@ def test_a_range_change_is_accepted(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize("fields", [
     {"friction": {"rejection": 1, "other": 2}},
+    {"friction": {"missed-hand-back": 1}},
     {"missed": [{"kind": "missed-caller", "caught_by": "code-review", "missed_by": "plan-review"}]},
     {"missed": [{"kind": "real-bug", "caught_by": "spec-audit", "missed_by": None}]},
     {"lens_gaps": [{"lens": "data-integrity", "question": "What happens to lines a union merge reorders?"}]},
     {"change": "c" * 64},
-], ids=["other friction", "missed", "missed_by null", "lens gap", "sha256"])
+], ids=["other friction", "missed hand-back (#63)", "missed", "missed_by null", "lens gap", "sha256"])
 def test_accepted_shapes(tmp_path: Path, fields: dict) -> None:
     change = fields.get("change", A)
     result = run(report(block(**fields), change=change), tmp_path)
