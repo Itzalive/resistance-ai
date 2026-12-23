@@ -1,12 +1,12 @@
 # Spec template
 
 Load this file at step 10 to write the spec body (High: step 9, after the assumptions surface is approved). The spec holds only the intent the owner signs off. How the change is built belongs in the design document
-(`writing-plans`): file references, tests, the scored register, the controls.
+(`writing-plans`).
 
 ## Header
 
-The title, the triage line (`resistance-engine:triaging-work`: class and lenses), `**Status:**` and `**Shards:**`
-(SKILL.md step 8). After an amendment, the status names it and its sign-off.
+The title, the triage line (`resistance-engine:triaging-work`: class and lenses), `**Status:**`, `**Shards:**`
+(SKILL.md step 8) and, in a phase session, `**Spec session:**` (your id). After an amendment, the status names it and its sign-off.
 A Medium spec's status line starts `**Status:** `APPROVED - INDEPENDENT AUDIT`` once its gate passes, and a High spec's starts `**Status:** `[SPEC-APPROVED]``. Code review takes the first commit that adds that line as the spec's baseline for Closed risks; a spec that was ever High uses the `[SPEC-APPROVED]` line.
 A spec that was ever High and is moved to Medium still ends with the owner's `[SPEC-APPROVED]` after its audit, and its status line starts `**Status:** `[SPEC-APPROVED]``, not the Medium marker.
 
