@@ -8,7 +8,7 @@
 
 **Architecture:** no model
 
-**Open decisions:** none: R8 and R9 decided by the owner, 2026-12-23 (Approach) — assumptions: A1–A7
+**Open decisions:** none: R8 and R9 decided by the owner, 2026-12-23 (Approach) — assumptions: A1–A8
 
 **Size:** 7 tasks in 4 groups, 2 entry paths (orchestration from `/build` or `/design`; the hand-back from a phase session that finds a spec gap). `review-log.py` gains one friction kind and a `tally` subcommand on its existing surface.
 
