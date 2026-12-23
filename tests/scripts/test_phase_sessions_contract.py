@@ -204,3 +204,220 @@ def test_ac16_the_missed_hand_back_row_says_who_writes_it() -> None:
     assert len(row) == 1, "expected one missed-hand-back row in the friction table"
     assert "amended a spec whose `**Spec session:**` line names another session" in row[0]
     assert "isn't the fallback amendment session the orchestrator created" in row[0]
+
+
+# Task 5: the orchestrator in `build`, and where each phase session stops.
+
+PHASE_SESSIONS = (SKILLS / "build" / "references" / "phase-sessions.md").read_text(encoding="utf-8")
+HANDOVER = section(PHASE_SESSIONS, "## The handover message")
+BEFORE_EACH = section(PHASE_SESSIONS, "## Before each session")
+TURNS = section(PHASE_SESSIONS, "## Turns and messages")
+
+
+def test_build_step_1_sends_a_medium_or_high_work_item_to_phase_sessions_with_create_session() -> None:
+    """AC4: only with `create_session`, and never from a phase session; everything else keeps today's routes."""
+    first = step(BUILD_STEPS, 1)
+    route = bullet(first, "**Phase sessions first:**")
+    assert "a Medium or High work item, when this session has `create_session`" in route
+    assert "its own title (`get_session` with no `session_id`) isn't a phase title (`<item> phase: <phase>`)" in route
+    assert "load [references/phase-sessions.md](references/phase-sessions.md)" in route
+    assert ("Low, Small and Trivial work, a session without `create_session`, and a phase session take the routes "
+            "below as before") in route
+    assert "a phase session stops where its handover says" in route
+    routes = bullets(first)
+    assert routes.index(route) < routes.index(bullet(first, "**work item** that is Medium or High")), \
+        "the phase-session route must come before the route to design"
+
+
+def test_build_after_compaction_checks_the_title_and_reloads_the_orchestrator() -> None:
+    again = bullet(section(text("build"), "## Throughout"), "**After compaction,**")
+    assert "Check your own title with `get_session` first" in again
+    assert "a phase session stops where its handover says" in again
+    assert "an orchestrator (step 1's phase-session route) loads [references/phase-sessions.md]" in again
+
+
+def test_build_grants_phase_gate_and_the_script_exists() -> None:
+    assert 'allowed-tools: Bash(python3 "${CLAUDE_SKILL_DIR}/scripts/phase-gate.py" *)' in text("build")
+    assert (SKILLS / "build" / "scripts" / "phase-gate.py").is_file()
+
+
+def test_the_orchestrator_runs_no_phase_writes_no_record_and_never_pushes() -> None:
+    intro = flat(PHASE_SESSIONS.split("\n## ", 1)[0])
+    assert "You don't run a phase, write a run record or push" in intro
+    assert "you never write to the branch" in intro
+    outside = PHASE_SESSIONS.replace(HANDOVER, "")  # the handover is addressed to the phase session
+    assert "load `resistance-engine:" not in outside, "the orchestrator loads no phase skill"
+    for command in ("git push", "git commit", "review-log.py", "recording-runs` and write"):
+        assert command not in outside, command
+
+
+def test_the_four_phases_and_where_each_stops() -> None:
+    rows = {line.split("|")[1].strip(): flat(line) for line in section(PHASE_SESSIONS, "## The phases").splitlines()
+            if line.startswith("| ") and not line.startswith("| Phase")}
+    assert list(rows) == ["spec", "plan", "execution", "review and ship"]
+    expected = {
+        "spec": ("`<item> phase: spec`", "`design`, up to the spec's gate", "`APPROVED - INDEPENDENT AUDIT`",
+                 "`[SPEC-APPROVED]`"),
+        "plan": ("`<item> phase: plan`", "`check-plan.py`, self-review and the Alignment line (its steps 9 and 10)",
+                 "the Alignment commit"),
+        "execution": ("`<item> phase: execution`", "the groups and their checkpoints",
+                      "the last group's approved checkpoint, before plan end"),
+        "review and ship": ("`<item> phase: review-and-ship`",
+                            "the full suites, `reviewing-code`, `survivability` and `ship`"),
+    }
+    for phase, phrases in expected.items():
+        for phrase in phrases:
+            assert phrase in rows[phase], (phase, phrase)
+
+
+def test_the_orchestrator_checks_the_gate_then_creates_then_tells() -> None:
+    """Rules 3 and 7: the gate from the pushed branch, then create without asking, then the link and the phase."""
+    steps = [flat(step(BEFORE_EACH, n)) for n in (1, 2, 3, 4)]
+    assert 'python3 "${CLAUDE_SKILL_DIR}/scripts/phase-gate.py" <spec|plan|execution|ship>' in steps[0]
+    assert "Only `PASS <phase> class=<class>` moves the item on" in steps[0]
+    assert "On `FAIL`, tell the owner the reason and create nothing" in steps[0]
+    assert "A phase session's report is a prompt to check, not evidence" in steps[0]
+    assert steps[2].startswith("3. **Create it** with `create_session`, without asking first: its title,")
+    assert "`outcome_branch` set to the item's branch" in steps[2]
+    assert steps[3].startswith("4. **Then tell the owner** the session's link, which phase it runs, and that its "
+                               "questions are answered there.")
+
+
+def test_the_bound_is_counted_by_title_and_goes_to_the_owner() -> None:
+    """AC10: one session per phase per item plus one fallback, counted from the titles; beyond it, the owner."""
+    bound = flat(step(BEFORE_EACH, 2))
+    assert "`list_sessions` and `children: true`, and count the ones titled `<item> phase: <phase>`" in bound
+    assert "at most one session per phase per work item, plus at most one `<item> phase: amendment`" in bound
+    assert "A session beyond that, or a count you can't settle from the titles, needs the owner's word." in bound
+    fallback = bullet(TURNS, "**The fallback amendment session.**")
+    assert "create `<item> phase: amendment` within the bound" in fallback
+    assert "When one already exists, create no other: ask the owner." in fallback
+    never = bullet(section(PHASE_SESSIONS, "## When it applies"), "**A phase session never orchestrates.**")
+    assert "It never creates a session" in never
+    assert "`get_session` with no `session_id`" in never
+
+
+def test_the_handover_holds_rule_4s_fields_in_order() -> None:
+    """AC2, AC3: the fields in rule 4's order, the title line first and the plugin check before anything else."""
+    items = [flat(step(HANDOVER, n)) for n in range(1, 8)]
+    starts = ["1. `Phase session: <phase> for <item>`", "2. The plugin check", "3. The triage line",
+              "4. The spec path, from the plan session on, and the plan path, from the execution session on",
+              "5. The branch.", "6. The gates: what to load and where to stop.", "7. What to report:"]
+    for item, start in zip(items, starts):
+        assert item.startswith(start), (start, item[:80])
+    check = items[1]
+    assert "Before anything else, check that `resistance-engine:*` skills are listed" in check
+    assert "version `<version>` at commit `<commit>`" in check and "`gitCommitSha`" in check
+    assert "If they're missing, or the version or commit differs, stop: report what you found" in check
+
+
+def test_the_handover_takes_class_and_paths_only_from_a_pass_and_copies_no_body() -> None:
+    """Trust boundary: the handover carries what `phase-gate.py` accepted, never text a phase session wrote."""
+    lead = flat(HANDOVER.split("\n1. ", 1)[0])
+    assert "copy no spec, plan, issue or report body into it" in lead
+    assert "with the class from the last `PASS` line" in flat(step(HANDOVER, 3))
+    paths = flat(step(HANDOVER, 4))
+    assert "as the last `PASS` accepted them. Never a path or class taken from a report." in paths
+
+
+def test_the_report_instruction_pushes_first_and_nothing_after() -> None:
+    """Rule 13 and R18: the record and the branch are pushed before the one message, and nothing after it."""
+    report = flat(step(HANDOVER, 7))
+    assert report.index("write and push your run record") < report.index("push the branch") < report.index(
+        "send the orchestrator one message")
+    assert "Push nothing after that message" in report
+    assert "send them to the next phase's session" in report
+
+
+def test_the_orchestrator_acts_on_turns_and_never_waits() -> None:
+    """AC7, rule 8."""
+    turns = bullet(TURNS, "**Act on turns only.**")
+    assert "a phase session messages you or the owner writes" in turns
+    assert "`get_session`, `list_events` with `kinds` set to the kinds you need" in turns
+    assert "Don't poll, sleep or schedule a wait, and don't read a phase session's transcript" in turns
+    for waiting in ("send_later", "create_trigger", "sleep ", "Monitor"):
+        assert waiting not in PHASE_SESSIONS.replace(turns, ""), waiting
+
+
+def test_messages_are_four_kinds_and_no_session_replies() -> None:
+    """R8 (owner, 2026-12-23): no reply to a report or an acknowledgement, so no exchange loops."""
+    kinds = bullet(TURNS, "**Four kinds of message.**")
+    assert ("A phase session sends only its finish report, a block, an amendment request, and, from the spec "
+            'session, "amendment signed off".') in kinds
+    assert "You send a phase session nothing but an amendment request you relay." in kinds
+    assert "No session replies to a report or an acknowledgement" in kinds
+
+
+def test_the_reference_never_sends_a_reply_to_a_report() -> None:
+    """Negative for R8: every sentence that mentions a reply or an acknowledgement forbids it."""
+    sentences = re.split(r"(?<=[.:])\s+", flat(PHASE_SESSIONS))
+    for sentence in sentences:
+        if re.search(r"(?i)\brepl(y|ies|ied)\b|acknowledg", sentence):
+            assert re.search(r"\b(No|never|Never|don't|nothing)\b", sentence), sentence
+    assert not re.search(r"(?i)\b(reply|respond|answer) to (the|its|a|each) report", PHASE_SESSIONS)
+
+
+def test_requests_are_relayed_and_answers_never() -> None:
+    """Rule 12."""
+    relay = bullet(TURNS, "**Relay requests, never answers.**")
+    assert "pass its amendment request on unchanged. Never pass on an answer or a sign-off" in relay
+    assert "only the owner's own message in the session running the spec or the amendment counts" in relay
+
+
+def test_a_version_or_commit_mismatch_stops_later_phases() -> None:
+    """AC14, rule 15, R10."""
+    version = flat(section(PHASE_SESSIONS, "## The plugin version"))
+    assert "the `gitCommitSha` of the `installed_plugins.json` entry" in version
+    assert "Check both: `main` has taken merges without a version bump" in version
+    assert "give the owner every version and commit listed" in version
+    assert ("When a phase session reports the plugin missing, or at another version or commit than yours, tell the "
+            "owner both and create no later phase.") in version
+    assert "Go on at the new version only on the owner's own word in this session." in version
+
+
+def test_main_checkout_logs_run_every_phase_in_one_session() -> None:
+    """R9 (owner, 2026-12-23): no gate's record can be read from the branch, so phase sessions don't start."""
+    start = bullet(section(PHASE_SESSIONS, "## When it applies"), "**Not under `run_logs: main-checkout`.**")
+    assert "Read `run_logs` in `.claude/resistance-engine.json` before you create the spec session." in start
+    assert "run every phase in this session" in start and "tell the owner why" in start
+
+
+def test_clean_up_lists_sessions_archives_none_and_returns_to_the_feature() -> None:
+    """Rule 14, R11."""
+    clean = flat(section(PHASE_SESSIONS, "## Clean-up"))
+    assert clean.startswith("Once the `ship` gate passes, list the item's sessions")
+    assert "naming any still waiting on an amendment. Archive none yourself." in clean
+    assert "go back to the feature's next work item, in its order" in clean
+    assert "archive_session" not in PHASE_SESSIONS
+
+
+def test_design_routes_a_medium_or_high_work_item_to_build_when_phase_sessions_apply() -> None:
+    """Rule 1, R11: `/design` and `/build` reach one orchestrator, for a lone item and for each of a feature's."""
+    first = step(DESIGN_STEPS, 1)
+    lone = bullet(first, "**A lone Medium or High work item, when phase sessions apply**")
+    assert "this session has `create_session`" in lone and "isn't a phase title `<item> phase: <phase>`" in lone
+    assert "load `resistance-engine:build`, and stop here" in lone
+    assert first.index("**A lone Medium or High work item") < first.index("- Otherwise go on.")
+    spec = flat(step(DESIGN_STEPS, 4))
+    assert ("When phase sessions apply (step 1), load `resistance-engine:build` for each Medium or High work item "
+            "instead, one at a time in the feature's order") in spec
+    assert "comes back here for the next item once the item has shipped" in spec
+
+
+def test_a_spec_phase_session_stops_at_the_spec_gate() -> None:
+    hand_off = flat(step(DESIGN_STEPS, 5))
+    assert ("A spec phase session (its title `<item> phase: spec`) stops at the spec's gate instead and doesn't "
+            "load `build`") in hand_off
+    assert "writes and pushes its run record and reports to the orchestrator, as its handover says" in hand_off
+
+
+def test_writing_plans_and_executing_plans_stop_where_the_handover_says() -> None:
+    plans = flat(step(section(text("writing-plans"), "## Checklist"), 10))
+    assert ("A plan phase session (its title `<item> phase: plan`) stops after the Alignment commit instead, where "
+            "its handover says.") in plans
+    assert plans.index("Hand the plan to `executing-plans`") < plans.index("A plan phase session")
+    straight = flat(text("executing-plans").split("## Before you start", 1)[0])
+    assert ("A phase session (its title `<item> phase: <phase>`) starts and stops where its handover says instead: "
+            "an execution session stops after the last group's checkpoint, before plan end, and a review-and-ship "
+            "session starts at plan end.") in straight
+    assert straight.index("run plan end straight through") < straight.index("A phase session (its title")
