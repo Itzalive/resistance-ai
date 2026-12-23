@@ -1,6 +1,7 @@
 ---
 name: build
 description: Start here for a change to make, from a one-line fix to a planned work item. Triages it, then plans, tests and reviews it at the gates its risk calls for.
+allowed-tools: Bash(python3 "${CLAUDE_SKILL_DIR}/scripts/phase-gate.py" *)
 ---
 
 # Build

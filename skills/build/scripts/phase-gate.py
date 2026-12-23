@@ -1,0 +1,426 @@
+#!/usr/bin/env python3
+"""Check from the pushed branch whether a phase session's gate has passed (#63 rule 7, K5, R1, R3-R6, R12, R14).
+
+  phase-gate.py <spec|plan|execution|ship> --branch BRANCH --item ID --spec PATH [--plan PATH]
+
+Fetches origin/BRANCH (with a timeout) and reads the spec, the plan and both run logs at that ref with `git show`,
+never the working tree, so a phase session's unpushed work doesn't count. Prints one line:
+
+  PASS <phase> class=<class>     exit 0; the class is the plan's **Risk** line, else the spec header's `Risk:`
+  FAIL <phase>: <reason>         exit 1
+
+Exit 2 for bad arguments, before git runs: an argument starting with `-`, a branch or item with other characters
+than [\\w./-] (item: [\\w.:-]), a path with `..`, or a path not directly in the specs folder (--spec) or the plans
+folder (--plan). The folders are `specs_dir` and `plans_dir` in the working tree's `.claude/resistance-engine.json`,
+else `docs/specs` and `docs/plans`: the orchestrator's checkout is the owner's, so a branch can't widen its own check.
+
+Every gate needs, besides its own marker, a run record for the item that counts the phase's review in `reviews`,
+with a `ts` at or after the item's latest entry of that phase and (spec and plan) the commit time of the latest
+commit that changed the marker's count in the file. Spec: the header names the item, `**Status:**` starts with the
+class's marker, and it has a `**Spec session:**` line. Plan: the header names the spec and has the Alignment line,
+and every High register row cites a decision the owner made. Execution: the latest checkpoint is APPROVED, there
+are as many APPROVED checkpoints as groups, and the record carries `plan` and `tasks` for this plan. Ship: the
+latest code review is APPROVED and, for Medium and High, the latest survivability entry is PASS.
+Malformed log lines are skipped. Standard library only.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import signal
+import subprocess
+import sys
+from datetime import datetime
+from pathlib import Path
+
+PHASES = ("spec", "plan", "execution", "ship")
+REVIEW_OF = {"spec": "INDEPENDENT_AUDIT", "plan": "PLAN_SELF_REVIEW", "execution": "CHECKPOINT_REVIEW",
+             "ship": "CODE_REVIEW"}
+CONFIG = Path(".claude") / "resistance-engine.json"
+FOLDERS = {"spec": ("specs_dir", "docs/specs"), "plan": ("plans_dir", "docs/plans")}
+REVIEW_LOG = ".review_log.jsonl"
+RUN_LOG = ".run_records.jsonl"
+MEDIUM_MARKER = "APPROVED - INDEPENDENT AUDIT"
+HIGH_MARKER = "[SPEC-APPROVED]"
+ALIGNMENT = "**Alignment:** [APPROVED - READY FOR EXECUTION]"
+FETCH_TIMEOUT = 60.0  # seconds; PHASE_GATE_FETCH_TIMEOUT overrides it
+GIT_TIMEOUT = 30.0
+
+BRANCH = re.compile(r"[\w./-]+")
+ITEM = re.compile(r"[\w.:-]+")
+FOLDER = re.compile(r"[\w.-]+(?:/[\w.-]+)*")
+FILE_NAME = re.compile(r"[\w.-]+\.md")
+TASK = re.compile(r"^### Task (\d+)\b", re.M)
+RANGE = re.compile(r"(\d+)\s*[–-]\s*(\d+)|(\d+)")
+OWNER_DATE = re.compile(r"\bowner,\s*\d{4}-\d{2}-\d{2}\b", re.I)
+
+
+class BadArgument(Exception):
+    pass
+
+
+class GateFailed(Exception):
+    pass
+
+
+# Arguments
+
+
+def plain(name: str, value: str, shape: re.Pattern[str]) -> str:
+    if value.startswith("-") or ".." in value or not shape.fullmatch(value):
+        raise BadArgument(f"--{name} {value!r} must be plain ({shape.pattern}), not start with '-' or contain '..'")
+    return value
+
+
+def checkout_root(start: Path) -> Path | None:
+    """The working tree holding start, found without running git: the nearest folder with a `.git`."""
+    for folder in (start, *start.parents):
+        if (folder / ".git").exists():
+            return folder
+    return None
+
+
+def folders(root: Path | None) -> dict[str, str]:
+    config: object = {}
+    if root is not None:
+        try:
+            config = json.loads((root / CONFIG).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            config = {}
+    found = {}
+    for kind, (key, default) in FOLDERS.items():
+        value = config.get(key, default) if isinstance(config, dict) else default
+        value = value.strip().rstrip("/") if isinstance(value, str) else ""
+        if value.startswith("-") or ".." in value or not FOLDER.fullmatch(value):
+            raise BadArgument(f"{key} in {CONFIG} is not a plain relative folder: {value!r}")
+        found[kind] = value
+    return found
+
+
+def checked_path(kind: str, value: str, folder: str) -> str:
+    value = value.removeprefix("./")
+    parent, _, name = value.rpartition("/")
+    if value.startswith("-") or ".." in value or parent != folder or not FILE_NAME.fullmatch(name):
+        raise BadArgument(f"--{kind} {value!r} must be a .md file directly in {folder}/ ([\\w.-] characters)")
+    return value
+
+
+# Git, at the pushed ref
+
+
+def run_git(root: Path, args: list[str], timeout: float) -> subprocess.CompletedProcess[str]:
+    """git with an argument list and no shell; the whole process group is killed on timeout."""
+    env = {**os.environ, "GIT_TERMINAL_PROMPT": "0"}
+    process = subprocess.Popen(["git", "-C", str(root), *args], stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                               text=True, env=env, start_new_session=True)
+    try:
+        out, err = process.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        os.killpg(process.pid, signal.SIGKILL)
+        process.communicate()
+        raise
+    return subprocess.CompletedProcess(process.args, process.returncode, out, err)
+
+
+class Ref:
+    def __init__(self, root: Path, branch: str) -> None:
+        self.root = root
+        self.branch = branch
+        self.ref = f"refs/remotes/origin/{branch}"
+
+    def fetch(self) -> None:
+        timeout = float(os.environ.get("PHASE_GATE_FETCH_TIMEOUT", FETCH_TIMEOUT))
+        try:
+            result = run_git(self.root, ["fetch", "--quiet", "origin", f"+refs/heads/{self.branch}:{self.ref}"],
+                             timeout)
+        except subprocess.TimeoutExpired:
+            raise GateFailed(f"git fetch origin {self.branch} timed out after {timeout:g}s") from None
+        except OSError as error:
+            raise GateFailed(f"git can't run: {error}") from None
+        if result.returncode != 0:
+            detail = (result.stderr.strip().splitlines() or ["no message"])[-1]
+            raise GateFailed(f"git fetch origin {self.branch} failed: {detail}")
+
+    def show(self, path: str) -> str | None:
+        result = run_git(self.root, ["show", f"{self.ref}:{path}"], GIT_TIMEOUT)
+        return result.stdout if result.returncode == 0 else None
+
+    def read(self, path: str) -> str:
+        text = self.show(path)
+        if text is None:
+            raise GateFailed(f"{path} is not on origin/{self.branch}")
+        return text
+
+    def marker_time(self, marker: str, path: str) -> datetime | None:
+        """Commit time of the latest commit at the ref that changed how often `marker` occurs in `path`."""
+        result = run_git(self.root, ["log", "-1", f"-S{marker}", "--format=%cI", self.ref, "--", path], GIT_TIMEOUT)
+        return when(result.stdout.strip()) if result.returncode == 0 else None
+
+
+# The logs
+
+
+def when(text: object) -> datetime | None:
+    if not isinstance(text, str):
+        return None
+    try:
+        moment = datetime.fromisoformat(text.strip().replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return moment if moment.tzinfo is not None else None
+
+
+def log_rows(text: str | None, item: str) -> list[tuple[datetime, int, dict]]:
+    """The item's rows with a valid `ts`, as (ts, line, row) in log order; malformed lines are skipped."""
+    rows = []
+    for number, line in enumerate((text or "").splitlines(), 1):
+        try:
+            row = json.loads(line)
+        except (ValueError, RecursionError):
+            continue
+        if not isinstance(row, dict) or str(row.get("item_id", "")).strip() != item:
+            continue
+        moment = when(row.get("ts"))
+        if moment is not None:
+            rows.append((moment, number, row))
+    return rows
+
+
+def of_phase(entries: list[tuple[datetime, int, dict]], phase: str) -> list[tuple[datetime, int, dict]]:
+    return sorted(entry for entry in entries if entry[2].get("phase") == phase)
+
+
+def latest(entries: list[tuple[datetime, int, dict]], phase: str) -> tuple[datetime, int, dict] | None:
+    found = of_phase(entries, phase)
+    return found[-1] if found else None
+
+
+def verdict_is(entry: tuple[datetime, int, dict] | None, phase: str, verdict: str) -> None:
+    found = entry[2].get("verdict") if entry else "missing"
+    if found != verdict:
+        raise GateFailed(f"the latest {phase} entry is {found}, not {verdict}")
+
+
+def record_for(records: list[tuple[datetime, int, dict]], review: str, after: list[tuple[str, datetime | None]],
+               extra=None) -> None:
+    """A record counting `review`, at or after each named moment, that `extra` (if given) accepts."""
+    counting = [entry for entry in records
+                if isinstance(entry[2].get("reviews"), dict) and review in entry[2]["reviews"]]
+    if not counting:
+        raise GateFailed(f"no run record for the item counts {review}")
+    for what, moment in after:
+        if moment is not None:
+            counting = [entry for entry in counting if entry[0] >= moment]
+            if not counting:
+                raise GateFailed(f"every run record counting {review} is older than {what} ({iso(moment)})")
+    if extra is not None:
+        problems = [extra(entry[2]) for entry in counting]
+        if all(problems):
+            raise GateFailed(problems[-1])
+
+
+def iso(moment: datetime) -> str:
+    return moment.isoformat().replace("+00:00", "Z")
+
+
+# The documents
+
+
+def header(text: str) -> list[str]:
+    lines = []
+    for line in text.splitlines():
+        if line.startswith("## "):
+            break
+        lines.append(line)
+    return lines
+
+
+def section(text: str, heading: str) -> str | None:
+    match = re.search(rf"^## {re.escape(heading)}\b.*?$(.*?)(?=^## |\Z)", text, re.M | re.S)
+    return match.group(1) if match else None
+
+
+def table(body: str) -> tuple[list[str], list[list[str]]]:
+    """The header cells and the data rows of the first markdown table in body; a row is its list of cells."""
+    found = []
+    for line in body.splitlines():
+        line = line.strip()
+        if line.startswith("|"):
+            found.append([cell.strip() for cell in line.strip("|").split("|")])
+        elif found:
+            break
+    data = [cells for cells in found[1:] if not all(set(cell) <= set("-: ") for cell in cells)]
+    return (found[0] if found else []), data
+
+
+def names_item(spec: str, item: str) -> bool:
+    lines = header(spec)
+    title = [line for line in lines if line.startswith("# ")][:1]
+    triage = [line for line in lines if re.match(r"(?:\*\*)?Triage:", line)]
+    word = re.compile(rf"(?<![\w#])#?{re.escape(item)}(?!\w)")
+    return any(word.search(line) for line in title + triage)
+
+
+SPEC_RISK = re.compile(r"\bRisk:\**\s*(Low|Medium|High)\b", re.I)  # anywhere in the triage line
+PLAN_RISK = re.compile(r"^\*\*Risk:\*\*\s*(Low|Medium|High)\b", re.I)  # the plan's own **Risk** line
+
+
+def risk_class(text: str, line_shape: re.Pattern[str]) -> str | None:
+    """The class the first header line of that shape names."""
+    for line in header(text):
+        match = line_shape.search(line)
+        if match:
+            return match.group(1).lower()
+    return None
+
+
+def status_marker(spec: str, klass: str) -> str:
+    """The marker the spec's status line starts with, a leading backtick allowed (the spec template's form)."""
+    status = [line for line in header(spec) if line.startswith("**Status:**")]
+    if not status:
+        raise GateFailed("the spec header has no **Status:** line")
+    start = status[0][len("**Status:**"):].lstrip().lstrip("`")
+    allowed = (HIGH_MARKER,) if klass == "high" else (HIGH_MARKER, MEDIUM_MARKER)
+    for marker in allowed:
+        if start.startswith(marker):
+            return marker
+    raise GateFailed(f"the spec's **Status:** doesn't start with {' or '.join(allowed)} (class {klass})")
+
+
+def checkpoint_groups(plan: str) -> int:
+    body = section(plan, "Checkpoints")
+    if body is None:
+        return 0
+    return sum(1 for cells in table(body)[1] if len(cells) > 1 and RANGE.search(cells[1]))
+
+
+def task_count(plan: str) -> int:
+    return len(set(TASK.findall(plan)))
+
+
+def decision_ids(spec: str) -> set[str]:
+    return {cells[0] for cells in table(section(spec, "Decision log") or "")[1] if re.fullmatch(r"D\d+", cells[0])}
+
+
+def undecided_high_rows(plan: str, spec: str) -> list[str]:
+    """Each High register row that cites no decision the owner made (R1)."""
+    body = section(plan, "Risk register")
+    if body is None:
+        return ["no `## Risk register`"]
+    decisions = decision_ids(spec)
+    accepted = set(re.findall(r"\bAR\d+\b", spec))
+    names, rows = table(body)
+    names = [name.lower() for name in names]
+    if "class" not in names:
+        return ["the `## Risk register` table has no Class column"]
+    column = names.index("class")
+    problems = []
+    for cells in rows:
+        if column >= len(cells) or not cells[column].startswith("High"):
+            continue
+        row = " | ".join(cells)
+        cited = (OWNER_DATE.search(row) or any(d in decisions for d in re.findall(r"\bD\d+\b", row))
+                 or any(a in accepted for a in re.findall(r"\bAR\d+\b", row)))
+        if not cited:  # "owner decides", the register's placeholder, names no decision, so it cites nothing
+            problems.append(f"High row {cells[0]} cites no owner decision (a decision-log D<n>, a spec AR<n> "
+                            "or `owner, YYYY-MM-DD`)")
+    return problems
+
+
+# The gates
+
+
+def gate(phase: str, ref: Ref, item: str, spec_path: str, plan_path: str | None) -> str:
+    spec = ref.read(spec_path)
+    if not names_item(spec, item):
+        raise GateFailed(f"the header of {spec_path} doesn't name item {item}")
+    plan = ref.read(plan_path) if plan_path else None
+    if plan is not None:
+        spec_line = [line for line in header(plan) if line.startswith("**Spec:**")]
+        if not spec_line or not re.search(rf"(?<![\w./-]){re.escape(spec_path)}(?![\w./-])", spec_line[0]):
+            raise GateFailed(f"the header of {plan_path} doesn't name the spec {spec_path}")
+    klass = (risk_class(plan, PLAN_RISK) if plan is not None else None) or risk_class(spec, SPEC_RISK)
+    if klass is None:
+        raise GateFailed("no class: neither the plan's **Risk** line nor the spec header's `Risk:` names one")
+    reviews = log_rows(ref.show(REVIEW_LOG), item)
+    records = log_rows(ref.show(RUN_LOG), item)
+    review = REVIEW_OF[phase]
+    last = latest(reviews, review)
+    after = [(f"the latest {review} entry", last[0] if last else None)]
+    carries_plan = None
+
+    if phase == "spec":
+        marker = status_marker(spec, klass)
+        if not any(line.startswith("**Spec session:**") and line[len("**Spec session:**"):].strip()
+                   for line in header(spec)):
+            raise GateFailed("the spec header has no **Spec session:** line")
+        after.append((f"the commit that added {marker}", ref.marker_time(marker, spec_path)))
+    elif phase == "plan":
+        if ALIGNMENT not in (line.strip() for line in header(plan)):
+            raise GateFailed(f"the plan header has no `{ALIGNMENT}` line")
+        problems = undecided_high_rows(plan, spec)
+        if problems:
+            raise GateFailed("; ".join(problems))
+        after.append(("the commit that added the Alignment line", ref.marker_time(ALIGNMENT, plan_path)))
+    elif phase == "execution":
+        verdict_is(last, review, "APPROVED")
+        approved = sum(1 for entry in of_phase(reviews, review) if entry[2].get("verdict") == "APPROVED")
+        groups = checkpoint_groups(plan)
+        if approved < groups:
+            raise GateFailed(f"{approved} APPROVED {review} entries for {groups} checkpoint groups")
+        tasks = task_count(plan)
+
+        def carries_plan(record: dict) -> str | None:
+            if str(record.get("plan", "")).removeprefix("./") != plan_path:
+                return f"no run record counting {review} names the plan {plan_path}"
+            if record.get("tasks") != tasks:
+                return f"the run record has tasks {record.get('tasks')!r}; the plan has {tasks}"
+            return None
+    else:
+        verdict_is(last, review, "APPROVED")
+        if klass in ("medium", "high"):
+            survived = latest(reviews, "SURVIVABILITY")
+            verdict_is(survived, "SURVIVABILITY", "PASS")
+            after.append(("the latest SURVIVABILITY entry", survived[0]))
+    record_for(records, review, after, carries_plan)
+    return klass
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("phase", choices=PHASES)
+    parser.add_argument("--branch", required=True)
+    parser.add_argument("--item", required=True)
+    parser.add_argument("--spec", required=True)
+    parser.add_argument("--plan")
+    args = parser.parse_args(argv)
+    try:
+        branch = plain("branch", args.branch, BRANCH)
+        item = plain("item", args.item, ITEM)
+        root = checkout_root(Path.cwd())
+        where = folders(root)
+        spec_path = checked_path("spec", args.spec, where["spec"])
+        plan_path = checked_path("plan", args.plan, where["plan"]) if args.plan is not None else None
+        if args.phase != "spec" and plan_path is None:
+            raise BadArgument(f"the {args.phase} gate needs --plan")
+        if root is None:
+            raise BadArgument("run from inside the orchestrator's checkout")
+    except BadArgument as error:
+        print(f"phase-gate: {error}", file=sys.stderr)
+        return 2
+    try:
+        ref = Ref(root, branch)
+        ref.fetch()
+        klass = gate(args.phase, ref, item, spec_path, plan_path)
+    except GateFailed as error:
+        print(f"FAIL {args.phase}: {error}")
+        return 1
+    print(f"PASS {args.phase} class={klass}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
