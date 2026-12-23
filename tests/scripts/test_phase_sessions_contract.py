@@ -101,6 +101,7 @@ def test_mnc2_amendment_step_1_adds_a_decision_log_row() -> None:
 
 def test_mnc2_amendment_step_2_checks_and_audits_the_amendment() -> None:
     second = flat(step(AMENDING, 2))
+    assert "scripts/check-spec.py" in second and "Then audit the amendment" in second
     assert second.index("scripts/check-spec.py") < second.index("Then audit the amendment")
     assert "the self-review fork" in second and "and then the `auditor` at the class's model" in second
     assert "For High, run the `risk-assessor` on it before its self-review" in second
