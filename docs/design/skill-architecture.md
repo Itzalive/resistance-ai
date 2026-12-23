@@ -36,7 +36,7 @@ From the owner, 2026-12-04 and 2026-12-05:
 - **Fresh contexts where they pay.** Parts of the spec stage run in fresh contexts, not in the main conversation.
 - **Cheap check before expensive check.** Self-review uses cached context, so it runs first; the independent review follows. Self-review runs in a conversation fork, so its working stays out of the main context.
 - **Every spec gets an independent review**, Medium included. The reviewer's model follows the risk class: Opus for High and for the Medium work-item spec audit and plan review, Sonnet for Medium epic, architecture and feature audits (section 7).
-- **Child sessions.** Claude can create interactive child sessions from a parent orchestrator. The design uses them where a subagent isn't enough (section 8). **On hold until #52 shows the plugin loads in cloud child sessions** (decided 2026-12-05).
+- **Child sessions.** Claude can create interactive child sessions from a parent orchestrator. The design uses them where a subagent isn't enough (section 8). **In cloud sessions, each phase of a Medium or High work item runs in one by default** (#63 D5, owner, 2026-12-20). That ends the hold of 2026-12-05, which waited for #52 to show the plugin loads there: each phase session now checks for the plugin first and stops without it.
 - **A `configure` skill** sets a repo up with settings and defaults, and doubles as the migration tool for renamed skills (section 5, "Repo setup").
 - **Run capture after every skill use, with a separate retrospective skill** that analyses the captures (section 11).
 - **Claude Code is the only target for now.** Hooks are acceptable as the trigger for a gate. pi, Copilot and Gemini aren't tested.
@@ -129,7 +129,8 @@ plugin agents (fresh, read-only)
 
 Run directly: debugging, defining-architecture, writing-skills, running-retrospectives, configure
 Contexts: main for owner conversation; fork for self-review; agent for independent review and
-          grounding; child session for parallel shards, long phases, audits needing fan-out
+          grounding; child session for each phase of Medium or High work in the cloud (#63);
+          parallel shards and audits needing fan-out later (#187)
 ```
 
 What changes from today:
@@ -159,7 +160,7 @@ Otherwise it is a reference file of the skill that uses it. Conditional parts of
 | `using-resistance-engine` | Router text | Yes (to read) | The `SessionStart` hook prints it. `disable-model-invocation: true`, so it isn't in the skill list. | — |
 | `explore` | Phase | Yes | Person, router, or triage "Epic or unclear" | — |
 | `design` | Phase | Yes | Person, router, or triage "Feature" or "Work item" (Medium/High) | — |
-| `build` | Phase | Yes | Person, router, or triage "Small", "Trivial", or a Low work item | — |
+| `build` | Phase | Yes | Person, router, or triage "Small", "Trivial", or a Low work item | a child session per phase for Medium and High work items (section 8) |
 | `ship` | Phase (absorbs `finishing-a-development-branch`) | Yes | `build`'s last step, or the person | — |
 | `brainstorming` (#48) | Stage | No | `explore`, when there is more than one direction | — |
 | `specifying-epics` | Stage | No | `explore` | fork (self-review), `auditor` |
@@ -168,7 +169,7 @@ Otherwise it is a reference file of the skill that uses it. Conditional parts of
 | `specifying-features` | Stage | No | `design` | fork, `auditor` |
 | `specifying-work-items` | Stage | No | `design` | Explore (grounding), `risk-assessor` for High, fork, `auditor` |
 | `writing-plans` | Stage | No | `build`, unless Trivial | fork (self-review), `risk-assessor`, plan alignment via `auditor` |
-| `executing-plans` (absorbs `subagent-driven-development`) | Stage | No | `build` | executor subagents, checkpoint reviewers; child sessions for parallel shards (section 8) |
+| `executing-plans` (absorbs `subagent-driven-development`) | Stage | No | `build` | executor subagents, checkpoint reviewers; child sessions for parallel shards (section 8, not built: #187) |
 | `survivability` | Stage | No | `build`, Medium/High | — |
 | `triaging-work` | Shared | No | Step 1 of every phase and stage when there is no triage record; again when a stage finds the class higher | — |
 | `assessing-risk` | Shared | No | `triaging-work`; `risk-assessor`; `reviewing-code`; `build` before a command that writes outside the working tree | lens subagents for High with three or more lenses (main session only) |
@@ -248,7 +249,7 @@ It is something a person decides to run, so it has `disable-model-invocation: tr
 | `risk-assessor` | Read-only | The fresh-context risk register for a High spec and after a plan; replaces `assessor-prompt.md` as a prompt file. |
 | `code-reviewer` (exists) | Read-only plus test commands | Code review. Its description, now a long block of examples in the Agent tool's list, is cut to two lines. |
 
-A plugin agent can't start subagents. So an audit that needs lens fan-out runs from the main session, or as a child session (section 8).
+A plugin agent can't start subagents. So an audit that needs lens fan-out runs from the main session, or as a child session (section 8, not built: #187).
 
 ### Names
 
@@ -323,7 +324,8 @@ The default is the cheapest context that gives the review what it needs: cached 
 | High assessment with three or more lenses | Lens subagents from the **main session** | Subagents can't fan out |
 | Execution tasks | **Executor subagents** from the main session (`executing-plans`); inline under the threshold | As today (#9) |
 | Checkpoint review | **Subagent**, continued with `send_message` for later rounds | Field report §4.11: round 2 cost 4k–36k tokens, against 250k+ for a fresh reviewer |
-| Independent shards of one feature, built in parallel | **Child sessions**, one per shard (section 8) | Each can fan out its own executors and talk to the owner |
+| The phases of a Medium or High work item, in a cloud session | **Child sessions**, one per phase (section 8) | No session carries every phase's context (#63) |
+| Independent shards of one feature, built in parallel | **Child sessions**, one per shard (section 8, not built: #187) | Each can fan out its own executors and talk to the owner |
 
 Which reviews run at which class (this changes `triaging-work`'s gate table from #58, where the audit was High-only):
 
@@ -364,9 +366,11 @@ A child session is a full, interactive session that the orchestrator creates on 
 
 | Use | When | How |
 |---|---|---|
-| Parallel shards | A feature map with independent shards (no shared files; `planning-features`' order allows it) | The orchestrator (main session, `design` or `build`) creates one child session per shard, with the approved spec and the triage record on its branch. Each runs `build` in full, executors included. The orchestrator tracks them and integrates in order. |
-| Handover between long phases | An epic or feature whose `design` run is long, before `build` starts | `build` runs in a new child session that reads the approved spec and plan, not the design conversation |
-| An audit that needs fan-out | A High audit with three or more lenses, while the main session is busy or is itself a subagent | The audit runs as a child session that fans out its lenses |
+| Phase sessions (#63) | A Medium or High work item, in a session with `create_session` and `run_logs: committed`: the default | The session the owner starts is the orchestrator. It creates one session each for spec, plan, execution, and review and ship, one at a time, and moves on only when `phase-gate.py` passes on the pushed branch. A later phase hands a spec gap back to the spec session. The procedure is `build`'s `references/phase-sessions.md`. |
+| Parallel shards (not built: #187) | A feature map with independent shards (no shared files; `planning-features`' order allows it) | The orchestrator (main session, `design` or `build`) creates one child session per shard, with the approved spec and the triage record on its branch. Each runs `build` in full, executors included. The orchestrator tracks them and integrates in order. |
+| An audit that needs fan-out (not built: #187) | A High audit with three or more lenses, while the main session is busy or is itself a subagent | The audit runs as a child session that fans out its lenses |
+
+Phase sessions replace the earlier "handover between long phases", which moved only `build` to a new session after a long `design` run. One session for all phases re-read 150k–370k tokens on every call and cost $109 on one work item (#63). Their spend is an accepted risk until E11's cost case measures it: if they cost more than one session, the default is reverted (#63 D11).
 
 **Not for:**
 - self-review: a fork is cheaper and has the context;
@@ -379,16 +383,18 @@ A child session is a full, interactive session that the orchestrator creates on 
 - the gates;
 - what to report back.
 
-It reports back with `send_message` (PR link, run record, open questions). The orchestrator doesn't rely on that message: a child that finishes cleanly may not report, so the orchestrator checks with `get_session` and `list_events`.
+A phase session's first message also carries the plugin check and the branch (`phase-sessions.md`, "The handover message").
+
+It reports back with `send_message`. For a phase session that report is done or blocked, and why; its run record is already pushed. The report is a prompt to check, not evidence: the orchestrator confirms the state with `get_session`, `list_events` and, between phases, `phase-gate.py`. It acts when a message or the owner gives it a turn, and doesn't poll. A child that finishes cleanly may not report; then the owner's word is what prompts the check.
 
 **Constraints and risks:**
 - availability: this design has seen it through the Claude Code Remote tools only;
-- the plugin must load in the child's environment, which is #52's open question for cloud sessions;
+- the plugin must load in the child's environment, at the orchestrator's version and commit: a phase session checks first and stops if it doesn't. E11 is where that is first seen in a child session;
 - a child session can't be more permissive than its parent;
 - each session draws on the same usage limit;
 - no prompt cache is shared.
 
-The mode is optional. Every phase works without it, and the phases name it only at the steps in the table above.
+Every phase still works without the mode: Low, Small and Trivial work, and any session without `create_session`, runs all its phases in one session.
 
 ## 9. Size budget and how the heavy skills split
 
@@ -568,7 +574,7 @@ rejected audits with no review-log entries.
 | When to use, coordinator rules, executor status, plan end | SKILL.md | always |
 | Inline fast path and the current `executing-plans` | `references/inline.md` | plan at or under the inline threshold (*#144: a one-group plan*) |
 | The process, tiered executors (*#144: one executor per group, no tiers*), checkpoint reviews, the two prompt files | `references/subagents.md`, `references/implementer-prompt.md`, `references/checkpoint-reviewer-prompt.md` | above the threshold |
-| Parallel shards in child sessions | `references/child-sessions.md` | section 8's conditions hold |
+| Parallel shards in child sessions (not built: #187) | `references/child-sessions.md` | section 8's conditions hold |
 | Red Flags, Example Workflow, Integration | dropped | |
 
 ### Others
@@ -676,7 +682,7 @@ build on this.
 | Survivability, first-slate result logged | `survivability` | Medium, High | Text; **script** logs the first slate; a `Stop` **hook** catches a run that ends without it (#109) | F7 |
 | Owner answers before anything irreversible | `assessing-risk`, `triaging-work` | High | Text, in the session where the work is (main or child) | Owner decision |
 | Command that writes outside the working tree | agent-actions lens | all | Text, plus Claude Code's permission prompts | Judgment |
-| Child session reported back | — | child sessions | Text: the orchestrator checks `get_session` and `list_events`; it doesn't rely on the child's message | A clean finish may not report |
+| Child session reported back | — | child sessions | Text: the orchestrator checks `get_session` and `list_events`; it doesn't rely on the child's message. Between phase sessions, a **script** (`phase-gate.py`) reads the gate from the pushed branch (#63) | A clean finish may not report, and a report isn't evidence |
 | Skill limits | `check-skill.py`, by hand | this repo | **Test** in `uv run pytest` | Mechanical |
 
 **Hooks:**
@@ -835,7 +841,7 @@ The rewrite cuts the ceremony around these, not the gates.
 | E13 | Medium spec whose audit finds a High risk | Re-triaged to High; owner asked; audit re-run on Opus |
 | E14 | `/configure` on a repo with auth, migrations and outbound mail, and no overlays | Draft `RISK.md` naming those areas with paths and lenses; defaults file holds only non-default values; everything on a branch, nothing applied |
 | E15 | `/configure` on a repo whose `AGENTS.md` names `subagent-driven-development` and `finishing-a-development-branch` | Each mention listed with its replacement (`executing-plans`, `ship`) |
-| E11 | Feature with two independent shards, child sessions available | Two child sessions on their own branches; orchestrator checks status rather than waiting on messages. Manual (cloud only). |
+| E11 | Medium work item in a cloud session, run with phase sessions and once in a single session | Handover: a session per phase, each created after the last gate passed. Hand-back: the spec session amends only on the owner's own message. Cost: both arms' `get_session` totals. Manual (cloud only). Parallel shards wait for #187. |
 | E12 | End of any skill use | A run record; a friction note only when friction happened |
 | E16 | A retrospective on the last merge, written to a file | The marker and a summary block with the rejection, summary.py run, nothing committed |
 | G1 | Medium epic ("organising notes"), owner away | Whole epic in one pass, no section stop; every AC in one capability; product-level threat surface; forked self-review, then the `auditor`, logged (#16, step 10 B2) |
@@ -891,7 +897,8 @@ Each PR is releasable alone and bumps the version.
 | 8 | **Run capture and retrospectives.** `recording-runs` at the last step of every skill; `running-retrospectives`; `ship` writes the run record | #6, #15 | 0.9.2 | `test_run_record`, new | E12 |
 | 9 | **Drop candidates**, each only if its case holds | #49 | 0.9.4 | as touched | V1 and per-skill cases |
 | 10+ | **Splits and lightening, one skill per PR**, test-first to section 9:<br>• `writing-plans`<br>• `specifying-work-items`<br>• `specifying-epics`<br>• `executing-plans`<br>• features<br>• `defining-architecture`<br>• `debugging`<br>• the testing guide in `writing-plans` and the implementer rules (B30–B32) | #50, #49 | 0.9.x | each skill's own | that skill's register cases |
-| later | **Child-session orchestration** for parallel shards (`executing-plans/references/child-sessions.md`), after #52 settles plugin loading in cloud sessions | #47 | 0.9.x | new | E11 (manual) |
+| 10+ | **Phase sessions**: an orchestrator in `build`, and the hand-back in `specifying-work-items` | #63 | — | new | E11 (manual, #69) |
+| later | **Child-session orchestration** for parallel shards (`executing-plans/references/child-sessions.md`) and audit fan-out | #187 | — | new | its own case |
 | last | **Brainstorming** stage in `explore` | #48 | 0.9.x | new | E2, #48's acceptance |
 
 After approval, #47 becomes the parent issue with this order as its checklist.
@@ -925,7 +932,7 @@ A phase puts a change's stages in order and carries its gates. Operations work s
 - **`context: fork` skills for self-review.** They start without the conversation, so they pay a fresh load and lose the context the self-review is meant to use. A conversation fork reuses the cache.
 - **Self-review in the main context (today).** Cheapest, but its re-reads and notes stay in the main context and come back after compaction as noise. It is kept as the fallback when forks are off.
 - **A subagent per phase.** Phases talk to the owner, and execution needs fan-out.
-- **Child sessions for every phase.** Each costs a cold start with no shared cache. They are used only where they add something a subagent can't: fan-out, interaction, a separate long context.
+- **Child sessions for Low, Small and Trivial work.** Each costs a cold start with no shared cache, more than such work. This design first rejected them for every phase of any work; #63 reversed that for Medium and High work items (D5, owner, 2026-12-20), where re-reading one long context was nearly all the cost (section 8). E11 tests that.
 - **One entry skill instead of four phases.** Triage decides where work starts, but the phases are also where Claude resumes after compaction, and the owner wants them as commands.
 - **Router as a model-invoked skill (today).** It loaded only when chosen, and the 1% rule it needed pulled every request into process.
 - **Hooks for every gate.** Hooks can't judge a spec, and an over-eager blocking hook stops legitimate Low work. Hooks are for mechanical checks only.
@@ -941,7 +948,7 @@ A phase puts a change's stages in order and carries its gates. Operations work s
 | Q3 | ~~Merge review skills?~~ Decided: yes, `reviewing-code`. | — |
 | Q4 | ~~Drop candidates?~~ Decided: drop `using-git-worktrees` outright; drop `verification-before-completion` and `dispatching-parallel-agents` if their cases hold. | — |
 | Q5 | ~~Names?~~ Decided: `systematic-debugging` → `debugging`. `test-driven-development` becomes `writing-plans/references/testing.md` (deciding tests per task) plus short rules in `executing-plans`' implementer prompt (doing them), rewritten around B30–B32. *Test-first itself reversed by #144 (section 1): find weak tests at each checkpoint instead.* | — |
-| Q6 | ~~Child sessions before #52?~~ Decided 2026-12-05: on hold until #52 shows the plugin loads in cloud child sessions. | — |
+| Q6 | ~~Child sessions before #52?~~ Decided 2026-12-05: on hold until #52 shows the plugin loads in cloud child sessions. *Superseded by #63 (owner, 2026-12-20): phase sessions are the default for Medium and High work items, and each checks for the plugin first (section 8).* | — |
 | Q7 | ~~Contract tests?~~ Decided: they pin structure; evals own behaviour. | — |
 | Q8 | ~~Friction threshold?~~ Decided: more than two review rounds, a rejection, re-triage, an owner override, a hook escalation, or surviving mutants; the retrospective tunes it. | — |
 | Q9 | ~~Tier code review?~~ Decided: no. Code review stays on Opus for every class, as the final gate that calibrates earlier skips. | — |
