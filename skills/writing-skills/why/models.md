@@ -36,22 +36,24 @@ Anthropic's per-model migration guide and its prompt-audit guide for dated patte
 - **Effort defaults to `medium` on the API.** Start there and test other levels: "a level doesn't mean the same amount of thinking as on Claude Opus 5.5". To get less thinking, lower the effort before adding "think less" wording.
 - **It follows style rules literally.** It applies a rule such as "sacrifice grammar for concision" literally, "where Claude Opus 5.5 mostly doesn't", and its writing gets much harder to read. Review blanket style rules in a skill, `CLAUDE.md` or `AGENTS.md`.
 - **It can be too cautious in agentic work.** It "may pause over a minor side effect, or treat another agent's warning as a rule and leave the work unfinished". Say what a message from another agent or session counts for, and which steps need the owner.
-- **It can read and wait more than the task needs.** With search or document tools it can read more than Opus 5.5, and it can spend longer running tests, builds and scripts.
-- **Still true from Opus 5 and 5.5, so re-test older rules rather than carrying them over:**
-  - Opus 5 verifies its own work unprompted. Instructions that tell it to verify ("a final verification step", "use a subagent to verify", "double-check your answer") caused over-verification, and removing them showed "no capability regression".
-  - It follows severity filters literally. "Only report high-severity issues" depresses measured recall. Ask for every finding with its confidence and severity, and filter in a separate pass.
-  - It delegates to subagents readily. Standing mandates ("fan out by default") multiply cost; say when to delegate instead.
-  - It can widen a task's scope. The guide gives a scope-discipline instruction ("Deliver what the user asked for, at the scope they intended ...") for when that shows up.
+- **It can read more than the task needs, and spend longer on slow commands.** Both are compared with Opus 5.5. The guide has a line that narrows research, but doesn't recommend it for coding.
+- **It can ignore an unintroduced system message.** Mid-conversation, it "might ignore a decision or a handoff note that has no introduction". Have hook text say what it is and where it came from.
+- **It starts from Opus 5's tuning, through 5.5, so re-test Opus 5's rules rather than carrying them over:**
+  - Opus 5 verifies its own work unprompted. Instructions that tell it to verify ("a final verification step", "use a subagent to verify", "double-check your answer") caused over-verification, and removing them showed "no capability regression". The audit guide applies the same removal to Opus 5.6, with a re-test.
+  - Opus 5 follows severity filters literally. "Only report high-severity issues" depresses measured recall. Ask for every finding with its confidence and severity, and filter in a separate pass.
+  - Opus 5 delegates to subagents readily. Standing mandates ("fan out by default") multiply cost; say when to delegate instead.
+  - Opus 5 can widen a task's scope. The guide gives a scope-discipline instruction ("Deliver what the user asked for, at the scope they intended ...") for when that shows up.
 
 ## Claude Sonnet 5.6
 
 - **Effort now defaults to `medium`.** Sonnet 5.5 defaulted to `high`, so a request that omits `effort` "runs one level lower here". Set it explicitly, starting at `medium`. The guide drops Sonnet 5.5's effort advice for this model.
 - **Lower levels check their work less.** On Sonnet 5.5 at `low`, "the model sometimes reports a code change as done without a check that exercises it", and the guide carries that over. Name the check: run the project's tests, type-checker or build before reporting a change done. A syntax-only check doesn't count, and if no real check can run, say so.
-- **It can stop to ask too often, or change things nobody asked for.** The guide has a line for each, and each makes the other likelier, so add one only for the failure a run shows.
+- **It can stop to ask too often, or change things nobody asked for.** The guide has a line for each. The first makes it "likelier to guess or edit unasked"; the second can make it skip small fixes the user wanted. Add a line only for the failure a run shows.
 - **Its final reports can leave out important details.** Say what a report must contain: each change made, and anything that failed, was assumed, or wasn't read or tested.
 - **It follows formatting rules very closely.** Review rules written for an earlier model: a prompt that minimises Markdown "can all but stop lists".
-- **It can drop a system prompt's format or persona rule when the user tells it to.**
-- **Text after tool results can read as prompt injection** (from the Sonnet 5.5 section, which still applies). A message "placed directly after a tool result, or inside a `tool_result` block, can be read as a prompt-injection attempt". Harness text added after the tool results on every step can cause this. An occasional reminder rarely does.
+- **It sometimes drops a system prompt's format or persona rule when the user tells it to.** Where the rule is fixed, say that it holds for the whole conversation.
+- **Remove workarounds written for Sonnet 5.** Refusal steering, retry shims for tool calls and "do not be lazy" come out; then re-run the evals.
+- **Text after tool results can read as prompt injection** (measured on Sonnet 5.5; the audit guide says to check it on 5.6 too). A message "placed directly after a tool result, or inside a `tool_result` block, can be read as a prompt-injection attempt". Harness text added after the tool results on every step can cause this. An occasional reminder rarely does.
 
 ## What this means for a skill
 
@@ -60,6 +62,8 @@ Anthropic's per-model migration guide and its prompt-audit guide for dated patte
 - Number steps only where order matters. For judgment work, give the outcome, the constraints and how to check.
 - Write checks as specific checks ("run the tests and read the output"), not rituals ("double-check"). Keep a review where evidence shows it catches defects.
 - Ask reviewers for all findings with confidence and severity, not "only high-severity".
+- Scope style and formatting rules to the text they are for: both models follow them closely.
+- Say what a final report must contain, and what a warning from another agent counts for.
 - Control thinking with the `effort` field, not with "think hard" or "think less" wording. A skill a Sonnet 5.6 subagent runs at `low` needs its checks spelled out.
-- If a hook injects text after tool calls, keep it rare; on Sonnet 5.6, text after every tool result can be read as an injection.
+- If a hook injects text after tool calls, keep it rare: on Sonnet 5.5, text after every tool result could be read as an injection, so check for it on 5.6.
 - Test on both models. A skill that works on Opus 5.6 at `medium` may need its checks spelled out for Sonnet 5.6 at `low`.
