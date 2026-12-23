@@ -14,16 +14,17 @@ than [\\w./-] (item: [\\w.:-]), a path with `..`, or a path not directly in the 
 folder (--plan). The folders are `specs_dir` and `plans_dir` in the working tree's `.claude/resistance-engine.json`,
 else `docs/specs` and `docs/plans`: the orchestrator's checkout is the owner's, so a branch can't widen its own check.
 
-Every gate needs, besides its own marker, a run record for the item that counts the phase's review in `reviews`,
-with a `ts` at or after the item's latest entry of that phase, and a run record, the same or a later one, that shows
-the phase ended: at or after the latest commit that changed the marker's count in the file (spec and plan), or
-counting `SURVIVABILITY` at or after its latest entry (ship, Medium and High). They can differ: a session that stopped for the owner recorded the review
-then, and its last record counts only what followed (`review-log.py tally`). Spec: the header names the item, `**Status:**` starts with the
-class's marker, and it has a `**Spec session:**` line. Plan: the header names the spec and has the Alignment line,
-and every High register row cites a decision the owner made, in its Class cell or a later one: `decided: D<n>` (a
-decision-log row whose **Decided by** is the owner), `accepted: AR<n>` or `owner, YYYY-MM-DD`. Execution: the latest checkpoint is APPROVED, there
-are as many APPROVED checkpoints as groups, and the record carries `plan` and `tasks` for this plan. Ship: the
-latest code review is APPROVED and, for Medium and High, the latest survivability entry is PASS.
+Every gate needs, besides its own marker, a run record for the item that counts the phase's review in `reviews`, with
+a `ts` at or after the item's latest entry of that phase, and a run record, the same or a later one, that shows the
+phase ended: at or after the latest commit that changed the marker's count in the file (spec and plan), or counting
+`SURVIVABILITY` at or after its latest entry (ship, Medium and High). They can differ: a session that stopped for the
+owner recorded the review then, and its last record counts only what followed (`review-log.py tally`). Spec: the
+header names the item, `**Status:**` starts with the class's marker, and it has a `**Spec session:**` line. Plan: the
+header names the spec and has the Alignment line, and every High register row cites a decision the owner made, in its
+Class cell or a later one: `decided: D<n>` (a decision-log row whose **Decided by** is the owner), `accepted: AR<n>`
+or `owner, YYYY-MM-DD`. Execution: the latest checkpoint is APPROVED, there are as many APPROVED checkpoints as
+groups, and the record carries `plan` and `tasks` for this plan. Ship: the latest code review is APPROVED and, for
+Medium and High, the latest survivability entry is PASS.
 Malformed log lines are skipped. Standard library only.
 """
 
