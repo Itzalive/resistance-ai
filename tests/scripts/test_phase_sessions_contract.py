@@ -77,6 +77,21 @@ def test_mnc1_design_step_5_loads_build() -> None:
     assert "A High spec goes to `build` only once the owner has approved it." in hand_off
 
 
+def test_mnc1_design_runs_the_spec_stage_with_todays_gates() -> None:
+    """MNC1: without phase sessions, `design` still goes on past step 1 and writes the spec at step 4 with today's
+    gates. Later tasks add a phase-session condition to steps 1 and 4; the gates table must not move."""
+    first = step(DESIGN_STEPS, 1)
+    assert "- Otherwise go on." in first
+    spec = step(DESIGN_STEPS, 4)
+    assert "Load `resistance-engine:specifying-work-items` for each work item, in the feature's order." in flat(spec)
+    table = [line for line in spec.splitlines() if line.lstrip().startswith("|")]
+    assert digest("\n".join(line.strip() for line in table)) == DESIGN_GATES, "design step 4's gates table changed"
+
+
+# Frozen on 15175c9, before any #63 edit.
+DESIGN_GATES = "4fd9961a794389268d4d3ab5397e78359e979071de50c2945ac3c4bd4b5d7be9"
+
+
 def test_mnc3_build_step_1_sends_trivial_work_that_is_not_high_to_step_4() -> None:
     route = bullet(step(BUILD_STEPS, 1), "**Trivial**")
     assert "**Trivial** and not High: go to step 4." in route
@@ -181,3 +196,11 @@ def test_build_and_design_say_a_phase_session_writes_its_own_record() -> None:
         stops = bullet(section(text(name), "## Throughout"), "**When the run stops in this phase**")
         assert "A hand-off to another phase in the same session writes none" in stops, name
         assert "A phase session writes its own when it finishes its phase, before its hand-over message" in stops, name
+
+
+def test_ac16_the_missed_hand_back_row_says_who_writes_it() -> None:
+    """#63 rule 16: the friction row names the session that writes the note, not just the event."""
+    row = [line for line in text("recording-runs").splitlines() if line.startswith("| `missed-hand-back` |")]
+    assert len(row) == 1, "expected one missed-hand-back row in the friction table"
+    assert "amended a spec whose `**Spec session:**` line names another session" in row[0]
+    assert "isn't the fallback amendment session the orchestrator created" in row[0]

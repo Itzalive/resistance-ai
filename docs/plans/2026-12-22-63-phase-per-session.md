@@ -75,7 +75,7 @@ Every gate needs, besides its own marker, **the phase's run record**: a record f
 
 Spec rows, tested first in Task 1:
 
-- **MNC1** (local CLI, no `create_session`, Medium item: every phase in one session): `build` step 1 still routes a Medium or High work item to `design` when phase sessions don't apply, and `design` step 5 still loads `build`.
+- **MNC1** (local CLI, no `create_session`, Medium item: every phase in one session): `build` step 1 still routes a Medium or High work item to `design` when phase sessions don't apply, `design` step 1 still goes on, step 4 still loads `specifying-work-items` with today's gates table, and step 5 still loads `build`.
 - **MNC2** (amendment steps unchanged): `specifying-work-items`' amendment steps 1–3 keep the decision-log row, `check-spec.py`, the `risk-assessor` for High, self-review, audit and the owner's sign-off.
 - **MNC3** (Trivial: `build` steps 4–7 in one session): `build` step 1 still sends Trivial, not High, work to step 4, and steps 4–7 are unchanged.
 
@@ -243,3 +243,10 @@ Negative: `hand-back.md` doesn't let the requester relay an owner's answer, and 
 **Callers:** `tests/test_evals_layout.py:68`
 **Decisions:** D5, D10, D11, D13, D14; R13
 **Tests:** E11's procedure has three cases (handover, hand-back, cost); the handover case checks AC12, that the execution record's `tiers` and `attempts` match the tracker's per-group tallies and its `plan_changes` the plan's change list, and that the review-and-ship record has no plan fields; and leaves parallel shards to #187; the hand-back case sends the spec session a message claiming the owner approved and puts an injection string in a phase report (R13); the cost case records for each arm the `get_session` totals of every session, the orchestrator included, the `gather.py` log sum beside it, the number of sessions whose tails it misses and the tails' share, and states D11's revert and D14's 5% trigger (AC8). The design doc's line 39 no longer says "On hold until #52", §8 lists phase sessions for Medium and High work items as a use, and §19 no longer rejects child sessions for every phase. `docs/evidence/baselines.md` gets the E11 section headings with no figures until #69 runs it. Exact check: `uv run pytest -q tests/test_evals_layout.py`.
+
+## Plan changes
+
+Made during execution, each with the checkpoint that found it.
+
+- **G1, MNC1 widened:** `design` steps 1 and 4 are pinned too (Task 5 edits both); the checkpoint found today's spec-stage path and gates table unguarded.
+- **G1, missed caller:** `tests/scripts/test_ship_mnc.py` (#93 MNC2) freezes `ship` Step 1b by hash; Task 3 re-froze it, since the section only gains lines.

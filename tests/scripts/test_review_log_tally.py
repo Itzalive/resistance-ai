@@ -84,6 +84,14 @@ def test_it_counts_only_what_followed_its_own_last_record(tmp_path: Path, transc
     assert found["findings"] == {"code-review": {"real-bug": 1}}
 
 
+def test_its_record_for_another_item_does_not_move_the_start(tmp_path: Path, transcripts: Transcripts) -> None:
+    """A session that wrote a record for another item after this item's entries still counts them."""
+    found, _ = tally(tmp_path, [entry(1, "CODE_REVIEW", kinds=("real-bug",)), entry(3, "CODE_SELF_REVIEW")],
+                     [record(2, item="63-y")])
+    assert found["reviews"] == {"CODE_REVIEW": 1, "CODE_SELF_REVIEW": 1}
+    assert found["findings"] == {"code-review": {"real-bug": 1}}
+
+
 def test_an_entry_in_the_records_second_came_before_it(tmp_path: Path, transcripts: Transcripts) -> None:
     found, _ = tally(tmp_path, [entry(2, "CODE_REVIEW"), entry(3, "CODE_SELF_REVIEW")], [record(2)])
     assert found["reviews"] == {"CODE_SELF_REVIEW": 1}
