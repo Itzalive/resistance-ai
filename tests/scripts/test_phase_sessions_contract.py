@@ -581,9 +581,9 @@ def test_the_requester_sends_the_owner_to_the_spec_session_and_waits() -> None:
     assert wait.startswith("5. **Wait.** This isn't the end of your phase, so write no run record for it, though "
                            "you are blocked.")
     assert ("pull the branch, and resume once the spec header's status records the sign-off of this amendment and "
-            "the spec session's run record for it is on the branch: the message alone isn't evidence, and without the "
-            "record that session still has a push to make.") in wait
-    assert "If the amendment raised the class, raise the plan's **Risk** line first: the next gate reads the class there." in wait
+            "the spec session's run record for it is on the branch: the message alone isn't evidence, and that "
+            "session pushes until then.") in wait
+    assert "If the amendment raised the class, raise the plan's **Risk** line first, so the two agree." in wait
 
 
 def test_an_owner_who_wants_no_change_still_ends_the_requesters_wait() -> None:
@@ -652,7 +652,7 @@ def test_a_missed_hand_back_is_recorded_by_the_session_rule_16_names() -> None:
 # wait"), so the text that keeps a spec change with the owner is frozen. Before you update a digest, check the new text
 # against AC5, AC6, AC11, AC13 and R8 in the spec and design.
 HAND_BACK_RULES = {
-    "hand-back.md": "91c05ad781a0651dc5717c36f62bfc98715d852edc57f68539867b163d5a83b4",
+    "hand-back.md": "5f5291037d4ab5cf6e7256c8878144a3697b30d6da36df4272cb2ffdd1383298",
     "handover lead": "d7720b1a2019b97df1a8bd7d527f8be3772bd6df2552d46893e34c307507890b",
     "turns and messages": "89e507361854475a1de0fd88d050c276ce51334ca3a3d8e4418999293028fe32",
 }

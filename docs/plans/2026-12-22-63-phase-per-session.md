@@ -276,3 +276,4 @@ Made during execution, each with the checkpoint that found it.
 - **Code review, a spec change the owner raises with no request (rule 6):** only a requester freezes the branch, so the owner is sent to the running phase session, which freezes and hands back. The requester also waits for the amendment's run record before it pushes.
 - **Code review, after a plugin mismatch (rules 9, 15):** the stopped session can't resume, so the orchestrator asks the owner for the version and one replacement session together.
 - **Code review, clean-up waits for the "done" report too:** `ship` writes its record before the owner chooses how to integrate.
+- **Code review round 2:** an unsigned amendment behind the old marker ("`[SPEC-APPROVED]` … Amended: D4, waits …") passed the later gates; it now fails. Every `## Risk register…` section is read, any class cell that mentions High needs a decision, and a label counts after a dash or bracket too.

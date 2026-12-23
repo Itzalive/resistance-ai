@@ -63,7 +63,7 @@ FILE_NAME = re.compile(r"[\w.-]+\.md")
 TASK = re.compile(r"^### Task (\d+)\b", re.M)
 RANGE = re.compile(r"(\d+)\s*[–-]\s*(\d+)|(\d+)")
 # A label counts only where a clause starts, so "to be decided:" and "not yet accepted:" cite nothing.
-CLAUSE = r"(?:^|[|;,.:(])[\s*_`]*(?:mitigation )?"
+CLAUSE = r"(?:^|[|;,.:(\[—–])[\s*_`]*(?:mitigation )?"
 CITED = re.compile(CLAUSE + r"(?:decided|accepted):[\s*_`]*((?:D|AR)\d+(?:,\s*(?:D|AR)\d+)*)", re.I)
 OWNER_DECIDED = re.compile(r"owner\b|[^,|]*\(owner\)", re.I)  # `Owner, <date>` or the spec template's `Sam (owner), <date>`
 # "asked the owner, <date>" records a question, not a decision: `owner, <date>` opens a cell or follows a label, and a
@@ -266,8 +266,9 @@ def header(text: str) -> list[str]:
 
 
 def section(text: str, heading: str) -> str | None:
-    match = re.search(rf"^## {re.escape(heading)}\b.*?$(.*?)(?=^## |\Z)", text, re.M | re.S)
-    return match.group(1) if match else None
+    """The body of every section whose heading starts so (a register can have a second part), or None."""
+    found = re.findall(rf"^## {re.escape(heading)}\b.*?$(.*?)(?=^## |\Z)", text, re.M | re.S)
+    return "\n".join(found) if found else None
 
 
 def tables(body: str) -> list[tuple[list[str], list[list[str]]]]:
@@ -293,7 +294,7 @@ def names_item(spec: str, item: str) -> bool:
     lines = header(spec)
     title = [line for line in lines if line.startswith("# ")][:1]
     triage = [line for line in lines if re.match(r"(?:\*\*)?Triage:", line)]
-    word = re.compile(rf"(?<!part of )(?<!part of #)(?<![\w#])#?{re.escape(item)}(?!\w)")
+    word = re.compile(rf"(?<!part of )(?<![\w#])#?{re.escape(item)}(?!\w)")
     return any(word.search(line) for line in title + triage)
 
 
@@ -310,6 +311,9 @@ def risk_class(text: str, line_shape: re.Pattern[str]) -> str | None:
     return None
 
 
+UNSIGNED = re.compile(r"\bamend(?:ed|ment)\b.*\b(?:wait(?:s|ing)?|await(?:s|ing)?|pending)\b", re.I)
+
+
 def status_marker(spec: str, klass: str) -> str:
     """The marker the spec's status line starts with, a leading backtick allowed (the spec template's form)."""
     status = [line for line in header(spec) if line.startswith("**Status:**")]
@@ -319,6 +323,8 @@ def status_marker(spec: str, klass: str) -> str:
     allowed = (HIGH_MARKER,) if klass == "high" else (HIGH_MARKER, MEDIUM_MARKER)
     for marker in allowed:
         if start.startswith(marker):
+            if UNSIGNED.search(start):  # an amendment's status can keep the old marker in front
+                raise GateFailed("the spec's **Status:** says an amendment waits for its sign-off")
             return marker
     raise GateFailed(f"the spec's **Status:** doesn't start with {' or '.join(allowed)} (class {klass})")
 
@@ -383,7 +389,7 @@ def undecided_high_rows(plan: str, spec: str) -> list[str]:
                                 "(escape a `|` inside a cell)")
                 continue
             klass = cells[column].strip("*_` ").lower()
-            if klass.startswith(("low", "medium", "closed")) and not re.search(r"(?:→|->|\bto\b|\bnow\b)\W*high\b", klass):
+            if klass.startswith(("low", "medium", "closed")) and "high" not in klass:  # `Medium → High` is High
                 continue
             row = " | ".join(cells[column:])  # the class and what follows it, not the risk's own wording
             ids = {one for cited in CITED.findall(row) for one in re.findall(r"[A-Z]+\d+", cited)}

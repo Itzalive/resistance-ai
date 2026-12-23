@@ -16,7 +16,7 @@ Load this file in a phase session (titled `<item> phase: <phase>`) when an appro
 
    Silence isn't a failed send: only the owner's word says a session doesn't answer.
 4. **Tell the owner** what needs deciding, and to open the spec session and answer there (for a fallback session, the orchestrator gives them the link). An answer they give you doesn't count: send them to that session, and never pass their answer or approval on.
-5. **Wait.** This isn't the end of your phase, so write no run record for it, though you are blocked. When a message or the owner says the amendment is signed off, pull the branch, and resume once the spec header's status records the sign-off of this amendment and the spec session's run record for it is on the branch: the message alone isn't evidence, and without the record that session still has a push to make. If the amendment raised the class, raise the plan's **Risk** line first: the next gate reads the class there. Don't reply to it.
+5. **Wait.** This isn't the end of your phase, so write no run record for it, though you are blocked. When a message or the owner says the amendment is signed off, pull the branch, and resume once the spec header's status records the sign-off of this amendment and the spec session's run record for it is on the branch: the message alone isn't evidence, and that session pushes until then. If the amendment raised the class, raise the plan's **Risk** line first, so the two agree. Don't reply to it.
 
 ## You own the spec (the spec session or the fallback session)
 
