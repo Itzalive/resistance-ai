@@ -231,9 +231,21 @@ def test_a_record_in_the_same_second_as_the_latest_entry_passes(repo: Repo, hour
 ])
 def test_a_record_from_before_the_markers_commit_fails(repo: Repo, phase: str, hour: str, marker: str) -> None:
     """A High spec session writes a record when it stops for the owner's approval, before the marker exists."""
-    records = [record(hour, {REVIEW[phase]: 1}) if REVIEW[phase] in row["reviews"] else row for row in base_records()]
-    repo.build(records=records)
+    repo.build(records=[record(hour, {REVIEW[phase]: 1})])
     fails(repo.gate(phase), phase, marker)
+
+
+@pytest.mark.parametrize(("phase", "stopped", "last"), [
+    ("spec", record("09:30:00", {"INDEPENDENT_AUDIT": 1}), record("10:00:00", {})),
+    ("plan", record("11:30:00", {"PLAN_SELF_REVIEW": 1}), record("12:00:00", {})),
+    ("ship", record("16:30:00", {"CODE_REVIEW": 1}), record("17:00:00", {"SURVIVABILITY": 1})),
+])
+def test_a_session_that_stopped_for_the_owner_passes_once_it_writes_its_last_record(repo: Repo, phase: str,
+                                                                                    stopped: dict, last: dict) -> None:
+    """`tally` counts only what followed the session's own last record, so the record after the owner's answer doesn't
+    count the review again: the first record counts the review and the last one shows the session finished."""
+    repo.build(records=[stopped, last])
+    passes(repo.gate(phase), phase)
 
 
 def test_the_marker_time_is_its_latest_change_not_the_files_latest_commit(repo: Repo) -> None:

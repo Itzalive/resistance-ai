@@ -15,8 +15,10 @@ folder (--plan). The folders are `specs_dir` and `plans_dir` in the working tree
 else `docs/specs` and `docs/plans`: the orchestrator's checkout is the owner's, so a branch can't widen its own check.
 
 Every gate needs, besides its own marker, a run record for the item that counts the phase's review in `reviews`,
-with a `ts` at or after the item's latest entry of that phase and (spec and plan) the commit time of the latest
-commit that changed the marker's count in the file. Spec: the header names the item, `**Status:**` starts with the
+with a `ts` at or after the item's latest entry of that phase, and a run record, the same or a later one, at or
+after what the phase ends with: the latest commit that changed the marker's count in the file (spec and plan), or
+the latest survivability entry (ship). They can differ: a session that stopped for the owner recorded the review
+then, and its last record counts only what followed (`review-log.py tally`). Spec: the header names the item, `**Status:**` starts with the
 class's marker, and it has a `**Spec session:**` line. Plan: the header names the spec and has the Alignment line,
 and every High register row cites a decision the owner made. Execution: the latest checkpoint is APPROVED, there
 are as many APPROVED checkpoints as groups, and the record carries `plan` and `tasks` for this plan. Ship: the
@@ -204,18 +206,21 @@ def verdict_is(entry: tuple[datetime, int, dict] | None, phase: str, verdict: st
         raise GateFailed(f"the latest {phase} entry is {found}, not {verdict}")
 
 
-def record_for(records: list[tuple[datetime, int, dict]], review: str, after: list[tuple[str, datetime | None]],
-               extra=None) -> None:
-    """A record counting `review`, at or after each named moment, that `extra` (if given) accepts."""
+def record_for(records: list[tuple[datetime, int, dict]], review: str, last: datetime | None,
+               ends: list[tuple[str, datetime | None]], extra=None) -> None:
+    """A record counting `review` at or after its latest entry (`last`) that `extra` (if given) accepts, and a record,
+    whatever it counts, at or after each of the phase's named `ends`: the session's last line."""
     counting = [entry for entry in records
                 if isinstance(entry[2].get("reviews"), dict) and review in entry[2]["reviews"]]
     if not counting:
         raise GateFailed(f"no run record for the item counts {review}")
-    for what, moment in after:
-        if moment is not None:
-            counting = [entry for entry in counting if entry[0] >= moment]
-            if not counting:
-                raise GateFailed(f"every run record counting {review} is older than {what} ({iso(moment)})")
+    if last is not None:
+        counting = [entry for entry in counting if entry[0] >= last]
+        if not counting:
+            raise GateFailed(f"every run record counting {review} is older than the latest {review} entry ({iso(last)})")
+    for what, moment in ends:
+        if moment is not None and not any(entry[0] >= moment for entry in records):
+            raise GateFailed(f"every run record for the item is older than {what} ({iso(moment)})")
     if extra is not None:
         problems = [extra(entry[2]) for entry in counting]
         if all(problems):
@@ -349,7 +354,7 @@ def gate(phase: str, ref: Ref, item: str, spec_path: str, plan_path: str | None)
     records = log_rows(ref.show(RUN_LOG), item)
     review = REVIEW_OF[phase]
     last = latest(reviews, review)
-    after = [(f"the latest {review} entry", last[0] if last else None)]
+    ends: list[tuple[str, datetime | None]] = []
     carries_plan = None
 
     if phase == "spec":
@@ -357,14 +362,14 @@ def gate(phase: str, ref: Ref, item: str, spec_path: str, plan_path: str | None)
         if not any(line.startswith("**Spec session:**") and line[len("**Spec session:**"):].strip()
                    for line in header(spec)):
             raise GateFailed("the spec header has no **Spec session:** line")
-        after.append((f"the commit that added {marker}", ref.marker_time(marker, spec_path)))
+        ends.append((f"the commit that added {marker}", ref.marker_time(marker, spec_path)))
     elif phase == "plan":
         if ALIGNMENT not in (line.strip() for line in header(plan)):
             raise GateFailed(f"the plan header has no `{ALIGNMENT}` line")
         problems = undecided_high_rows(plan, spec)
         if problems:
             raise GateFailed("; ".join(problems))
-        after.append(("the commit that added the Alignment line", ref.marker_time(ALIGNMENT, plan_path)))
+        ends.append(("the commit that added the Alignment line", ref.marker_time(ALIGNMENT, plan_path)))
     elif phase == "execution":
         verdict_is(last, review, "APPROVED")
         approved = sum(1 for entry in of_phase(reviews, review) if entry[2].get("verdict") == "APPROVED")
@@ -384,8 +389,8 @@ def gate(phase: str, ref: Ref, item: str, spec_path: str, plan_path: str | None)
         if klass in ("medium", "high"):
             survived = latest(reviews, "SURVIVABILITY")
             verdict_is(survived, "SURVIVABILITY", "PASS")
-            after.append(("the latest SURVIVABILITY entry", survived[0]))
-    record_for(records, review, after, carries_plan)
+            ends.append(("the latest SURVIVABILITY entry", survived[0]))
+    record_for(records, review, last[0] if last else None, ends, carries_plan)
     return klass
 
 
