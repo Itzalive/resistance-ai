@@ -148,6 +148,45 @@ def test_overturned_counts_an_item_once_from_its_first_call_to_its_last(tmp_path
     assert gather(tmp_path)["counts"]["overturned"] == {"medium": {"items": 1, "raised": 1, "lowered": 0}}
 
 
+def test_an_items_phase_session_records_sum_each_layer_once(tmp_path: Path) -> None:
+    """#63 K2, AC15: spec, plan, execution and review-and-ship sessions each write a record for the same item.
+    Each counts its own reviews, so the sums are exact: a record that repeated another's findings would show."""
+    def entry(ts: str, phase: str, independence: str, kinds: list[str]) -> dict:
+        return {**review("63-x", ts, "REJECTED" if kinds else "APPROVED"), "phase": phase,
+                "independence": independence,
+                "findings": [{"severity": "important", "kind": kind, "text": "x"} for kind in kinds]}
+
+    plan = {"plan": "docs/plans/p.md", "tasks": 2, "tiers": {"sonnet": 2}, "escalations": [],
+            "attempts": {"1": 1, "2": 2}, "plan_changes": ["task 2 split"], "slips": []}
+    raised = [{"kind": "re-triage", "note": "x", "from": "medium", "to": "high"}]
+    write(tmp_path / ".run_records.jsonl", [
+        {**run_record("63-x", "2026-12-01T00:00:02Z", risk="medium"), "skill": "design",
+         "reviews": {"SPEC_REVIEW": 1, "INDEPENDENT_AUDIT": 1},
+         "findings": {"self-review": {"spec-hole": 1}, "spec-audit": {"spec-hole": 2}}},
+        {**run_record("63-x", "2026-12-01T00:00:04Z", risk="high", friction=raised), "skill": "writing-plans",
+         "reviews": {"PLAN_SELF_REVIEW": 1}, "findings": {"self-review": {"plan-hole": 1}}},
+        {**run_record("63-x", "2026-12-01T00:00:06Z", risk="high", **plan), "skill": "executing-plans",
+         "reviews": {"CHECKPOINT_REVIEW": 2}, "findings": {"checkpoint": {"weak-test": 1}}},
+        {**run_record("63-x", "2026-12-01T00:00:08Z", risk="high"), "skill": "ship",
+         "reviews": {"CODE_REVIEW": 1}, "findings": {"code-review": {"real-bug": 1}}},
+        run_record("63-y", "2026-12-01T00:00:09Z", risk="low"),
+    ])
+    write(tmp_path / ".review_log.jsonl", [
+        entry("2026-12-01T00:00:01Z", "SPEC_REVIEW", "self", ["spec-hole"]),
+        entry("2026-12-01T00:00:01Z", "INDEPENDENT_AUDIT", "fresh-context", ["spec-hole", "spec-hole"]),
+        entry("2026-12-01T00:00:03Z", "PLAN_SELF_REVIEW", "self", ["plan-hole"]),
+        entry("2026-12-01T00:00:05Z", "CHECKPOINT_REVIEW", "fresh-context", ["weak-test"]),
+        entry("2026-12-01T00:00:05Z", "CHECKPOINT_REVIEW", "fresh-context", []),
+        entry("2026-12-01T00:00:07Z", "CODE_REVIEW", "fresh-context", ["real-bug"]),
+    ])
+    counts = gather(tmp_path, "--item", "63-x")["counts"]
+    assert counts["runs"] == 4
+    assert counts["findings"] == {"self-review": {"spec-hole": 1, "plan-hole": 1}, "spec-audit": {"spec-hole": 2},
+                                  "checkpoint": {"weak-test": 1}, "code-review": {"real-bug": 1}}
+    assert counts["overturned"] == {"medium": {"items": 1, "raised": 1, "lowered": 0}}
+    assert counts["rounds"]["CHECKPOINT_REVIEW"] == {"entries": 2, "rejected": 1}
+
+
 def test_the_first_re_triage_names_the_starting_class(tmp_path: Path) -> None:
     notes = [{"kind": "re-triage", "note": "x", "from": "low", "to": "medium"},
              {"kind": "re-triage", "note": "y", "from": "medium", "to": "high"}]

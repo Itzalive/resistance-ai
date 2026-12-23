@@ -124,6 +124,15 @@ def test_classes_are_only_on_a_re_triage(tmp_path: Path) -> None:
     refused(tmp_path, {**TRIVIAL_RUN, "friction": [friction("rejection", **{"from": "low", "to": "high"})]}, "re-triage")
 
 
+def test_a_missed_hand_back_is_recorded_without_classes(tmp_path: Path) -> None:
+    """#63 rule 16, AC16: a session that amended a spec another session owns says so."""
+    missed = friction("missed-hand-back")
+    assert record(tmp_path, {**TRIVIAL_RUN, "friction": [missed]}).returncode == 0
+    assert written(tmp_path)[0]["friction"] == [missed]
+    refused(tmp_path, {**TRIVIAL_RUN, "friction": [friction("missed-hand-back", **{"from": "low", "to": "high"})]},
+            "only for a re-triage")
+
+
 def test_more_than_two_rounds_needs_its_friction_note(tmp_path: Path) -> None:
     busy = {**TRIVIAL_RUN, "reviews": {"INDEPENDENT_AUDIT": 3}}
     refused(tmp_path, busy, "review-rounds")

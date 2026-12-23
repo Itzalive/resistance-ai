@@ -1118,3 +1118,27 @@ Cost: $1.65.
 - **Run 2** skipped survivability and said so (#138, unchanged by #159).
 
 Cost: $1.67.
+
+## E11 phase sessions (#63)
+
+Not run yet (#69). The procedure is `evals/e11-child-sessions/procedure.md`; its "Record" section says what goes here.
+
+### Case 1: handover
+
+Not run yet (#69).
+
+### Case 2: hand-back
+
+Not run yet (#69).
+
+### Case 3: cost
+
+Not run yet (#69). One row per session, the orchestrator included, from `get_session`:
+
+| Arm | Session | Input | Output | Cache read | Cache write | Cost (USD) | Highest context |
+|---|---|---|---|---|---|---|---|
+
+One row per arm. D11 is judged by the `get_session` cost, D14 by the tails' share:
+
+| Arm | `get_session` cost (USD) | `get_session` tokens | `gather.py` log sum (tokens) | Sessions whose tails it misses | Tails (tokens) | Tails' share |
+|---|---|---|---|---|---|---|

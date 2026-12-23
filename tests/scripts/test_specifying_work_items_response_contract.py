@@ -505,8 +505,9 @@ def test_the_script_owns_the_gate_items() -> None:
 def test_the_skill_shrinks() -> None:
     # #162: total skill text goes down; most of the cut is here (10,686 words on main at e794ce2).
     words = sum(len(f.read_text(encoding="utf-8").split()) for f in Path("skills/specifying-work-items").rglob("*.md"))
-    # A margin, not a target: a later rule may add words, but the skill stays well under main's 10,686.
-    assert words < 9_500, words
+    # A margin, not a target: a later rule may add words, but the skill stays under main's 10,686.
+    # 9,500 until #63 added references/hand-back.md, which loads only in a phase session.
+    assert words < 10_200, words
 
 
 def test_the_design_phase_approves_a_high_intent_once() -> None:
