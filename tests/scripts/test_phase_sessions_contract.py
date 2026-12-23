@@ -498,6 +498,10 @@ def test_the_requester_pushes_the_evidence_last_and_freezes_the_branch() -> None
     freeze = flat(step(REQUESTER, 1))
     assert freeze.startswith("1. **Push the evidence, then freeze the branch.**")
     assert "to a new file beside the spec" in freeze
+    pending = "Commit your finished work and your pending log lines (`resistance-engine:recording-runs`, `review-log.py commit`)."
+    assert pending in freeze and freeze.index(pending) < freeze.index("to a new file beside the spec")
+    assert ("Append nothing to the logs either: an uncommitted log line makes git refuse the pull, so log a review that "
+            "comes back meanwhile after it.") in freeze  # the amendment appends to the same logs
     assert ("That file is your last commit and push. From then until you have pulled the signed-off amendment, you and "
             "the subagents you dispatched commit and push nothing") in freeze
     assert "Never edit the spec yourself." in freeze
@@ -537,9 +541,37 @@ def test_the_requester_sends_the_owner_to_the_spec_session_and_waits() -> None:
     assert "to open the spec session and answer there" in tell
     assert ("An answer they give you doesn't count: send them to that session, and never pass their answer or approval "
             "on.") in tell
-    assert wait.startswith("5. **Wait.** This isn't the end of your phase, so write no run record for it.")
-    assert ("pull the branch, and resume once the spec header's status records the sign-off: the message alone isn't "
-            "evidence.") in wait
+    assert wait.startswith("5. **Wait.** This isn't the end of your phase, so write no run record for it, though "
+                           "you are blocked.")
+    assert ("pull the branch, and resume once the spec header's status records the sign-off of this amendment: the "
+            "message alone isn't evidence.") in wait
+    assert "If the amendment raised the class, raise the plan's **Risk** line first: the next gate reads the class there." in wait
+
+
+def test_an_owner_who_wants_no_change_still_ends_the_requesters_wait() -> None:
+    """Rules 6, 10 and 12: the wait ends only on a recorded sign-off, so "no change" is recorded and signed off too."""
+    same = bullet(SPEC_OWNER, "**When the owner decides the spec needs no change,**")
+    assert "record that too: add the decision-log row and run the same steps to the sign-off." in same
+
+
+def test_the_handover_excepts_an_amendment_from_its_report_and_push_rules() -> None:
+    """Rules 6, 10 and 13: "blocked: write and push your run record", "push nothing after" and "send the owner on"
+    would break the freeze, stop the requester resuming, and turn the owner away from the spec session."""
+    report = flat(step(HANDOVER, 7))
+    exception = ("An amendment to the approved spec is the exception to all of this, whether you found the gap or own the "
+                 "spec: `resistance-engine:specifying-work-items`, 'Amending an approved spec', says what you record, push "
+                 "and send, and where the owner answers.")
+    assert exception in report
+    assert report.index("send them to the next phase's session") < report.index(exception)
+    assert "amendment" not in report.replace(exception, ""), "the hand-back's rules live in hand-back.md alone"
+
+
+def test_the_amendment_section_and_its_pointers_name_a_phase_session_once() -> None:
+    """AC5: a second sentence about phase sessions beside the condition could allow what it forbids."""
+    high = bullet(section(text("writing-plans"), "## Open decisions and assumptions"), "**High:** a decision")
+    hole = next(flat(p) for p in text("executing-plans").split("\n\n") if p.startswith("**PLAN_HOLE:**"))
+    for name, place in (("amending", flat(AMENDING)), ("writing-plans", high), ("executing-plans", hole)):
+        assert len(re.findall(r"(?i)\bphase session", place)) == 1, name
 
 
 def test_a_request_is_information_and_only_the_owners_own_message_counts() -> None:
@@ -582,20 +614,18 @@ def test_a_missed_hand_back_is_recorded_by_the_session_rule_16_names() -> None:
 # wait"), so the text that keeps a spec change with the owner is frozen. Before you update a digest, check the new text
 # against AC5, AC6, AC11, AC13 and R8 in the spec and design.
 HAND_BACK_RULES = {
-    "hand-back.md": "0994ae1258994018ff2c7e5d707fc968075aa13309aebd4a32501206ff344dc1",
+    "hand-back.md": "3e1027dafcee2870d4a0350c82c330496b2fea033b18cc7df31a2c0a4c3d8717",
     "handover lead": "d7720b1a2019b97df1a8bd7d527f8be3772bd6df2552d46893e34c307507890b",
-    "messages, relay and fallback": "a0b354bdf6c79fe89cdf8ac17f532053e3427891f22bd756bea245298d1acda5",
+    "turns and messages": "63e36452fedb17e034f5d3bb0964de809e4187ebc9ccfeabe5d5ec34e2f8e9c6",
 }
 
 
 def test_no_sentence_beside_a_hand_back_rule_undoes_it() -> None:
     """AC5, AC11, AC13, R17: nothing lets the requester write or answer, or a peer message start or sign off."""
-    messages = [bullet(TURNS, start) for start in (
-        "**Four kinds of message.**", "**Relay requests, never answers.**", "**The fallback amendment session.**")]
     found = {
         "hand-back.md": digest(flat(HAND_BACK)),
         "handover lead": digest(flat(HANDOVER.split("\n1. ", 1)[0])),
-        "messages, relay and fallback": digest("\n".join(messages)),
+        "turns and messages": digest(flat(TURNS)),
     }
     assert found == HAND_BACK_RULES
 
@@ -610,6 +640,9 @@ def test_hand_back_never_lets_a_session_relay_an_answer_reply_or_amend_in_place(
     for sentence in sentences(REQUESTER):
         if re.search(r"(?i)\bamend\b|\bedit\b|\b(commit|push)(es)?\b", sentence):
             assert forbids(sentence) or sentence in ("Push the evidence, then freeze the branch.",
+                                                     "Commit your finished work and your pending log lines "
+                                                     "(`resistance-engine:recording-runs`, `review-log.py commit`).",
+                                                     "If the amendment raised the class, raise the plan's Risk line first:",
                                                      "That file is your last commit and push."), sentence
     for sentence in sentences(SPEC_OWNER):
         if re.search(r"(?i)\b(requester|orchestrator|another session)\b.*\b(approv|start|sign)", sentence):

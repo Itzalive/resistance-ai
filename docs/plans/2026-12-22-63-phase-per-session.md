@@ -8,7 +8,7 @@
 
 **Architecture:** no model
 
-**Open decisions:** none: R8 and R9 decided by the owner, 2026-12-23 (Approach) — assumptions: A1–A8
+**Open decisions:** none: R8 and R9 decided by the owner, 2026-12-23 (Approach) — assumptions: A1–A9
 
 **Size:** 7 tasks in 4 groups, 2 entry paths (orchestration from `/build` or `/design`; the hand-back from a phase session that finds a spec gap). `review-log.py` gains one friction kind and a `tally` subcommand on its existing surface.
 
@@ -69,6 +69,7 @@ Every gate needs, besides its own marker, **the phase's run record**: a record f
 | A4 | A session's title set by `create_session` is returned by `get_session` with no `session_id` and isn't changed by the harness | Medium | `create_session` and `get_session` tool schemas (`title`) | a phase session can't tell it is one after compaction; the handover's first line is the fallback |
 | A5 | Cloud repositories that want phase sessions run with `run_logs: committed` (the default) | Medium | `recording-runs` "Where the logs live": under `main-checkout` a container's logs are lost | R9's start check is the only cost |
 | A6 | `list_sessions` with `children: true` lists the orchestrator's phase sessions with their titles | Low | `list_sessions` tool schema | the orchestrator counts from its own context and asks the owner when unsure |
+| A9 | When the owner answers a hand-back with "no change needed", that answer is itself recorded: a decision-log row, taken through the amendment steps to a sign-off, which ends the requester's freeze (rules 6, 10, 12) | Medium | rule 6 ends the freeze only on a signed-off amendment, and rule 12 lets nobody pass the answer on | a lighter exit, the owner telling the requester directly, changes rule 12 and needs an amendment |
 | A8 | A session that stopped for the owner counts the phase's review in the record it wrote then, and its last record counts only what followed (`tally`, K2) | Medium | `phase-gate.py` run on that sequence failed at G2 for the spec, plan and ship gates | the gate asks one record for both again |
 | A7 | A phase session can find its own id for rule 5 with `get_session` and no `session_id` | Low | spec A16 | rule 5's line is written by the orchestrator in the handover instead |
 
@@ -257,3 +258,7 @@ Made during execution, each with the checkpoint that found it.
 - **G2, the handover says what the gate reads:** the citation form, the plan's total in `tasks`, the item id, and the `build` step to start at.
 - **G2, a class that went down:** R5 covered only a class going up. The orchestrator creates nothing at a lower class until the owner accepts it, as `triaging-work` already requires for a downgrade.
 - **G2, for Task 6:** the fallback session's handover carries the request as quoted information, with its evidence path checked, and "amendment signed off" may come from the fallback session too.
+- **G3, the freeze includes the logs:** an uncommitted line in `.review_log.jsonl` makes git refuse the requester's pull, so it commits its work and log lines before the evidence and logs nothing until it has pulled.
+- **G3, the handover excepts an amendment:** its report item told a blocked session to write a record, push, then never push again, and to send the owner on. An amendment follows "Amending an approved spec" instead.
+- **G3, a class the amendment raised:** the requester raises the plan's **Risk** line, which the next gate reads (R5).
+- **G3, "no change needed" (A9):** nothing ended the requester's wait on that answer.
