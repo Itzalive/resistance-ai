@@ -262,3 +262,6 @@ Made during execution, each with the checkpoint that found it.
 - **G3, the handover excepts an amendment:** its report item told a blocked session to write a record, push, then never push again, and to send the owner on. An amendment follows "Amending an approved spec" instead.
 - **G3, a class the amendment raised:** the requester raises the plan's **Risk** line, which the next gate reads (R5).
 - **G3, "no change needed" (A9):** nothing ended the requester's wait on that answer.
+- **G4, missed caller:** `evals/README.md`'s E11 row, and more design-doc lines than the three Task 7 named.
+- **G4, the single-session arm:** forced by a deny rule on `create_session` in that arm's repository, since `run_logs: main-checkout` would lose the logs the log sum needs. D11 is judged on `get_session`'s `cost_usd` and D14's share on its token counts added together, because the log sum has no cost.
+- **G4, effort:** `create_session` passes on the orchestrator's model but not its effort, and `phase-sessions.md` doesn't set one, so phase sessions run at the default. E11 runs both arms at the default; whether the orchestrator should pass effort on is left to the owner.
