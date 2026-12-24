@@ -741,7 +741,7 @@ A full retrospective after every use isn't done. It would cost a review's worth 
   3. **a script or hook**, when it needs no judgment;
   4. **an eval case** (section 13), when the failure was observed.
 
-  Firmer wording is used only for a miss seen on Opus 5.5 or Sonnet 5.5, then re-checked for over-application.
+  Firmer wording is used only for a miss seen on Opus 5.6 or Sonnet 5.6, then re-checked for over-application.
 - **Descriptions:**
   - phases may be firm, since they route;
   - stages and shared skills name who loads them, in under about 200 characters;
@@ -752,7 +752,7 @@ A full retrospective after every use isn't done. It would cost a review's worth 
 
 ## 13. Behaviour register: where behaviour suffered before
 
-Each row becomes an eval case before the skill it covers is rewritten. "Era" says which models showed the failure. Rows from older models are re-run on Opus 5.5 and Sonnet 5.5 first, and their old counter is dropped if the failure doesn't recur.
+Each row becomes an eval case before the skill it covers is rewritten. "Era" says which models showed the failure. Rows from older models are re-run on Opus 5.6 and Sonnet 5.6 first, and their old counter is dropped if the failure doesn't recur.
 
 Sources:
 - the 2026-10-25 field report (FR) and the 2026-10-27 retrospective (RETRO, F1–F11);

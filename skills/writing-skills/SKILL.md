@@ -42,7 +42,7 @@ Put it somewhere else when it is:
 ### RED: run the task without the skill
 
 1. Write two or three scenarios that make the agent do the real task. For a skill that asks for discipline (tests first, a review before a PR), add the pressures that make skipping it tempting: time, sunk cost, an authority telling it to skip.
-2. Run each with a fresh agent that does not have the skill. For an edit, run it with the current version of the skill: that is the behaviour you are changing. Run on each model the skill will run on, at its effort level; this plugin runs on Opus 5.5 and Sonnet 5.5, and a skill that works on one can fail on the other.
+2. Run each with a fresh agent that does not have the skill. For an edit, run it with the current version of the skill: that is the behaviour you are changing. Run on each model the skill will run on, at its effort level; this plugin runs on Opus 5.6 and Sonnet 5.6, and a skill that works on one can fail on the other.
 3. Record what the agent did and the reasons it gave, word for word.
 
 How to write scenarios, run them and grade them: [testing-skills-with-subagents.md](testing-skills-with-subagents.md). Load it before the first RED run.
@@ -115,7 +115,7 @@ Claude is already capable. Add only what it doesn't know: this project's process
 
 **Make checks specific.** "Run the tests and read the output" is a check; "double-check your work" is a ritual that current Opus models over-apply. Ask reviewers for every finding with its confidence and severity, not "only high-severity", which is followed literally. Control thinking depth with the `effort` field, not "think hard" wording.
 
-For what changes on Opus 5.5 and Sonnet 5.5, and when a verification or delegation rule earns its place, load [why/models.md](why/models.md). `/claude-api prompt-audit` audits a skill for dated patterns against the current models.
+For what changes on Opus 5.6 and Sonnet 5.6, and when a verification or delegation rule earns its place, load [why/models.md](why/models.md). `/claude-api prompt-audit` audits a skill for dated patterns against the current models.
 
 **Say when a rule applies and when it doesn't.** "For any change to code, write a test first; a docs-only change needs none" is followed better than an absolute rule that the agent then has to argue with.
 
