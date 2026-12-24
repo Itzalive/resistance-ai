@@ -3,10 +3,10 @@
 Stop cleanly with `touch ~/et/STOP`: the case in progress finishes."""
 import concurrent.futures as cf, glob, json, os, re, shutil, subprocess, sys, time
 gen, fam = sys.argv[1], sys.argv[2]
-H = os.path.expanduser('~'); SRC = '/root/ev'; OUT = f'{H}/et/out/{gen}-{fam}'; CEIL = 350.0
-GENCEIL = 110.0 if gen == '55' else CEIL
+H = os.path.expanduser('~'); SRC = '/root/ev'; OUT = f'{H}/et/out/{gen}-{fam}'; CEIL = 600.0
+GENCEIL = 170.0 if gen == '55' else CEIL
 v = {'55': '5-5', '56': '5-6'}[gen]; why = []; os.makedirs(OUT, exist_ok=True)
-LIMIT = re.compile(r"(usage|session|weekly|rate|hour)[ -]limit|hit your limit", re.I)
+LIMIT = re.compile(r"(usage|session|weekly|rate|hour)[ -]limit|hit your (\w+ )?limit", re.I)
 def cost(pat): return sum(json.load(open(f))['costUsd'] for f in glob.glob(pat))
 def run(case, n):
     dst = f'{OUT}/{case}.{n}.json'
@@ -48,9 +48,11 @@ for c in cases:
     a, g = cost(f'{H}/et/out/*/*.json'), cost(f'{H}/et/out/{gen}-*/*.json')
     if a > CEIL - 12 or g > GENCEIL - 6: why.append(f'cost ceiling: total ${a:.2f}, gen ${g:.2f}'); break
     t0 = time.time()
-    with cf.ThreadPoolExecutor(3) as ex: bad = [x for x in ex.map(lambda n: run(c, n), (1, 2, 3)) if x]
+    with cf.ThreadPoolExecutor(3 if a - float(open(f'{H}/et/WIN').read()) < 30 else 1) as ex: bad = [x for x in ex.map(lambda n: run(c, n), (1, 2, 3)) if x]
     ds = [json.load(open(f)) for f in sorted(glob.glob(f'{OUT}/{c}.?.json'))]
     print(f"{c} {[round(d['aggregates']['overallScore'], 2) for d in ds]} ${sum(d['costUsd'] for d in ds):.2f} {time.time()-t0:.0f}s {bad or ''}", flush=True)
     if bad: why.append(f'{c}: {bad[0]}'); break
 done = sum(all(os.path.exists(f'{OUT}/{c}.{n}.json') for n in (1, 2, 3)) for c in cases)
 print(f"END {gen}-{fam}: {done}/{len(cases)} cases complete; gen ${cost(f'{H}/et/out/{gen}-*/*.json'):.2f}; total ${cost(f'{H}/et/out/*/*.json'):.2f}; stopped: {why or 'no, all done'}", flush=True)
+w = ' '.join(why)
+sys.exit(0 if not why else 7 if 'STOP file' in w else 4 if 'LIMIT' in w and 'week' in w.lower() else 3 if 'LIMIT' in w else 5)
