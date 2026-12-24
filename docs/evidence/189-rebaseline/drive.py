@@ -40,7 +40,7 @@ def run(case, n):
 def meta(f):
     s = open(f).read(); return int(re.search(r'^timeout_seconds: *(\d+)', s, re.M)[1]), bool(re.search(r'^tags:.*\bopus\b', s, re.M))
 cs = {os.path.basename(os.path.dirname(f)): meta(f) for f in glob.glob(f'{SRC}/evals/*/prompt.md')}
-cases = sorted((c for c, (t, o) in cs.items() if fam == 'sonnet' or o or gen == '56'), key=lambda c: (cs[c][0], c))
+cases = sorted((c for c, (t, o) in cs.items() if fam == 'sonnet' or o or (gen == '56' and 'tagged' not in sys.argv)), key=lambda c: (cs[c][0], c))
 print(gen, fam, len(cases), 'cases', subprocess.run([f'{H}/evalcc/claude', '--version'], capture_output=True, text=True).stdout.strip(), flush=True)
 for c in cases:
     if all(os.path.exists(f'{OUT}/{c}.{n}.json') for n in (1, 2, 3)): continue
