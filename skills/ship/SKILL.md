@@ -52,11 +52,17 @@ happened is still in context now. Load `resistance-engine:recording-runs` for th
   for this item written after its last run record (all of them when it has none). An
   earlier run, such as the design run that stopped for spec approval, wrote its own.
   `reviews` holds the highest round reached in each phase, not the number of entries.
+  In a phase session (its title `<item> phase: review-and-ship`), take them from
+  `review-log.py tally --item <item_id>` instead, as `recording-runs` says: other
+  sessions' entries and records share the log.
 - Add a friction note for each rejection, re-triage, phase with more than two rounds,
   owner override, hook flag, or survivor that failed survivability's round 1 or chaos
   real bug in this run; `[]` when there was none.
 - When a plan was executed, add the plan fields from your tallies during execution:
-  tasks, executor tiers, escalations, attempts per task, plan changes and slips.
+  tasks, executor tiers, escalations, attempts per task, plan changes and slips. A
+  review-and-ship session leaves them out: the execution session's record carries them,
+  and copying them would count them twice. Log a slip in this session as a `slip` finding
+  of the review that saw it, or name it in your report.
 
 Write the JSON to a temporary file, then:
 

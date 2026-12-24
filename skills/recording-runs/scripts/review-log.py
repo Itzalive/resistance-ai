@@ -21,6 +21,10 @@ The schema is documented in ../SKILL.md (the recording-runs skill). Standard lib
   review-log.py commit [--message MSG]
       commits both logs in the log folder; nothing outside git, under main-checkout or on the default branch
 
+  review-log.py tally --item ID
+      prints {session, reviews, findings, no_usage} for this session's entries of the item written after its own
+      last run record for the item: what a phase session's run record counts (#63). Writes nothing
+
 append and run-record add `usage`, the tokens the session's transcript shows that none of the session's earlier lines
 counted (#185). A line whose usage can't be read is written without it, with a warning and exit code 0.
 
@@ -127,6 +131,7 @@ LAYER_PHASES = {
     "code-review": ("CODE_REVIEW",),
     "survivability": ("SURVIVABILITY",),
 }
+LAYER_OF = {phase: layer for layer, phases in LAYER_PHASES.items() for phase in phases}
 # Skills that can start a run, and so name it in a run record: the phases, the skills run
 # directly, and every skill that writes review entries (a stage loaded by its old name still runs).
 RUN_SKILLS = SKILLS + (
@@ -146,6 +151,7 @@ FRICTION_KINDS = (
     "hook-escalation",
     "surviving-mutants",
     "silent-child-session",
+    "missed-hand-back",
 )
 RUN_RECORD_FIELDS = ("item_id", "skill", "triage", "reviews", "findings", "tokens", "friction")
 # Present together, and only when the run executed a plan.
@@ -628,6 +634,91 @@ def read_json(source: str) -> object:
         raise InvalidEntry(f"run record is not valid JSON: {error}") from error
 
 
+def numbered_lines(path: Path) -> list[tuple[int, dict]]:
+    """The log's JSON objects with their 1-based line numbers; a missing log has none and a malformed line is
+    skipped."""
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except FileNotFoundError:
+        return []
+    found = []
+    for number, line in enumerate(lines, 1):
+        try:
+            row = json.loads(line)
+        except (ValueError, RecursionError):
+            continue
+        if isinstance(row, dict):
+            found.append((number, row))
+    return found
+
+
+def session_of(row: dict) -> str | None:
+    usage = row.get("usage")
+    return usage.get("session") if isinstance(usage, dict) else None
+
+
+def tally(item: str, session: str | None, reviews: list[tuple[int, dict]], runs: list[tuple[int, dict]]) -> dict:
+    """What this session's run record counts for the item (#63 rule 13, K2): its own entries after its own last run
+    record for the item, since entries other sessions wrote (on this branch, or pulled in) belong to their records.
+    A line's `usage.session` names the session that wrote it; an entry without `usage` can't be attributed, so it is
+    listed by line number for the session to count only if its own context shows it wrote it. An entry in the same
+    second as that record came before it, as a record is written after its reviews. With no session every entry of
+    the item is listed."""
+    after = None
+    if session is not None:
+        records = [session_usage.when(row.get("ts")) for _, row in runs
+                   if row.get("item_id") == item and session_of(row) == session]
+        after = max((moment for moment in records if moment is not None), default=None)
+    counted: dict[str, int] = {}
+    findings: dict[str, dict[str, int]] = {}
+    unattributed = []
+    for number, row in reviews:
+        if row.get("item_id") != item:
+            continue
+        if session is None:
+            unattributed.append(number)
+            continue
+        moment = session_usage.when(row.get("ts"))
+        if after is not None and (moment is None or moment <= after):
+            continue
+        if not isinstance(row.get("usage"), dict):
+            unattributed.append(number)
+            continue
+        phase, rounds = row.get("phase"), row.get("round")
+        if session_of(row) != session or not isinstance(phase, str) or phase not in LAYER_OF or type(rounds) is not int:
+            continue
+        counted[phase] = max(counted.get(phase, 0), rounds)
+        listed = row.get("findings")
+        for finding in listed if isinstance(listed, list) else []:
+            if isinstance(finding, dict) and finding.get("kind") in KINDS:
+                kinds = findings.setdefault(LAYER_OF[phase], {})
+                kinds[finding["kind"]] = kinds.get(finding["kind"], 0) + 1
+    return {"session": session, "reviews": counted, "findings": findings, "no_usage": unattributed}
+
+
+def tally_session(args: argparse.Namespace) -> int:
+    item = args.item.strip()
+    if not item:
+        print("review-log: --item must be a non-empty string", file=sys.stderr)
+        return 2
+    try:
+        found = session_usage.find_session()[0]
+    except OSError:
+        found = None
+    if found is None:
+        warn_after_writing("review-log: this session's transcript can't be found, so its entries can't be told"
+                           " apart; every entry of the item is listed in no_usage")
+    session = found.hash if found else None
+    reviews = numbered_lines(log_path("append", None))
+    runs = numbered_lines(log_path("run-record", None))
+    unknown = [str(number) for number, row in runs if row.get("item_id") == item and not isinstance(row.get("usage"), dict)]
+    if unknown:
+        warn_after_writing("review-log: run records with no usage can't be told apart (.run_records.jsonl line "
+                           f"{', '.join(unknown)}); if this session wrote one, count only the entries after it")
+    print(json.dumps(tally(item, session, reviews, runs), ensure_ascii=False))
+    return 0
+
+
 def parser() -> argparse.ArgumentParser:
     root = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = root.add_subparsers(dest="command", required=True)
@@ -658,6 +749,9 @@ def parser() -> argparse.ArgumentParser:
 
     commit = commands.add_parser("commit", help="commit both logs in the log folder")
     commit.add_argument("--message", default=COMMIT_MESSAGE)
+
+    count_session = commands.add_parser("tally", help="what this session's run record counts for an item")
+    count_session.add_argument("--item", required=True)
     return root
 
 
@@ -825,6 +919,8 @@ def main(argv: list[str] | None = None) -> int:
     args = parser().parse_args(argv)
     if args.command == "commit":
         return commit_logs(args)
+    if args.command == "tally":
+        return tally_session(args)
     try:
         if args.command == "append":
             entry = build_entry(args)
