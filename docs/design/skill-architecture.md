@@ -265,7 +265,7 @@ Phase names are verbs, as slash commands should be. New skills are verb-first. E
 
 High level only:
 
-1. The person's instructions (CLAUDE.md, AGENTS.md, the request) come first.
+1. The person's instructions (CLAUDE.md, AGENTS.md, the request) come first. Asking for a result doesn't waive a High stop; only naming the gate, after hearing the risk, does (#193).
 2. Work goes through a phase, and the phase triages it:
    - `explore`: the scope or the users aren't settled, or there are several directions;
    - `design`: a feature, or a work item with behaviour decisions;
