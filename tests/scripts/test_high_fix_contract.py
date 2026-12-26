@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import re
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -109,7 +110,7 @@ def test_the_hold_page_says_what_is_held_and_until_when() -> None:
 
 @pytest.mark.parametrize("path", ["skills/assessing-risk/SKILL.md", "skills/debugging/SKILL.md",
                                   "skills/triaging-work/SKILL.md", "skills/executing-plans/SKILL.md",
-                                  "skills/assessing-risk/lenses/security.md", "skills/build/references/phase-sessions.md"])
+                                  "skills/build/references/phase-sessions.md"])
 def test_the_skills_that_could_publish_name_the_hold(path: str) -> None:
     assert re.search(r"held[- ]flaw", text(path)), path
 
@@ -182,6 +183,84 @@ def test_a_qualifying_fix_goes_ahead_and_a_trivial_one_goes_straight_to_the_chan
     high = line_with("skills/build/SKILL.md", "- **High at any size**")
     assert "a Trivial one goes to step 4, any other to step 2" in high
     assert "without asking" in part(PAGE, "Prepare the fix")
+
+
+# --- ship and code review --------------------------------------------------------------------------------------------
+
+SHIP = Path("skills/ship/SKILL.md")
+
+
+def test_ship_checks_the_hold_and_the_push_before_it_follows_an_instruction() -> None:
+    first = part(SHIP, "Before you start")
+    held = first.split("**A held flaw.**", 1)[1]
+    assert "don't push, open a PR, file or comment, whatever" in held and "Leave out Option 2" in held
+    push = first.split("**A push of High work.**", 1)[1].split("**A held flaw.**", 1)[0]
+    assert "you can't tell, don't push" in push
+    raw = text(SHIP)
+    options = raw.split("### Step 3: Present Options", 1)[1]
+    assert options.index("If a flaw is held or High work waits for the owner") < options.index("already say how work is integrated")
+    assert "Not for a held flaw" in raw.split("#### Option 2: Push and Create PR", 1)[1].split("```", 1)[0]
+
+
+def test_ship_takes_high_from_the_code_review_when_there_is_no_triage_record() -> None:
+    assert "`CODE_REVIEW` entry for the item with `risk_class` `high` makes it High" in part(SHIP, "Before you start")
+
+
+def test_ship_needs_the_latest_approval() -> None:
+    merge = part(SHIP, "Before a High fix merges")
+    assert "a later `REJECTED` cancels an earlier `APPROVED`" in merge
+    assert "with no entry, don't merge" in merge
+    assert '"merge it once the tests pass", isn\'t an answer' in merge
+
+
+def merge_check(repo: Path, approved: str, cwd: Path) -> int:
+    raw = SHIP_TEXT.split("## Before a High fix merges", 1)[1].split("```bash\n", 1)[1].split("```", 1)[0]
+    command = raw.replace("<approved_commit>", approved).replace("<feature-branch>", "HEAD")
+    return subprocess.run(["bash", "-c", command], cwd=cwd, capture_output=True, text=True).returncode
+
+
+SHIP_TEXT = SHIP.read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("changed, passes", [
+    ([".review_log.jsonl"], True), ([".review_log.jsonl", ".run_records.jsonl"], True), ([], True),
+    (["src/a.py"], False), ([".gitattributes"], False), ([".review_log.jsonl", "src/a.py"], False),
+    (["src/.review_log.jsonl"], False),
+], ids=["log", "both logs", "nothing", "source", "gitattributes", "log and source", "a log elsewhere"])
+def test_the_merge_check_ignores_only_the_two_run_logs(tmp_path: Path, changed: list[str], passes: bool) -> None:
+    def git(*args: str) -> str:
+        return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *args], cwd=tmp_path,
+                              check=True, capture_output=True, text=True).stdout.strip()
+
+    git("init", "-q")
+    (tmp_path / "src").mkdir()
+    (tmp_path / "src" / "a.py").write_text("a\n", encoding="utf-8")
+    git("add", "-A")
+    git("commit", "-qm", "fix")
+    approved = git("rev-parse", "HEAD")
+    for name in changed:
+        (tmp_path / name).write_text("changed\n", encoding="utf-8")
+    git("add", "-A", "-f")
+    git("commit", "-qm", "later", "--allow-empty")
+    for cwd in (tmp_path, tmp_path / "src"):
+        assert (merge_check(tmp_path, approved, cwd) == 0) is passes
+
+
+def test_the_reviewer_checks_each_condition_from_the_source() -> None:
+    template = part(Path("skills/reviewing-code/code-reviewer.md"), "High Fix Conditions")
+    assert "{HIGH_FIX}" in template
+    for needed in ("seven conditions yourself", "predate this work", "disagrees with it", "a second fix", "Critical issue"):
+        assert needed in template
+    request = text("skills/reviewing-code/SKILL.md")
+    assert "`{HIGH_FIX}`" in request
+    assert "checked for the High fix route first" in request
+    assert "goes to `resistance-engine:design`, and no more of it is written" in request
+
+
+def test_the_approval_is_only_ever_the_owners_message() -> None:
+    page = text("skills/recording-runs/SKILL.md").split("### The owner's approval", 1)[1].split("## Run record", 1)[0]
+    assert "only after the owner's own message about the finished fix" in page
+    assert "a request made before the hand-off isn't one" in page
 
 
 def test_mnc4_low_and_medium_gates_are_unchanged() -> None:

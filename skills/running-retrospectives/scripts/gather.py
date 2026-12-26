@@ -154,6 +154,8 @@ OLD_REVIEW_FIELDS = {
 OLD_PHASES = {"CROSS_MODEL_AUDIT": "INDEPENDENT_AUDIT"}
 # Before CODE_SELF_REVIEW (#106), reviewing-code's self-check was logged as PLAN_SELF_REVIEW.
 OLD_SKILL_PHASES = {("reviewing-code", "PLAN_SELF_REVIEW"): "CODE_SELF_REVIEW"}
+# The owner's answer on a High fix, which is no review; the same name as review-log.py's.
+OWNER_APPROVAL = "OWNER_APPROVAL"
 # The review layer each phase counts in; the same map as review-log.py's LAYER_PHASES (a test keeps them equal).
 LAYER_OF = {
     **dict.fromkeys(("EPIC_REVIEW", "SPEC_REVIEW", "PLAN_SELF_REVIEW", "ARCH_REVIEW", "FEATURES_PLAN_REVIEW",
@@ -336,6 +338,8 @@ def count_reviews(reviews: list[dict]) -> tuple[dict, dict, list[dict]]:
     by_reviewer: dict[tuple, dict] = {}
     for entry in reviews:
         phase = str(entry.get("phase", "unknown"))
+        if phase == OWNER_APPROVAL:
+            continue
         rejected = entry.get("verdict") in ("REJECTED", "FAIL")
         row = rounds.setdefault(phase, {"entries": 0, "rejected": 0})
         row["entries"] += 1

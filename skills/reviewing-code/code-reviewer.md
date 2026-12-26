@@ -61,6 +61,17 @@ If your class is higher than the triaged class, report it as a Critical issue he
 **Risk escalation: triaged <class>, diff is <class>**, naming the paths and the reason. A
 change can be correct and still need the owner because of what it can't undo.
 
+## High Fix Conditions
+
+{HIGH_FIX}
+
+A High bug fix on the High fix route has no approved spec, so this check stands in for part of that gate.
+When the section above names a source, read `high-fix.md` in the `triaging-work` skill and check each of its
+seven conditions yourself, from the code and the history. Open the quoted source: does it predate this work, and does it settle
+every behaviour the diff changes? Search for a test, document or later commit that disagrees with it. Think of
+a second fix that a user could tell apart and that the source would also allow. Report each condition as met or
+failed under a **High fix conditions** heading. A failed one is a Critical issue: the choice is the owner's.
+
 ## Recorded Reasons
 
 {RECORDED_REASONS}

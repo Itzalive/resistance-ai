@@ -98,6 +98,9 @@ SELF_PHASES = (
 )
 REVIEWER_PHASES = ("INDEPENDENT_AUDIT", "PLAN_REVIEW", "CHECKPOINT_REVIEW", "CODE_REVIEW")
 PHASES = SELF_PHASES + REVIEWER_PHASES + ("SURVIVABILITY",)
+# The owner's answer on a finished High bug fix (#199 D6). It is no review, so no review count includes it.
+OWNER_APPROVAL = "OWNER_APPROVAL"
+OWNER = "owner"
 # Reviews whose model follows the triaged class: the class is logged so the
 # retrospective can compare findings by model and class (design §7).
 CLASSED_PHASES = ("INDEPENDENT_AUDIT", "PLAN_REVIEW", "CODE_REVIEW")
@@ -362,9 +365,33 @@ def survivability_fields(
     return fields
 
 
+def full_commit(raw: str) -> str:
+    found = subprocess.run(["git", "rev-parse", "--verify", "--quiet", "--end-of-options", f"{raw}^{{commit}}"],
+                           capture_output=True, text=True, check=False)
+    require(found.returncode == 0, f"--approved-commit {raw} is not a commit in this repository")
+    return found.stdout.strip()
+
+
+def owner_fields(args: argparse.Namespace, phase: str) -> dict[str, object]:
+    """The commit an OWNER_APPROVAL answers for. `ship` merges only what that commit holds, so it is kept in full."""
+    if phase != OWNER_APPROVAL:
+        require(args.independence != OWNER and args.reviewer_model.strip() != OWNER and args.approved_commit is None,
+                f"the owner's answer and --approved-commit are only for phase {OWNER_APPROVAL}")
+        return {}
+    require(args.independence == OWNER and args.reviewer_model.strip() == OWNER,
+            f"{OWNER_APPROVAL} is the owner's own answer: --reviewer-model owner --independence owner")
+    one_of(f"{OWNER_APPROVAL} verdict", args.verdict, ("APPROVED", "REJECTED"))
+    require(args.approved_commit is not None, f"{OWNER_APPROVAL} needs --approved-commit")
+    require(args.reason is not None and args.reason.strip() != "",
+            f"{OWNER_APPROVAL} needs --reason with the owner's name, the date and their words")
+    require(args.finding == [], f"{OWNER_APPROVAL} takes no --finding: the owner's words go in --reason")
+    return {"approved_commit": full_commit(args.approved_commit)}
+
+
 def build_entry(args: argparse.Namespace) -> dict[str, object]:
-    phase = one_of("phase", args.phase, PHASES)
-    independence = one_of("independence", args.independence, INDEPENDENCE)
+    phase = one_of("phase", args.phase, (*PHASES, OWNER_APPROVAL))
+    owner = owner_fields(args, phase)
+    independence = OWNER if owner else one_of("independence", args.independence, INDEPENDENCE)
     if phase in SELF_PHASES:
         require(independence == "self", f"independence must be 'self' for {phase}")
     if phase in REVIEWER_PHASES:
@@ -372,7 +399,7 @@ def build_entry(args: argparse.Namespace) -> dict[str, object]:
     pair = parse_pair(phase, non_empty("reviewer_model", args.reviewer_model))
     findings = [parse_finding(raw) if pair is None else parse_pair_finding(raw, pair) for raw in args.finding]
     verdict = one_of("verdict", args.verdict, VERDICTS)
-    if verdict in ("REJECTED", "FAIL"):
+    if verdict in ("REJECTED", "FAIL") and not owner:
         require(findings != [], f"a {verdict} verdict needs at least one --finding")
     entry: dict[str, object] = {
         "ts": now(),
@@ -392,6 +419,7 @@ def build_entry(args: argparse.Namespace) -> dict[str, object]:
         require(args.risk_class is not None, f"{phase} needs --risk-class ({'|'.join(RISK_CLASSES)})")
     if args.risk_class is not None:
         entry["risk_class"] = one_of("risk_class", args.risk_class, RISK_CLASSES)
+    entry.update(owner)
     entry.update(survivability_fields(args, phase, verdict, findings))
     entry.update(checkpoint_fields(args, phase))
     if args.tokens is not None:
@@ -673,7 +701,7 @@ def tally(item: str, session: str | None, reviews: list[tuple[int, dict]], runs:
     findings: dict[str, dict[str, int]] = {}
     unattributed = []
     for number, row in reviews:
-        if row.get("item_id") != item:
+        if row.get("item_id") != item or row.get("phase") == OWNER_APPROVAL:
             continue
         if session is None:
             unattributed.append(number)
@@ -741,6 +769,7 @@ def parser() -> argparse.ArgumentParser:
     append.add_argument("--fault", action="append", default=[], metavar="POINT|FAULT|OUTCOME|TEST-OR-REASON")
     append.add_argument("--mnc-test", action="append", default=[], metavar="TEST-ID")
     append.add_argument("--mnc-change", action="append", default=[], metavar="TEST-ID|REASON")
+    append.add_argument("--approved-commit", metavar="COMMIT", help=f"{OWNER_APPROVAL} only: the commit the owner answered for")
     append.add_argument("--log", help="default: .review_log.jsonl in the log folder")
 
     run_record = commands.add_parser("run-record", help="append one run record")

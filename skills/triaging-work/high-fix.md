@@ -33,7 +33,7 @@ Stop before a merge, a deploy, a run against real data, or anything else a rever
 
 Before any push, check what the push would trigger (CI, a deploy hook, a job on real data). If it would do one of those things, or you can't tell, don't push, and say why in the hand-off.
 
-Commit the two run logs, then name the commit you ask the owner to approve. The hand-off (the PR description, or your final message when there is no PR) gives:
+Commit the two run logs, and the PR description where it is a file on the branch, then name the commit you ask the owner to approve: that file can't name its own commit, so your final message does. The hand-off (the PR description, or your final message when there is no PR) gives:
 
 - who could be harmed and how; for a security, privacy or AI lens, the attacker and their access;
 - what must never happen, and the test that shows it;

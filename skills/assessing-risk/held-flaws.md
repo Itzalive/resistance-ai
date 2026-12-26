@@ -28,4 +28,5 @@ Tell the owner in your final message, since there is no PR:
 
 - that the work is held and not pushed, and why;
 - the patch itself (the diff of the branch), or what you found when there is no fix yet, because an unpushed branch is lost when the session's machine goes;
+- the threat model, when the security, privacy or AI lens asks for one in the PR;
 - the question: where should it go?

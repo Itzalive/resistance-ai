@@ -293,6 +293,8 @@ def test_gathers_layers_match_the_logging_cli() -> None:
     cli = load("skills/recording-runs/scripts/review-log.py", "review_log_cli")
     layers = load(str(GATHER), "gather").LAYER_OF
     assert set(layers) == set(cli.PHASES)
+    assert cli.OWNER_APPROVAL == load(str(GATHER), "gather").OWNER_APPROVAL
+    assert cli.OWNER_APPROVAL not in layers
     assert {phase: layer for layer, phases in cli.LAYER_PHASES.items() for phase in phases} == layers
 
 
