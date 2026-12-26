@@ -2,7 +2,7 @@
 
 Triage: Work item. Risk: High (`RISK.md`: `skills/triaging-work/**`). Lenses: test-integrity, ai-and-model, agent-actions, security. Starts at: specifying-work-items.
 
-**Status:** draft, in review.
+**Status:** audited (Opus and Sonnet), waiting for the owner's `[SPEC-APPROVED]`.
 **Shards:** one document. Several skills state one routing rule, and none can change alone without contradicting the others.
 
 ## Problem
@@ -26,7 +26,7 @@ A spec earns its cost when there is a choice to make. A fix that only restores w
    - The source settles every behaviour the fix changes. If two fixes that a user or caller could tell apart both satisfy it, there is a choice to make, and the fix doesn't qualify.
    - The fix changes no stored shape and no public contract. It may change who the code lets in only to match who the source says is allowed.
    - The fix causes no send, deletion or rewrite that wouldn't otherwise happen, such as a backlog released when a mailer is restored. A job that already sends on its schedule, and now sends the right content, passes.
-   - Neither the bug nor the fix is in a file that sets the gates: `RISK.md` or the overlay used in its place, `.claude/resistance-engine.json`, or a skill, hook or script that decides which gates work gets.
+   - Neither the bug nor the fix is in a file that sets the gates: `RISK.md` or the overlay used in its place, `.claude/resistance-engine.json`, or a skill, hook or script that sets or decides which gates work gets. In the plugin's own repository, that includes every area its `RISK.md` names.
 2. **What the session does.** It goes on in `build` with no spec, in one session, never as phase sessions (D8). A failing test comes first, then the fix on a branch, with a plan unless the fix is Trivial. Code review and survivability with both lanes follow. The code reviewer checks each condition in rule 1.
 3. **Where it stops.** It stops for the owner before a merge, a deploy, a run against real data, or anything else a revert doesn't undo. Before a push, it checks what the push would trigger. If the push would do any of those things, or the session can't tell, it doesn't push, and the hand-off says why. The hand-off gives:
    - who could be harmed and how, with the attacker and their access for a security, privacy or AI lens;
@@ -69,7 +69,7 @@ This already fits, and doesn't change: `skills/assessing-risk/scripts/risk-paths
 | A4 | A source that leaves a choice open can be recognised by asking whether two different fixes would both satisfy it | UNVERIFIED | Medium | None yet; the hidden-choice case tests it | Revert the rule |
 | A5 | An approval given for one commit doesn't cover later ones | UNVERIFIED | High | None; the owner decides (D6) | Merged code can be reverted, but not what it did |
 | A6 | What the fix adds matters, not what the job already does | UNVERIFIED | High | `digest.py` sends every week with or without the fix; the owner decides (D7) | Sent mail can't be recalled |
-| A7 | A single session can carry a small High fix | VERIFIED | Medium | D1 ran in one session in all three live runs | Run it as phase sessions |
+| A7 | A single session can carry a small High fix | UNVERIFIED | Medium | D1 ran in one session in all three live runs, but its graders check neither review nor survivability | Run it as phase sessions |
 | A3 | A held fix can be lost if a cloud session ends before the owner answers | VERIFIED | Medium | Containers are temporary; the owner accepted this with D3 | The patch in the hand-off |
 
 **Applied unless you object:** A2, A4 and A7, with new eval cases for a fix that hides a choice and for sources that conflict (AC6, AC7). A5 and A6 are High, and go to the owner with the sign-off as D6 and D7.
