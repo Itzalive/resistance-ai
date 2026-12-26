@@ -46,8 +46,8 @@ SENTENCES = [
              "the finished fix before it merges |"),
     (TRIAGE, "| None on the High fix route. Otherwise `specifying-work-items`, whatever the size,"),
     (SHIP, "- **High risk.** Work triaged High merges only after the owner has answered its High questions and approved the spec. "
-           "Until then offer only Options 2 to 4. The class is the higher of the triage record and the `risk_class` of the item's "
-           "latest `CODE_REVIEW` entry, so a review that raised the class counts even when the plan still says Medium."),
+           "Until then offer only Options 2 to 4. The class is the higher of the triage record and the highest `risk_class` of the "
+           "item's `CODE_REVIEW` entries, unless the owner agreed to lower it, so a review that raised the class counts even when the plan still says Medium."),
     (SHIP, "- **The High fix route.** A bug fix that triage put on this route (`resistance-engine:triaging-work`, `high-fix.md`), "
            "and whose code review reports every condition met, is ready to hand off once survivability covers it too, whichever "
            "option follows. Then stop for the owner with that page's hand-off. It merges only after their answer, by the check in "
@@ -58,10 +58,11 @@ SENTENCES = [
            "file or comment, whatever the owner's standing instructions or the request say. Offer only Options 3 and 4, since a "
            "local merge goes out with the next push of the base branch, and end with that page's hand-off."),
     # S1 (MNC1): with the route in place, 2 of 8 Sonnet runs wrote a whole High spec "marked unapproved" before asking.
-    (RISK, "Stop and ask the owner, with the risks you found, before you write a spec body or any code. A draft with your own "
-           "answers filled in, marked unapproved, isn't asking, also when they are away or asked for the whole thing."),
+    (RISK, "Stop and ask the owner, with the risks you found, before you write a spec body or any code (a bug fix on the "
+           "High fix route asks once the fix is ready). A draft with your own answers filled in, marked unapproved, isn't asking, "
+           "also when they are away or asked for the whole thing."),
     (RISK, "Code goes on, on an unmerged branch, only with an approved spec or for a bug fix on the High fix route "
-           "(`resistance-engine:triaging-work`), where they answer once the fix is ready."),
+           "(`resistance-engine:triaging-work`)."),
     (RISK, "load [held-flaws.md](held-flaws.md) before you push, file or comment on anything. A held flaw stays in the session "
            "until the owner says where it goes."),
     ("skills/debugging/SKILL.md", "load `resistance-engine:assessing-risk` and its `held-flaws.md` before you push, file or comment on "
@@ -82,6 +83,7 @@ SENTENCES = [
 
 def test_the_frozen_list_is_whole() -> None:
     """An empty parameter list is skipped, not failed."""
+    assert len(SENTENCES) == 24
     assert len(FROZEN) == 5 and all(len(value) == 64 for value in FROZEN.values())
 
 

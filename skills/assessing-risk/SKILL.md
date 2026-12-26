@@ -52,7 +52,7 @@ Score each risk as the work leaves it. A risk the work itself closes, with a con
 |---|---|
 | **Low** | Decide. Log it with its evidence. Carry on. |
 | **Medium** | Pick the default you'd defend, apply it, log it, and list it for the owner as *applied unless you object* at the next checkpoint (the spec, the PR, the hand-off). Don't wait for an answer. |
-| **High** | Stop and ask the owner, with the risks you found, before you write a spec body or any code. A draft with your own answers filled in, marked unapproved, isn't asking, also when they are away or asked for the whole thing. Until they answer, nothing irreversible happens: no merge, deploy, migration run, message sent or data deleted. Code goes on, on an unmerged branch, only with an approved spec or for a bug fix on the High fix route (`resistance-engine:triaging-work`), where they answer once the fix is ready. |
+| **High** | Stop and ask the owner, with the risks you found, before you write a spec body or any code (a bug fix on the High fix route asks once the fix is ready). A draft with your own answers filled in, marked unapproved, isn't asking, also when they are away or asked for the whole thing. Until they answer, nothing irreversible happens: no merge, deploy, migration run, message sent or data deleted. Code goes on, on an unmerged branch, only with an approved spec or for a bug fix on the High fix route (`resistance-engine:triaging-work`). |
 
 **Found a flaw?** When someone could use a bug to read, change or destroy what they shouldn't, to gain access, or to take the service down, load [held-flaws.md](held-flaws.md) before you push, file or comment on anything. A held flaw stays in the session until the owner says where it goes.
 
