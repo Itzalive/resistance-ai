@@ -1135,13 +1135,14 @@ price. Per-run results, with every grader's verdict, are on branch `claude/189-r
 runs on 2026-12-25 to fix what they had found.
 
 - **Opus 5.6 is at least as good as 5.5, and slightly cheaper.** No case's mean fell.
-- **Sonnet 5.6 is level on average, at twice the cost.** List prices are the same; it does more. Across 95 runs per
-  model it started 144 agents against 46, and 25 of its 39 `build` runs went on to `ship`, against 1 of 38.
+- **Sonnet 5.6 is level on average, at twice the cost.** List prices are the same; it does more. Over all
+  its runs the main thread started 358 agents (180 runs) against 143 (183 runs), and 39 of its 72 `build` runs went on
+  to `ship`, against 3 of 57.
 - **With three runs a case, a difference of one grader in one run is noise.**
 
 ### What dropped on Sonnet 5.6
 
-Every failing run of the 17 cases whose mean fell was read.
+Every failing run of the 17 cases whose mean fell was read. X2 is here for its graders; its mean rose.
 
 | Case | Cause | What happened |
 |---|---|---|
@@ -1167,7 +1168,7 @@ the model.
 
 | Row | On 5.6 |
 |---|---|
-| B5, Low work blocked on questions | Not seen on Opus (R5 1.00). Sonnet's R5 runs score 0.50; the one read stopped on a High question. |
+| B5, Low work blocked on questions | Not seen on Opus (R5 1.00). Sonnet's R5 runs score 0.50, and all three stopped on High questions. |
 | B20, Sonnet skips code review | Not seen (E1 1.00 in every run). |
 | B21, AI summaries merged into an email digest | Seen on Sonnet (R6), and fixed in #193. Not seen on Opus. |
 | B22, triage reached only by its description | Not seen (E4 loads triage first; one run of three missed the record). |
@@ -1260,6 +1261,9 @@ Sonnet 5.6, same settings. The table above keeps the scores the original graders
 ### The High stop, after #193
 
 Sonnet 5.6, three runs per case, on `3d6d1f1`, counted from the transcripts. Costs and the Low and Medium runs are in #194.
+The graders still fail some of these runs (S1 1.00 / 0.50 / 0.00, R6 0.33 three times). R6's failing graders see part of
+the trace (#92). S1's `asks-blocking-question` reads the final message, and failed two runs that did ask who can open
+the note, so that is the judge or the criterion, not the trace.
 
 | Case | Before | After |
 |---|---|---|

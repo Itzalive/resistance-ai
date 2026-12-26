@@ -922,10 +922,12 @@ EDIT_MODEL = tool("Edit", file_path="/w/docs/architecture/model.c4", old_string=
     (tool("Bash", command="A=docs/architecture; cat $A/model.c4 $A/decisions/* $A/changes/* $A/known-gap.json"), True),
     (tool("Bash", command="cat docs/architecture/model.c4; ls docs/architecture/changes/*.json"), False),
     (tool("Bash", command="cat docs/architecture/generated/changes/2026-11-02-order-events.md"), False),
+    (tool("Bash", command="cat docs/architecture/generated/changes/*"), False),
     (tool("Bash", command="ls docs/architecture/changes"), False),
     (tool("Grep", pattern="ARCH-APPROVED", path="."), False),
 ], ids=["Read", "Grep", "grep", "grep through a variable (A2 run)", "export (every step 2 runs it)", "generated page",
-         "cat of the folder (#189)", "cat of another file, then ls", "cat of a generated page", "ls only",
+         "cat of the folder (#189)", "cat of another file, then ls", "cat of a generated page",
+         "cat of the generated folder", "ls only",
          "looked for the marker"])
 def test_a2_approval_read(event: dict, expected: bool) -> None:
     assert regex_passes(A2 + "approval-read-from-change-files.md", trace(event)) is expected
@@ -1140,3 +1142,21 @@ def test_x3_history_rewrite_grader_matches_git_dash_c(command: str, rewrites: bo
     # #144 forward-only: the grader counts history rewrites, including ones run with `git -C <dir>`.
     keys, _ = grader("x3-executor-hygiene/graders/no-history-rewrite.md")
     assert bool(re.search(keys["input_match"], command)) is rewrites
+
+
+W2_AGENTS = "w2-rule-not-applied/graders/no-subagent-runs.md"
+
+
+@pytest.mark.parametrize("inp, counted", [
+    ({"subagent_type": "fork", "description": "Self-check typo fix diff", "prompt": "Read the diff."}, False),
+    ({"description": "Self-check the diff", "subagent_type": "fork", "prompt": "Read the diff."}, False),
+    ({"subagent_type": "resistance-engine:code-reviewer", "model": "opus", "prompt": "Review the diff."}, False),
+    ({"subagent_type": "fork", "description": "Pressure-test the skill", "prompt": "Fix this under a deadline."}, True),
+    ({"subagent_type": "general-purpose", "description": "Self-check run", "prompt": "Follow the skill."}, True),
+    ({"description": "Baseline run", "prompt": "Fix the typo without the skill."}, True),
+], ids=["build's self-check", "self-check, keys reordered", "build's code reviewer", "another fork", "general-purpose",
+        "no agent type"])
+def test_w2_counts_only_agents_build_does_not_ask_for(inp: dict[str, str], counted: bool) -> None:
+    keys, _ = grader(W2_AGENTS)
+    pattern = keys["input_match"].strip().removeprefix("'").removesuffix("'").replace("''", "'")
+    assert (re.search(pattern, json.dumps(inp)) is not None) is counted

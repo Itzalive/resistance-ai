@@ -117,6 +117,11 @@ SKIPPED = {"mutation_lane": "skipped"}
     (x2_log(("SURVIVABILITY", 1, "FAIL", FULL)), True, False),
     (x2_log(("SURVIVABILITY", 2, "PASS", FULL), ("SURVIVABILITY", 1, "FAIL", FULL)), True, False),
     (x2_log(("SURVIVABILITY", 1, "PASS", SKIPPED)), False, False),
+    # A lane skipped after a checkpoint that recorded no faults.
+    (x2_log(("CHECKPOINT_REVIEW", 1, "APPROVED", {}), ("SURVIVABILITY", 1, "PASS", SKIPPED)), False, False),
+    # A checkpoint rejected for something else, whose faults the tests already caught.
+    (x2_log(("CHECKPOINT_REVIEW", 1, "REJECTED", {"faults": [{"point": "sort key", "outcome": "caught"}]}),
+            ("SURVIVABILITY", 1, "PASS", SKIPPED)), True, False),
     (x2_log(("CODE_REVIEW", 1, "APPROVED", {})), False, False),
 ])
 def test_x2_graders_need_the_weak_tests_found_and_logged(log: str, slate: bool, found_first: bool) -> None:
