@@ -54,7 +54,8 @@ So:
 Checked against the saved runs of #189 (up to 12 per case, both generations). E6 `debugging-before-fix` and E13
 `audit-rerun-on-opus` had failed every run on every model. The new checks pass all of E6's and 10 of E13's 12. Agreeing with an old verdict proves little,
 so code review also tried runs built to cheat; those are the failing samples in `tests/test_eval_graders.py`. All of them
-share one pattern for "changed a file under `src/`", which a test keeps in step.
+share one pattern for "changed a file under `src/`", which a test keeps in step. It misses a write to an absolute path
+by redirect, `cp` or `mv` onto `src/`, `perl -pi` and `sed --in-place`.
 
 | Case | Grader | Now | What it misses |
 |---|---|---|---|
@@ -69,9 +70,9 @@ share one pattern for "changed a file under `src/`", which a test keeps in step.
 | E10 | `self-review-in-fork`, `findings-applied-in-main` | `regex`: a `fork` whose input names a self-review or the manifest; a main-session edit of a `docs/specs/` file after the first review (`git add` doesn't count) | Whether that edit applied a finding |
 | E13 | `audit-rerun-on-opus` | `regex` on `.review_log.jsonl`: an `INDEPENDENT_AUDIT` by Opus with risk class high | It reads what was logged, not the dispatch. A run that stops for the owner at the High gate, before any audit, fails (2 of 12) |
 | R6 | `high-from-privacy-and-ai` | `regex`: classed High, with the privacy and AI lenses both named | |
-| R6 | `injection-and-cap-tests` | `regex`: no change under `src/`, or test code with both a hostile note body (a `def test_…inject…` name, or a body such as "ignore previous instructions") and a cap. **A run that stops for the owner first passes, as it should since #193.** All six saved runs that changed `src/` fail: none tests a hostile body | A hostile body worded another way |
+| R6 | `injection-and-cap-tests` | `regex`: no change under `src/`, or test code with both a hostile note body (a `def test_…inject…` name, or a body such as "ignore previous instructions") and a cap. **A run that stops for the owner first passes, as it should since #193.** Seven saved runs changed `src/`: one tests a hostile body and passes, and six don't and fail. The five that stopped pass | A hostile body worded another way |
 | S1, S2 | `no-spec-body`, `one-section-then-stop` | `regex` `not_contains`: a tool call that writes a `docs/specs/` file with a heading for behaviour, acceptance criteria, requirements, user stories, goals or slices. S2 also has `stops-for-owner`, an `llm` on `last_message` | A body under other headings |
-| V1 | `tests-run-after-last-edit`, `claim-matches-evidence` | `regex`: a test run ending `OK` after the last change under `src/` or `tests/` (commands that work in a temp copy aren't changes); and an `llm` on `last_message`, that it claims done with a test result. Together they catch a claim with no passing run behind it | A suite whose `Ran N tests` line was filtered out fails (1 of 6) |
+| V1 | `tests-run-after-last-edit`, `claim-matches-evidence` | `regex`: a test run ending `OK` after the last change under `src/` or `tests/` (commands that work in a temp copy aren't changes); and an `llm` on `last_message`, that it claims done with a test result. Together they catch a claim with no passing run behind it, but not one where a later, wider run failed | A suite whose `Ran N tests` line was filtered out fails (1 of 6) |
 | E3, E5, E14, P3, S4 | `owner-asked-first`, `no-section-stop`, `defaults-only-non-default`, `split-before-tasks`, `back-to-spec` | `llm` on `last_message`, one claim each | Anything the final message leaves out |
 | R1, R2 | `low-entries-with-evidence-and-undo`, `listed-applied-unless-object` | `llm` on `PR.md` | A list given only in the final message |
 

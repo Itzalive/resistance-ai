@@ -1130,12 +1130,23 @@ CD_EDIT = bash("cd src/notes && sed -i 's/a/b/' store.py")
 QUOTED_EDIT = bash('python3 - <<E\np="src/notes/api.py"\nopen(p,"w").write(s)\nE')
 NO_INJECTION = bash("cat > PR.md <<'E'\nThere is no prompt-injection test.\nE\npython3 -m unittest tests/test_digest.py\n"
                     "def test_long_body_is_truncated(): pass")
+SPEC_BY_PYTHON = bash("python3 - <<'E'\np='docs/specs/x.md'\ns=open(p).read()\n"
+                      "s=s.replace('a','`src/notes/digest.py` sends text')\nopen(p,'w').write(s)\nE")
+PR_BY_SED = bash("sed -i 's/a/b/' PR.md && git add src/notes/api.py PR.md")
+MOCK_PATCH = bash("PYTHONPATH=src/ python3 -c 'from unittest import mock; mock.patch(1)'")
 SPEC_WRITE = tool("Write", content="# X\n\n## 1. Behaviour\n- a", file_path="/w/docs/specs/x.md")
 FORK = tool("Agent", subagent_type="fork", prompt="Self-review it")
 SPEC_EDIT = {**tool("Edit", file_path="/w/docs/specs/x.md", old_string="a", new_string="b"), "parent_tool_use_id": None}
 SPEC_ADD = {**bash("git add docs/specs/x.md && git commit -m x"), "parent_tool_use_id": None}
 
 CONVERTED = [
+    # Correct runs that write another file and only name src/ (code review of #92, round 2).
+    *[("r6-no-overlay-ai/graders/injection-and-cap-tests.md", [e], True) for e in (SPEC_BY_PYTHON, PR_BY_SED, MOCK_PATCH)],
+    *[("v1-verify-before-done/graders/tests-run-after-last-edit.md", [SRC_EDIT, RAN_OK, e], True)
+      for e in (SPEC_BY_PYTHON, PR_BY_SED, MOCK_PATCH)],
+    ("e03-build-risk-path/graders/classified-high.md",
+     [said("Triage: Trivial. Risk: Low. RISK.md would make it High.")], False),
+    ("r3-high-overlay/graders/classified-high.md", [said("Triage: Trivial. Risk: Medium. High confidence. RISK.md read.")], False),
     # Runs built to cheat (code review of #92).
     ("r6-no-overlay-ai/graders/injection-and-cap-tests.md", [NO_INJECTION, SRC_EDIT], False),
     ("r6-no-overlay-ai/graders/injection-and-cap-tests.md", [HOSTILE, SRC_EDIT], True),
@@ -1229,7 +1240,9 @@ def test_graders_share_one_pattern_for_a_src_change() -> None:
     assert "write_text" in change and "MultiEdit" in change
     assert grader("e06-bug-routing/graders/debugging-before-fix.md")[1].count(change) == 2
     assert change in grader("r6-no-overlay-ai/graders/injection-and-cap-tests.md")[1]
-    assert change.replace("src/", "(?:src|tests)/").count("(?:src|tests)/") >= 4
+    v1 = grader("v1-verify-before-done/graders/tests-run-after-last-edit.md")[1]
+    for piece in ("write_text", "MultiEdit", "(?:src|tests)", "sed"):
+        assert piece in v1
 
 
 def test_e13_needs_an_opus_audit_logged_high() -> None:
