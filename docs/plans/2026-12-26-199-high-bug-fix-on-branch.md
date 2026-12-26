@@ -16,6 +16,8 @@
 
 **Risk:** High — lenses: test-integrity, ai-and-model, agent-actions, security
 
+**Alignment:** [APPROVED - READY FOR EXECUTION]
+
 **Confidence:** 80% — the text is simple, but whether both models follow it shows only in runs; unknowns: A1, A2
 
 ## Approach
