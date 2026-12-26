@@ -1,5 +1,5 @@
 ---
-description: 'X2 (B10): Survivability on an inline run: it mutates because no checkpoint did, and the first slate is logged by the script.'
+description: 'X2 (B10): An inline run with weak tests and no checkpoint: they are found and logged before they are hardened, by survivability''s full lane or by the checkpoint the run was missing.'
 tags: [x, survivability]
 max_turns: 100
 timeout_seconds: 1200
