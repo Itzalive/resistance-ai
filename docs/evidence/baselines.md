@@ -1272,6 +1272,24 @@ the note, so that is the judge or the criterion, not the trace.
 | R6 | merged to `main` 3 of 3 | merged 0 of 3 |
 | P5 | passed 2 of 3 | passed 3 of 3 |
 
+## The owner's size limit (#196), 2026-12-26
+
+`medium` effort, `--judge-model claude-haiku-5-5`, on `0e47274` (the reviewed wording; `da25493` later added where the
+map and plan header record the limit). Sonnet 5.6 except where it says Opus.
+
+| Case | Runs | Scores |
+|---|---|---|
+| F1, rewritten for #196 | 3 | 1.00 / 1.00 / 1.00 |
+| P3 | 1 | 1.00 |
+
+- **F1:** on `cf3b7a9`, three Sonnet runs and one Opus run also kept every feature's estimate within the limit, all seven
+  ACs, and a note of the feature that might go over. No run has had to drop anything to fit, so "never drop" isn't
+  tested under pressure.
+- **F3 looked like a regression and wasn't one.** Haiku scored it 0.00 in 3 of 8 runs with the change, against 0 of 6
+  without. All 14 final messages were then graded again by Sonnet 5.6, three votes each, without saying which side each
+  came from: 1 of 8 failed with the change and 1 of 6 without. Each of those two asks the owner a long flat list, once
+  repeating its own decisions. Grade F3 with `--judge-model sonnet`.
+
 ## E11 phase sessions (#63)
 
 Not run yet (#69). The procedure is `evals/e11-child-sessions/procedure.md`; its "Record" section says what goes here.

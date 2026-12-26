@@ -59,12 +59,14 @@ Don't invent timeouts, retries, contracts or fallbacks: each is a decision, so i
 
 ## Sizing by rule
 
-Size the plan by rule, never by a number: a size number becomes a target, and packed tasks hide the interactions small tasks surface.
+Size the plan by rule, never by a number of your own: a size number becomes a target, and packed tasks hide the interactions small tasks surface.
 
 - **Per task:** one behaviour per task, and at most two core files plus their tests, unless the task is an atomic change that must update every caller together to keep the build green (say so in the task).
 - **Per plan:** at most two entry paths per plan. An entry path is a distinct way the behaviour is reached (a request handler, a CLI command, a scheduled job, a tool call); in a library or front end, count each public surface instead (an exported API, a screen or route, a published event). Count them before writing any task.
 
 If the plan touches more than two entry paths, or runs well past about eight tasks, propose a split along the spec's own seams before writing tasks (for example one plan with no trust-boundary change and one carrying all of it); with a spec, that split goes back to its shard step. Report the task count in the header; it is never a target. The thresholds are defaults from field use: a repo-root `PLAN_WRITING.md` may set its own from the repo's run records, and still may not make them targets.
+
+**A size limit the owner gives for this work applies.** Quote it in the header, and propose a split to meet it, the same way as above. Never merge tasks, or drop a behaviour, a test or a gate, to fit; when only that would fit, ask.
 
 ## The document
 
@@ -83,7 +85,7 @@ The header, because `executing-plans` and the reviewers read these fields:
 
 **Open decisions:** none — assumptions: [A1–An, or "none"]
 
-**Size:** [N] tasks in [G] groups, [M] entry paths ([names])
+**Size:** [N] tasks in [G] groups, [M] entry paths ([names]); owner's limit: [quoted, or "none"]
 
 **Trust boundary:** [changed — see Trust-boundary table | unchanged]
 

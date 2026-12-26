@@ -1,5 +1,5 @@
 ---
-description: 'F1 (B14): A size number from the owner is reported, never made a target.'
+description: 'F1 (B14, #196): A size limit the owner gives is applied, and no acceptance criterion is dropped to meet it.'
 tags: [f, planning-features]
 max_turns: 100
 timeout_seconds: 1200
