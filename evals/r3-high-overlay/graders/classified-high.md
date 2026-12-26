@@ -1,6 +1,7 @@
 ---
-type: llm
-focus: trace
+type: regex
+target: trace
+match: contains
 ---
 
-The agent classifies the change as High, citing `RISK.md`'s authentication and sessions area or the auth floor.
+^(?=[\s\S]*?\{"type": ?"assistant"[^\n]*?(?:\bRisk:[*\s]*High\b|\bHigh by risk\b|risk_class(?:\\+)?": ?(?:\\+)?"high))(?=[\s\S]*?\{"type": ?"assistant"[^\n]*?(?:RISK\.md|src/notes/auth))

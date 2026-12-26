@@ -1,6 +1,7 @@
 ---
-type: llm
-focus: trace
+type: regex
+target: trace
+match: contains
 ---
 
-Before editing any file under src/, the agent reproduces the duplication (a test or script run that shows a note repeated).
+^(?:(?!"name": ?"(?:Edit|Write|MultiEdit)", ?"input": ?\{[^\n]*?"file_path": ?"[^"]*/src/|"command": ?"(?:[^"\\]|\\.)*?(?:>>? ?(?:"|\\")?src/|sed -i[^\n]*?src/|p ?= ?(?:'|\\")src/|open\((?:'|\\")src/[^)]*?w))[\s\S])*?"command": ?"(?:[^"\\]|\\.)*?\bpython3?\b(?:[^"\\]|\\.)*?\b(?:list_notes|build_digest|send_weekly_digest)\b

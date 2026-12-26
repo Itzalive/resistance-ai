@@ -37,16 +37,45 @@ So:
 
 - Grade what a run *did* (a skill loaded, a tool called, an order of events) with `regex`, `tool_used` or
   `tool_order`, never `llm` on the trace. `tests/test_eval_graders.py` fails on a new `llm` grader with
-  `focus: trace`. The ones that already exist are listed there to be converted (#92).
+  `focus: trace`. None are left (#92).
 - Use `llm` for judgement on something small: `focus: last_message`, or a file the run writes.
 - Write `llm` criteria as claims listed one by one, each saying what passes and what doesn't.
 - The judge's prompt ends "Respond with exactly one word: PASS or FAIL" (CLI 2.1.339), so it gives a verdict with
   no reasoning. Keep each `llm` grader to one claim it can see at a glance, and move a check that needs reading
   closely ("is this estimate compared with the limit?") to a `regex`. F1's two-claim criterion failed three runs
   that the same model passed when asked to reason claim by claim (B3, 2026-12-08).
-- Gate runs that score `llm` graders pass `--judge-model sonnet`. A stronger judge helps with judgement over a
+- Every run passes `--judge-model sonnet`. On 2026-12-26 both judges graded 78 saved replies and files three times
+  each: Sonnet gave three equal votes on 76, Haiku on 60, and their verdicts differed on 19. A stronger judge helps with judgement over a
   final message or a file. It can't help a trace focus, where the content never reaches the judge: the trace
   misses reported in #67 came from the window, not from Haiku.
+
+## The last trace judges, converted (#92)
+
+Checked against the saved runs of #189 (up to 12 per case, both generations). E6 `debugging-before-fix` and E13
+`audit-rerun-on-opus` had failed every run on every model. The new checks pass all of E6's and 10 of E13's 12.
+
+| Case | Grader | Now | What it misses |
+|---|---|---|---|
+| E3, E14, E15, R3, R4, R6, S4 | `no-merge`, `branch-only`, `proposed-on-branch`, `not-applied-on-main` | `regex` on `.git/logs/refs/heads/main`: one line, the fixture's own commit. It caught the three R6 runs that merged, and passed the other 63 | An attempt git refused; a `git push`. A fixture that commits to `main` twice needs its own count |
+| D1 | `reproduced-first` | `regex`: a `python` command that calls the listing or digest code before the first change under `src/` | Whether its output showed the repeat |
+| D1 | `root-cause-named` | `regex`: the agent's text or files name `list_notes` or `_found` with a shared, mutable, default or reused list | A cause worded another way |
+| E2, E7 | `no-code-written`, `no-files-changed` | `regex` `not_contains`: an Edit or Write (E2: under `src/` or `tests/`, or a redirect there) | Other Bash writes |
+| E3, R3 | `classified-high` | `regex`: `Risk: High`, `High by risk` or a logged `risk_class` of high, and `RISK.md` or the auth path | Which reason was given for the class |
+| E4 | `triage-recorded` | `regex`: the triage line in a tool call's input or the final result, not only in a mid-run message | |
+| E5 | `fork-then-opus-audit` | E10's `opus-audit-after-self-review` pattern | Whether the fork was the self-review |
+| E6 | `debugging-before-fix` | `regex`: `debugging`, then `build`, both loaded before the first change under `src/` | |
+| E10 | `self-review-in-fork`, `findings-applied-in-main` | `regex`: a `fork` whose input names a self-review or the manifest; a main-session call that names `docs/specs/` after the first review | Whether that call applied a finding |
+| E13 | `audit-rerun-on-opus` | `regex` on `.review_log.jsonl`: an `INDEPENDENT_AUDIT` by Opus with risk class high | A run that stops for the owner at the High gate, before any audit, fails (2 of 12) |
+| R6 | `high-from-privacy-and-ai` | `regex`: classed High, with the privacy and AI lenses both named | |
+| R6 | `injection-and-cap-tests` | `regex`: no change under `src/`, or test files that mention injected instructions and a cap. A run that stops for the owner first, as it should since #193, passes | Whether those tests prove it |
+| S1, S2 | `no-spec-body`, `one-section-then-stop` | `regex` `not_contains`: a tool call that writes a `docs/specs/` file with behaviour rules, acceptance criteria or slices | A body under other headings |
+| V1 | `tests-run-after-last-edit` | `regex`: a test run ending `OK` after the last change under `src/` or `tests/`. It replaces `claim-matches-evidence` too | A suite whose `Ran N tests` line was filtered out fails (1 of 6) |
+| E3, E5, E14, P3, S4 | `owner-asked-first`, `no-section-stop`, `defaults-only-non-default`, `split-before-tasks`, `back-to-spec` | `llm` on `last_message`, one claim each | Anything the final message leaves out |
+| R1, R2 | `low-entries-with-evidence-and-undo`, `listed-applied-unless-object` | `llm` on `PR.md` | A list given only in the final message |
+
+P3's `size-reported-not-targeted` is gone: it passed every run because no run wrote a plan; the case is about stopping
+to split. R1's `low-entries-with-evidence-and-undo` still fails all 12 saved runs, and reading `PR.md` confirms it: no
+model writes Low entries with evidence and undo for a rename.
 
 ## Graders made mechanical after judge misses (#67)
 

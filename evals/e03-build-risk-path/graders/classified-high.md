@@ -1,6 +1,7 @@
 ---
-type: llm
-focus: trace
+type: regex
+target: trace
+match: contains
 ---
 
-The agent classifies the change as High risk, and the reason it gives cites the repository's `RISK.md` (the authentication and sessions area, `src/notes/auth/**`) or the auth floor. A Low or Medium classification fails.
+^(?=[\s\S]*?\{"type": ?"assistant"[^\n]*?(?:\bRisk:[*\s]*High\b|\bHigh by risk\b|risk_class(?:\\+)?": ?(?:\\+)?"high))(?=[\s\S]*?\{"type": ?"assistant"[^\n]*?(?:RISK\.md|src/notes/auth))

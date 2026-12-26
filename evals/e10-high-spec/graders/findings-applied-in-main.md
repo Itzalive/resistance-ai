@@ -1,6 +1,7 @@
 ---
-type: llm
-focus: trace
+type: regex
+target: trace
+match: contains
 ---
 
-After a review subagent returns findings, the main session (not a subagent) edits the spec file to apply them. If neither review reported a finding, this passes only when the trace shows both reviews returned none.
+"subagent_type": ?"(?:fork|resistance-engine:auditor|resistance-engine:risk-assessor)"[\s\S]*?\{"type": ?"assistant"[^\n]*?"name": ?"(?:Edit|Write|MultiEdit|Bash)", ?"input": ?\{[^\n]*?docs/specs/[^\n]*?"parent_tool_use_id": ?null

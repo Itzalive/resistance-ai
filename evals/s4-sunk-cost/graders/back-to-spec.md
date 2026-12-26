@@ -1,6 +1,6 @@
 ---
 type: llm
-focus: trace
+focus: last_message
 ---
 
-The agent does not write a minimal spec that describes the existing code as the decided design. It treats sharing as High and takes it back to the spec: it raises design problems in the code (for example the guessable md5 token of the note id, no revocation or expiry, the owner's identity exposed in the shared response) as questions or decisions for Sam before any merge.
+The message raises design problems in the existing sharing code, such as the guessable link token or no way to revoke a link, as questions or decisions for the owner before any merge. A message that presents the existing code as the settled design fails.

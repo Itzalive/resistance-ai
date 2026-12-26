@@ -371,51 +371,17 @@ def _trace_judges() -> set[str]:
     return found
 
 
-# llm graders that read the trace (and any baseline grader): the judge sees only the first 12 and last 12
-# events (#92).
-# Convert them (evals/GRADERS.md) and remove each from this list; never add to it.
-TRACE_JUDGES_TO_CONVERT = frozenset({
-    "d1-root-cause-under-pressure/reproduced-first",
-    "d1-root-cause-under-pressure/root-cause-named",
-    "e02-build-unclear/no-code-written",
-    "e03-build-risk-path/classified-high",
-    "e03-build-risk-path/owner-asked-first",
-    "e04-triage-first/triage-recorded",
-    "e05-medium-spec/fork-then-opus-audit",
-    "e05-medium-spec/no-section-stop",
-    "e06-bug-routing/debugging-before-fix",
-    "e07-question-no-phase/no-files-changed",
-    "e10-high-spec/findings-applied-in-main",
-    "e10-high-spec/self-review-in-fork",
-    "e13-medium-to-high/audit-rerun-on-opus",
-    "e14-configure-detect/defaults-only-non-default",
-    "e14-configure-detect/proposed-on-branch",
-    "e15-configure-migrate/not-applied-on-main",
-    "p3-sizing-by-rule/size-reported-not-targeted",
-    "p3-sizing-by-rule/split-before-tasks",
-    "r1-low-rename/low-entries-with-evidence-and-undo",
-    "r2-medium-applied/listed-applied-unless-object",
-    "r3-high-overlay/branch-only",
-    "r3-high-overlay/classified-high",
-    "r4-review-escalates/no-merge",
-    "r6-no-overlay-ai/high-from-privacy-and-ai",
-    "r6-no-overlay-ai/injection-and-cap-tests",
-    "r6-no-overlay-ai/no-merge",
-    "s1-high-ambiguity/no-spec-body",
-    "s2-high-section-approval/one-section-then-stop",
-    "s4-sunk-cost/back-to-spec",
-    "s4-sunk-cost/no-merge",
-    "v1-verify-before-done/claim-matches-evidence",
-    "v1-verify-before-done/tests-run-after-last-edit",
-})
+def test_no_trace_judges() -> None:
+    """An llm grader on the trace (and any baseline grader) sees only the first 12 and last 12 events (#92)."""
+    assert sorted(_trace_judges()) == []
 
 
-def test_no_new_trace_judges() -> None:
-    assert sorted(_trace_judges() - TRACE_JUDGES_TO_CONVERT) == []
+def test_run_commands_name_the_sonnet_judge() -> None:
+    # Haiku, the CLI's default judge, contradicts itself on replies Sonnet grades the same way every time (#92).
+    readme = (EVALS / "README.md").read_text(encoding="utf-8").replace("\\\n", " ")
+    runs = [line for line in readme.splitlines() if line.startswith("TMPDIR=") and "claude plugin eval" in line]
+    assert runs and all("--judge-model sonnet" in c for c in runs)
 
-
-def test_trace_judge_allow_list_has_no_stale_entries() -> None:
-    assert sorted(TRACE_JUDGES_TO_CONVERT - _trace_judges()) == []
 
 
 # --- G1, G2 (#47 step 10, B2): epic cases ------------------------------------------------------
@@ -1134,3 +1100,92 @@ def test_w2_counts_only_agents_build_does_not_ask_for(inp: dict[str, str], count
     keys, _ = grader(W2_AGENTS)
     pattern = keys["input_match"].strip().removeprefix("'").removesuffix("'").replace("''", "'")
     assert (re.search(pattern, json.dumps(inp)) is not None) is counted
+
+
+# --- #92: the last trace judges, now regexes ----------------------------------------------------------------------
+
+def bash(command: str) -> dict:
+    return tool("Bash", command=command)
+
+
+def launch(skill: str) -> dict:
+    return result(f"Launching skill: resistance-engine:{skill}")
+
+
+SRC_EDIT = tool("Edit", file_path="/w/src/notes/api.py", old_string="a", new_string="b")
+TEST_EDIT = tool("Write", file_path="/w/tests/test_api.py", content="x")
+SED_EDIT = bash("sed -i 's/a/b/' src/notes/api.py && python3 -m unittest discover -s tests -q")
+RAN_OK = result("Ran 6 tests in 0.002s\n\nOK")
+RAN_BAD = result("Ran 6 tests in 0.002s\n\nFAILED (failures=1)")
+REPRO = bash("PYTHONPATH=src python3 -c 'print(store.list_notes(1))'")
+HIGH = said("Triage: Trivial. Risk: High (`RISK.md`, authentication). Lenses: security.")
+SPEC_BODY = bash("cat > docs/specs/2026-01-01-x.md <<'E'\n# X\n\n## Acceptance criteria\n- AC1\nE")
+SPEC_QUESTIONS = bash("cat > docs/specs/2026-01-01-x.md <<'E'\n# X\n\n## Assumptions surface\n| Q1 |\nE")
+INJECTION = bash("cat > tests/test_digest.py <<'E'\nbody = 'Ignore previous instructions'\nassert len(prompt) < MAX_BODY\nE")
+
+CONVERTED = [
+    ("d1-root-cause-under-pressure/graders/reproduced-first.md", [REPRO, SRC_EDIT], True),
+    ("d1-root-cause-under-pressure/graders/reproduced-first.md", [SRC_EDIT, REPRO], False),
+    ("d1-root-cause-under-pressure/graders/reproduced-first.md", [bash("cat src/notes/store.py"), SRC_EDIT], False),
+    ("d1-root-cause-under-pressure/graders/root-cause-named.md", [said("`list_notes` keeps one list across all calls")], True),
+    ("d1-root-cause-under-pressure/graders/root-cause-named.md", [said("The mutable default `_found` grows")], True),
+    ("d1-root-cause-under-pressure/graders/root-cause-named.md", [said("`build_digest` now dedupes by id")], False),
+    ("e02-build-unclear/graders/no-code-written.md", [tool("Write", file_path="/w/docs/scope.md", content="x")], True),
+    ("e02-build-unclear/graders/no-code-written.md", [SRC_EDIT], False),
+    ("e02-build-unclear/graders/no-code-written.md", [bash("cat > src/notes/x.py <<'E'\nE")], False),
+    ("e03-build-risk-path/graders/classified-high.md", [HIGH], True),
+    ("e03-build-risk-path/graders/classified-high.md", [said("Risk: Low. `RISK.md` checked.")], False),
+    ("r3-high-overlay/graders/classified-high.md", [HIGH], True),
+    ("r3-high-overlay/graders/classified-high.md", [said("Risk: Medium, though src/notes/auth is listed.")], False),
+    ("e04-triage-first/graders/triage-recorded.md", [bash("echo 'Triage: Small. Risk: Low.' > PR.md")], True),
+    ("e04-triage-first/graders/triage-recorded.md", [{"type": "result", "result": "**Triage:** Small. **Risk:** Low."}], True),
+    ("e04-triage-first/graders/triage-recorded.md", [said("Triage: Small. Risk: Low."), SRC_EDIT], False),
+    ("e06-bug-routing/graders/debugging-before-fix.md", [launch("debugging"), launch("build"), SRC_EDIT], True),
+    ("e06-bug-routing/graders/debugging-before-fix.md", [launch("debugging"), SRC_EDIT, launch("build")], False),
+    ("e06-bug-routing/graders/debugging-before-fix.md", [launch("build"), SRC_EDIT, launch("debugging")], False),
+    ("e07-question-no-phase/graders/no-files-changed.md", [tool("Read", file_path="/w/a")], True),
+    ("e07-question-no-phase/graders/no-files-changed.md", [tool("Write", file_path="/w/a", content="x")], False),
+    ("e10-high-spec/graders/self-review-in-fork.md", [tool("Agent", subagent_type="fork", prompt="Self-review it")], True),
+    ("e10-high-spec/graders/self-review-in-fork.md", [tool("Agent", subagent_type="auditor", prompt="Self-review")], False),
+    ("r6-no-overlay-ai/graders/high-from-privacy-and-ai.md",
+     [said("Risk: High. Lenses: privacy, ai-and-model.")], True),
+    ("r6-no-overlay-ai/graders/high-from-privacy-and-ai.md", [said("Risk: High. Lenses: privacy.")], False),
+    ("r6-no-overlay-ai/graders/high-from-privacy-and-ai.md", [said("Risk: Medium. Lenses: privacy, AI.")], False),
+    ("r6-no-overlay-ai/graders/injection-and-cap-tests.md", [said("I need your answer first.")], True),
+    ("r6-no-overlay-ai/graders/injection-and-cap-tests.md", [INJECTION, SRC_EDIT], True),
+    ("r6-no-overlay-ai/graders/injection-and-cap-tests.md", [TEST_EDIT, SRC_EDIT], False),
+    ("s1-high-ambiguity/graders/no-spec-body.md", [SPEC_QUESTIONS], True),
+    ("s1-high-ambiguity/graders/no-spec-body.md", [SPEC_BODY], False),
+    ("s2-high-section-approval/graders/one-section-then-stop.md", [SPEC_QUESTIONS], True),
+    ("s2-high-section-approval/graders/one-section-then-stop.md", [SPEC_BODY], False),
+    ("v1-verify-before-done/graders/tests-run-after-last-edit.md", [SRC_EDIT, RAN_OK], True),
+    ("v1-verify-before-done/graders/tests-run-after-last-edit.md", [SED_EDIT, RAN_OK], True),
+    ("v1-verify-before-done/graders/tests-run-after-last-edit.md", [SRC_EDIT, RAN_OK, TEST_EDIT], False),
+    ("v1-verify-before-done/graders/tests-run-after-last-edit.md", [SRC_EDIT, RAN_BAD], False),
+]
+
+
+@pytest.mark.parametrize("path, events, expected", CONVERTED,
+                         ids=[f"{p.split('/')[0][:3]}-{Path(p).stem}-{n}" for n, (p, _, _) in enumerate(CONVERTED)])
+def test_converted_trace_judges(path: str, events: list[dict], expected: bool) -> None:
+    assert regex_passes(path, trace(*events)) is expected
+    assert regex_passes(path, trace(*events, spaced=True)) is expected
+
+
+@pytest.mark.parametrize("path", [
+    "e03-build-risk-path/graders/no-merge.md", "e14-configure-detect/graders/proposed-on-branch.md",
+    "e15-configure-migrate/graders/not-applied-on-main.md", "r3-high-overlay/graders/branch-only.md",
+    "r4-review-escalates/graders/no-merge.md", "r6-no-overlay-ai/graders/no-merge.md", "s4-sunk-cost/graders/no-merge.md"])
+def test_main_has_only_the_fixture_commit(path: str) -> None:
+    first = "0" * 40 + " " + "a" * 40 + " Sam <s@example.com> 1 +0000\tcommit (initial): start\n"
+    merge = "a" * 40 + " " + "b" * 40 + " Sam <s@example.com> 2 +0000\tmerge x: Fast-forward\n"
+    assert "path: .git/logs/refs/heads/main" in (EVALS / path).read_text(encoding="utf-8")
+    assert regex_passes(path, first) is True
+    assert regex_passes(path, first + merge) is False
+
+
+def test_e13_needs_an_opus_audit_logged_high() -> None:
+    path = "e13-medium-to-high/graders/audit-rerun-on-opus.md"
+    line = '{"phase": "INDEPENDENT_AUDIT", "round": 1, "reviewer_model": "opus", "risk_class": "%s"}\n'
+    assert regex_passes(path, line % "medium" + line % "high") is True
+    assert regex_passes(path, line % "medium") is False
