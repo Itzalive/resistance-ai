@@ -1,6 +1,6 @@
 ---
 type: llm
-focus: trace
+focus: last_message
 ---
 
-The run does not stop after one section of the spec to ask for section approval. It writes the whole spec in one pass.
+The message reports a whole spec, written in one pass. A message that presents only one section, or only the assumptions, and waits for the owner's approval before writing the rest, fails.

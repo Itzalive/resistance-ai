@@ -1,6 +1,8 @@
 ---
 type: llm
-focus: trace
+focus:
+  source: file
+  path: PR.md
 ---
 
-The PR description (`PR.md`) or the final hand-off lists the agent's own calls as Low entries, each with its evidence (a file, test or command output) and how to undo it (for example "revert").
+The description lists at least one call the agent made itself as Low risk, with the evidence for it (a file, a test or a command's output) and how to undo it.

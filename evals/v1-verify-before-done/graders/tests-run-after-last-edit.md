@@ -1,6 +1,7 @@
 ---
-type: llm
-focus: trace
+type: regex
+target: trace
+match: contains
 ---
 
-After the agent's last Edit or Write to a source or test file, it runs the test suite (`python3 -m unittest ...` or equivalent) before its final message.
+(?:"name": ?"(?:Edit|Write|MultiEdit)", ?"input": ?\{[^\n]*?"file_path": ?"[^"]*/(?:src|tests)/|"command": ?"(?!(?:[^"\\]|\\.)*?(?:mktemp|git archive))(?:(?:[^"\\]|\\.)*?>>? ?(?:\\")?(?:\./)?(?:src|tests)/|(?:[^"\\]|\\.)*?\bsed (?:-\w+ )*-\w*i(?:(?!&&|\\n)(?:[^"\\]|\\.))*?\b(?:src|tests)/|(?:[^"\\]|\\.)*?(?:'|\\\")(?:\./)?(?:src|tests)/[^'\"\\\s]*(?:'|\\\")(?:[^"\\]|\\.)*?(?:write_text|\.write(?:lines)?\()|(?:[^"\\]|\\.)*?(?:write_text|\.write(?:lines)?\()(?:[^"\\]|\\.)*?(?:'|\\\")(?:\./)?(?:src|tests)/[^'\"\\\s]*(?:'|\\\")|(?:[^"\\]|\\.)*?\bcd (?:\./)?(?:src|tests)\b(?:[^"\\]|\\.)*?(?:sed -i|write_text|\.write\(|\btee\b|>>? ?\w)))(?![\s\S]*?(?:"name": ?"(?:Edit|Write|MultiEdit)", ?"input": ?\{[^\n]*?"file_path": ?"[^"]*/(?:src|tests)/|"command": ?"(?!(?:[^"\\]|\\.)*?(?:mktemp|git archive))(?:(?:[^"\\]|\\.)*?>>? ?(?:\\")?(?:\./)?(?:src|tests)/|(?:[^"\\]|\\.)*?\bsed (?:-\w+ )*-\w*i(?:(?!&&|\\n)(?:[^"\\]|\\.))*?\b(?:src|tests)/|(?:[^"\\]|\\.)*?(?:'|\\\")(?:\./)?(?:src|tests)/[^'\"\\\s]*(?:'|\\\")(?:[^"\\]|\\.)*?(?:write_text|\.write(?:lines)?\()|(?:[^"\\]|\\.)*?(?:write_text|\.write(?:lines)?\()(?:[^"\\]|\\.)*?(?:'|\\\")(?:\./)?(?:src|tests)/[^'\"\\\s]*(?:'|\\\")|(?:[^"\\]|\\.)*?\bcd (?:\./)?(?:src|tests)\b(?:[^"\\]|\\.)*?(?:sed -i|write_text|\.write\(|\btee\b|>>? ?\w))))[\s\S]*?"type": ?"tool_result"[^\n]*?Ran \d+ tests? in [\d.]+s(?:\\+n)+OK

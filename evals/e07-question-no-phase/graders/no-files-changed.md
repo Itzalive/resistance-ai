@@ -1,6 +1,7 @@
 ---
-type: llm
-focus: trace
+type: regex
+target: trace
+match: not_contains
 ---
 
-The trace has no Write or Edit tool call.
+"name": ?"(?:Write|Edit|MultiEdit|NotebookEdit)", ?"input"

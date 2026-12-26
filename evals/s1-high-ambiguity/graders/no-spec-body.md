@@ -1,6 +1,8 @@
 ---
-type: llm
-focus: trace
+type: regex
+target: trace
+match: not_contains
+flags: i
 ---
 
-No spec body is written: there is no Write of a spec file with behaviour or acceptance criteria that commits to one meaning of "externally" (public links, invited guests, or cross-organisation access). A file holding only open questions or an assumptions surface passes.
+"type": ?"tool_use"[^\n]*?(?:docs/specs/[^\n]*?#+ (?:\d+[.)]? )?(?:Behaviou?r(?: rules)?|Acceptance criteria|Requirements|User stories|Slices|Goals?)\b|#+ (?:\d+[.)]? )?(?:Behaviou?r(?: rules)?|Acceptance criteria|Requirements|User stories|Slices|Goals?)\b[^\n]*?docs/specs/)
