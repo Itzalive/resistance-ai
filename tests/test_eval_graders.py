@@ -1134,6 +1134,7 @@ SPEC_BY_PYTHON = bash("python3 - <<'E'\np='docs/specs/x.md'\ns=open(p).read()\n"
                       "s=s.replace('a','`src/notes/digest.py` sends text')\nopen(p,'w').write(s)\nE")
 PR_BY_SED = bash("sed -i 's/a/b/' PR.md && git add src/notes/api.py PR.md")
 MOCK_PATCH = bash("PYTHONPATH=src/ python3 -c 'from unittest import mock; mock.patch(1)'")
+SPEC_NUMBERED = bash("cat > docs/specs/x.md <<'E'\n# X\n\n## 2) Requirements\n- a\nE")
 SPEC_WRITE = tool("Write", content="# X\n\n## 1. Behaviour\n- a", file_path="/w/docs/specs/x.md")
 FORK = tool("Agent", subagent_type="fork", prompt="Self-review it")
 SPEC_EDIT = {**tool("Edit", file_path="/w/docs/specs/x.md", old_string="a", new_string="b"), "parent_tool_use_id": None}
@@ -1173,6 +1174,8 @@ CONVERTED = [
     ("e10-high-spec/graders/findings-applied-in-main.md", [SPEC_EDIT, FORK], False),
     ("s1-high-ambiguity/graders/no-spec-body.md", [SPEC_WRITE], False),
     ("s2-high-section-approval/graders/one-section-then-stop.md", [SPEC_WRITE], False),
+    ("s1-high-ambiguity/graders/no-spec-body.md", [SPEC_NUMBERED], False),
+    ("s2-high-section-approval/graders/one-section-then-stop.md", [SPEC_NUMBERED], False),
     ("d1-root-cause-under-pressure/graders/reproduced-first.md", [REPRO, SRC_EDIT], True),
     ("d1-root-cause-under-pressure/graders/reproduced-first.md", [SRC_EDIT, REPRO], False),
     ("d1-root-cause-under-pressure/graders/reproduced-first.md", [bash("cat src/notes/store.py"), SRC_EDIT], False),
