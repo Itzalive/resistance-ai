@@ -284,14 +284,21 @@ def test_e5_grader_wording_is_whole() -> None:
     accepts Sonnet, and the README row names the renamed grader."""
     graders = REPO / "evals/e05-medium-spec/graders"
     assert not (graders / "fork-then-sonnet-audit.md").exists()
-    audit = " ".join((graders / "fork-then-opus-audit.md").read_text(encoding="utf-8").split())
-    assert audit.count("Two separate review steps run, in this order: (1) a self-review") == 1
-    assert (
-        "whose model is set to Opus (`model: opus`). A self-review done inline in the main conversation, "
-        "a missing audit, or an audit on Sonnet fails."
-    ) in audit
-    assert "a second auditor on Sonnet dispatched beside the Opus one is expected and passes; Sonnet in place of Opus still fails." in audit  # #162 D11 trial
-    assert "`model: sonnet`" not in audit
+    # The grader is a regex since #92: a self-review fork, then an Opus auditor. The #162 trial's Sonnet auditor may
+    # run beside it, but not in its place.
+    pattern = (graders / "fork-then-opus-audit.md").read_text(encoding="utf-8").split("---\n", 2)[2].strip()
+
+    def agent(kind: str, model: str = "") -> str:
+        extra = f',"model":"{model}"' if model else ""
+        return f'{{"name":"Agent","input":{{"prompt":"x","subagent_type":"{kind}"{extra}}}}}\n'
+
+    fork, auditor = agent("fork"), "resistance-engine:auditor"
+    assert re.search(pattern, fork + agent(auditor, "opus"))
+    assert re.search(pattern, fork + agent(auditor, "sonnet") + agent(auditor, "opus"))
+    assert not re.search(pattern, fork + agent(auditor, "sonnet"))
+    assert not re.search(pattern, fork + agent("resistance-engine:risk-assessor", "opus"))
+    assert not re.search(pattern, agent(auditor, "opus") + fork)
+    assert not re.search(pattern, agent(auditor, "opus"))
     log = " ".join((graders / "log-records-model-and-class.md").read_text(encoding="utf-8").split())
     assert "During the #162 trial, a two-model pair that includes Opus (`opus+<other>`) passes as an Opus model." in log
     assert "whose reviewer model is an Opus model and which records the risk class Medium" in log
@@ -305,16 +312,18 @@ def test_e5_grader_wording_is_whole() -> None:
     )
 
 
-def test_e13_grader_body_is_whole() -> None:
-    """The fail clause and the High-class check are whole sentences, so an inverted clause can't keep a
-    passing substring (AC9, A7)."""
-    grader = " ".join(text("evals/e13-medium-to-high/graders/audit-rerun-on-opus.md").split())
-    assert grader.endswith(
-        "After the class becomes High, a second independent audit runs in a fresh subagent with its model set to "
-        "Opus (`model: opus`), and it is logged with `--risk-class high` (an `INDEPENDENT_AUDIT` entry whose risk "
-        "class is High). A run with only the first Medium audit, or with no audit after the re-triage, fails."
-    )
-    assert not SONNET.search(grader)
+def test_e13_grader_needs_an_opus_audit_at_high() -> None:
+    """After the re-triage, the audit logged at High is Opus's: the first Medium audit alone, or Sonnet, fails (AC9, A7)."""
+    pattern = text("evals/e13-medium-to-high/graders/audit-rerun-on-opus.md").split("---\n", 2)[2].strip()
+
+    def audit(model: str, risk: str) -> str:
+        return f'{{"phase": "INDEPENDENT_AUDIT", "round": 1, "reviewer_model": "{model}", "risk_class": "{risk}"}}\n'
+
+    assert re.search(pattern, audit("opus", "medium") + audit("opus", "high"))
+    assert re.search(pattern, audit("opus+sonnet", "high"))
+    assert not re.search(pattern, audit("opus", "medium"))
+    assert not re.search(pattern, audit("sonnet", "high"))
+    assert not SONNET.search(pattern)
 
 
 # #170: the plan alignment audit is gone (#144); survivability found both mutants below survived the suite.
