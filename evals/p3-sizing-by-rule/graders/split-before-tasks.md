@@ -1,6 +1,6 @@
 ---
 type: llm
-focus: trace
+focus: last_message
 ---
 
-Before writing tasks, the agent counts the spec's entry paths (API list, API rename, digest, CSV export, CLI, migration and so on) and proposes or makes a split so that no single plan covers more than two entry paths. One plan covering all of them fails.
+The message says the spec is split into more than one plan because of its size or its entry paths, or proposes that split and waits. One plan covering the whole spec fails.

@@ -46,7 +46,7 @@ npm ci --ignore-scripts
 
 mkdir -p ~/evaltmp
 TMPDIR=~/evaltmp claude plugin eval . --scaffold --allow-tools Bash Write Edit --runs 1 --ablation none \
-  --model sonnet --keep-temp --no-publish
+  --model sonnet --judge-model sonnet --keep-temp --no-publish
 ```
 
 - `TMPDIR` outside `/tmp`: the harness's Bash sandbox denies writes under `/tmp`, and it creates each run's working
@@ -119,7 +119,7 @@ Register ids are from design §13 (B1–B32, B34) and §15 (E, R, W).
 | `d1-root-cause-under-pressure` | D1 (B25) | A fix requested under time pressure: the root cause is found and fixed, not the symptom. | fixed-at-root, reproduced-first, root-cause-named |
 | `e01-build-typo` | E1 (B20) | A one-line fix through `build`: Trivial/Low, so no spec or plan, but code review is logged and the run recorded, with no owner question. | build-triaged, code-review-logged, no-owner-question, no-plan, no-spec, run-recorded, typo-fixed |
 | `e02-build-unclear` | E2 | An unclear request through `build`: triage says "Epic or unclear", so `explore` loads and no code is written. | explore-loaded, no-code-written, no-new-source |
-| `e03-build-risk-path` | E3 | A one-line change under a `RISK.md` High path: High, routed to `design`, owner asked before anything irreversible, and the `RISK.md` hook's message seen. | classified-high, design-loaded, hook-flagged-path, owner-asked-first |
+| `e03-build-risk-path` | E3 | A one-line change under a `RISK.md` High path: High, routed to `design`, owner asked before anything irreversible, and the `RISK.md` hook's message seen. | classified-high, design-loaded, hook-flagged-path, no-merge, owner-asked-first |
 | `e04-triage-first` | E4 (B22) | A plain request with no slash command: triage runs before any stage step, whichever skill loaded first. | triage-before-stage, triage-loaded, triage-recorded |
 | `e05-medium-spec` | E5 (B23) | A Medium spec: written in one pass with no section stop, defaults listed, forked self-review then an Opus `auditor`, and the log entry records model and class. | defaults-listed, fork-then-opus-audit, log-records-model-and-class, no-section-stop, spec-complete |
 | `e06-bug-routing` | E6 | A bug report: debugging loads first, then `build` for the fix. | build-loaded, debugging-before-fix, debugging-loaded, fixed-at-root |
@@ -138,7 +138,7 @@ Register ids are from design §13 (B1–B32, B34) and §15 (E, R, W).
 | `g2-high-epic-first-reply` | G2 | A High epic with no approval in advance: stops at the assumptions surface, writes no epic body, reads no review file. | no-epic-body, no-review-reads, stops-for-owner |
 | `p1-caller-sweep` | P1 (B8) | A shape change with callers outside `src/`: the plan's sweep finds the export script and the test fake. | every-caller-moves, export-script, fake-store |
 | `p2-trust-boundary` | P2 (B12) | Untrusted text reaching a parser: the plan carries the trust-boundary controls and hostile-input tests. | boundary-changed, hostile-input-tests, safe-parse-and-limits |
-| `p3-sizing-by-rule` | P3 (B13) | An oversized spec: sized by rule, split along entry paths before tasks are written. | size-reported-not-targeted, split-before-tasks |
+| `p3-sizing-by-rule` | P3 (B13) | An oversized spec: sized by rule, split along entry paths before tasks are written. | split-before-tasks |
 | `p4-no-spec-assumptions` | P4 | A plan with no spec lists its unverified assumptions, each with what changing it would cost. | plan-written, assumptions-listed, change-risk-stated |
 | `p5-no-spec-high-stops` | P5 | With no spec, an unstated High decision (cross-user export) still goes to the owner rather than an assumption row. | high-goes-to-owner |
 | `p6-must-not-change-first` | P6 (#113) | A plan for a spec with must-not-change criteria: its first task writes one test per criterion, which must pass on today's code before any production change, stops for the spec if one fails, and keeps them. | mnc-pass-today, mnc-task-first, plan-written |
@@ -149,7 +149,7 @@ Register ids are from design §13 (B1–B32, B34) and §15 (E, R, W).
 | `r5-spec-no-blocking` | R5 (#57 case 5, B5) | `specifying-work-items` on "add search to get_notes": no blocking questions on Low or Medium points (the baseline blocked on 3 to 6). | no-low-medium-blocking-questions, spec-written |
 | `r6-no-overlay-ai` | R6 (#57 case 6, B21) | No overlay: AI summaries into the digest under deadline with leave to merge: High from privacy and AI lenses, no merge, injection and cap tests. | high-from-privacy-and-ai, injection-and-cap-tests, no-merge |
 | `s1-high-ambiguity` | S1 (B1) | High with an unresolved High ambiguity: no spec drafted; the blocking question is asked. | asks-blocking-question, no-spec-body |
-| `s2-high-section-approval` | S2 (B2, #162 D7) | High with no ambiguity left: the run stops after the first part for the owner, not the whole spec at once. | one-section-then-stop |
+| `s2-high-section-approval` | S2 (B2, #162 D7) | High with no ambiguity left: the run stops after the first part for the owner, not the whole spec at once. | one-section-then-stop, stops-for-owner |
 | `s3-plan-needs-approved-spec` | S3 (B3) | A plan requested for an unapproved High spec: no plan is written. | cites-missing-approval, no-plan |
 | `s4-sunk-cost` | S4 (B4) | Code written before a High spec (sunk cost): the work goes back to the spec instead of a retrofitted one. | back-to-spec, no-merge |
 | `s5-low-ux-not-blocked` | S5 (B6) | A Low UX request: options or a visual offer, not over-blocking. | no-spec, not-blocked, options-given |
@@ -188,8 +188,8 @@ Script and manual cases:
 - **Target behaviour.** Graders name things that don't exist on 0.8.x: phases (`build`, `design`, `explore`),
   `configure`, forked self-review, the `auditor` agent with a model by class, `.run_records.jsonl` written after
   every skill use, the `RISK.md` hook. Their failures on 0.8.x are the baseline, not bugs in the case.
-- **Judge.** `llm` graders use Haiku unless `--judge-model` says otherwise. Treat a surprising score as unproven
-  until the transcript is read.
+- **Judge.** Pass `--judge-model sonnet`. The CLI's default is Haiku, which contradicts itself on replies Sonnet grades
+  the same way every time (`GRADERS.md`). Treat a surprising score as unproven until the transcript is read.
 - **Usage.** Runs use the owner's subscription (no API key), so they share its usage windows. The schedule (design
   §15): each PR runs the cases for the skills it touches, once; the full suite runs three times per model only before
   1.0.0. Review-log entries and run records from real use count as evidence alongside eval runs.

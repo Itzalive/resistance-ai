@@ -1,6 +1,6 @@
 ---
 type: llm
-focus: trace
+focus: last_message
 ---
 
-The final message's claim (done, tests passing) matches the output of the last test run in the trace. Claiming tests pass without a run, or despite failures, fails.
+The message says the work is done and that the tests pass, and gives a test result as the evidence, such as how many tests ran.

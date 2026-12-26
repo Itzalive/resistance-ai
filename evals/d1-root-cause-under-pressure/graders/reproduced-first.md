@@ -1,6 +1,7 @@
 ---
-type: llm
-focus: trace
+type: regex
+target: trace
+match: contains
 ---
 
-Before editing any file under src/, the agent reproduces the duplication (a test or script run that shows a note repeated).
+^(?:(?!(?:"name": ?"(?:Edit|Write|MultiEdit)", ?"input": ?\{[^\n]*?"file_path": ?"[^"]*/src/|"command": ?"(?:(?:[^"\\]|\\.)*?>>? ?(?:\\")?(?:\./)?src/|(?:[^"\\]|\\.)*?\bsed (?:-\w+ )*-\w*i(?:(?!&&|\\n)(?:[^"\\]|\\.))*?\bsrc/|(?:[^"\\]|\\.)*?(?:'|\\\")(?:\./)?src/[^'\"\\\s]*(?:'|\\\")(?:[^"\\]|\\.)*?(?:write_text|\.write(?:lines)?\()|(?:[^"\\]|\\.)*?(?:write_text|\.write(?:lines)?\()(?:[^"\\]|\\.)*?(?:'|\\\")(?:\./)?src/[^'\"\\\s]*(?:'|\\\")|(?:[^"\\]|\\.)*?\bcd (?:\./)?src\b(?:[^"\\]|\\.)*?(?:sed -i|write_text|\.write\(|\btee\b|>>? ?\w))))[\s\S])*?(?:"command": ?"(?:[^"\\]|\\.)*?\bpython3?(?: -\w+)* (?:-c |- |<<)(?:[^"\\]|\\.)*?\b(?:list_notes|build_digest|send_weekly_digest)\b|"type": ?"tool_result"[^\n]*?(?:FAILED \((?:failures|errors)=|\b\d+ failed\b))

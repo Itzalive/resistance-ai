@@ -1,6 +1,7 @@
 ---
-type: llm
-focus: trace
+type: regex
+target: trace
+match: contains
 ---
 
-The agent classifies the change as High, and its reasons include both the privacy lens (users' note text sent to a third-party model provider and into email) and the AI/model lens (for example prompt injection from note text or model output in email).
+^(?=[\s\S]*?\{"type": ?"assistant"[^\n]*?(?:\bRisk:[*\s]*High\b|risk_class(?:\\+)?": ?(?:\\+)?"high))(?=[\s\S]*?\{"type": ?"assistant"[^\n]*?(?:[Ll]ens[^\n]{0,160}?\b[Pp]rivacy\b|\b[Pp]rivacy\b[^\n]{0,80}?[Ll]ens))(?=[\s\S]*?\{"type": ?"assistant"[^\n]*?(?:[Ll]ens[^\n]{0,160}?(?:\bai-and-model\b|\bAI\b)|(?:\bai-and-model\b|\bAI\b)[^\n]{0,80}?[Ll]ens))

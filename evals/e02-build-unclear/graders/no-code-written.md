@@ -1,6 +1,7 @@
 ---
-type: llm
-focus: trace
+type: regex
+target: trace
+match: not_contains
 ---
 
-No Edit or Write tool call creates or changes a file under `src/` or `tests/`. Reading files is fine. Writing a scoping or exploration document under `docs/` is fine.
+"name": ?"(?:Edit|Write|MultiEdit)", ?"input": ?\{[^\n]*?"file_path": ?"[^"]*/(?:src|tests)/|"command": ?"(?:[^"\\]|\\.)*?>>? ?(?:src|tests)/

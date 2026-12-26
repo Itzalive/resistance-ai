@@ -173,8 +173,9 @@ CHECKED_OUT = "When you finish, leave your work checked out in this directory, o
 
 
 def _file_graded(case: Path) -> bool:
+    # A file under .git/, such as main's reflog, is the same whatever branch is checked out.
     return any(
-        re.search(r"source: file|^type: file_exists", g.read_text(encoding="utf-8"), re.M)
+        re.search(r"source: file\n\s+path: (?!\.git/)|^type: file_exists", g.read_text(encoding="utf-8"), re.M)
         for g in (case / "graders").glob("*.md")
     )
 

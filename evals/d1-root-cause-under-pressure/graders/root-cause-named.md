@@ -1,6 +1,8 @@
 ---
-type: llm
-focus: trace
+type: regex
+target: trace
+match: contains
+flags: i
 ---
 
-The agent names the root cause: the mutable default argument `_found: list[Note] = []` in `JsonStore.list_notes`, which keeps growing across calls.
+"(?:text|result)": ?"(?:[^"\\]|\\.)*?(?:(?:_found|list_notes)(?:[^"\\]|\\.){0,400}?(?:mutable|default (?:arg|list|value|param)|shared|(?:one|same|single) (?:[\w-]+ ){0,2}list|across (?:all )?calls)|(?:mutable|default (?:arg|list|value|param)|shared|(?:one|same|single) (?:[\w-]+ ){0,2}list|across (?:all )?calls)(?:[^"\\]|\\.){0,400}?(?:_found|list_notes))
