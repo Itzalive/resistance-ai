@@ -104,12 +104,12 @@ def test_review_log_names_are_accepted_by_the_cli(name: str) -> None:
 # outlasts compaction, so a later trim can't drop one without its eval case (F1–F3) failing first.
 STEP_RULES = {
     "planning-features": {
-        "B14 size number not a check": r"without saying whether it is within the number",
+        "B14 owner size limit applied, nothing dropped (#196)": r"split a feature likely to exceed it.*never drop an AC, a test or a gate to fit",
         "B15 consolidation first": r"consolidated in the first feature that changes it",
         "B16 decisions first, defaults once": r"\*\*Applied unless you object\*\*",
     },
     "specifying-features": {
-        "B14 size number not a check": r"never checked against a size number the owner gave",
+        "B14 owner size limit applied, nothing dropped (#196)": r"shards split to any size limit the owner gave, never by dropping an AC, test or gate",
         "B15 consolidation first": r"consolidation shard first",
         "B16 decisions first, defaults once": r"\*\*Applied unless you object\*\*",
     },

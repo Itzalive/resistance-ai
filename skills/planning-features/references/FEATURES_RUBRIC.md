@@ -19,4 +19,4 @@ Grade every item. Each item is binary. Items tagged `[whole]` are graded on the 
 - [ ] The epic, the model (apart from `close_by` and the rebuilt `generated/`) and the code are unchanged. [whole]
 - [ ] No shipped feature was reordered or rewritten. [whole]
 - [ ] The re-plan log only grew. [whole]
-- [ ] No cost is stated as a target or a cap.
+- [ ] No cost is stated as a target or a cap, except a limit the owner gave; no AC, test or gate was dropped to meet it.

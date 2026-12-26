@@ -601,7 +601,8 @@ a format-only first feature (rule 4), an order written before the questions and 
 into a behaviour shard and skipping the delta (step 4), splitting again on a second request (Reshard), and a
 question settled only in conversation (step 2).
 Three rules moved to where the F1–F3 baseline on the new fixture showed them missed. B14: a size number from
-the owner is reported, never used to form, split or check features. B15: a rule flagged for consolidation is
+the owner is reported, never used to form, split or check features (reversed for a limit the owner gives, #196: it is
+applied by splitting, and no AC, test or gate is dropped to meet it). B15: a rule flagged for consolidation is
 consolidated in the first feature that changes it. B16: the owner reads decisions first, and everything else once
 under *Applied unless you object*, in each SKILL.md and in each audit file's owner approval. F2's graders
 left the trace judge (#92) first, so its GREEN run compares like with like; F1's graders changed after the GREEN
@@ -775,7 +776,7 @@ Sources:
 | B11 | Executor slips: `git stash` in a shared checkout, heredoc-mangled code, RED written with the code, a test inside another | FR §4.10 | all tiers | Implementer prompt rules | X3 |
 | B12 | Untrusted text reaching a parser unchecked | FR §3, §4.4, §4.8 | Opus 4.x | `references/trust-boundary.md` from the lens | P2 |
 | B13 | Oversized plan changed six times mid-execution, then resharded | FR §2, §4.1 | Opus 4.x | Sizing by rule | P3 |
-| B14 | A size number became a target | features field evidence B9 | Opus 4.x | "A cost is reported, never a target" | F1 |
+| B14 | A size number became a target | features field evidence B9 | Opus 4.x | "A cost is reported, never a target", except a limit the owner gives (#196) | F1 |
 | B15 | One rule restated on N entry paths; consolidation added late | features field evidence B1–B2, B6 | Opus 4.x | Entry-path signal in `planning-features` and `specifying-features` | F2 |
 | B16 | Open questions surfaced one item at a time; 21 at once overwhelmed the owner | features field evidence B7–B8 | Opus 4.x | Owner decisions first, defaults listed once | F3 |
 | B17 | Owners delegated section approvals because nothing in them was a real decision | RETRO F9 | owner | Risk-scaled gates | R2 |

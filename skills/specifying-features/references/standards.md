@@ -96,7 +96,7 @@ A change to an approved shard map:
 - **Entry paths per shard:** the distinct ways into the code the shard changes.
 - **Implementations per rule:** the places that implement each rule the feature changes. When three or more implementations of one rule would each be changed, a consolidation shard comes first, and the behaviour shards change the one place it leaves.
 - **Estimate:** run `python <skills-dir>/running-retrospectives/scripts/gather.py --all` once. `usage.items` sums `usage` over both logs (a run record's own `usage` is only what came after the last review entry). Use only items whose `no_usage` and `malformed` are 0, whose `tokens` aren't empty, and that `usage.overlaps` doesn't list: for the others part of the cost is unknown. `plan` and `tasks` in `.run_records.jsonl` give the plans and tasks. From these, fit a fixed cost per plan and a cost per task for each count and model on its own (their prices differ, so don't add them up), apply it to the shard map, and name the records used. With no records, or no such item in `usage.items`, mark the figure `guess`.
-- The estimate is reported. It is never given to a writer as a target or a cap.
+- The estimate is reported. It is never given to a writer as a target or a cap, unless the owner set that limit; meet one by splitting shards, never by dropping an AC, a test or a gate.
 
 ## One-feature epic
 
