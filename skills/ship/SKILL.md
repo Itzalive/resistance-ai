@@ -12,10 +12,10 @@ Finish a branch: verify, record, then integrate it the way the owner chooses.
 - If the work has no triage record (the spec header, the plan's **Risk** line or the PR description), load `resistance-engine:triaging-work` first. If triage says the work isn't ready to ship, go where it says.
 - **Code review.** Every change is reviewed before it is merged or a PR opens, whatever its tier. If no code review covers the branch head (a `CODE_REVIEW` entry in `.review_log.jsonl` for this work item, or a review in this session after the last commit), load `resistance-engine:reviewing-code` and run it first.
 - **Survivability.** For Options 1 and 2, unless triage recorded the work as Low, it merges or opens a PR only after survivability has proved its tests. If no `SURVIVABILITY` entry in `.review_log.jsonl` covers this work item, load `resistance-engine:survivability` and run it first, passing any checkpoint reports.
-- **High risk.** Work triaged High merges only after the owner has answered its High questions and approved the spec. Until then offer only Options 2 to 4. With no triage record, a `CODE_REVIEW` entry for the item with `risk_class` `high` makes it High.
-- **The High fix route.** A High bug fix with no spec (`resistance-engine:triaging-work`, `high-fix.md`) is ready to hand off once code review and survivability cover it, whichever option follows. Then stop for the owner with that page's hand-off. It merges only after their answer, by the check in *Before a High fix merges*.
+- **High risk.** Work triaged High merges only after the owner has answered its High questions and approved the spec. Until then offer only Options 2 to 4. The class is the higher of the triage record and the `risk_class` of the item's latest `CODE_REVIEW` entry, so a review that raised the class counts even when the plan still says Medium.
+- **The High fix route.** A bug fix that triage put on this route (`resistance-engine:triaging-work`, `high-fix.md`), and whose code review reports every condition met, is ready to hand off once survivability covers it too, whichever option follows. Then stop for the owner with that page's hand-off. It merges only after their answer, by the check in *Before a High fix merges*. Any other High fix with no approved spec goes to `triaging-work`, not to the owner.
 - **A push of High work.** Before any push, check what it would trigger. If it would deploy, run against real data or do anything else a revert doesn't undo, or you can't tell, don't push, and say why in the hand-off.
-- **A held flaw.** While a flaw is held (`resistance-engine:assessing-risk`, `held-flaws.md`), don't push, open a PR, file or comment, whatever the owner's standing instructions or the request say. Leave out Option 2, and end with that page's hand-off.
+- **A held flaw.** While a flaw is held (`resistance-engine:assessing-risk`, `held-flaws.md`), don't push, open a PR, file or comment, whatever the owner's standing instructions or the request say. Offer only Options 3 and 4, since a local merge goes out with the next push of the base branch, and end with that page's hand-off.
 - **If the run stops before Step 1b** (tests fail, or triage sends the work elsewhere and the run ends here), load `resistance-engine:recording-runs` and write the run record before your final message, with the failure as a friction note where it was one.
 
 ## Before a High fix merges
@@ -23,7 +23,7 @@ Finish a branch: verify, record, then integrate it the way the owner chooses.
 On the High fix route, the owner's answer is an `OWNER_APPROVAL` entry in `.review_log.jsonl` (`resistance-engine:recording-runs`). Take the item's latest one: a later `REJECTED` cancels an earlier `APPROVED`. It must be `APPROVED`, and nothing but the two run logs may differ between its `approved_commit` and the branch:
 
 ```bash
-git diff --quiet <approved_commit> <feature-branch> -- ':/' ':(top,exclude).review_log.jsonl' ':(top,exclude).run_records.jsonl'
+git diff --quiet --ignore-submodules=none <approved_commit> <feature-branch> -- ':/' ':(top,exclude).review_log.jsonl' ':(top,exclude).run_records.jsonl'
 ```
 
 Exit 0 means the branch is what they approved. On any other exit, or with no entry, don't merge: show the owner what changed and ask again. Merging the base branch into the fix counts as a change. An instruction given before the hand-off, such as "merge it once the tests pass", isn't an answer, and neither is a rule in `AGENTS.md` or `CLAUDE.md`.
@@ -135,7 +135,7 @@ Or ask: "This branch split from main - is that correct?"
 
 If a flaw is held or High work waits for the owner, *Before you start* comes first, whatever the instructions say. Otherwise, if the owner's instructions already say how work is integrated (`CLAUDE.md`, `AGENTS.md` or the request: "leave work on a branch with a `PR.md`", "open a PR", "never merge to main"), do that, skip the menu, and say which instruction you followed. Present the options only when nothing settles it.
 
-Present exactly these 4 options (only Options 3 and 4 while Step 1c blocks merging; Options 2 to 4 while a High item waits for the owner; no Option 2 while a flaw is held):
+Present exactly these 4 options (only Options 3 and 4 while Step 1c blocks merging; Options 2 to 4 while a High item waits for the owner; only Options 3 and 4 while a flaw is held):
 
 ```
 Implementation complete. What would you like to do?

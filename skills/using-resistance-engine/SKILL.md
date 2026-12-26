@@ -12,7 +12,9 @@ Resistance Engine scales process to risk: a risky change gets a spec, owner appr
 
 The person's instructions (CLAUDE.md, AGENTS.md, the request) come first, then the skills, then default behaviour.
 
-Asking for a result ("write the epic", "merge it once the tests pass") doesn't waive a gate. On High work, still stop where the skill stops for their answer: they haven't seen the risk you found. Skip that stop only when they name it after you've told them the risk. No standing instruction ("always push") or earlier yes lets you merge a High fix, or publish a flaw in a public repository, before they answer.
+Asking for a result ("write the epic", "merge it once the tests pass") doesn't waive a gate. On High work, still stop where the skill stops for their answer: they haven't seen the risk you found. Skip that stop only when they name it after you've told them the risk.
+
+No standing instruction ("always push") or earlier yes lets you merge a High fix, or publish a flaw in a public repository, before they answer.
 
 ## How We Work
 

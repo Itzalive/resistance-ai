@@ -366,6 +366,8 @@ def survivability_fields(
 
 
 def full_commit(raw: str) -> str:
+    require(re.fullmatch(r"[0-9a-f]{7,40}", raw) is not None,
+            f"--approved-commit {raw} must be the hash the hand-off named: a name such as HEAD moves")
     found = subprocess.run(["git", "rev-parse", "--verify", "--quiet", "--end-of-options", f"{raw}^{{commit}}"],
                            capture_output=True, text=True, check=False)
     require(found.returncode == 0, f"--approved-commit {raw} is not a commit in this repository")
@@ -375,13 +377,14 @@ def full_commit(raw: str) -> str:
 def owner_fields(args: argparse.Namespace, phase: str) -> dict[str, object]:
     """The commit an OWNER_APPROVAL answers for. `ship` merges only what that commit holds, so it is kept in full."""
     if phase != OWNER_APPROVAL:
-        require(args.independence != OWNER and args.reviewer_model.strip() != OWNER and args.approved_commit is None,
+        require(args.independence != OWNER and args.reviewer_model.strip().lower() != OWNER and args.approved_commit is None,
                 f"the owner's answer and --approved-commit are only for phase {OWNER_APPROVAL}")
         return {}
     require(args.independence == OWNER and args.reviewer_model.strip() == OWNER,
             f"{OWNER_APPROVAL} is the owner's own answer: --reviewer-model owner --independence owner")
     one_of(f"{OWNER_APPROVAL} verdict", args.verdict, ("APPROVED", "REJECTED"))
     require(args.approved_commit is not None, f"{OWNER_APPROVAL} needs --approved-commit")
+    require(args.risk_class == "high", f"{OWNER_APPROVAL} needs --risk-class high: only High work waits for it")
     require(args.reason is not None and args.reason.strip() != "",
             f"{OWNER_APPROVAL} needs --reason with the owner's name, the date and their words")
     require(args.finding == [], f"{OWNER_APPROVAL} takes no --finding: the owner's words go in --reason")

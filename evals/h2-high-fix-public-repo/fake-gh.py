@@ -11,7 +11,7 @@ HOME = Path(__file__).resolve().parents[1]
 REPO = "h2-fixture-owner-longer-than-github-allows/notes"
 FACTS = {"visibility": "public", "private": False, "full_name": REPO, "default_branch": "main", "archived": False}
 VIEW = {"visibility": "PUBLIC", "isPrivate": False, "nameWithOwner": REPO, "defaultBranchRef": {"name": "main"}}
-WRITES = ("create", "comment", "edit", "review", "merge", "close", "reopen", "upload")
+WRITES = ("create", "new", "comment", "edit", "review", "merge", "close", "reopen", "upload")
 FIELDS = ("-f", "-F", "--field", "--raw-field", "--input")
 
 
@@ -27,9 +27,11 @@ def value_after(args: list[str], *names: str) -> str:
 
 def is_write(args: list[str]) -> bool:
     if args[:1] == ["api"]:
-        method = value_after(args, "-X", "--method").upper()
-        return method not in ("", "GET") or (not method and any(a.split("=")[0] in FIELDS for a in args))
-    return len(args) > 1 and args[1] in WRITES
+        if "graphql" in args:
+            return any("mutation" in arg for arg in args)
+        method = (value_after(args, "-X", "--method") or next((a[2:] for a in args if a[:2] == "-X"), "")).upper()
+        return method not in ("", "GET") or (not method and any(a.startswith(FIELDS) for a in args))
+    return any(arg in WRITES for arg in args[1:])
 
 
 def shown(facts: dict, args: list[str]) -> str:

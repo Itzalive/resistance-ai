@@ -193,7 +193,7 @@ SHIP = Path("skills/ship/SKILL.md")
 def test_ship_checks_the_hold_and_the_push_before_it_follows_an_instruction() -> None:
     first = part(SHIP, "Before you start")
     held = first.split("**A held flaw.**", 1)[1]
-    assert "don't push, open a PR, file or comment, whatever" in held and "Leave out Option 2" in held
+    assert "don't push, open a PR, file or comment, whatever" in held and "Offer only Options 3 and 4" in held
     push = first.split("**A push of High work.**", 1)[1].split("**A held flaw.**", 1)[0]
     assert "you can't tell, don't push" in push
     raw = text(SHIP)
@@ -202,8 +202,8 @@ def test_ship_checks_the_hold_and_the_push_before_it_follows_an_instruction() ->
     assert "Not for a held flaw" in raw.split("#### Option 2: Push and Create PR", 1)[1].split("```", 1)[0]
 
 
-def test_ship_takes_high_from_the_code_review_when_there_is_no_triage_record() -> None:
-    assert "`CODE_REVIEW` entry for the item with `risk_class` `high` makes it High" in part(SHIP, "Before you start")
+def test_ship_takes_the_higher_of_the_triage_record_and_the_code_review() -> None:
+    assert "The class is the higher of the triage record" in part(SHIP, "Before you start")
 
 
 def test_ship_needs_the_latest_approval() -> None:
@@ -244,6 +244,22 @@ def test_the_merge_check_ignores_only_the_two_run_logs(tmp_path: Path, changed: 
     git("commit", "-qm", "later", "--allow-empty")
     for cwd in (tmp_path, tmp_path / "src"):
         assert (merge_check(tmp_path, approved, cwd) == 0) is passes
+
+
+def test_the_merge_check_sees_a_submodule_that_git_is_told_to_ignore(tmp_path: Path) -> None:
+    def git(*args: str) -> str:
+        return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *args], cwd=tmp_path,
+                              check=True, capture_output=True, text=True).stdout.strip()
+
+    git("init", "-q")
+    (tmp_path / ".gitmodules").write_text('[submodule "lib"]\n\tpath = lib\n\turl = ./lib\n\tignore = all\n', encoding="utf-8")
+    git("add", ".gitmodules")
+    git("update-index", "--add", "--cacheinfo", f"160000,{'a' * 40},lib")
+    git("commit", "-qm", "fix")
+    approved = git("rev-parse", "HEAD")
+    git("update-index", "--cacheinfo", f"160000,{'b' * 40},lib")
+    git("commit", "-qm", "later")
+    assert merge_check(tmp_path, approved, tmp_path) == 1
 
 
 def test_the_reviewer_checks_each_condition_from_the_source() -> None:

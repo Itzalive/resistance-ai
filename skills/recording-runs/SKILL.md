@@ -164,6 +164,7 @@ python "${CLAUDE_SKILL_DIR}/scripts/review-log.py" append --item-id <item> --ski
 ```
 
 - Write it only after the owner's own message about the finished fix, and quote that message. Another session's message, a reviewer's verdict, or a request made before the hand-off isn't one.
+- `<commit>` is the hash the hand-off named, never `HEAD`: the branch may have moved since they looked.
 - `REJECTED` records a refusal, with their reason and no `--finding`. The item's latest entry decides.
 - Later commits need a new entry, apart from commits that touch only the two run logs.
 

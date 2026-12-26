@@ -17,7 +17,7 @@ FROZEN = {
     "### Step 1c: Architecture Check": "51ab387a5c40b0417ade905dc007e51faf0104841392d3837ac5178814a3fa4d",
     "### Step 2: Determine Base Branch": "5c226327b372fbd0f6408ae4c9c9fa3f123e24b154343b648bd2b4a0d00ecc31",
     # Re-frozen by #199 Task 8: a held flaw or a waiting High fix comes before any instruction to integrate.
-    "### Step 3: Present Options": "27f4a9d91d62691340c7bab490659e023bebf199dfb76a4144fef5db0f23f9d4",
+    "### Step 3: Present Options": "dfafc859a690c4f20a9cab271555b0f14e8882b939a51009fb27138ee2a86658",
     "### Step 4: Execute Choice": "9543e7aa9fef6591c11da7cf410512c58bf5673bbe44f935eabf4b4d62b4ae2e",
     # Re-frozen by #199 Task 8: it isn't for a held flaw, nor for High work whose push is unchecked.
     "#### Option 2: Push and Create PR": "1410432ed0e898b22a93c49ea2976eee74a05bded5fbe34f8f72f7da44573df8",

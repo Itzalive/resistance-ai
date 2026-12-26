@@ -49,13 +49,15 @@ def test_an_answer_is_logged_with_the_full_commit(repo: Path, verdict: str) -> N
     ({"--approved-commit": None}, "--approved-commit"),
     ({"--approved-commit": "deadbeef"}, "deadbeef"),
     ({"--approved-commit": "--all"}, "--all"),
-    ({"--approved-commit": "HEAD:a.txt"}, "HEAD:a.txt"),
+    ({"--approved-commit": "HEAD"}, "HEAD"),
+    ({"--risk-class": "medium"}, "--risk-class high"),
+    ({"--risk-class": None}, "--risk-class high"),
     ({"--reason": None}, "--reason"),
     ({"--reason": "  "}, "--reason"),
     ({"--verdict": "PASS"}, "APPROVED"),
     ({"--reviewer-model": "opus"}, "owner"),
     ({"--independence": "self"}, "owner"),
-], ids=["no commit", "unknown commit", "an option", "not a commit", "no words", "blank words", "a gate's verdict",
+], ids=["no commit", "unknown commit", "an option", "a moving name", "medium", "no class", "no words", "blank words", "a gate's verdict",
         "a model", "self"])
 def test_an_incomplete_approval_is_refused(repo: Path, overrides: dict[str, str | None], names: str) -> None:
     args = approval(head(repo), **overrides)
@@ -69,7 +71,7 @@ def test_an_incomplete_approval_is_refused(repo: Path, overrides: dict[str, str 
 
 
 @pytest.mark.parametrize("overrides", [
-    {"--independence": "owner"}, {"--reviewer-model": "owner"}, {"--approved-commit": "HEAD"}])
+    {"--independence": "owner"}, {"--reviewer-model": "owner"}, {"--reviewer-model": "Owner"}, {"--approved-commit": "HEAD"}])
 def test_no_review_passes_itself_off_as_the_owner(repo: Path, overrides: dict[str, str]) -> None:
     result = run(repo, *append_args(**overrides))
     assert result.returncode == 2
