@@ -91,8 +91,8 @@ def test_router_keeps_the_high_stop_when_a_request_asks_for_the_result() -> None
     text = run_hook(REPO).stdout
     section = text.split("## Whose instructions come first", 1)[1].split("\n## ", 1)[0]
     assert "doesn't waive a gate" in section
-    assert "On High work" in section
-    assert "only when they name it" in section
+    assert "On High work, still stop where the skill stops" in section
+    assert "Skip that stop only when they name it after you've told them the risk" in section
 
 
 def test_router_drops_the_one_percent_rule() -> None:

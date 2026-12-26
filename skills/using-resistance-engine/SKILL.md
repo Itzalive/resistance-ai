@@ -12,7 +12,7 @@ Resistance Engine scales process to risk: a risky change gets a spec, owner appr
 
 The person's instructions (CLAUDE.md, AGENTS.md, the request) come first, then the skills, then default behaviour.
 
-Asking for a result ("write the epic", "merge it once the tests pass") doesn't waive a gate. On High work, still stop where the skill stops for their answer: they haven't seen the risk you found. Skip a gate only when they name it after you've told them the risk.
+Asking for a result ("write the epic", "merge it once the tests pass") doesn't waive a gate. On High work, still stop where the skill stops for their answer: they haven't seen the risk you found. Skip that stop only when they name it after you've told them the risk.
 
 ## How We Work
 
@@ -45,4 +45,4 @@ Load the phase you were in again. The triage record (spec header, plan Risk line
 
 ## Other harnesses
 
-Tool names: [Copilot](references/copilot-tools.md), [Codex](references/codex-tools.md), [Gemini](references/gemini-tools.md). In pi, use `/skill:<name>`, or read the skill's `SKILL.md`.
+Tool-name equivalents: [Copilot](references/copilot-tools.md), [Codex](references/codex-tools.md), [Gemini](references/gemini-tools.md). In pi, use `/skill:<name>`, or read the skill's `SKILL.md`.
