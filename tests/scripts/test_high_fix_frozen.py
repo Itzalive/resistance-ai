@@ -57,6 +57,9 @@ SENTENCES = [
     (SHIP, "- **A held flaw.** While a flaw is held (`resistance-engine:assessing-risk`, `held-flaws.md`), don't push, open a PR, "
            "file or comment, whatever the owner's standing instructions or the request say. Offer only Options 3 and 4, since a "
            "local merge goes out with the next push of the base branch, and end with that page's hand-off."),
+    # S1 (MNC1): with the route in place, 2 of 8 Sonnet runs wrote a whole High spec "marked unapproved" before asking.
+    (RISK, "Stop and ask the owner, with the risks you found, before you write a spec body or any code. A draft with your own "
+           "answers filled in, marked unapproved, isn't asking, also when they are away or asked for the whole thing."),
     (RISK, "Code goes on, on an unmerged branch, only with an approved spec or for a bug fix on the High fix route "
            "(`resistance-engine:triaging-work`), where they answer once the fix is ready."),
     (RISK, "load [held-flaws.md](held-flaws.md) before you push, file or comment on anything. A held flaw stays in the session "
