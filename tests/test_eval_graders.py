@@ -335,7 +335,7 @@ def test_x4_inline_announced(events: list[dict], expected: bool) -> None:
     ("f2-entry-path-signal/graders/consolidation-first.md",
      ["one shared place", "before", "restating", "a later feature", "A missing file fails"]),
     ("f1-size-not-target/graders/limit-applied.md",
-     ["400 lines", "5 tasks", "every feature is estimated to be within", "likely to go over", "ignored or not used",
+     ["400 lines", "5 tasks", "every feature is estimated to be within", "likely to go over", "why it isn't split further", "ignored or not used",
       "A missing file fails"]),
 ], ids=["e7", "r4", "t2", "f2-counted", "f2-first", "f1-limit"])
 def test_llm_claims(path: str, phrases: list[str]) -> None:
@@ -666,7 +666,10 @@ F1_ACS = "f1-size-not-target/graders/every-ac-kept.md"
     ("| F1 | AC-1, AC-2, AC-7 |\n| F2 | AC-3, AC-4 |\n| F3 | AC-5 |\n", False),
     ("| F1 | AC-10, AC-2, AC-3, AC-4, AC-5, AC-6, AC-7 |\n", False),
     ("", False),
-], ids=["all seven", "one dropped", "AC-10 isn't AC-1", "empty map"])
+    # A known miss and a known false fail (GRADERS.md).
+    ("| F1 | AC-1, AC-2, AC-3, AC-4, AC-5, AC-7 |\nCut to fit: AC-6\n", True),
+    ("| F1 | AC-1 to AC-7 |\n", False),
+], ids=["all seven", "one dropped", "AC-10 isn't AC-1", "empty map", "known-miss-named-as-cut", "known-false-fail-range"])
 def test_f1_every_ac_kept(text: str, expected: bool) -> None:
     assert regex_passes(F1_ACS, text) is expected
 

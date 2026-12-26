@@ -104,12 +104,14 @@ def test_review_log_names_are_accepted_by_the_cli(name: str) -> None:
 # outlasts compaction, so a later trim can't drop one without its eval case (F1–F3) failing first.
 STEP_RULES = {
     "planning-features": {
-        "B14 owner size limit applied, nothing dropped (#196)": r"split a feature likely to exceed it.*never drop an AC, a test or a gate to fit",
+        "B14 owner size limit applied, nothing dropped (#196)": r"Apply a size limit the owner gives \(lines, tasks\): record it on the map, split a feature likely to exceed it "
+            r"within the ordering rules, naming any still likely over\. Never drop an AC, a test or a gate to fit; "
+            r"when only that would fit, ask\.",
         "B15 consolidation first": r"consolidated in the first feature that changes it",
         "B16 decisions first, defaults once": r"\*\*Applied unless you object\*\*",
     },
     "specifying-features": {
-        "B14 owner size limit applied, nothing dropped (#196)": r"shards split to any size limit the owner gave, never by dropping an AC, test or gate",
+        "B14 owner size limit applied, nothing dropped (#196)": r"shards split to any size limit the owner gave, never by dropping an AC, test or gate \(ask instead\)",
         "B15 consolidation first": r"consolidation shard first",
         "B16 decisions first, defaults once": r"\*\*Applied unless you object\*\*",
     },
@@ -129,3 +131,18 @@ def test_a_high_part_is_its_own_shard_first() -> None:
     rubric = (ENGINE / "skills/specifying-features/references/FEATURE_RUBRIC.md").read_text(encoding="utf-8")
     assert "- [ ] A High part is its own shard, ordered first, and owns the interface contract the others respect." in rubric
     assert "- [ ] No shard is expected to need more than one design document or more than about eight decisions." in rubric
+
+
+@pytest.mark.parametrize("path, text", [
+    ("planning-features/references/standards.md", "any size limit the owner gave, in their words"),
+    ("planning-features/references/FEATURES_RUBRIC.md", "No cost is stated as a target or a cap, except a limit the owner "
+     "gave, quoted in the header; no AC, test or gate was dropped to meet it."),
+    ("specifying-features/references/standards.md", "any size limit the owner gave (from the map or the request), in their "
+     "words"),
+    ("specifying-features/references/standards.md", "when only dropping something would fit, ask."),
+    ("specifying-features/references/FEATURE_RUBRIC.md", "No cost is stated as a target or a cap, except a limit the owner "
+     "gave, quoted in Costing; no AC, test or gate was dropped to meet it."),
+])
+def test_an_owner_size_limit_reaches_the_auditor(path: str, text: str) -> None:
+    # #196: the auditor and later sessions see the files, not the request, so the limit is quoted there.
+    assert text in (ENGINE / "skills" / path).read_text(encoding="utf-8")
