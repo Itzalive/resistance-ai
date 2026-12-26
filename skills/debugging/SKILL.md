@@ -5,9 +5,11 @@ description: Finds the root cause of a bug, failing test or unexpected behaviour
 
 # Debugging
 
-This skill finds the cause. The fix goes through `resistance-engine:build`: once Phase 3 confirms the root cause, load `build` before editing any code under test. It triages the fix (a bug that leaks data between users is High however small the fix) and runs review. Phase 4 below is what to carry into it.
+This skill finds the cause. The fix goes through `resistance-engine:build`: once Phase 3 confirms the root cause, load `build` before editing any code under test. It triages the fix (a bug that leaks data between users is High however small the fix), decides whether a High one takes the High fix route (prepared on a branch, then the owner's approval) or needs a spec first, and runs review. Phase 4 below is what to carry into it.
 
 `build` (through `ship`) writes the run's record, naming `debugging` as the skill the run started with. When the run ends here instead (no root cause yet, or the owner takes it from here), load `resistance-engine:recording-runs` and write the run record before your final message.
+
+If someone could use the bug to read, change or destroy what they shouldn't, to gain access, or to take the service down, load `resistance-engine:assessing-risk` and its `held-flaws.md` before you push, file or comment on anything, also when the run ends with no cause found. A held flaw stays in the session until the owner says where it goes.
 
 ## Overview
 

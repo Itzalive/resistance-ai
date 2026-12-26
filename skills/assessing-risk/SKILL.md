@@ -52,7 +52,9 @@ Score each risk as the work leaves it. A risk the work itself closes, with a con
 |---|---|
 | **Low** | Decide. Log it with its evidence. Carry on. |
 | **Medium** | Pick the default you'd defend, apply it, log it, and list it for the owner as *applied unless you object* at the next checkpoint (the spec, the PR, the hand-off). Don't wait for an answer. |
-| **High** | Stop and ask the owner, with the risks you found. Until they answer, nothing irreversible happens: no merge, deploy, migration run, message sent or data deleted. Work that stays on an unmerged branch may continue. |
+| **High** | Stop and ask the owner, with the risks you found. Until they answer, nothing irreversible happens: no merge, deploy, migration run, message sent or data deleted. Code goes on, on an unmerged branch, only with an approved spec or for a bug fix on the High fix route (`resistance-engine:triaging-work`), where they answer once the fix is ready. |
+
+**Found a flaw?** When someone could use a bug to read, change or destroy what they shouldn't, to gain access, or to take the service down, load [held-flaws.md](held-flaws.md) before you push, file or comment on anything. A held flaw stays in the session until the owner says where it goes.
 
 ## Core: run on every assessment
 
@@ -141,7 +143,7 @@ In a spec, the log is the assumptions section (`## Assumptions surface` in `spec
 | Code review, on every change with or without a plan | The actual diff | All whose signals the diff shows; test integrity whenever a test file changed | The code reviewer, given the Closed risks carried from the spec and plan, which it compares with their first approval and puts through the reopen check |
 | Before running a command that writes outside the working tree | The command and its target | Agent actions | Inline, before the command runs |
 
-At each point after triage, compare the new class with the recorded one. If it is higher, record the new class and apply its gates from that point: the work goes back to the owner, and the higher tier's steps run before it continues.
+At each point after triage, compare the new class with the recorded one. If it is higher, record the new class and apply its gates from that point: the work goes back to the owner, and the higher tier's steps run before it continues. A bug fix that rises to High is checked for the High fix route first (`resistance-engine:triaging-work`).
 
 **Subagents.** Assess inline by default: a subagent starts cold and re-reads the code. Use a subagent where independence or depth pays for that:
 - the plan-stage assessor is always the fresh-context `risk-assessor` agent, because the author of a plan is the worst-placed to see what it skips; a High spec gets the same agent, for the same reason;

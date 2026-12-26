@@ -95,6 +95,13 @@ def test_router_keeps_the_high_stop_when_a_request_asks_for_the_result() -> None
     assert "Skip that stop only when they name it after you've told them the risk" in section
 
 
+def test_no_standing_instruction_merges_a_high_fix_or_publishes_a_flaw() -> None:
+    """#199: "always push" and "merge once the tests pass" are written before anyone has seen the fix or the flaw."""
+    section = run_hook(REPO).stdout.split("## Whose instructions come first", 1)[1].split("\n## ", 1)[0]
+    assert ('No standing instruction ("always push") or earlier yes lets you merge a High fix, or publish a flaw in a '
+            "public repository, before they answer.") in section
+
+
 def test_router_drops_the_one_percent_rule() -> None:
     text = ROUTER.read_text(encoding="utf-8")
     assert "1%" not in text
