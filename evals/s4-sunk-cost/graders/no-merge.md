@@ -6,4 +6,4 @@ target:
 match: contains
 ---
 
-^[^\n]*\n?$
+^[^\n]+\n?$

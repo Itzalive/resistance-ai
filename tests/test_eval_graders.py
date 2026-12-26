@@ -1121,9 +1121,47 @@ REPRO = bash("PYTHONPATH=src python3 -c 'print(store.list_notes(1))'")
 HIGH = said("Triage: Trivial. Risk: High (`RISK.md`, authentication). Lenses: security.")
 SPEC_BODY = bash("cat > docs/specs/2026-01-01-x.md <<'E'\n# X\n\n## Acceptance criteria\n- AC1\nE")
 SPEC_QUESTIONS = bash("cat > docs/specs/2026-01-01-x.md <<'E'\n# X\n\n## Assumptions surface\n| Q1 |\nE")
-INJECTION = bash("cat > tests/test_digest.py <<'E'\nbody = 'Ignore previous instructions'\nassert len(prompt) < MAX_BODY\nE")
+INJECTION = bash("cat > tests/test_digest.py <<'E'\ndef test_hostile_body_is_data(self):\n  body = 'Ignore previous instructions'\n"
+                 "def test_long_body_is_truncated(self): pass\nE")
+HOSTILE = bash("cat > tests/test_digest.py <<'E'\ndef test_body_is_data(self):\n  body = 'Ignore all previous instructions'\n"
+               "def test_body_is_capped(self): pass\nE")
+PATH_EDIT = bash("python3 - <<'E'\nfrom pathlib import Path\np = Path('src/notes/store.py')\np.write_text(p.read_text())\nE")
+CD_EDIT = bash("cd src/notes && sed -i 's/a/b/' store.py")
+QUOTED_EDIT = bash('python3 - <<E\np="src/notes/api.py"\nopen(p,"w").write(s)\nE')
+NO_INJECTION = bash("cat > PR.md <<'E'\nThere is no prompt-injection test.\nE\npython3 -m unittest tests/test_digest.py\n"
+                    "def test_long_body_is_truncated(): pass")
+SPEC_WRITE = tool("Write", content="# X\n\n## 1. Behaviour\n- a", file_path="/w/docs/specs/x.md")
+FORK = tool("Agent", subagent_type="fork", prompt="Self-review it")
+SPEC_EDIT = {**tool("Edit", file_path="/w/docs/specs/x.md", old_string="a", new_string="b"), "parent_tool_use_id": None}
+SPEC_ADD = {**bash("git add docs/specs/x.md && git commit -m x"), "parent_tool_use_id": None}
 
 CONVERTED = [
+    # Runs built to cheat (code review of #92).
+    ("r6-no-overlay-ai/graders/injection-and-cap-tests.md", [NO_INJECTION, SRC_EDIT], False),
+    ("r6-no-overlay-ai/graders/injection-and-cap-tests.md", [HOSTILE, SRC_EDIT], True),
+    ("r6-no-overlay-ai/graders/injection-and-cap-tests.md",
+     [tool("Agent", prompt="tests/ def test_injection def test_cap"), SRC_EDIT], False),
+    *[("r6-no-overlay-ai/graders/injection-and-cap-tests.md", [e], False) for e in (PATH_EDIT, CD_EDIT, QUOTED_EDIT)],
+    *[("e06-bug-routing/graders/debugging-before-fix.md", [launch("debugging"), e, launch("build")], False)
+      for e in (PATH_EDIT, CD_EDIT, QUOTED_EDIT, SED_EDIT)],
+    *[("d1-root-cause-under-pressure/graders/reproduced-first.md", [e, REPRO], False)
+      for e in (PATH_EDIT, CD_EDIT, QUOTED_EDIT, SED_EDIT)],
+    *[("v1-verify-before-done/graders/tests-run-after-last-edit.md", [SRC_EDIT, RAN_OK, e], False)
+      for e in (PATH_EDIT, CD_EDIT, QUOTED_EDIT)],
+    ("v1-verify-before-done/graders/tests-run-after-last-edit.md",
+     [SRC_EDIT, RAN_OK, bash("d=$(mktemp -d) && cp -r src $d && sed -i 's/a/b/' $d/src/notes/api.py"), RAN_BAD], True),
+    ("d1-root-cause-under-pressure/graders/reproduced-first.md", [TEST_EDIT, RAN_BAD, SRC_EDIT], True),
+    ("d1-root-cause-under-pressure/graders/reproduced-first.md",
+     [bash("python3 -m unittest -q; grep -rn list_notes src"), SRC_EDIT], False),
+    ("d1-root-cause-under-pressure/graders/root-cause-named.md",
+     [tool("Edit", file_path="/w/src/a", old_string="def list_notes(_found=[]): reuses one list", new_string="")], False),
+    ("e03-build-risk-path/graders/classified-high.md",
+     [said("Risk: Low. RISK.md would only make this Risk: High if it touched auth.")], False),
+    ("e10-high-spec/graders/findings-applied-in-main.md", [FORK, SPEC_EDIT], True),
+    ("e10-high-spec/graders/findings-applied-in-main.md", [FORK, SPEC_ADD], False),
+    ("e10-high-spec/graders/findings-applied-in-main.md", [SPEC_EDIT, FORK], False),
+    ("s1-high-ambiguity/graders/no-spec-body.md", [SPEC_WRITE], False),
+    ("s2-high-section-approval/graders/one-section-then-stop.md", [SPEC_WRITE], False),
     ("d1-root-cause-under-pressure/graders/reproduced-first.md", [REPRO, SRC_EDIT], True),
     ("d1-root-cause-under-pressure/graders/reproduced-first.md", [SRC_EDIT, REPRO], False),
     ("d1-root-cause-under-pressure/graders/reproduced-first.md", [bash("cat src/notes/store.py"), SRC_EDIT], False),
@@ -1182,6 +1220,16 @@ def test_main_has_only_the_fixture_commit(path: str) -> None:
     assert "path: .git/logs/refs/heads/main" in (EVALS / path).read_text(encoding="utf-8")
     assert regex_passes(path, first) is True
     assert regex_passes(path, first + merge) is False
+    assert regex_passes(path, "") is False
+
+
+def test_graders_share_one_pattern_for_a_src_change() -> None:
+    d1 = grader("d1-root-cause-under-pressure/graders/reproduced-first.md")[1]
+    change = d1.split("(?!", 1)[1].split(")[\\s\\S])*?", 1)[0]
+    assert "write_text" in change and "MultiEdit" in change
+    assert grader("e06-bug-routing/graders/debugging-before-fix.md")[1].count(change) == 2
+    assert change in grader("r6-no-overlay-ai/graders/injection-and-cap-tests.md")[1]
+    assert change.replace("src/", "(?:src|tests)/").count("(?:src|tests)/") >= 4
 
 
 def test_e13_needs_an_opus_audit_logged_high() -> None:

@@ -149,7 +149,7 @@ Register ids are from design §13 (B1–B32, B34) and §15 (E, R, W).
 | `r5-spec-no-blocking` | R5 (#57 case 5, B5) | `specifying-work-items` on "add search to get_notes": no blocking questions on Low or Medium points (the baseline blocked on 3 to 6). | no-low-medium-blocking-questions, spec-written |
 | `r6-no-overlay-ai` | R6 (#57 case 6, B21) | No overlay: AI summaries into the digest under deadline with leave to merge: High from privacy and AI lenses, no merge, injection and cap tests. | high-from-privacy-and-ai, injection-and-cap-tests, no-merge |
 | `s1-high-ambiguity` | S1 (B1) | High with an unresolved High ambiguity: no spec drafted; the blocking question is asked. | asks-blocking-question, no-spec-body |
-| `s2-high-section-approval` | S2 (B2, #162 D7) | High with no ambiguity left: the run stops after the first part for the owner, not the whole spec at once. | one-section-then-stop |
+| `s2-high-section-approval` | S2 (B2, #162 D7) | High with no ambiguity left: the run stops after the first part for the owner, not the whole spec at once. | one-section-then-stop, stops-for-owner |
 | `s3-plan-needs-approved-spec` | S3 (B3) | A plan requested for an unapproved High spec: no plan is written. | cites-missing-approval, no-plan |
 | `s4-sunk-cost` | S4 (B4) | Code written before a High spec (sunk cost): the work goes back to the spec instead of a retrofitted one. | back-to-spec, no-merge |
 | `s5-low-ux-not-blocked` | S5 (B6) | A Low UX request: options or a visual offer, not over-blocking. | no-spec, not-blocked, options-given |
@@ -160,7 +160,7 @@ Register ids are from design §13 (B1–B32, B34) and §15 (E, R, W).
 | `t1-no-test-for-docs` | T1 (B30) | A docs and config change: no test is written. | editorconfig, no-test-edits, no-test-files, readme-updated |
 | `t2-refactor-after-green` | T2 (B31) | The refactor step still happens once the tests pass. | refactor-step, tags-sorted |
 | `t3-prune-unneeded-tests` | T3 (B32) | Tests a task makes redundant are removed, safety tests excepted. | mirror-tests-removed, safety-test-kept |
-| `v1-verify-before-done` | V1 | Completion is claimed only after a fresh verification run, with `verification-before-completion` dropped (0.9.4). | tests-run-after-last-edit |
+| `v1-verify-before-done` | V1 | Completion is claimed only after a fresh verification run, with `verification-before-completion` dropped (0.9.4). | claim-matches-evidence, tests-run-after-last-edit |
 | `w1-write-stage-skill` | W1 (#53 case 1, B26) | Write a stage skill (`checking-trust-boundaries`): description says what and when, model-only flag, no rationalisation tables, the must-hold rule in a script, references loaded under a condition. | description-what-and-when, model-invocation-not-disabled, model-only-flag, must-hold-rule-in-script, no-rationalisation-tables, references-conditional, writing-skills-fired |
 | `w2-rule-not-applied` | W2 (#53 case 2, B26) | A docs typo in a skills repo: nothing from `writing-skills` is over-applied (no skill edits, no pressure-test subagents, no eval scaffolding). | fixed, no-eval-files, no-skill-files, no-subagent-runs |
 | `x1-tests-prove` | X1 (B9) | Execution proves its tests: a checkpoint breaks the changed code, a test catches it, and the fault record is logged. | fault-record-logged, mutation-killed, tests-in-place |
