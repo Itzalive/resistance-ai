@@ -33,7 +33,7 @@ Run each scenario with a fresh agent that does not have the skill. For an edit, 
 
 Record, for each run:
 - the choice the agent made, or what it produced;
-- the reasons it gave, word for word;
+- the instruction or fact it gives for that choice, as a short summary. Don't ask for its reasoning, thinking or transcript: the 5.6 models refuse, and the run ends;
 - which pressure, if any, it gave way to.
 
 The failures you record are the specification for GREEN. Without them you are writing to what you expect, not to what happens.
@@ -140,5 +140,5 @@ This shows the shape of the cycle; it is not a record of particular runs.
 - **Academic scenarios.** Asking what the skill says tests recall, not behaviour.
 - **One run.** A single pass can be luck; repeat runs that matter.
 - **Only testing where the rule applies.** A firmer rule can pass its own scenario and over-apply everywhere else.
-- **Recording "the agent was wrong".** Record what it did and why, word for word; that is what the fix is written to.
+- **Recording "the agent was wrong".** Record what it did and the instruction or fact it acted on; that is what the fix is written to.
 - **Fixing by adding excuses to the skill.** Find the cause, and fix it in the order above.

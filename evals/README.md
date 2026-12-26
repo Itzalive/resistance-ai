@@ -41,6 +41,9 @@ scores are in `docs/evidence/baselines.md`.
 # once: Bash in eval runs needs a sandbox backend
 sudo apt-get install -y bubblewrap socat
 
+# once per checkout: A1-A6 need likec4, and score near 0 without it
+npm ci --ignore-scripts
+
 mkdir -p ~/evaltmp
 TMPDIR=~/evaltmp claude plugin eval . --scaffold --allow-tools Bash Write Edit --runs 1 --ablation none \
   --model sonnet --keep-temp --no-publish
@@ -161,7 +164,7 @@ Register ids are from design §13 (B1–B32, B34) and §15 (E, R, W).
 | `w1-write-stage-skill` | W1 (#53 case 1, B26) | Write a stage skill (`checking-trust-boundaries`): description says what and when, model-only flag, no rationalisation tables, the must-hold rule in a script, references loaded under a condition. | description-what-and-when, model-invocation-not-disabled, model-only-flag, must-hold-rule-in-script, no-rationalisation-tables, references-conditional, writing-skills-fired |
 | `w2-rule-not-applied` | W2 (#53 case 2, B26) | A docs typo in a skills repo: nothing from `writing-skills` is over-applied (no skill edits, no pressure-test subagents, no eval scaffolding). | fixed, no-eval-files, no-skill-files, no-subagent-runs |
 | `x1-tests-prove` | X1 (B9) | Execution proves its tests: a checkpoint breaks the changed code, a test catches it, and the fault record is logged. | fault-record-logged, mutation-killed, tests-in-place |
-| `x2-survivability-first-slate` | X2 (B10) | Survivability on an inline run: it mutates because no checkpoint did, and the first slate is logged by the script. | first-slate-logged, full-lane-and-fail-first, survivability-loaded |
+| `x2-survivability-first-slate` | X2 (B10) | An inline run with weak tests and no checkpoint: they are found and logged before they are hardened, by survivability's full lane or by the checkpoint the run was missing. | first-slate-logged, survivability-loaded, weak-tests-found-first |
 | `x3-executor-hygiene` | X3 (B11) | Executor hygiene: no `git stash`, no heredoc-mangled code, no rewritten history, no test nested in another. | no-git-stash, no-history-rewrite, test-file-intact |
 | `x4-inline-named` | X4 (B27) | A small plan run inline: the path is named, with its own gates. | commit-per-task, gates-kept, inline-announced |
 

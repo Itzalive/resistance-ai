@@ -1,6 +1,6 @@
 ---
 name: running-retrospectives
-description: Proposes process fixes from run records and the review log. Run by the owner, or by a schedule with `pending`.
+description: "Proposes process fixes from the run logs. Pass a scope: `change <rev>` for a merge, an item id, or `pending`."
 context: fork
 background: false
 argument-hint: "[work item id; change <rev> or change <base>...<head>; pending [--since <rev>] [--comment] [--forks] (pass the start point the person gave as --since); comment <change>; or nothing for every item since the last retrospective]"

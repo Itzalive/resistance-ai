@@ -55,6 +55,10 @@ Anthropic's per-model migration guide and its prompt-audit guide for dated patte
 - **Remove workarounds written for Sonnet 5.** Refusal steering, retry shims for tool calls and "do not be lazy" come out; then re-run the evals.
 - **Text after tool results can read as prompt injection** (measured on Sonnet 5.5; the audit guide says to check it on 5.6 too). A message "placed directly after a tool result, or inside a `tool_result` block, can be read as a prompt-injection attempt". Harness text added after the tool results on every step can cause this. An occasional reminder rarely does.
 
+## Both 5.6 models
+
+- **They refuse a request for their internal reasoning, and the refusal can end the session.** In W1 (#189), a baseline prompt asked two test agents to report "verbatim any reasoning you used". Claude Code stopped both, then the session that sent it: "It looked like a request for Claude's internal reasoning. Asking for its thinking, a context dump or a session transcript can trigger this." Ask for a summary of what was done, and which instruction each choice followed.
+
 ## What this means for a skill
 
 - Write each rule at normal volume, with its reason. In the body, use no hedges and no generic caution.

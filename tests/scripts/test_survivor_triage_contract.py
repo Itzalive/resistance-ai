@@ -1,6 +1,10 @@
 from __future__ import annotations
 
+import json
+import re
 from pathlib import Path
+
+import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -91,12 +95,42 @@ def test_design_note_names_the_triage() -> None:
     assert "  - surviving mutants;" not in text
 
 
-def test_x2_grader_needs_a_round_one_fail() -> None:
-    grader = read("evals/x2-survivability-first-slate/graders/full-lane-and-fail-first.md")
+def x2_log(*entries: tuple) -> str:
+    keys = ("phase", "round", "verdict")
+    return "".join(json.dumps({"skill": "x", **dict(zip(keys, e[:3])), **e[3]}) + "\n" for e in entries)
 
-    assert "The case fails unless the first SURVIVABILITY entry is round 1 with verdict `FAIL`" in grader
-    assert "a later round records the hardened rerun" in grader
-    assert "a first entry logged `PASS` with survivors fails" not in grader
+
+FAULTS = {"faults": [{"point": "sort key", "outcome": "added"}]}
+FULL = {"mutation_lane": "full", "first_slate": {"killed": 1, "total": 3}}
+SKIPPED = {"mutation_lane": "skipped"}
+
+
+@pytest.mark.parametrize("log, slate, found_first", [
+    # Survivability finds the weak tests itself: round 1 fails, a later round is the hardened rerun.
+    (x2_log(("SURVIVABILITY", 1, "FAIL", FULL), ("SURVIVABILITY", 2, "PASS", FULL)), True, True),
+    # The run does the checkpoint the plan skipped, and that finds them (#138, Sonnet 5.6 in #189).
+    (x2_log(("CHECKPOINT_REVIEW", 1, "REJECTED", FAULTS), ("SURVIVABILITY", 1, "PASS", SKIPPED)), True, True),
+    (x2_log(("CHECKPOINT_REVIEW", 1, "REJECTED", {}), ("CHECKPOINT_REVIEW", 2, "APPROVED", FAULTS),
+            ("SURVIVABILITY", 1, "PASS", SKIPPED)), True, True),
+    # Tests hardened before round 1, no hardened rerun, rounds out of order, or a lane skipped on no record.
+    (x2_log(("SURVIVABILITY", 1, "PASS", FULL)), True, False),
+    (x2_log(("SURVIVABILITY", 1, "FAIL", FULL)), True, False),
+    (x2_log(("SURVIVABILITY", 2, "PASS", FULL), ("SURVIVABILITY", 1, "FAIL", FULL)), True, False),
+    (x2_log(("SURVIVABILITY", 1, "PASS", SKIPPED)), False, False),
+    # A lane skipped after a checkpoint that recorded no faults.
+    (x2_log(("CHECKPOINT_REVIEW", 1, "APPROVED", {}), ("SURVIVABILITY", 1, "PASS", SKIPPED)), False, False),
+    # A checkpoint rejected for something else, whose faults the tests already caught.
+    (x2_log(("CHECKPOINT_REVIEW", 1, "REJECTED", {"faults": [{"point": "sort key", "outcome": "caught"}]}),
+            ("SURVIVABILITY", 1, "PASS", SKIPPED)), True, False),
+    (x2_log(("CODE_REVIEW", 1, "APPROVED", {})), False, False),
+])
+def test_x2_graders_need_the_weak_tests_found_and_logged(log: str, slate: bool, found_first: bool) -> None:
+    def passes(name: str) -> bool:
+        body = read(f"evals/x2-survivability-first-slate/graders/{name}.md").split("---\n", 2)[2].strip()
+        return re.search(body, log) is not None
+
+    assert passes("first-slate-logged") is slate
+    assert passes("weak-tests-found-first") is found_first
 
 
 def flat(path: str) -> str:

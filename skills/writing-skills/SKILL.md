@@ -43,7 +43,7 @@ Put it somewhere else when it is:
 
 1. Write two or three scenarios that make the agent do the real task. For a skill that asks for discipline (tests first, a review before a PR), add the pressures that make skipping it tempting: time, sunk cost, an authority telling it to skip.
 2. Run each with a fresh agent that does not have the skill. For an edit, run it with the current version of the skill: that is the behaviour you are changing. Run on each model the skill will run on, at its effort level; this plugin runs on Opus 5.6 and Sonnet 5.6, and a skill that works on one can fail on the other.
-3. Record what the agent did and the reasons it gave, word for word.
+3. Record what the agent did, and which instruction or fact it gives for each choice. Ask for that as a short summary: Opus 5.6 and Sonnet 5.6 refuse a request for their reasoning "verbatim", and the refusal ends the run.
 
 How to write scenarios, run them and grade them: [testing-skills-with-subagents.md](testing-skills-with-subagents.md). Load it before the first RED run.
 
@@ -192,7 +192,7 @@ Copy it into a task list for each skill you write or change; finish one skill be
 
 RED
 - [ ] Two or three scenarios, with pressures if the skill asks for discipline
-- [ ] Run without the skill (for an edit, with the current version); failures and reasons recorded word for word
+- [ ] Run without the skill (for an edit, with the current version); each failure recorded with the instruction or fact behind it
 
 GREEN
 - [ ] `scripts/check-skill.py <skill-dir>` reports no errors, and each warning is fixed or has a reason
