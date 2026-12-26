@@ -46,16 +46,16 @@ A spec earns its cost when there is a choice to make. A fix that only restores w
 
 These state today's rule, and change with it. When they are read together, none may contradict these rules; the plan's contract tests check that.
 
-- `skills/build/SKILL.md` step 1: "High at any size" loads `design`, and "Phase sessions first" takes High work items. `references/phase-sessions.md` has each session push.
+- `skills/build/SKILL.md` step 1: "High at any size" loads `design`, and "Phase sessions first" takes High work items. `skills/build/references/phase-sessions.md` has each session push.
 - `skills/triaging-work/SKILL.md`: step 2 ("High work goes to `design` whatever its size"), step 3, step 4 (writes the triage line to the issue), the gates table's Spec and Owner rows, "Re-triage", and the last line on `RISK.md`.
-- `skills/assessing-risk/SKILL.md`: the High row lets all High work continue on an unmerged branch, and a class that rises runs the higher tier's steps first. `lenses/security.md` puts the threat model in the PR when there is no plan.
+- `skills/assessing-risk/SKILL.md`: the High row lets all High work continue on an unmerged branch, and a class that rises runs the higher tier's steps first. `skills/assessing-risk/lenses/security.md` puts the threat model in the PR when there is no plan.
 - `skills/using-resistance-engine/SKILL.md`: the person's standing instructions outrank the skills, and a stop can be skipped once the owner has heard the risk.
 - `skills/writing-plans/SKILL.md`: a High register row needs a recorded owner decision before execution, and a High decision with no spec goes to `design`. Its self-review checks the same.
-- `skills/executing-plans/SKILL.md`: tracks groups in the project's tracker, and sends a High decision back to `design`, as `references/subagents.md` does.
+- `skills/executing-plans/SKILL.md`: tracks groups in the project's tracker, and sends a High decision back to `design`, as `skills/executing-plans/references/subagents.md` does.
 - `skills/debugging/SKILL.md`: hands the fix to `build`.
 - `skills/design/SKILL.md` step 1: sends back to `build` only work that isn't High.
 - `skills/ship/SKILL.md`: "High risk" needs an approved spec, and step 3 follows a standing merge instruction.
-- `skills/reviewing-code/SKILL.md` step 4: an escalation runs the higher class's spec first. `code-reviewer.md` has no check of rule 1.
+- `skills/reviewing-code/SKILL.md` step 4: an escalation runs the higher class's spec first. `skills/reviewing-code/code-reviewer.md` has no check of rule 1.
 - `AGENTS.md`: "Session completion" always pushes, and "Issues" files or comments on problems found.
 
 This already fits, and doesn't change: `skills/assessing-risk/scripts/risk-paths.py` asks for the owner's answer "before anything irreversible".
