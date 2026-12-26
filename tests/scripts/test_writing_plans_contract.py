@@ -49,6 +49,9 @@ def test_sizing_is_by_rule_with_no_line_target() -> None:
     assert "one behaviour per task" in sizing
     assert "at most two entry paths" in sizing
     assert "never a target" in sizing
+    # #196: only the owner's limit applies, and nothing is packed or cut to meet it.
+    assert "**A size limit the owner gives for this work applies.** Quote it in the header" in sizing
+    assert "Never merge tasks, or drop a behaviour, a test or a gate, to fit; when only that would fit, ask." in sizing
     assert "## Chunking and context protection" not in skill_text
     assert not re.search(r"\b\d[\d,]*[- ]line (cap|limit|target)", skill_text)
 

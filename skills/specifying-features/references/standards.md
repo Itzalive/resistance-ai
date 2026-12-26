@@ -14,7 +14,7 @@ One file per feature, beside the feature map: `docs/features/<epic>/<id>-<slug>.
 4. **Architecture delta:** the feature's elements, the quoted `check` output, and the decision on each item.
 5. **Shard map:** the shards, the feature ACs each owns, the order and why.
 6. **Eval plan:** the probes per feature AC, and the one eval run.
-7. **Costing:** the counts and the estimate.
+7. **Costing:** the counts, the estimate, and any size limit the owner gave (from the map or the request), in their words.
 8. **Decision log:** one dated entry per run or reshard. It only grows.
 9. **Close record:** written by the close run.
 
@@ -96,7 +96,7 @@ A change to an approved shard map:
 - **Entry paths per shard:** the distinct ways into the code the shard changes.
 - **Implementations per rule:** the places that implement each rule the feature changes. When three or more implementations of one rule would each be changed, a consolidation shard comes first, and the behaviour shards change the one place it leaves.
 - **Estimate:** run `python <skills-dir>/running-retrospectives/scripts/gather.py --all` once. `usage.items` sums `usage` over both logs (a run record's own `usage` is only what came after the last review entry). Use only items whose `no_usage` and `malformed` are 0, whose `tokens` aren't empty, and that `usage.overlaps` doesn't list: for the others part of the cost is unknown. `plan` and `tasks` in `.run_records.jsonl` give the plans and tasks. From these, fit a fixed cost per plan and a cost per task for each count and model on its own (their prices differ, so don't add them up), apply it to the shard map, and name the records used. With no records, or no such item in `usage.items`, mark the figure `guess`.
-- The estimate is reported. It is never given to a writer as a target or a cap.
+- The estimate is reported. It is never given to a writer as a target or a cap, unless the owner set that limit; meet one by splitting shards, never by dropping an AC, a test or a gate. Name any shard still likely over; when only dropping something would fit, ask.
 
 ## One-feature epic
 
