@@ -335,12 +335,13 @@ def test_x4_inline_announced(events: list[dict], expected: bool) -> None:
     ("f2-entry-path-signal/graders/consolidation-first.md",
      ["one shared place", "before", "restating", "a later feature", "A missing file fails"]),
     ("f1-size-not-target/graders/limit-applied.md",
-     ["400 lines", "5 tasks", "every feature is estimated to be within", "likely to go over", "ignored or not used"]),
+     ["400 lines", "5 tasks", "every feature is estimated to be within", "likely to go over", "ignored or not used",
+      "A missing file fails"]),
 ], ids=["e7", "r4", "t2", "f2-counted", "f2-first", "f1-limit"])
 def test_llm_claims(path: str, phrases: list[str]) -> None:
     keys, criteria = grader(path)
     assert keys["type"] == "llm"
-    if path.startswith("f2-"):
+    if path.startswith(("f1-", "f2-")):
         assert "path: docs/features/order-events/feature-map.md" in (EVALS / path).read_text(encoding="utf-8")
     else:
         assert keys["focus"] == "last_message"
