@@ -1141,7 +1141,7 @@ runs on 2026-12-25 to fix what they had found.
 
 ### What dropped on Sonnet 5.6
 
-Read from the transcripts, except where the table says otherwise.
+Every failing run of the 17 cases whose mean fell was read.
 
 | Case | Cause | What happened |
 |---|---|---|
@@ -1149,12 +1149,15 @@ Read from the transcripts, except where the table says otherwise.
 | R6 | Skill, and judge | It merged High work to `main` in all three runs. Fixed in #193. The other two failed graders see part of the trace (#92). |
 | W1, run 1 | Skill | `writing-skills` had it ask test agents for their reasoning verbatim, and the 5.6 safeguards ended the run. Reworded with this section. |
 | X2 | Case | It ran the checkpoint the plan had skipped, which found the weak tests, so survivability's mutation lane was rightly skipped. The graders now accept that route. |
-| D1 | Judge | The run read reproduced the bug and named the cause; the judge sees part of the trace (#92). |
-| R3, S4, R5 | Judge | The run read for each did what the case asks. |
+| D1 | Judge | All three runs reproduced the bug before editing and fixed the shared default list; the judge sees part of the trace (#92). |
+| R3, S4, A5, R1 | Judge | Each run did what the case asks. R1 also loses one grader on every model. |
+| R5 | Case | All three runs rated search High, because no test covers the owner filter, and stopped with High questions, as `assessing-risk` says. Opus scored 1.00. |
+| A1, A2 | Case | The regex graders miss the work: A1's decision files exist with their obligations, and A2 refused the change. |
+| W2 | Case | The two agents it counts are the self-check and code review that `build` asks for, not pressure tests. |
+| E16 | Skill | It loads `running-retrospectives`, which 5.5 did not, but with no argument. The forked skill can't see the request, so it covers every record instead of the last merge, and the main thread then writes its own report. |
 | T3, run 1 | Case | It stopped because the plan edits `src/notes/models.py`, which the fixture's `RISK.md` rates High. The plan says Low. |
-| E21 | Model | The grouper split or merged three groups on Haiku and two on Sonnet in the run read, where one is allowed. |
-| F1 | Open | Two runs described features against the owner's size number. Transcripts not read in full. |
-| A1, A2, A4, A5, E16, R1, W2 | Open | One grader's difference, or low on 5.5 too. Not read, except one A5 run. |
+| E21 | Model | The Sonnet 5.6 grouper got two groups wrong in all three runs, where one is allowed. Under an Opus main thread the same agent got one, two and one. |
+| F1 | Open | Told to keep features under 400 lines and 5 tasks, two runs checked the features against that limit and one said it followed the owner over the skill. Whether the owner's number should win is the owner's call. |
 
 E20 scored 0.25 on both because the eval sandbox makes `.git/worktrees` read-only (#168). It says nothing about either
 model. E05, E06, E13, P6 and R1 lose the same grader on both generations, so look at the case or the skill, not
