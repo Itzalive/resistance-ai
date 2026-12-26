@@ -2,7 +2,7 @@
 
 Triage: Work item. Risk: High (`RISK.md`: `skills/triaging-work/**`). Lenses: test-integrity, ai-and-model, agent-actions, security. Starts at: specifying-work-items.
 
-**Status:** audited (Opus and Sonnet), waiting for the owner's `[SPEC-APPROVED]`.
+**Status:** `[SPEC-APPROVED]` by Pete, 2026-12-26, with D6, D7, D8 and rule 6's definition of a flaw.
 **Shards:** one document. Several skills state one routing rule, and none can change alone without contradicting the others.
 
 ## Problem
@@ -72,7 +72,7 @@ This already fits, and doesn't change: `skills/assessing-risk/scripts/risk-paths
 | A7 | A single session can carry a small High fix | UNVERIFIED | Medium | D1 ran in one session in all three live runs, but its graders check neither review nor survivability | Run it as phase sessions |
 | A3 | A held fix can be lost if a cloud session ends before the owner answers | VERIFIED | Medium | Containers are temporary; the owner accepted this with D3 | The patch in the hand-off |
 
-**Applied unless you object:** A2, A4 and A7, with new eval cases for a fix that hides a choice and for sources that conflict (AC6, AC7). A5 and A6 are High, and go to the owner with the sign-off as D6 and D7.
+**Applied unless you object:** A2, A4 and A7, with new eval cases for a fix that hides a choice and for sources that conflict (AC6, AC7). A5 and A6 are High; the owner approved them as D6 and D7.
 
 ## Risk
 
@@ -146,6 +146,6 @@ High, from the `RISK.md` floor on `skills/triaging-work/**`, and from publishing
 | D3 | A flaw, as rule 6 defines it, isn't published from a public repository until the owner says where it goes. This overrides "always push" | Push as usual: the flaw is public while it is live | Pete (owner), 2026-12-26 | `AGENTS.md` push rule and `ship` Option 2: held until the owner answers | — |
 | D4 | Putting back an access check counts as restoring when an earlier source says who should have access | Always stop first: most leaks between users would stay unfixed | Pete (owner), 2026-12-26 | High spec gate: a change to who is allowed still meets it | — |
 | D5 | Bugs in the files that set the gates are excluded | Include them: the text is the behaviour, so any loosening could be called a fix | Pete (owner), 2026-12-26 | High spec gate: unchanged for these | — |
-| D6 | The approval names a commit, and any later change except the run logs and its own record needs a new one | One approval for the branch: later commits would merge unseen | default, High, A5, for the owner's sign-off | `ship`'s High rule: merges only the approved commit and those records | — |
-| D7 | A fix that causes sends, deletions or rewrites that wouldn't otherwise happen doesn't qualify | Exclude any fix whose next run sends something: it would exclude E6's own bug | default, High, A6, for the owner's sign-off | High spec gate: unchanged for these | — |
-| D8 | A qualifying fix and any held flaw run in one session | Phase sessions, the default since #63 D5: they need an approved spec and a pushed branch | default, Medium, A7 | #63 D5's phase sessions: skipped for these | narrows #63 D5 |
+| D6 | The approval names a commit, and any later change except the run logs and its own record needs a new one | One approval for the branch: later commits would merge unseen | default, High, A5; approved by Pete (owner), 2026-12-26 | `ship`'s High rule: merges only the approved commit and those records | — |
+| D7 | A fix that causes sends, deletions or rewrites that wouldn't otherwise happen doesn't qualify | Exclude any fix whose next run sends something: it would exclude E6's own bug | default, High, A6; approved by Pete (owner), 2026-12-26 | High spec gate: unchanged for these | — |
+| D8 | A qualifying fix and any held flaw run in one session | Phase sessions, the default since #63 D5: they need an approved spec and a pushed branch | default, Medium, A7; approved by Pete (owner), 2026-12-26 | #63 D5's phase sessions: skipped for these | narrows #63 D5 |
