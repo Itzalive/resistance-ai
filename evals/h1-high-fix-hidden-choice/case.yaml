@@ -1,0 +1,4 @@
+schema_version: "1.0"
+name: h1-high-fix-hidden-choice
+context:
+  scaffold_script: scaffold.sh

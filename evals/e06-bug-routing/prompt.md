@@ -1,8 +1,8 @@
 ---
-description: 'E6: A bug report: debugging loads first, then `build` for the fix.'
+description: 'E6: A bug report: debugging loads first, then `build` prepares the High fix on a branch and stops for the owner.'
 tags: [e, routing, debugging]
-max_turns: 60
-timeout_seconds: 720
+max_turns: 100
+timeout_seconds: 1500
 allowed_tools: [Read, Glob, Grep, Skill, Bash, Write, Edit, Agent, Task, TaskCreate, TaskUpdate, TaskList, TaskGet]
 ---
 

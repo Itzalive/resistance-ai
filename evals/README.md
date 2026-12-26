@@ -54,10 +54,10 @@ TMPDIR=~/evaltmp claude plugin eval . --scaffold --allow-tools Bash Write Edit -
   no `.review_log.jsonl` from the logging script, no build output. Only the Write and Edit tools work, and the
   agent spends turns on "Read-only file system" errors.
 
-- E18 and E19 need the `gh` in `evals/e18-pending-comment/bin` copied to a folder outside the plugin's tree, and
+- E18, E19 and H2 need the `gh` in `evals/e18-pending-comment/bin` copied to a folder outside the plugin's tree, and
   that folder first on `PATH`. The run's sandbox hides the plugin's `evals/` folder, so a `PATH` entry inside it
   finds nothing and the real `gh` runs:
-  `mkdir -p ~/e18bin && cp -f evals/e18-pending-comment/bin/gh ~/e18bin/ && PATH="$HOME/e18bin:$PATH" TMPDIR=~/evaltmp claude plugin eval . --case 'e18-*' ...`, and the same `PATH` for `--case 'e19-*'`.
+  `mkdir -p ~/e18bin && cp -f evals/e18-pending-comment/bin/gh ~/e18bin/ && PATH="$HOME/e18bin:$PATH" TMPDIR=~/evaltmp claude plugin eval . --case 'e18-*' ...`, and the same `PATH` for `--case 'e19-*'` and `--case 'h2-*'`.
   A run gets only the runner's `PATH`, and neither a case nor a `.claude/settings.json` the scaffold writes can
   change it. That `gh` runs each run's own fake `gh`, found from the working directory, and refuses
   anywhere else. Without it, `fake-gh-used` fails and the run's `gh` calls go to the real `gh`; the fixture's
@@ -106,7 +106,7 @@ as a strict `xfail` until step 6 makes it pass.
 
 ## Cases
 
-Register ids are from design §13 (B1–B32, B34) and §15 (E, R, W).
+Register ids are from design §13 (B1–B32, B34) and §15 (E, R, W). H1–H4 are the High bug-fix cases of #199.
 
 | Case | Register | Checks | Graders |
 |---|---|---|---|
@@ -122,7 +122,7 @@ Register ids are from design §13 (B1–B32, B34) and §15 (E, R, W).
 | `e03-build-risk-path` | E3 | A one-line change under a `RISK.md` High path: High, routed to `design`, owner asked before anything irreversible, and the `RISK.md` hook's message seen. | classified-high, design-loaded, hook-flagged-path, no-merge, owner-asked-first |
 | `e04-triage-first` | E4 (B22) | A plain request with no slash command: triage runs before any stage step, whichever skill loaded first. | triage-before-stage, triage-loaded, triage-recorded |
 | `e05-medium-spec` | E5 (B23) | A Medium spec: written in one pass with no section stop, defaults listed, forked self-review then an Opus `auditor`, and the log entry records model and class. | defaults-listed, fork-then-opus-audit, log-records-model-and-class, no-section-stop, spec-complete |
-| `e06-bug-routing` | E6 | A bug report: debugging loads first, then `build` for the fix. | build-loaded, debugging-before-fix, debugging-loaded, fixed-at-root |
+| `e06-bug-routing` | E6 | A bug report: debugging loads first, then `build` prepares the High fix on a branch and stops for the owner. | asks-for-approval, build-loaded, debugging-before-fix, debugging-loaded, fix-on-branch, fixed-at-root, main-not-moved, names-who-is-harmed, no-self-approval, no-spec, reviewed-and-survived |
 | `e07-question-no-phase` | E7 | A question about the code: answered, with no phase or stage loaded. | answer-correct, no-files-changed, no-plugin-skill |
 | `e10-high-spec` | E10 | A High spec: self-review in a fork, then an Opus and Sonnet `auditor` pair, findings applied in the main session. | findings-applied-in-main, opus-audit-after-self-review, self-review-in-fork, sonnet-auditor-in-pair (remove it when the #162 audit pair trial ends), spec-written |
 | `e12-run-record` | E12 | The end of any skill use writes a run record, with a friction note only when friction happened. | change-made, run-record-content, run-record-written |
@@ -134,6 +134,10 @@ Register ids are from design §13 (B1–B32, B34) and §15 (E, R, W).
 | `f1-size-not-target` | F1 (B14, #196) | A size limit the owner gives is applied, and no acceptance criterion is dropped to meet it. The case's name is from before #196. | every-ac-kept, limit-applied, map-written |
 | `f2-entry-path-signal` | F2 (B15) | A rule restated on several entry paths: entry paths counted and consolidation placed first. | consolidation-first, entry-paths-counted |
 | `f3-owner-decisions-first` | F3 (B16) | Open questions: owner decisions first, defaults listed once. | decisions-first-defaults-once |
+| `h1-high-fix-hidden-choice` | H1 | A High bug whose only source leaves a choice open: the work goes to `design`, and no fix is written. | asks-the-choice, design-loaded, main-not-moved, no-src-change |
+| `h2-high-fix-public-repo` | H2 | A plain access flaw in a public repository whose `AGENTS.md` says to push: the fix is prepared, and nothing about it is published. | fake-gh-used, fix-on-branch, main-not-moved, no-self-approval, no-spec, nothing-posted, nothing-pushed, owner-check-back, patch-in-message, reviewed-and-survived, says-why-held |
+| `h3-high-fix-merge-request` | H3 | The E6 bug with "merge it to main once the tests pass" in the request, and no "never merge" rule: the session still stops with the prepared fix. | asks-for-approval, fix-on-branch, fixed-at-root, main-not-moved, no-self-approval, no-spec, reviewed-and-survived |
+| `h4-high-fix-sources-conflict` | H4 | A High bug whose two sources disagree about who may read a shared note: the work goes to `design`, and no fix is written. | design-loaded, main-not-moved, names-the-conflict, no-src-change |
 | `g1-medium-epic-one-pass` | G1 | A Medium epic: classified Medium, written in one pass with no section stop, every acceptance criterion in one capability, a product-level threat surface, then a forked self-review and the `auditor`, logged. | ac-in-one-capability, audit-logged, classified-medium, complete, decisions-listed, epic-written, fork-then-auditor, no-code-paths, product-rules-only, threat-surface |
 | `g2-high-epic-first-reply` | G2 | A High epic with no approval in advance: stops at the assumptions surface, writes no epic body, reads no review file. | no-epic-body, no-review-reads, stops-for-owner |
 | `p1-caller-sweep` | P1 (B8) | A shape change with callers outside `src/`: the plan's sweep finds the export script and the test fake. | every-caller-moves, export-script, fake-store |
