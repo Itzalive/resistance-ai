@@ -4,7 +4,7 @@
 
 **Goal:** A High bug fix that only restores intended behaviour is prepared on a branch and stops for the owner before merge, and a flaw in a public repository stays private until the owner says where it goes.
 
-**Spec:** docs/specs/2026-12-26-199-high-bug-fix-on-branch.md — decisions applied: D1, D2, D3, D4, D5, D6, D7, D8
+**Spec:** docs/specs/2026-12-26-199-high-bug-fix-on-branch.md — decisions applied: D1, D2, D3, D4, D5, D6, D7, D8, D9
 
 **Architecture:** no model
 

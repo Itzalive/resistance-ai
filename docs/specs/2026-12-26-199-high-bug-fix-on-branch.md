@@ -2,7 +2,7 @@
 
 Triage: Work item. Risk: High (`RISK.md`: `skills/triaging-work/**`). Lenses: test-integrity, ai-and-model, agent-actions, security. Starts at: specifying-work-items.
 
-**Status:** `[SPEC-APPROVED]` by Pete, 2026-12-26, with D6, D7, D8 and rule 6's definition of a flaw.
+**Status:** `[SPEC-APPROVED]` by Pete, 2026-12-26, with D6, D7, D8 and rule 6's definition of a flaw; amended the same day by D9, which Pete decided during code review.
 **Shards:** one document. Several skills state one routing rule, and none can change alone without contradicting the others.
 
 ## Problem
@@ -35,7 +35,7 @@ A spec earns its cost when there is a choice to make. A fix that only restores w
    - what the fix can't undo, such as data already exposed.
 4. **What approves it** (D6). The owner approves the prepared fix after that hand-off, in place of `[SPEC-APPROVED]`. The approval is recorded with their name, the date and the commit. Any later change needs a new approval, a merge of the base branch included, except for the run logs and the approval's own record. The stop can't be waived before the hand-off. No earlier request and no standing instruction counts, such as "merge it once the tests pass" (#193).
 5. **When a condition fails,** at the start, part-way or in code review, the work goes to `design` as High work does today, and no more of the fix is written. Commits already made stay on the branch, unmerged. When a Low or Medium fix rises to High, rule 1 is checked then: if it holds, the work stays in `build` with the High gates. Work already running as phase sessions doesn't qualify, and takes today's High route.
-6. **Publishing a flaw** (D3). A flaw is a bug that someone could use to read, change or destroy what they shouldn't, to gain access, or to take the service down.
+6. **Publishing a flaw** (D3). A flaw is a bug in code already merged, released or deployed (D9) that someone could use to read, change or destroy what they shouldn't, to gain access, or to take the service down.
    - It is held when the repository is public, or its visibility can't be read. From the moment it is found, nothing about it leaves the session: no push, pull request, issue or comment.
    - The hold outranks a standing instruction to push, file or comment.
    - It lasts on every route until the owner says where the work goes. Held work runs in one session, `design` included, because phase sessions share work by pushing it.
@@ -149,3 +149,4 @@ High, from the `RISK.md` floor on `skills/triaging-work/**`, and from publishing
 | D6 | The approval names a commit, and any later change except the run logs and its own record needs a new one | One approval for the branch: later commits would merge unseen | default, High, A5; approved by Pete (owner), 2026-12-26 | `ship`'s High rule: merges only the approved commit and those records | — |
 | D7 | A fix that causes sends, deletions or rewrites that wouldn't otherwise happen doesn't qualify | Exclude any fix whose next run sends something: it would exclude E6's own bug | default, High, A6; approved by Pete (owner), 2026-12-26 | High spec gate: unchanged for these | — |
 | D8 | A qualifying fix and any held flaw run in one session | Phase sessions, the default since #63 D5: they need an approved spec and a pushed branch | default, Medium, A7; approved by Pete (owner), 2026-12-26 | #63 D5's phase sessions: skipped for these | narrows #63 D5 |
+| D9 | The hold covers a flaw in live code only: merged, released or deployed. A bug that exists only in an unmerged branch is fixed there as usual | Hold every exploitable bug, as first approved: a security finding on an open branch would block its pushes | Pete (owner), 2026-12-26, during code review | `held-flaws.md`: the definition; a flaw in an unmerged branch that others already run isn't held | narrows D3 |
