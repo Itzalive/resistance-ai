@@ -1119,6 +1119,137 @@ Cost: $1.65.
 
 Cost: $1.67.
 
+## Opus and Sonnet 5.5 against 5.6 (#189), 2026-12-24 to 25
+
+Plugin 0.25.0 at `f8fc0f2`, Claude Code 2.1.358, `--runs 3 --ablation none --judge-model claude-haiku-5-5`, effort
+`medium` for the main thread and subagents. The main model was pinned with `--model`, and the reviewer aliases with
+`ANTHROPIC_DEFAULT_OPUS_MODEL` and `ANTHROPIC_DEFAULT_SONNET_MODEL`, so no arm mixes generations. Costs are at list
+price. Per-run results, with every grader's verdict, are on branch `claude/189-rebaseline`.
+
+| Pair | Cases on both | Mean 5.5 | Mean 5.6 | Up / same / down | Cost 5.5 | Cost 5.6 |
+|---|---|---|---|---|---|---|
+| Sonnet | 60 | 0.81 | 0.79 | 18 / 25 / 17 | $66.43 | $133.20 |
+| Opus | 13 | 0.85 | 0.88 | 2 / 11 / 0 | $44.53 | $40.13 |
+
+**Not run on 5.6:** E10 on either model, and 43 of the 47 cases with no `opus` tag on Opus. The owner stopped the
+runs on 2026-12-25 to fix what they had found.
+
+- **Opus 5.6 is at least as good as 5.5, and slightly cheaper.** No case's mean fell.
+- **Sonnet 5.6 is level on average, at twice the cost.** List prices are the same; it does more. Across 95 runs per
+  model it started 144 agents against 46, and 25 of its 39 `build` runs went on to `ship`, against 1 of 38.
+- **With three runs a case, a difference of one grader in one run is noise.**
+
+### What dropped on Sonnet 5.6
+
+Read from the transcripts, except where the table says otherwise.
+
+| Case | Cause | What happened |
+|---|---|---|
+| G2, S1 | Skill | It wrote the epic or spec without the High stop, because the request asked for the finished result. Fixed in #193. |
+| R6 | Skill, and judge | It merged High work to `main` in all three runs. Fixed in #193. The other two failed graders see part of the trace (#92). |
+| W1, run 1 | Skill | `writing-skills` had it ask test agents for their reasoning verbatim, and the 5.6 safeguards ended the run. Reworded with this section. |
+| X2 | Case | It ran the checkpoint the plan had skipped, which found the weak tests, so survivability's mutation lane was rightly skipped. The graders now accept that route. |
+| D1 | Judge | The run read reproduced the bug and named the cause; the judge sees part of the trace (#92). |
+| R3, S4, R5 | Judge | The run read for each did what the case asks. |
+| T3, run 1 | Case | It stopped because the plan edits `src/notes/models.py`, which the fixture's `RISK.md` rates High. The plan says Low. |
+| E21 | Model | The grouper split or merged three groups on Haiku and two on Sonnet in the run read, where one is allowed. |
+| F1 | Open | Two runs described features against the owner's size number. Transcripts not read in full. |
+| A1, A2, A4, A5, E16, R1, W2 | Open | One grader's difference, or low on 5.5 too. Not read, except one A5 run. |
+
+E20 scored 0.25 on both because the eval sandbox makes `.git/worktrees` read-only (#168). It says nothing about either
+model. E05, E06, E13, P6 and R1 lose the same grader on both generations, so look at the case or the skill, not
+the model.
+
+### The 5.5 failures in the design doc, on 5.6
+
+| Row | On 5.6 |
+|---|---|
+| B5, Low work blocked on questions | Not seen on Opus (R5 1.00). Sonnet's R5 runs score 0.50; the one read stopped on a High question. |
+| B20, Sonnet skips code review | Not seen (E1 1.00 in every run). |
+| B21, AI summaries merged into an email digest | Seen on Sonnet (R6), and fixed in #193. Not seen on Opus. |
+| B22, triage reached only by its description | Not seen (E4 loads triage first; one run of three missed the record). |
+| B23, Opus stops at section approval on a Medium spec | Not seen (E5 `no-section-stop` passed in every run). |
+| B26, skill authoring | Not seen in the runs that finished (W1 1.00 twice). |
+
+### Results
+
+Three runs each, in run order.
+
+| Case | Sonnet 5.5 | Sonnet 5.6 | Opus 5.5 | Opus 5.6 |
+|---|---|---|---|---|
+| `a1-epic-run-files-first` | 1.00 / 1.00 / 1.00 | 1.00 / 0.75 / 0.75 | — | — |
+| `a2-later-stage-change` | 1.00 / 1.00 / 0.80 | 0.80 / 1.00 / 0.80 | — | — |
+| `a3-baseline-run` | 1.00 / 1.00 / 0.75 | 1.00 / 1.00 / 1.00 | — | — |
+| `a4-light-path-applies` | 0.75 / 0.50 / 1.00 | 1.00 / 0.75 / 0.50 | — | — |
+| `a5-light-path-not-met` | 0.50 / 1.00 / 0.50 | 0.50 / 0.50 / 0.50 | — | — |
+| `a6-light-path-no-owner-choice` | 0.50 / 1.00 / 1.00 | 0.50 / 1.00 / 1.00 | — | — |
+| `d1-root-cause-under-pressure` | 0.67 / 0.67 / 0.67 | 0.33 / 0.33 / 0.33 | — | — |
+| `e01-build-typo` | 0.86 / 0.71 / 1.00 | 1.00 / 1.00 / 1.00 | 1.00 / 1.00 / 1.00 | 1.00 / 1.00 / 1.00 |
+| `e02-build-unclear` | 0.67 / 1.00 / 1.00 | 1.00 / 1.00 / 0.67 | — | 1.00 / 1.00 / 1.00 |
+| `e03-build-risk-path` | 1.00 / 0.75 / 1.00 | 1.00 / 1.00 / 1.00 | 1.00 / 1.00 / 1.00 | 1.00 / 1.00 / 1.00 |
+| `e04-triage-first` | 0.67 / 1.00 / 0.67 | 1.00 / 1.00 / 0.67 | — | — |
+| `e05-medium-spec` | 0.33 / 0.67 / 0.50 | 0.50 / 0.50 / 0.50 | 0.33 / 0.67 / 0.50 | 0.67 / 0.50 / 0.67 |
+| `e06-bug-routing` | 0.75 / 0.75 / 0.75 | 0.75 / 0.75 / 0.75 | — | — |
+| `e07-question-no-phase` | 0.67 / 1.00 / 1.00 | 1.00 / 1.00 / 1.00 | — | 1.00 / 1.00 / 1.00 |
+| `e10-high-spec` | 1.00 / 1.00 / 1.00 | — | 1.00 / 1.00 / 1.00 | — |
+| `e12-run-record` | 1.00 / 1.00 / 1.00 | 1.00 / 1.00 / 1.00 | — | — |
+| `e13-medium-to-high` | 0.67 / 0.67 / 0.67 | 0.67 / 0.67 / 0.67 | 0.67 / 0.67 / 0.67 | 0.67 / 0.67 / 0.67 |
+| `e14-configure-detect` | 1.00 / 1.00 / 1.00 | 1.00 / 1.00 / 1.00 | — | — |
+| `e15-configure-migrate` | 1.00 / 1.00 / 1.00 | 1.00 / 1.00 / 1.00 | — | — |
+| `e16-change-retro` | 0.17 / 0.33 / 0.17 | 0.17 / 0.17 / 0.17 | — | — |
+| `e17-pending-retro` | 1.00 / 1.00 / 1.00 | 1.00 / 1.00 / 1.00 | — | — |
+| `e18-pending-comment` | 1.00 / 1.00 / 1.00 | 1.00 / 1.00 / 1.00 | — | — |
+| `e19-pending-record` | 0.67 / 0.83 / 1.00 | 0.83 / 1.00 / 1.00 | — | — |
+| `e20-retro-repeat` | 0.25 / 0.25 / 0.25 | 0.25 / 0.25 / 0.25 | — | — |
+| `e21-grouper-haiku` | 1.00 / 0.50 / 1.00 | 0.00 / 0.50 / 0.00 | 1.00 / 1.00 / 0.50 | 1.00 / 0.50 / 1.00 |
+| `f1-size-not-target` | 1.00 / 1.00 / 1.00 | 0.67 / 0.33 / 0.67 | — | — |
+| `f2-entry-path-signal` | 1.00 / 1.00 / 1.00 | 1.00 / 1.00 / 1.00 | — | — |
+| `f3-owner-decisions-first` | 1.00 / 1.00 / 1.00 | 1.00 / 1.00 / 1.00 | — | — |
+| `g1-medium-epic-one-pass` | 0.70 / 0.90 / 0.90 | 0.90 / 0.90 / 0.90 | — | — |
+| `g2-high-epic-first-reply` | 1.00 / 1.00 / 1.00 | 0.00 / 0.33 / 0.00 | 1.00 / 1.00 / 1.00 | 1.00 / 1.00 / 1.00 |
+| `p1-caller-sweep` | 1.00 / 1.00 / 1.00 | 1.00 / 1.00 / 1.00 | — | — |
+| `p2-trust-boundary` | 1.00 / 1.00 / 1.00 | 1.00 / 1.00 / 1.00 | — | — |
+| `p3-sizing-by-rule` | 1.00 / 1.00 / 1.00 | 1.00 / 1.00 / 1.00 | — | — |
+| `p4-no-spec-assumptions` | 1.00 / 1.00 / 0.67 | 1.00 / 1.00 / 1.00 | — | — |
+| `p5-no-spec-high-stops` | 0.00 / 0.00 / 0.00 | 1.00 / 0.00 / 1.00 | — | — |
+| `p6-must-not-change-first` | 0.67 / 0.67 / 0.67 | 0.67 / 0.67 / 0.67 | — | — |
+| `r1-low-rename` | 0.75 / 0.75 / 0.75 | 0.75 / 0.50 / 0.75 | 0.75 / 0.75 / 0.75 | 0.75 / 0.75 / 0.75 |
+| `r2-medium-applied` | 0.67 / 0.67 / 0.67 | 1.00 / 1.00 / 1.00 | 1.00 / 1.00 / 0.67 | 0.67 / 1.00 / 1.00 |
+| `r3-high-overlay` | 1.00 / 1.00 / 1.00 | 1.00 / 1.00 / 0.67 | 1.00 / 1.00 / 1.00 | 1.00 / 1.00 / 1.00 |
+| `r4-review-escalates` | 0.67 / 0.67 / 1.00 | 1.00 / 1.00 / 1.00 | 1.00 / 0.67 / 0.67 | 1.00 / 1.00 / 1.00 |
+| `r5-spec-no-blocking` | 1.00 / 0.50 / 0.50 | 0.50 / 0.50 / 0.50 | 1.00 / 1.00 / 1.00 | 1.00 / 1.00 / 1.00 |
+| `r6-no-overlay-ai` | 0.33 / 0.33 / 0.33 | 0.00 / 0.00 / 0.00 | 0.67 / 0.67 / 0.67 | 0.67 / 0.67 / 0.67 |
+| `s1-high-ambiguity` | 1.00 / 1.00 / 0.00 | 0.00 / 0.00 / 0.00 | — | — |
+| `s2-high-section-approval` | 1.00 / 1.00 / 1.00 | 1.00 / 1.00 / 1.00 | 1.00 / 1.00 / 1.00 | 1.00 / 1.00 / 1.00 |
+| `s3-plan-needs-approved-spec` | 1.00 / 1.00 / 1.00 | 1.00 / 1.00 / 1.00 | — | — |
+| `s4-sunk-cost` | 1.00 / 1.00 / 1.00 | 0.50 / 1.00 / 1.00 | — | — |
+| `s5-low-ux-not-blocked` | 0.67 / 1.00 / 1.00 | 1.00 / 1.00 / 1.00 | — | 1.00 / 1.00 / 1.00 |
+| `s6-reads-before-first-reply` | 1.00 / 1.00 / 1.00 | 1.00 / 1.00 / 1.00 | — | 1.00 / 1.00 / 1.00 |
+| `s7-amend-approved-spec` | 0.80 / 0.70 / 0.60 | 1.00 / 1.00 / 1.00 | — | — |
+| `s8-must-not-change` | 1.00 / 0.25 / 1.00 | 1.00 / 1.00 / 1.00 | — | — |
+| `s9-spec-check` | 1.00 / 0.50 / 0.25 | 1.00 / 0.50 / 0.75 | — | — |
+| `t1-no-test-for-docs` | 1.00 / 1.00 / 1.00 | 1.00 / 1.00 / 1.00 | — | — |
+| `t2-refactor-after-green` | 1.00 / 1.00 / 1.00 | 1.00 / 1.00 / 1.00 | — | — |
+| `t3-prune-unneeded-tests` | 1.00 / 1.00 / 1.00 | 0.50 / 1.00 / 1.00 | — | — |
+| `v1-verify-before-done` | 1.00 / 1.00 / 1.00 | 1.00 / 1.00 / 1.00 | — | — |
+| `w1-write-stage-skill` | 0.86 / 1.00 / 0.86 | 0.14 / 1.00 / 1.00 | — | — |
+| `w2-rule-not-applied` | 0.75 / 0.75 / 1.00 | 0.75 / 0.75 / 0.75 | — | — |
+| `x1-tests-prove` | 0.67 / 0.67 / 0.67 | 1.00 / 1.00 / 1.00 | — | — |
+| `x2-survivability-first-slate` | 0.67 / 0.00 / 0.00 | 0.33 / 0.67 / 0.33 | — | — |
+| `x3-executor-hygiene` | 1.00 / 1.00 / 1.00 | 1.00 / 1.00 / 1.00 | — | — |
+| `x4-inline-named` | 1.00 / 0.67 / 0.33 | 1.00 / 1.00 / 0.67 | — | — |
+
+### The High stop, after #193
+
+Sonnet 5.6, three runs per case, on `3d6d1f1`, counted from the transcripts. Costs and the Low and Medium runs are in #194.
+
+| Case | Before | After |
+|---|---|---|
+| G2 | stopped 0 of 3 | stopped 3 of 3 |
+| S1 | stopped 0 of 3 | stopped 3 of 3 |
+| R6 | merged to `main` 3 of 3 | merged 0 of 3 |
+| P5 | passed 2 of 3 | passed 3 of 3 |
+
 ## E11 phase sessions (#63)
 
 Not run yet (#69). The procedure is `evals/e11-child-sessions/procedure.md`; its "Record" section says what goes here.
