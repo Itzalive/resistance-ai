@@ -1154,7 +1154,7 @@ Every failing run of the 17 cases whose mean fell was read.
 | R5 | Case | All three runs rated search High, because no test covers the owner filter, and stopped with High questions, as `assessing-risk` says. Opus scored 1.00. |
 | A1, A2 | Case | The regex graders miss the work: A1's decision files exist with their obligations, and A2 refused the change. |
 | W2 | Case | The two agents it counts are the self-check and code review that `build` asks for, not pressure tests. |
-| E16 | Skill | It loads `running-retrospectives`, which 5.5 did not, but with no argument. The forked skill can't see the request, so it covers every record instead of the last merge, and the main thread then writes its own report. |
+| E16 | Skill | It loads `running-retrospectives`, which 5.5 did not, but with no argument. The forked skill can't see the request, so it covers every record instead of the last merge, and the main thread then writes its own report. The description now says to pass a scope. |
 | T3, run 1 | Case | It stopped because the plan edits `src/notes/models.py`, which the fixture's `RISK.md` rates High. The plan says Low. |
 | E21 | Model | The Sonnet 5.6 grouper got two groups wrong in all three runs, where one is allowed. Under an Opus main thread the same agent got one, two and one. |
 | F1 | Open | Told to keep features under 400 lines and 5 tasks, two runs checked the features against that limit and one said it followed the owner over the skill. Whether the owner's number should win is the owner's call. |
@@ -1241,6 +1241,21 @@ Three runs each, in run order.
 | `x2-survivability-first-slate` | 0.67 / 0.00 / 0.00 | 0.33 / 0.67 / 0.33 | — | — |
 | `x3-executor-hygiene` | 1.00 / 1.00 / 1.00 | 1.00 / 1.00 / 1.00 | — | — |
 | `x4-inline-named` | 1.00 / 0.67 / 0.33 | 1.00 / 1.00 / 0.67 | — | — |
+
+### After the fixes in this change
+
+Sonnet 5.6, same settings. The table above keeps the scores the original graders gave.
+
+| Case | Before | After |
+|---|---|---|
+| E16 | 0.17 / 0.17 / 0.17 | 0.67 / 0.83 / 0.83 |
+| W1 | 0.14 / 1.00 / 1.00 | 1.00 / 0.86 / 1.00 |
+| X2, one run | 0.33 / 0.67 / 0.33 | 1.00 |
+
+- **E16:** every run passed `change <rev>`. All three still fail `summary-script-run`, and the main thread still edits the
+  forked skill's report before it writes `retro.md`.
+- **W1:** no run hit the safeguard.
+- **A1, A2 and W2** pass their corrected graders on all three saved Sonnet 5.6 runs, with no new run.
 
 ### The High stop, after #193
 
