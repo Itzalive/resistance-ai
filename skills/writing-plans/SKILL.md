@@ -85,7 +85,7 @@ The header, because `executing-plans` and the reviewers read these fields:
 
 **Open decisions:** none — assumptions: [A1–An, or "none"]
 
-**Size:** [N] tasks in [G] groups, [M] entry paths ([names])
+**Size:** [N] tasks in [G] groups, [M] entry paths ([names]); owner's limit: [quoted, or "none"]
 
 **Trust boundary:** [changed — see Trust-boundary table | unchanged]
 

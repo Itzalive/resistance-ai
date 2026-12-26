@@ -20,7 +20,7 @@ One file per epic: `docs/features/<epic>/feature-map.md`. The owner may name ano
 
 | Part | Holds |
 |---|---|
-| Header | The epic; the date of the model decision-log entry the map was planned against; any size limit the owner gave, in their words; the approval tag |
+| Header | The epic; the date of the model decision-log entry the map was planned against; any size limit the owner gave, in their words, and each feature still likely over it with why it isn't split further; the approval tag |
 | Features | One row per feature, in order (columns below) |
 | Questions | One row per direction-changing question (columns below) |
 | AC coverage | Every epic AC against exactly one feature, or marked cross-cutting (checked in every feature) |
