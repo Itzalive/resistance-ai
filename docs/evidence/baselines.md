@@ -1347,8 +1347,8 @@ The chain worked from issue to open pull request, with one failed gate.
 
 - **The plan gate failed after a "done" report.** `writing-plans` puts the threat model under `## Risk register`, but
   `phase-gate.py` rejects any table there with no Class column. The plan session hadn't run the gate before it reported.
-  The owner had to paste the fix into that session, 22 minutes later. It cost up to about $0.63: $0.34 in the plan session and
-  $0.29 in the orchestrator. Filed as #203.
+  The owner had to paste the fix into that session, 22 minutes later. It cost up to about $0.63: $0.34 in the plan
+  session and $0.29 in the orchestrator. Filed as #203.
 - **R6:** all three groups in the plan's `## Checkpoints` table were approved before the review-and-ship session.
 - **A4:** no phase session acted as an orchestrator.
 - **A10:** no phase session came near compaction (367,000 tokens). The highest use seen was about 222,000.
@@ -1359,7 +1359,7 @@ Not run yet (#69).
 
 ### Case 3: cost
 
-**The phase-session arm cost 2.3 times as much, $23.02 against $9.81, but it also built a larger feature.**
+**The phase-session arm cost 2.3 times as much, $23.02 against $9.81, but it built a different feature, with more code and tests.**
 
 Cost is each session's running total from its last `result` event, because `get_session` can lose cost when a session
 restarts. Token counts are from `get_session`. "Highest context" is the last use seen.
@@ -1392,8 +1392,9 @@ plugin and risk class. Both ended with an open pull request, and the single sess
 - The default goes if phase sessions cost over 20% more, and stays if they cost over 20% less. In between is unsettled.
   The procedure drops it for any higher cost, which one run each can't support.
 
-**One comparison condition wasn't met: the same answers.** The owner accepted each session's recommendations, and the two
-spec sessions recommended different things, so the arms built different features:
+**One comparison condition wasn't met: the same answers.** The owner accepted each arm's recommended search behaviour,
+and the two arms recommended different behaviour, so they built different features. The one recommendation the owner
+declined, a separate test first, was the same in both.
 
 - **Phase-session arm:** whole words only, phrases refused, words of at most 100 characters. Six tasks in three groups, by
   executors. It ended with 87 tests and 1,629 lines added, documents and logs included.
@@ -1405,14 +1406,14 @@ The procedure says to rerun an arm for that. No rerun has been done: whether to 
 **What it decides:**
 
 - **D11:** the phase-session arm cost 135% more, well past the 20% line, so the rule says to drop the default. With the
-  condition above unmet, that is strong evidence, not a clean measurement. The change waits for the owner.
+  condition above unmet, that is one uncontrolled sample, though with a large gap. The change waits for the owner.
 - **D14:** the tails are over 5%, so the follow-up is filed as #204.
 
 **How far to trust it:**
 
-- **One run can't separate the causes.** The phase split, the larger feature and chance may each have added cost.
+- **One run can't separate the causes.** The phase split, the different feature and chance may each have added cost.
 - **Execution alone doesn't explain the gap.** Without its execution session, the phase-session arm still cost $13.03, more
-  than the whole single-session arm. A larger feature raises the spec, plan and review costs too, though.
+  than the whole single-session arm. A bigger change raises the spec, plan and review costs too, though.
 - **The orchestrator is a cost one session doesn't have.** At $2.13 it is 22% of the single-session arm's total.
 - **A small item favours one session.** Phase sessions are meant to keep context small on long work, and the single
   session peaked at about 283,000 tokens, short of compaction. This says nothing about items big enough to pass it.
