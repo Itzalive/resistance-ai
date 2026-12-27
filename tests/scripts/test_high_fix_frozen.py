@@ -15,7 +15,7 @@ import pytest
 
 FROZEN = {
     ("skills/triaging-work/high-fix.md", None):
-        "a5f010d909be2dd10949c736120df55e055afe7797a4696d4274c378a1dddfe4",
+        "c8cf7f1d76fc7113bd7d61c6b5812c59878ce90a721dd4ba000c7d17a3908b55",
     ("skills/assessing-risk/held-flaws.md", None):
         "b77b336f40d75942722c63a4092bb0439a4b57233625a3e6c4ec472958b0e2b0",
     ("skills/ship/SKILL.md", "## Before a High fix merges"):
@@ -23,7 +23,7 @@ FROZEN = {
     ("skills/recording-runs/SKILL.md", "### The owner's approval"):
         "a8c14733d1a411c610ee29fd0206295396a53a05dc675ce14ebc22a744dd5a6e",
     ("skills/reviewing-code/code-reviewer.md", "## High Fix Conditions"):
-        "0bc2e54ed77a6e01c83e0ca1c4beea81166f4b3d2029dede467f3a29fbd479c6",
+        "b5b93c4c7f2b3d53d97b189a26b72fbeaa7a512a0ec685850888fb78810e90ba",
 }
 
 BUILD, TRIAGE, SHIP = "skills/build/SKILL.md", "skills/triaging-work/SKILL.md", "skills/ship/SKILL.md"

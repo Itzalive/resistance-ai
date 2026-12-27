@@ -10,7 +10,7 @@ It does when all seven hold. Check each one against the code, and write down the
 
 1. `debugging` reproduced the bug and confirmed its cause.
 2. The fix restores behaviour the code was already meant to have: a test, document, contract or commit from before this work says so. Quote it with its file and line, or its commit.
-3. Nothing contradicts that source: no other test or document, and no later deliberate change away from it. Search for one. No existing test's expectation changes.
+3. Nothing contradicts that source: no other test or document, and no later deliberate change away from it. Search for one. When you find one, the request doesn't settle it, even if it names your source: whoever reported the bug may not know the other one disagrees. No existing test's expectation changes, and the fix doesn't edit the other document to agree.
 4. The source settles every behaviour the fix changes. If two fixes that a user or caller could tell apart both satisfy it, there is a choice to make, and it is the owner's. "Locks the account for a while" leaves open how many tries and how long.
 5. The fix changes no stored shape and no public contract. It may change who the code lets in, but only to match who the source says is allowed.
 6. The fix causes no send, deletion or rewrite that wouldn't otherwise happen, such as a backlog released when a mailer is restored. A job that already sends on its schedule, and now sends the right content, passes.
@@ -49,6 +49,6 @@ Record it with `resistance-engine:recording-runs`: an `OWNER_APPROVAL` entry wit
 
 ## When a condition fails
 
-It can fail at the start, part-way or in code review. Then load `resistance-engine:design`, as for any High work, and write no more of the fix. Commits already made stay on the branch, unmerged.
+It can fail at the start, part-way or in code review. Then load `resistance-engine:design`, as for any High work, and write no more of the fix. Going ahead and telling the owner about it in the hand-off isn't enough: the choice comes before the fix. Commits already made stay on the branch, unmerged.
 
 When a Low or Medium fix rises to High, check the conditions then. If they hold, it stays in `build` with the High gates above. A fix already running in a phase session doesn't qualify, and goes to `design`.

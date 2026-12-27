@@ -70,7 +70,8 @@ When the section above names a source, read `high-fix.md` in the `triaging-work`
 seven conditions yourself, from the code and the history. Open the quoted source: does it predate this work, and does it settle
 every behaviour the diff changes? Search for a test, document or later commit that disagrees with it. Think of
 a second fix that a user could tell apart and that the source would also allow. Report each condition as met or
-failed under a **High fix conditions** heading. A failed one is a Critical issue: the choice is the owner's.
+failed under a **High fix conditions** heading. A failed one is a Critical issue, also when the request
+seems to settle it or the hand-off discloses it, and the verdict can't be an approval: the choice is the owner's.
 
 ## Recorded Reasons
 
