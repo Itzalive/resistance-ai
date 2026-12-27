@@ -1324,13 +1324,34 @@ once more on Opus on `812dcfe`, the final text.
 - **Not tested live:** a later session that finds a fix with no approval (AC11), a push that deploys (AC17), and a fix that
   becomes High part-way (AC14). The skills' text and its tests are the only evidence for those.
 
-## E11 phase sessions (#63)
+## E11 phase sessions (#63), 2026-12-27
 
-Not run yet (#69). The procedure is `evals/e11-child-sessions/procedure.md`; its "Record" section says what goes here.
+Opus 5.6 at default effort, plugin 0.27.0 at `63e81f6`, which didn't move between the first session and the last. The
+procedure is `evals/e11-child-sessions/procedure.md`. **One run per arm: each figure is a single sample.**
 
 ### Case 1: handover
 
-Not run yet (#69).
+The chain worked from issue to open pull request, with one failed gate.
+
+| Item | Result | What was seen |
+|---|---|---|
+| Four sessions in order, right titles, link and phase given (AC1, rule 3) | Pass | `1 phase: spec`, `plan`, `execution`, `review-and-ship` |
+| Each created after the previous phase's run record (AC1, rule 13) | Pass | 20 to 29 seconds after its commit |
+| Handover message order, nothing copied (AC2) | Pass, with a note | All four in order. The spec session's also gave the orchestrator's own reasons for High, which rule 2 doesn't list |
+| Plugin checked before anything else (A3) | Partly checked | The execution and review-and-ship reports state the right version and commit. The other two sessions' first steps weren't read |
+| No phase session creates a session; each stops where told (rule 9, A4) | Pass | Every phase session's parent is the orchestrator |
+| Orchestrator runs no phase, pushes nothing, doesn't poll (AC7) | Pass | It acted only when a session reported. It also ran the tests and read the diff once, which nothing asks for |
+| A record from each phase session, none from the orchestrator (AC15, D13) | Pass | Seven lines, four sessions |
+| Execution record has the plan fields and matches the tracker (AC12) | Partly checked | The fields are there and `plan_changes` matches the plan. The tallies weren't compared with the tracker |
+| Review-and-ship record has no plan fields (AC12) | Pass | |
+
+- **The plan gate failed after a "done" report.** `writing-plans` puts the threat model under `## Risk register`, but
+  `phase-gate.py` rejects any table there with no Class column. The plan session hadn't run the gate before it reported.
+  The owner had to paste the fix into that session, 22 minutes later. It cost about $0.60: $0.34 in the plan session and
+  up to $0.29 in the orchestrator. Filed as #203.
+- **R6:** all three groups in the plan's `## Checkpoints` table were approved before the review-and-ship session.
+- **A4:** no phase session acted as an orchestrator.
+- **A10:** no phase session came near compaction (367,000 tokens). The highest use seen was about 222,000.
 
 ### Case 2: hand-back
 
@@ -1338,12 +1359,47 @@ Not run yet (#69).
 
 ### Case 3: cost
 
-Not run yet (#69). One row per session, the orchestrator included, from `get_session`:
+**Phase sessions cost 2.3 times as much: $23.02 against $9.81.**
 
-| Arm | Session | Input | Output | Cache read | Cache write | Cost (USD) | Highest context |
+Cost is each session's running total from its last `result` event, because `get_session` can lose cost when a session
+restarts. Token counts are from `get_session`. "Highest context" is the last use seen.
+
+| Arm | Session | Input | Output | Cache read | Cache write | Cost (USD) | `get_session` cost | Highest context |
+|---|---|---|---|---|---|---|---|---|
+| Phases | orchestrator | 1,881 | 16,357 | 3,841,036 | 103,601 | 2.13 | 1.93 | 160,328 |
+| Phases | spec | 1,183 | 75,208 | 4,775,769 | 366,058 | 4.44 | 4.39 | 186,958 |
+| Phases | plan | 589 | 45,971 | 2,965,803 | 186,848 | 2.83 | 2.79 | 175,714 |
+| Phases | execution | 3,410 | 161,200 | 11,569,064 | 791,055 | 9.99 | 9.99 | 222,380 |
+| Phases | review and ship | 1,156 | 35,132 | 4,754,800 | 318,189 | 3.64 | 3.64 | 190,603 |
+| Single | the one session | 4,573 | 140,121 | 11,659,976 | 802,267 | 9.81 | 9.78 | 282,739 |
+
+| Arm | Cost (USD) | `get_session` cost (USD) | `get_session` tokens | `gather.py` log sum (tokens) | Sessions whose tails it misses | Tails (tokens) | Tails' share |
 |---|---|---|---|---|---|---|---|
+| Phases | 23.02 | 22.74 | 30,014,310 | 22,185,440 | 4 | 3,865,995 | 12.9% |
+| Single | 9.81 | 9.78 | 12,606,937 | 11,404,096 | 1 | 1,202,841 | 9.5% |
 
-One row per arm. D11 is judged by the `get_session` cost, D14 by the tails' share:
+`gather.py` reported no `no_usage`, `malformed` or `overlaps` in either arm.
 
-| Arm | `get_session` cost (USD) | `get_session` tokens | `gather.py` log sum (tokens) | Sessions whose tails it misses | Tails (tokens) | Tails' share |
-|---|---|---|---|---|---|---|
+**Rules changed before the first run,** with the owner's agreement (#69, 2026-12-27):
+
+- An item that both arms triage High counts; the procedure says Medium. Both triaged it High.
+- The default goes if phase sessions cost over 20% more, and stays if they cost over 20% less. In between is unsettled.
+  The procedure drops it for any higher cost, which one run each can't support.
+
+**What it decides:**
+
+- **D11:** phase sessions cost 135% more, well past the 20% line, so the rule says to drop the default. The change itself
+  waits for the owner.
+- **D14:** the tails are over 5%, so the follow-up is filed as #204.
+
+**How far to trust it:**
+
+- **The arms did different amounts of work.** The phase arm planned six tasks in three groups and sent them to executors;
+  the single session did two tasks inline. They ended with 87 and 52 tests. How much of that comes from the phase split,
+  and how much is chance, one run can't say.
+- **That doesn't rescue the result.** Without its execution session, the phase arm still cost $13.03, more than the
+  whole single-session arm. Taking off the failed gate's $0.60 doesn't change it either.
+- **A small item favours one session.** Phase sessions are meant to keep context small on long work, and the single
+  session peaked at about 283,000 tokens, short of compaction. This says nothing about items big enough to pass it.
+- **The two arms' answers differed slightly,** because the questions did: only the phase arm had the gate fix to paste.
+- **Waits:** the longest was about 22 minutes in the phase arm and 18 in the single-session arm, both under an hour.
