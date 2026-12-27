@@ -489,7 +489,7 @@ def test_schema_doc_matches_cli() -> None:
     record_text = doc.split("## Run record", 1)[1].split("**Run record `skill`:**", 1)[0]
     row = re.compile(r"^\| `([^`]+)` \|", re.M)
     assert set(re.findall(r"`([^`]+)`", skills_text)) == set(cli.SKILLS)
-    assert set(row.findall(phase_text)) == set(cli.PHASES)
+    assert set(row.findall(phase_text)) == set(cli.PHASES) | {cli.OWNER_APPROVAL}
     assert set(row.findall(record_text)) == set(cli.RUN_RECORD_FIELDS) | set(cli.PLAN_RUN_FIELDS) | set(cli.OPTIONAL_RUN_RECORD_FIELDS)
     friction_text = doc.split("**`friction[].kind`:**", 1)[1].split("\n## ", 1)[0]
     assert set(row.findall(friction_text)) == set(cli.FRICTION_KINDS)

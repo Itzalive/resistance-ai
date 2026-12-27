@@ -83,6 +83,8 @@ gh issue comment <number> --body "..."      # Post status or blocker updates
   1. Fix it in the same PR, as its own commit, when the fix is in files the PR already touches and existing tests or eval cases cover it.
   2. Otherwise add it to an open issue that already covers the area.
   3. File a new issue only when neither fits.
+
+  A flaw someone could exploit is the exception: this repository is public, so don't file, comment on or push anything about it until the owner says where it goes (`skills/assessing-risk/held-flaws.md`).
 - Before merge, a PR clears what it found against its own skill. It defers only items that need the owner's decision or touch a High path, and names each one in the PR description.
 - Don't leave TODOs in code, chat or markdown notes.
 - When work is blocked or changes scope, comment on the issue so the next person has accurate context.
@@ -96,7 +98,7 @@ Work isn't finished until it's pushed. Before you end a session:
 1. **Fix or file** any follow-up work, as the Issues section says.
 2. **Run the tests** (`uv run pytest -q`) if anything other than docs changed.
 3. **Update the issues you worked on** with a comment on their status.
-4. **Push your branch.** Pushing is your job: don't stop with work only in your local copy.
+4. **Push your branch.** Pushing is your job: don't stop with work only in your local copy. The one exception is a flaw someone could exploit: don't push it until the owner says where it goes, and put the patch in your final message.
    ```bash
    git push -u origin <branch>
    git status    # must show "up to date with origin/<branch>"

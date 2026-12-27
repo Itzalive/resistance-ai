@@ -82,7 +82,7 @@ When unsure, start with `/resistance-engine:build`. Bugs start with `/resistance
 
 * **Low:** Decide, log with evidence, and carry on.
 * **Medium:** Apply a defensible default and list it under *Applied unless you object* at the next checkpoint.
-* **High:** Stop for owner sign-off. High-risk parts are sharded into their own work item that owns the interface contract so the rest of the feature can move fast.
+* **High:** Stop for owner sign-off. A bug fix that only restores intended behaviour (the High fix route) is prepared on a branch first, and stops before it merges. High-risk parts are sharded into their own work item that owns the interface contract so the rest of the feature can move fast.
 
 Every change—even a Trivial one-line edit—pays a minimum safety floor: triage, a cheap hot-cache fork self-check, a fresh-context Opus code review, and a run record.
 

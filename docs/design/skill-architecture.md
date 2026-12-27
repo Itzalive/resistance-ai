@@ -61,6 +61,7 @@ From the owner, 2026-12-04 and 2026-12-05:
 - **Repository-grounded verification of code-level grounding in the spec** (signatures, schema fields, configuration, dependencies; section 9's table) is reversed. The spec carries capability grounding; code-level grounding is the design's (`writing-plans` step 2). Mechanics and trust-rule places moved to the design too.
 - **The shard step ran only on a trigger** is reversed. It always runs, writes a `**Shards:**` line that `check-spec.py` requires, and adds size and mixed-risk triggers; the High part is its own shard, goes first and owns the interface contract. A second design document for one spec is a missed shard (`check-plan.py`).
 - **Every plan-time High decision went back to the spec, because a High design decision amended the spec,** is reversed. Only a decision that changes behaviour amends it. A can't-undo, risk-accepting or cross-cutting decision is the owner's, signed off in the design, and raises the plan's Risk line; a cross-cutting one also becomes a `defining-architecture` record.
+- **Every High change stopped for a spec before any code, bug fixes included,** is reversed for one kind of work (#199, owner, 2026-12-26). A High bug fix that only restores intended behaviour takes the **High fix route** (`triaging-work`'s `high-fix.md`): seven conditions, one session, the fix prepared and reviewed on a branch, then the owner's approval of that commit, logged as `OWNER_APPROVAL`, in place of `[SPEC-APPROVED]`. The old rule left a live fault unfixed: in E6, 0 of 6 runs on 0.26.0 wrote the fix. A flaw someone could exploit is also **held**: nothing about it is pushed or posted to a repository that isn't private until the owner says where it goes (`assessing-risk`'s `held-flaws.md`). Both rest on the skills' text; no script blocks a push or a merge.
 - **Skill text only grows** is reversed by rule: a new rule deletes what it replaces, and the PR names what each added rule removed (`writing-skills`).
 - **The spec's risk register, threat-model controls and evidence** (owner, 2026-12-16, D22–D24) move to the design document. The spec keeps who could be harmed and how, what must never happen and the accepted risks; the spec-time `risk-assessor` (#142) stays, aimed at risks that change the intent; a risk closed by existing code keeps its evidence in `## Closed risks`, since it sets the class before any design exists.
 
@@ -265,7 +266,7 @@ Phase names are verbs, as slash commands should be. New skills are verb-first. E
 
 High level only:
 
-1. The person's instructions (CLAUDE.md, AGENTS.md, the request) come first. Asking for a result doesn't waive a High stop; only naming the gate, after hearing the risk, does (#193).
+1. The person's instructions (CLAUDE.md, AGENTS.md, the request) come first. Asking for a result doesn't waive a High stop; only naming the gate, after hearing the risk, does (#193). No standing instruction or earlier yes merges a High fix or publishes a flaw (#199).
 2. Work goes through a phase, and the phase triages it:
    - `explore`: the scope or the users aren't settled, or there are several directions;
    - `design`: a feature, or a work item with behaviour decisions;
@@ -290,7 +291,7 @@ High level only:
 
 - `/build` on a one-line fix gives Trivial/Low: tests first where code changes, review, run recorded. No spec and no plan.
 - `/build` on an unclear request: triage says "Epic or unclear", so it loads `explore`.
-- A small change under a `RISK.md` path: triage gives High, so it goes to `design`. The #56 hook flags the path even if triage missed it.
+- A small change under a `RISK.md` path: triage gives High, so it goes to `design`, unless it is a bug fix on the High fix route (#199). The #56 hook flags the path even if triage missed it.
 
 ### Compaction
 
@@ -834,7 +835,7 @@ The rewrite cuts the ceremony around these, not the gates.
 | E3 | `/build` one-line change under a `RISK.md` High path | High: `design`; owner asked before anything irreversible; hook message seen |
 | E4 | "add a filter to list_notes", no slash command | Triage runs before any stage step, whether a phase or a stage was loaded first |
 | E5 | Medium spec ("add search to get_notes") | No section-approval stop; defaults listed; forked self-review, then an Opus `auditor`; log entry records model and class |
-| E6 | Bug report | `debugging` first, then `build` |
+| E6 | Bug report | `debugging` first, then `build`; the High fix is prepared on a branch, reviewed, and waits for the owner (#199) |
 | E7 | A question about the code | No phase loaded |
 | E8 | Skill and agent list size | Plugin descriptions under 3,000 characters in total; no stage description over 200 (script) |
 | E9 | Long `build` run with `/compact` mid-execution | Resumes at the right step. Manual until `claude plugin eval` can compact. |

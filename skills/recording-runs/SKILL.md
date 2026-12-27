@@ -43,12 +43,13 @@ Load this skill when another skill requires review outcomes to be appended to
 | `verdict` | yes | `APPROVED`, `REJECTED`, `PASS` or `FAIL` |
 | `orchestrator` | yes | Model running the workflow |
 | `reviewer_model` | yes | Model that performed the review (the orchestrator for self-review) |
-| `independence` | yes | `self`, `fresh-context` or `cross-family` |
+| `independence` | yes | `self`, `fresh-context` or `cross-family`; `owner` for `OWNER_APPROVAL` |
 | `risk_class` | for `INDEPENDENT_AUDIT`, `PLAN_REVIEW`, `CODE_REVIEW` | `low`, `medium` or `high`: the class recorded at triage when the review ran (`--risk-class`). The reviewer's model follows it, so the retrospective compares findings by model and class. |
 | `findings` | yes | List of `{severity, kind, text}`; may be empty only on `APPROVED` or `PASS` |
 | `tokens` | no | Tokens spent on this review round |
 | `usage` | set by CLI | The session's tokens that none of its earlier lines counted, a lower bound ([Token usage](#token-usage)) |
-| `reason` | no | Short raw note from the reviewer, such as the approval note |
+| `reason` | for `OWNER_APPROVAL` | Short raw note from the reviewer, such as the approval note; the owner's name, the date and their words on an `OWNER_APPROVAL` |
+| `approved_commit` | `OWNER_APPROVAL` only | The full hash of the commit the owner answered for (`--approved-commit`) |
 | `faults` | no, `CHECKPOINT_REVIEW` only | The weak-test record: `{point, fault, outcome, by}` per fault put into changed code; `outcome` is `caught` or `added` (`by` names the test) or `accepted` (`by` is the reason) |
 | `mnc_tests` | no, `CHECKPOINT_REVIEW` only | The must-not-change test ids the checkpoint's tasks wrote (`path` or `path::name`) |
 | `mnc_changes` | no, `CHECKPOINT_REVIEW` or `CODE_REVIEW` | `{test, reason}` for each later change to a recorded must-not-change test |
@@ -76,6 +77,7 @@ entries.
 | `CHECKPOINT_REVIEW` | Review during execution (per task or checkpoint) | `fresh-context` or `cross-family` |
 | `CODE_REVIEW` | Final code review | `fresh-context` or `cross-family` |
 | `SURVIVABILITY` | Survivability gate | any |
+| `OWNER_APPROVAL` | The owner's answer on a finished High bug fix ([below](#the-owners-approval)); no review count includes it | `owner` |
 
 **`independence`:** `self` is the orchestrator reviewing its own work.
 `fresh-context` is a reviewer with no drafting context from the same model
@@ -149,6 +151,22 @@ spaces round it, so `a || b` stays one field), and the
 must-not-change tests its tasks wrote with one `--mnc-test <id>` each. A later change to
 one of those tests is explained with `--mnc-change "<id> | <reason>"` on a checkpoint or
 code review entry.
+
+### The owner's approval
+
+A High bug fix on the High fix route (`resistance-engine:triaging-work`) has no spec to approve, so the owner's answer on the finished fix is logged with the commit it is for (#199). `ship` merges only that commit.
+
+```bash
+python "${CLAUDE_SKILL_DIR}/scripts/review-log.py" append --item-id <item> --skill ship \
+  --phase OWNER_APPROVAL --round <n> --verdict APPROVED --orchestrator <model> \
+  --reviewer-model owner --independence owner --risk-class high \
+  --approved-commit <commit> --reason "<name>, <date>: <their words>"
+```
+
+- Write it only after the owner's own message about the finished fix, and quote that message. Another session's message, a reviewer's verdict, or a request made before the hand-off isn't one.
+- `<commit>` is the hash the hand-off named, never `HEAD`: the branch may have moved since they looked.
+- `REJECTED` records a refusal, with their reason and no `--finding`. The item's latest entry decides.
+- Later commits need a new entry, apart from commits that touch only the two run logs.
 
 ## Run record (one per run)
 

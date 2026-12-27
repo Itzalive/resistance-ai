@@ -16,9 +16,11 @@ FROZEN = {
     "### Step 1b: Write the Run Record": "df077fac67021ce832430ec94b5da97606a07af7726966bd05c46e1f72284e57",
     "### Step 1c: Architecture Check": "51ab387a5c40b0417ade905dc007e51faf0104841392d3837ac5178814a3fa4d",
     "### Step 2: Determine Base Branch": "5c226327b372fbd0f6408ae4c9c9fa3f123e24b154343b648bd2b4a0d00ecc31",
-    "### Step 3: Present Options": "6c9091957efdfd5527033692097a72eabe1f69b6d0455504c77287b7cad098bb",
+    # Re-frozen by #199 Task 8: a held flaw or a waiting High fix comes before any instruction to integrate.
+    "### Step 3: Present Options": "dfafc859a690c4f20a9cab271555b0f14e8882b939a51009fb27138ee2a86658",
     "### Step 4: Execute Choice": "9543e7aa9fef6591c11da7cf410512c58bf5673bbe44f935eabf4b4d62b4ae2e",
-    "#### Option 2: Push and Create PR": "2f792c6b34a2f00b250a0586cd02592e29d211c6f764dbff76b8ab54b089b8a5",
+    # Re-frozen by #199 Task 8: it isn't for a held flaw, nor for High work whose push is unchecked.
+    "#### Option 2: Push and Create PR": "1410432ed0e898b22a93c49ea2976eee74a05bded5fbe34f8f72f7da44573df8",
     "#### Option 3: Keep As-Is": "29a5db5bea8053c460c678adb0991ca0a9d77f886254deb76715efc53d86ab5c",
 }
 

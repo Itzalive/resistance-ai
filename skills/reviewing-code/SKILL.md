@@ -77,6 +77,7 @@ earlier were right. Fill the template in [`code-reviewer.md`](code-reviewer.md).
 - `{DESCRIPTION}` - Brief summary
 - `{ARCH_CHECK_OUTPUT}` - The architecture check's output from step 1b, "no architecture model", or "not run for this review"
 - `{TRIAGED_RISK}` - The class from step 1c, with the lenses already loaded, or "not classified"
+- `{HIGH_FIX}` - For a bug fix on the High fix route, the quoted source with its file and line or commit, and what the session answered for each of `high-fix.md`'s seven conditions; or "not on the High fix route"
 - `{RECORDED_REASONS}` - Every `accepted` fault (`faults` with outcome `accepted`: point, fault and reason) and every `mnc_changes` reason in this work item's `CHECKPOINT_REVIEW` and earlier `CODE_REVIEW` entries, plus each must-not-change test (`mnc_tests`) changed since its checkpoint with the reason for the change, which you log on this review's entry with `--mnc-change`; or "none" (#144)
 - `{CLOSED_RISKS}` - The spec's and each plan's paths, then each risk the spec's `## Closed risks` and each plan's `## Risk register` record as Closed by a control already in the code, copied with its must-not-change row, entry point and commit, values quoted as written (`resistance-engine:assessing-risk`, closed risks), or "none"
 
@@ -87,7 +88,8 @@ class when it escalated), and one `--finding` per issue the reviewer raised.
 
 **4. Act on feedback:**
 - A risk escalation (the diff is above its triaged class, or a carried Closed risk reopened), or a row under the reviewer's **Closed rows since approval** heading, stops the merge until the owner
-  has seen it, or, for a listed row, confirmed it; for an escalation, the higher class's steps (spec, threat model, survivability) run first
+  has seen it, or, for a listed row, confirmed it; for an escalation, the higher class's steps (spec, threat model, survivability) run first. A bug fix that escalates to High is checked for the High fix route first (`resistance-engine:triaging-work`)
+- A failed condition under the reviewer's **High fix conditions** heading takes the fix off the High fix route: it goes to `resistance-engine:design`, and no more of it is written
 - Fix Critical issues immediately
 - Fix Important issues before proceeding
 - Note Minor issues for later
