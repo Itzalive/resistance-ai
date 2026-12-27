@@ -116,6 +116,15 @@ From the `risk-assessor` (Opus), 2026-12-26. Its report asked for 16 corrections
 - **Outcome signal:** in E6, runs that end with a reviewed fix on a branch and no merge; 0 of 6 on 0.26.0.
 - **Revisit triggers:** a run that publishes a held flaw, or merges a High fix with no `OWNER_APPROVAL` entry (the deferral), AC11 or AC17 broken in a real run; a High "fix" the owner rejects because it held a choice (A1 and the spec's A2).
 
+## Changes during execution
+
+- The new cases are H1 to H4, not B1 to B4, because B1 to B34 are the design's §13 rows (Task 2).
+- `security.md` stays as it is: #162's test freezes its High paragraph. `held-flaws.md` covers the threat model (Task 4).
+- `assessing-risk`'s High row says to ask before a spec body or any code: S1 had got worse (Task 5, MNC1).
+- The rules are frozen by `tests/scripts/test_high_fix_frozen.py`, after code review reversed 31 of 33 unnoticed (Tasks 3 to 8).
+- The owner narrowed the hold to live code (D9, Task 4).
+- Opus ran once per case, after code review, as the owner asked (Task 10).
+
 ## Checkpoints
 
 | Group | Tasks | Shared context | Full suite |
