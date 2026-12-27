@@ -1326,8 +1326,8 @@ once more on Opus on `812dcfe`, the final text.
 
 ## E11 phase sessions (#63)
 
-Run on 2026-12-27. Opus 5.6 at default effort, plugin 0.27.0 at `63e81f6`, which didn't move between the first session and the last. The
-procedure is `evals/e11-child-sessions/procedure.md`. **One run per arm: each figure is a single sample.**
+Run on 2026-12-27. Opus 5.6 at default effort, plugin 0.27.0 at `63e81f6`, which didn't move between the first session
+and the last. The procedure is `evals/e11-child-sessions/procedure.md`. **One run per arm: each figure is a single sample.**
 
 ### Case 1: handover
 
@@ -1395,14 +1395,10 @@ plugin and risk class. Both ended with an open pull request, and the single sess
 **One comparison condition wasn't met: the same answers.** The owner accepted each session's recommendations, and the two
 spec sessions recommended different things, so the arms built different features:
 
-| | Phase-session | Single-session |
-|---|---|---|
-| Word match | Whole words only | Any part of a word |
-| Several words | Refused | Searched as one phrase |
-| Word length | At most 100 characters | No limit |
-| Plan | Six tasks in three groups, by executors | Two tasks, inline |
-| Tests at the end | 87 | 52 |
-| Lines added, documents and logs included | 1,629 | 780 |
+- **Phase-session arm:** whole words only, phrases refused, words of at most 100 characters. Six tasks in three groups, by
+  executors. It ended with 87 tests and 1,629 lines added, documents and logs included.
+- **Single-session arm:** any part of a word, several words searched as one phrase, no length limit. Two tasks, inline. It
+  ended with 52 tests and 780 lines added.
 
 The procedure says to rerun an arm for that. No rerun has been done: whether to pay for one is the owner's choice.
 
