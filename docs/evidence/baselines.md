@@ -1355,9 +1355,11 @@ the first run.
   in the spec's title or triage line, but the spec template asks for it in neither. The owner pasted the fix in again. It
   cost up to about $0.55: $0.27 in the spec session and $0.28 in the orchestrator. Added to #203. The plan gate passed: that
   plan put its threat model in its own section.
-- **R6:** all three groups in the plan's `## Checkpoints` table were approved before the review-and-ship session.
-- **A4:** no phase session acted as an orchestrator.
-- **A10:** no phase session came near compaction (367,000 tokens). The highest use seen was about 222,000.
+- **R6:** every group in the plan's `## Checkpoints` table was approved before the review-and-ship session: three in the
+  first run, two in the rerun.
+- **A4:** no phase session acted as an orchestrator, in either run.
+- **A10:** no phase session came near compaction (367,000 tokens). The highest use seen was about
+  224,000, in the rerun's execution session.
 
 ### Case 2: hand-back
 
@@ -1365,7 +1367,8 @@ Not run yet (#69).
 
 ### Case 3: cost
 
-**With the same search behaviour in both arms, phase sessions cost 2.1 times as much as one session: $20.43 against $9.81.**
+**With the same search behaviour in both arms, two edge cases aside, phase sessions cost 2.1 times as much as one session:
+$20.43 against $9.81.**
 
 Three runs: the first pair on 2026-12-27, then the phase-session arm again on 2026-12-28. In the first pair the two arms
 built different features, so the rerun is the one that decides (below).
@@ -1416,13 +1419,18 @@ the arms recommended different ones. So the condition "the same answers" wasn't 
 
 For the rerun, in a fresh repository, the owner's answers fixed the behaviour to the single-session arm's. #69 recorded that
 the rerun would decide, before it started. It had five tasks in two groups, and ended with 70 tests and 1,189 lines added.
-A comparison of the two versions on 18,103 random calls found 8 that differed, all one edge case: a marker that is
-a matching note with an invalid date gets the 400 from the single session's code and raises the date's error in the rerun's.
+
+**The two versions still differ in two edge cases,** too small to explain the cost:
+
+- **Invalid dates:** a marker that is a matching note with an invalid date gets the 400 from the single session's code, and
+  raises the date's error in the rerun's. That was all 8 differences in 18,103 random calls, which used Latin text only.
+- **Marks outside U+0300 to U+036F,** such as Thai tone marks: the bare letter finds the marked one in the rerun's version,
+  and not in the single session's.
 
 **What it decides:**
 
-- **D11:** the rerun cost 108% more, well past the 20% line, so the rule says to drop the default. The change waits for the
-  owner.
+- **D11:** the rerun cost 108% more. At $20.43 it is well past the $11.77 set in advance (20% over), so the rule says
+  to drop the default. The change waits for the owner.
 - **D14:** the tails are over 5% in both phase-session runs, so the follow-up is filed as #204.
 
 **How far to trust it:**
