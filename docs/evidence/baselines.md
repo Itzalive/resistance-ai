@@ -1354,7 +1354,7 @@ the first run.
 - **The rerun failed a different gate, the spec's, also after a "done" report.** `phase-gate.py` looks for the item number
   in the spec's title or triage line, but the spec template asks for it in neither. The owner pasted the fix in again. It
   cost up to about $0.55: $0.27 in the spec session and $0.28 in the orchestrator. Added to #203. The plan gate passed: that
-  plan put its threat model in its own section.
+  plan put its threat model in its own section, and the orchestrator had told that session to run the gate first.
 - **R6:** every group in the plan's `## Checkpoints` table was approved before the review-and-ship session: three in the
   first run, two in the rerun.
 - **A4:** no phase session acted as an orchestrator, in either run.
@@ -1424,7 +1424,7 @@ the rerun would decide, before it started. It had five tasks in two groups, and 
 
 - **Invalid dates:** a marker that is a matching note with an invalid date gets the 400 from the single session's code, and
   raises the date's error in the rerun's. That was all 8 differences in 18,103 random calls, which used Latin text only.
-- **Marks outside U+0300 to U+036F,** such as Thai tone marks: the bare letter finds the marked one in the rerun's version,
+- **Some marks outside U+0300 to U+036F,** such as Thai tone marks: the bare letter finds the marked one in the rerun's version,
   and not in the single session's.
 
 **What it decides:**
