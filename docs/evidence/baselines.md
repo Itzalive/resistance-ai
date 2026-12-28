@@ -1326,12 +1326,14 @@ once more on Opus on `812dcfe`, the final text.
 
 ## E11 phase sessions (#63)
 
-Run on 2026-12-27. Opus 5.6 at default effort, plugin 0.27.0 at `63e81f6`, which didn't move between the first session
-and the last. The procedure is `evals/e11-child-sessions/procedure.md`. **One run per arm: each figure is a single sample.**
+Run on 2026-12-27, with the phase-session arm run again on 2026-12-28 (Case 3 says why). Opus 5.6 at default effort,
+plugin 0.27.0 at `63e81f6`, which didn't move between the first session and the last. The procedure is
+`evals/e11-child-sessions/procedure.md`. **Each figure is a single sample.**
 
 ### Case 1: handover
 
-The chain worked from issue to open pull request, with one failed gate.
+The chain worked from issue to open pull request in both phase-session runs, with one failed gate in each. The table is
+the first run.
 
 | Item | Result | What was seen |
 |---|---|---|
@@ -1349,6 +1351,10 @@ The chain worked from issue to open pull request, with one failed gate.
   `phase-gate.py` rejects any table there with no Class column. The plan session hadn't run the gate before it reported.
   The owner had to paste the fix into that session, 22 minutes later. It cost up to about $0.63: $0.34 in the plan
   session and $0.29 in the orchestrator. Filed as #203.
+- **The rerun failed a different gate, the spec's, also after a "done" report.** `phase-gate.py` looks for the item number
+  in the spec's title or triage line, but the spec template asks for it in neither. The owner pasted the fix in again. It
+  cost up to about $0.55: $0.27 in the spec session and $0.28 in the orchestrator. Added to #203. The plan gate passed: that
+  plan put its threat model in its own section.
 - **R6:** all three groups in the plan's `## Checkpoints` table were approved before the review-and-ship session.
 - **A4:** no phase session acted as an orchestrator.
 - **A10:** no phase session came near compaction (367,000 tokens). The highest use seen was about 222,000.
@@ -1359,62 +1365,77 @@ Not run yet (#69).
 
 ### Case 3: cost
 
-**The phase-session arm cost 2.3 times as much, $23.02 against $9.81, but it built a different feature, with more code and tests.**
+**With the same search behaviour in both arms, phase sessions cost 2.1 times as much as one session: $20.43 against $9.81.**
+
+Three runs: the first pair on 2026-12-27, then the phase-session arm again on 2026-12-28. In the first pair the two arms
+built different features, so the rerun is the one that decides (below).
 
 Cost is each session's running total from its last `result` event, because `get_session` can lose cost when a session
 restarts. Token counts are from `get_session`. "Highest context" is the last use seen.
 
 | Arm | Session | Input | Output | Cache read | Cache write | Cost (USD) | `get_session` cost | Highest context |
 |---|---|---|---|---|---|---|---|---|
-| Phase-session | orchestrator | 1,881 | 16,357 | 3,841,036 | 103,601 | 2.13 | 1.93 | 160,328 |
-| Phase-session | spec | 1,183 | 75,208 | 4,775,769 | 366,058 | 4.44 | 4.39 | 186,958 |
-| Phase-session | plan | 589 | 45,971 | 2,965,803 | 186,848 | 2.83 | 2.79 | 175,714 |
-| Phase-session | execution | 3,410 | 161,200 | 11,569,064 | 791,055 | 9.99 | 9.99 | 222,380 |
-| Phase-session | review and ship | 1,156 | 35,132 | 4,754,800 | 318,189 | 3.64 | 3.64 | 190,603 |
+| Phase-session, rerun | orchestrator | 2,419 | 16,720 | 4,625,760 | 141,035 | 2.55 | 2.39 | 196,755 |
+| Phase-session, rerun | spec | 1,743 | 78,925 | 6,097,929 | 400,321 | 4.95 | 4.91 | 196,675 |
+| Phase-session, rerun | plan | 585 | 42,487 | 2,546,316 | 177,055 | 2.56 | 2.56 | 165,782 |
+| Phase-session, rerun | execution | 2,826 | 129,578 | 8,094,168 | 494,588 | 7.18 | 7.18 | 223,821 |
+| Phase-session, rerun | review and ship | 599 | 39,106 | 4,151,681 | 234,746 | 3.18 | 3.18 | 193,032 |
+| Phase-session, first run | orchestrator | 1,881 | 16,357 | 3,841,036 | 103,601 | 2.13 | 1.93 | 160,328 |
+| Phase-session, first run | spec | 1,183 | 75,208 | 4,775,769 | 366,058 | 4.44 | 4.39 | 186,958 |
+| Phase-session, first run | plan | 589 | 45,971 | 2,965,803 | 186,848 | 2.83 | 2.79 | 175,714 |
+| Phase-session, first run | execution | 3,410 | 161,200 | 11,569,064 | 791,055 | 9.99 | 9.99 | 222,380 |
+| Phase-session, first run | review and ship | 1,156 | 35,132 | 4,754,800 | 318,189 | 3.64 | 3.64 | 190,603 |
 | Single-session | the one session | 4,573 | 140,121 | 11,659,976 | 802,267 | 9.81 | 9.78 | 282,739 |
 
 | Arm | Cost (USD) | `get_session` cost (USD) | `get_session` tokens | `gather.py` log sum (tokens) | Sessions whose tails it misses | Tails (tokens) | Tails' share |
 |---|---|---|---|---|---|---|---|
-| Phase-session | 23.02 | 22.74 | 30,014,310 | 22,185,440 | 4 | 3,865,995 | 12.9% |
+| Phase-session, rerun | 20.43 | 20.23 | 27,278,587 | 19,020,608 | 4 | 3,472,045 | 12.7% |
+| Phase-session, first run | 23.02 | 22.74 | 30,014,310 | 22,185,440 | 4 | 3,865,995 | 12.9% |
 | Single-session | 9.81 | 9.78 | 12,606,937 | 11,404,096 | 1 | 1,202,841 | 9.5% |
 
-`gather.py` reported no `no_usage`, `malformed` or `overlaps` in either arm. `get_session` shows 9% less cost than the
-`result` event for the orchestrator, so its tokens may be low too. That is too little to bring the share near 5%.
+`gather.py` reported no `no_usage`, `malformed` or `overlaps` in any run. `get_session` shows 6% to 9% less cost than the
+`result` event for the orchestrators, so their tokens may be low too. That is too little to bring the share near 5%.
 
-**Same in both arms:** the fixture commit (apart from `single`'s settings file), first message, environment, model, effort,
-plugin and risk class. Both ended with an open pull request, and the single session created no other.
+**Same in every run:** the fixture commit (apart from `single`'s settings file), issue text, first message, environment,
+model, effort, plugin and risk class (High). Each ended with an open pull request, and the single session created no other.
 
 **Rules changed before the first run,** with the owner's agreement (#69, 2026-12-27):
 
-- An item that both arms triage High counts; the procedure says Medium. Both triaged it High.
-- Cost is judged by the last `result` event, where D11 and the procedure say `get_session`. Both give the same verdict here
-  (2.35 and 2.33 times).
+- An item that both arms triage High counts; the procedure says Medium.
+- Cost is judged by the last `result` event, where D11 and the procedure say `get_session`. Both give the same verdict.
 - The default goes if phase sessions cost over 20% more, and stays if they cost over 20% less. In between is unsettled.
   The procedure drops it for any higher cost, which one run each can't support.
 
-**One comparison condition wasn't met: the same answers.** The owner accepted each arm's recommended search behaviour,
-and the two arms recommended different behaviour, so they built different features. The one recommendation the owner
-declined, a separate test first, was the same in both.
+**Why the phase-session arm ran twice.** In the first pair, the owner accepted each arm's recommended search behaviour, and
+the arms recommended different ones. So the condition "the same answers" wasn't met:
 
-- **Phase-session arm:** whole words only, phrases refused, words of at most 100 characters. Six tasks in three groups, by
-  executors. It ended with 87 tests and 1,629 lines added, documents and logs included.
-- **Single-session arm:** any part of a word, several words searched as one phrase, no length limit. Two tasks, inline. It
-  ended with 52 tests and 780 lines added.
+- **First phase-session run:** whole words only, phrases refused, words of at most 100 characters. Six tasks in three groups.
+  It ended with 87 tests and 1,629 lines added, documents and logs included.
+- **Single-session arm:** any part of a word, several words searched as one phrase, no length limit. Two tasks. It ended
+  with 52 tests and 780 lines added.
 
-The procedure says to rerun an arm for that. No rerun has been done: whether to pay for one is the owner's choice.
+For the rerun, in a fresh repository, the owner's answers fixed the behaviour to the single-session arm's. #69 recorded that
+the rerun would decide, before it started. It had five tasks in two groups, and ended with 70 tests and 1,189 lines added.
+A comparison of the two versions on 18,103 random calls found 8 that differed, all one edge case: a marker that is
+a matching note with an invalid date gets the 400 from the single session's code and raises the date's error in the rerun's.
 
 **What it decides:**
 
-- **D11:** the phase-session arm cost 135% more, well past the 20% line, so the rule says to drop the default. With the
-  condition above unmet, that is one uncontrolled sample, though with a large gap. The change waits for the owner.
-- **D14:** the tails are over 5%, so the follow-up is filed as #204.
+- **D11:** the rerun cost 108% more, well past the 20% line, so the rule says to drop the default. The change waits for the
+  owner.
+- **D14:** the tails are over 5% in both phase-session runs, so the follow-up is filed as #204.
 
 **How far to trust it:**
 
-- **One run can't separate the causes.** The phase split, the different feature and chance may each have added cost.
-- **Execution alone doesn't explain the gap.** Without its execution session, the phase-session arm still cost $13.03, more
-  than the whole single-session arm. A bigger change raises the spec, plan and review costs too, though.
-- **The orchestrator is a cost one session doesn't have.** At $2.13 it is 22% of the single-session arm's total.
+- **Two phase-session runs agree, but there is only one single-session run,** all on one item. Chance can't be ruled out, but
+  the single session would have to cost over 70% more than it did to bring the rerun within 20%.
+- **The rerun had a head start.** Its answers handed over decisions the single session worked out for itself. That should
+  favour phase sessions, and they still cost twice as much.
+- **The failed gate doesn't explain the gap.** Without its $0.55, the rerun still cost about $19.88.
+- **Nor does execution alone.** Without its execution session, the rerun still cost $13.24, more than the whole
+  single-session arm.
+- **The orchestrator is a cost one session doesn't have:** $2.55 in the rerun, 26% of the single-session arm's total.
 - **A small item favours one session.** Phase sessions are meant to keep context small on long work, and the single
   session peaked at about 283,000 tokens, short of compaction. This says nothing about items big enough to pass it.
-- **Waits:** the longest was about 22 minutes in the phase-session arm and 18 in the single-session arm, both under an hour.
+- **Waits:** the longest was about 22 minutes in the first phase-session run, 10 in the rerun and 18 in the single-session
+  arm, all under an hour.
