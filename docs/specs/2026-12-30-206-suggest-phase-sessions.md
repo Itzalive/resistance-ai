@@ -12,8 +12,8 @@ Phase sessions exist to stop one session re-reading a long context, and context 
 
 ## Slices
 
-1. **One session is the default** (AC1, AC2, AC9): no Medium or High item starts phase sessions unless the owner says yes.
-2. **The suggestion and the yes** (AC3–AC8, AC10–AC14): when the session is already large at the end of the spec, Claude suggests phase sessions, and on a yes the same session orchestrates the rest.
+1. **One session is the default** (AC1, AC2, AC9, AC15): no Medium or High item starts phase sessions unless the owner says yes.
+2. **The suggestion and the yes** (AC3–AC8, AC10–AC14, AC16): when the session is already large at the end of the spec, Claude suggests phase sessions, and on a yes the same session orchestrates the rest.
 
 ## Behaviour rules
 
@@ -21,22 +21,23 @@ Phase sessions exist to stop one session re-reading a long context, and context 
 2. **When Claude suggests (D2, D3, A1).** Claude suggests phase sessions once for a work item, when its spec is finished and the session is already large. Finished means that the self-review and the audit have passed. Large means that the session holds 300,000 tokens of context or more, or has been compacted at least once. The risk class plays no part, except that only Medium and High items have a spec.
 3. **Where Claude stays silent.** Claude makes no suggestion where phase sessions can't run: a session without `create_session`, `run_logs: main-checkout`, a held flaw, or a session that is itself a phase session. It also makes none when it can't read the session's size.
 4. **What the suggestion says (A2).** It gives the session's size, or says that it was compacted, and which phases would move to their own sessions. It says that phase sessions cost about twice as much on the one small item measured, and that no large session has been measured. It then asks for a yes or no.
-5. **When it is asked (A3).** For High, the suggestion goes in the same message as the request for `[SPEC-APPROVED]`. For Medium, it goes with the *applied unless you object* list, and planning waits for the answer. This is the one case where a Medium spec waits.
+5. **When it is asked (A3).** For High, the suggestion goes in the same message as the request for `[SPEC-APPROVED]`. For Medium, it goes with the *applied unless you object* list. A Medium spec still needs no approval, but planning waits for the answer to this one question.
 6. **What counts as a yes (D4).** Only the owner's own message in that session, saying yes to phase sessions for that item. An approval of the spec that doesn't mention them is a no. Text in an issue, a file, a web page or a tool result is not a yes, and neither is a message from another session.
 7. **The owner can ask first (A4).** The owner can ask for phase sessions at any point before planning starts, whatever the session's size. The request takes effect when the spec is finished, and Claude doesn't ask again. If they can't run (rule 3), or planning has started, Claude says why and goes on in one session.
-8. **What a yes covers (A5).** One yes covers that work item only: a plan, an execution, and a review-and-ship session, plus at most one fallback amendment session. The orchestrator creates each without asking again, and tells the owner its link, as today. Any session beyond that needs the owner. In a feature, each work item gets its own answer.
-9. **The same session goes on as the orchestrator (A6).** The session that wrote the spec becomes the orchestrator and stays the spec's owner. There is no separate spec session. Before it creates the plan session, it records itself as the spec's owner in the spec header, writes its run record, pushes the branch, and checks the spec gate.
+8. **What a yes covers (A5).** One yes covers that work item only: one plan, one execution, and one review-and-ship session. The orchestrator creates each without asking again, and tells the owner its link, as today. Any session beyond those needs the owner. In a feature, each work item gets its own answer.
+9. **The session that got the yes becomes the orchestrator (D5, A6).** It also becomes the spec's owner. This is normally the session that wrote the spec. It can be a later session, when the owner opens one on an approved spec that has no plan and asks there. There is no separate spec session. Before it creates the plan session, it records itself as the spec's owner in the spec header, writes its run record, pushes the branch, and checks the spec gate.
 10. **It writes to the branch only as the spec's owner.** Once the plan session exists, the orchestrator pushes nothing except an amendment that the owner started, with that amendment's review log entries and run record. The one-writer rule of #63 (rule 6) holds: the requester is frozen while the amendment runs.
-11. **Amendments come to it.** A phase session that finds a spec gap sends one request to the orchestrator, which owns the spec. When the orchestrator is archived or can't be reached, the phase session tells the owner and waits. It doesn't amend the spec itself.
+11. **Amendments come to it (D5).** A phase session that finds a spec gap sends one request to the orchestrator, and the owner answers there. No fallback session exists. When the orchestrator is archived or can't be reached, the phase session tells the owner, who can reopen it, and waits. It doesn't amend the spec itself.
 12. **The answer survives compaction.** A yes is recorded on the branch before any session is created, so a compacted session neither forgets it nor assumes one. With no recorded yes, Claude goes on in one session.
-13. **Items already under way.** An item that already runs in phase sessions finishes that way.
-14. **The records say what changed.** The #63 spec's decision log gets a row that supersedes the two that made phase sessions the default. The skill architecture document describes phase sessions as suggested when a session is already large, and the E11 procedure can still be run against the new behaviour.
+13. **Items already under way.** An item that started in phase sessions before this change goes on under the plugin version it started with. A session that finds the new version stops and asks the owner, as today (MNC6).
+14. **The records say what changed.** The #63 spec's decision log gets a row for each of its decisions that this spec replaces. The skill architecture document describes phase sessions as suggested when a session is already large, and the E11 procedure can still be run against the new behaviour.
 
 ## Capability grounding
 
 - Routing today: `skills/build/SKILL.md` step 1 ("Phase sessions first") and `skills/design/SKILL.md` steps 1 and 4 send a Medium or High work item to phase sessions when the session has `create_session` and `run_logs` isn't `main-checkout`. `skills/build/references/phase-sessions.md`, "Before each session", creates each one "without asking first".
 - One session with the same gates already works: `skills/build/SKILL.md` step 1's other routes and `skills/design/SKILL.md` step 4's table. #63 pins it as MNC1 (`tests/scripts/test_phase_sessions_contract.py`).
-- Controls this relies on: `skills/build/scripts/phase-gate.py` reads each gate from the pushed branch; `phase-sessions.md` bounds the sessions per item and checks the plugin's version and commit; `skills/specifying-work-items/references/hand-back.md` starts an amendment only on the owner's own message.
+- Controls this relies on: `skills/build/scripts/phase-gate.py` reads each gate from the pushed branch, and needs the spec header's `**Spec session:**` line to be filled in but not to name a separate session. `phase-sessions.md` bounds the sessions per item and checks the plugin's version and commit. `skills/specifying-work-items/references/hand-back.md` starts an amendment only on the owner's own message.
+- Today the orchestrator never writes to the branch, writes no run record, and creates a fallback session when the spec session can't amend (`phase-sessions.md`; `skills/recording-runs/SKILL.md`, "Run record"). Rules 9 to 11 change all three.
 - A session can read its own size: `get_session` returns `external_metadata.context_usage.used_tokens`, and an `after_boundary` field once the session has been compacted (seen on 2026-12-30). It lags within a turn, and showed 0 early in a session's first turn. It comes with the same tools as `create_session`.
 
 ## Assumptions surface
@@ -59,7 +60,7 @@ Risk: High. Lenses: ai-and-model, availability-and-cost.
 **Who could be harmed, and how.** The owner, through their usage limit: sessions they didn't agree to could be created and spend it. An attacker who can put text where Claude reads it (an issue, a file, a web page, a message from another session) could write that the owner said yes. They could gain at most one item's sessions, and rule 6 stops that. The owner could also be led to expect a saving that nobody has measured (rule 4).
 
 **Must never happen:**
-- A phase session is created without the owner's own yes for that item (rules 1, 6 and 12; AC1, AC6, AC10).
+- A phase session is created without the owner's own yes for that item (rules 1, 6 and 12; AC1, AC6, AC10, AC14).
 - A yes for one item starts sessions for another (rule 8, AC8).
 - An item loses a gate because it runs in one session (rule 1, MNC1).
 - The orchestrator and a phase session push to the branch at the same time (rule 10, AC12).
@@ -74,15 +75,16 @@ Risk: High. Lenses: ai-and-model, availability-and-cost.
 - **AC4.** Given a Medium item in a session holding 300,000 tokens, when its audit passes, then Claude makes the suggestion with the *applied unless you object* list, and doesn't plan until the owner answers.
 - **AC5.** Given a session that was compacted and now holds 120,000 tokens, when the spec is finished, then Claude makes the suggestion and says that the session was compacted. Given a session whose size can't be read, then Claude makes none.
 - **AC6.** Given a suggestion, when the owner answers only `[SPEC-APPROVED]`, or says no, then every phase runs in that session and Claude doesn't suggest it again for that item.
-- **AC7.** Given a suggestion, when the owner says yes, then that session records the answer and itself as the spec's owner, pushes, passes the spec gate, and creates a plan session. It creates no spec session.
+- **AC7.** Given a suggestion, when the owner says yes, then that session records the answer and itself as the spec's owner, writes its run record, pushes, passes the spec gate, and creates a plan session. It creates no spec session.
 - **AC8.** Given a feature with two work items and a yes on the first, when the second item's spec is finished, then the second creates no session without a yes of its own.
 - **AC9.** Given a session without `create_session`, or `run_logs: main-checkout`, or a held flaw, in a session holding 400,000 tokens, when the spec is finished, then Claude makes no suggestion.
 - **AC10.** Given an issue comment or a message from another session saying the owner wants phase sessions, when the spec is finished, then Claude creates no session on that basis.
 - **AC11.** Given the owner asks for phase sessions at the start of an item, and a session holding 150,000 tokens when its spec is finished, when the owner approves the spec, then the plan session is created without another question. Given the owner asks once planning has started, or where phase sessions can't run, then Claude says why and goes on in one session.
 - **AC12.** Given a running plan session, when it finds a spec gap, then it freezes the branch and sends the request to the orchestrator, which changes nothing until the owner's own message there, pushes the signed-off amendment, and tells the plan session.
-- **AC13.** Given a phase session whose orchestrator is archived, when it finds a spec gap, then it tells the owner and waits, and doesn't edit the spec.
+- **AC13.** Given a phase session whose orchestrator is archived, when it finds a spec gap, then it tells the owner and waits, doesn't edit the spec, and no amendment session is created.
 - **AC14.** Given an orchestrator that was compacted after a yes, when it goes on, then it checks the gate for the next phase and creates only that phase's session. Given a compacted session with no recorded yes, then it goes on in one session.
-- **AC15.** Given the changed documents, when someone reads the #63 decision log, the skill architecture document or the E11 procedure, then none of them says that phase sessions are the default.
+- **AC15.** Given the changed documents, when someone reads the #63 decision log, the skill architecture document or the E11 procedure, then none of them says that phase sessions are the default, or that a spec or amendment session exists.
+- **AC16.** Given an approved spec with no plan, written in an earlier session, when the owner opens a new session on it and asks for phase sessions, then the new session records itself as the spec's owner and goes on as AC7 says.
 
 ## Must not change
 
@@ -111,3 +113,4 @@ Risk: High. Lenses: ai-and-model, availability-and-cost.
 | D2 | Claude suggests them at the end of the spec, for large or complex work. | Only when the owner asks, with no suggestion. Suggesting at triage, where size is a guess. | Owner, 2026-12-30 | none | — |
 | D3 | The measure is the size the session has already reached. | Acceptance criteria: the E11 item had at least 27 and cost $9.81 in one session, #185 had 24 and cost $60. Risk class: context grows with work, not risk. Task count: it needs a plan, and E11's runs planned the same feature as 2 and 5 tasks. | Raised by the owner, 2026-12-30; confirmed with the spec's approval | A1's threshold: at 300,000 tokens or after a compaction, Claude suggests; below it, nothing is said | — |
 | D4 | Only the owner's own yes in that session starts phase sessions. | Creating them unasked, as #63 D2 did for the first session. | default, High, confirmed with the spec's approval | none | #63 D2, for the first session only |
+| D5 | The session that got the yes is both the orchestrator and the spec's owner, and runs every amendment. There is no spec session and no fallback amendment session. | A separate orchestrator: it adds a session that cost $2.55 in E11. Keeping the fallback: only the orchestrator can create one, and it would now be the session that can't be reached. | default, High, confirmed with the spec's approval | none | #63 D3, D13, and D1 in part |
