@@ -1,7 +1,7 @@
 # Phase sessions are suggested when a session is already large, not the default (#206)
 
 Triage: Work item. Risk: High. Lenses: ai-and-model, availability-and-cost, agent-actions, test-integrity. Starts at: specifying-work-items.
-**Status:** Reviewed and audited (`APPROVED - INDEPENDENT AUDIT`, 2026-12-31), waiting for the owner's answers to Q1 and Q2 and the owner's approval.
+**Status:** `[SPEC-APPROVED]` by the owner, 2026-12-31, after `APPROVED - INDEPENDENT AUDIT` (2026-12-31). The owner answered yes to Q1 and Q2.
 **Shards:** one document. There are 11 decisions, over the guide of about eight, but five of them (D7–D11) record defaults and proposals within the same flow. Both slices edit the same routing text, and one design document covers them.
 
 ## Problem
@@ -71,7 +71,7 @@ Risk: High. Lenses: ai-and-model, availability-and-cost, agent-actions, test-int
 - Two sessions push to the branch at the same time (rules 11, 13 and 14, AC12, AC18, AC21). The orchestrator never pushes.
 - Text that isn't the owner's yes turns a session into an orchestrator (rules 6 and 10, AC10, AC16).
 
-**Accepted risks:** AR1, proposed in Q1.
+**Accepted risks:** AR1, accepted by the owner, 2026-12-31: in one session no script checks the gates between phases (Q1).
 
 ## Acceptance criteria
 
@@ -120,8 +120,8 @@ Risk: High. Lenses: ai-and-model, availability-and-cost, agent-actions, test-int
 
 ## Open questions
 
-- **Q1.** In one session, no script checks the gates between phases: `phase-gate.py` runs only for phase sessions. The gates then rest on the skills' own steps, as they do today wherever `create_session` is missing. Is that acceptable (AR1)? Yes: nothing changes. No: running the script in one session too becomes a new work item.
-- **Q2.** Do you agree with these proposals? The measure is the session's size, at 300,000 tokens or once compacted (D3). Only your own yes in the spec's session starts phase sessions (D4). A new session on an item that runs in phase sessions stops and asks (A7). A lost orchestrator is replaced only on your yes, once it is archived (A8). You can go back to one session once no phase session is running (A9). Yes: as written. No: the rule you name changes.
+- **Q1.** In one session, no script checks the gates between phases: `phase-gate.py` runs only for phase sessions. The gates then rest on the skills' own steps, as they do today wherever `create_session` is missing. Is that acceptable (AR1)? Yes: nothing changes. No: running the script in one session too becomes a new work item. **Answered: yes** (owner, 2026-12-31).
+- **Q2.** Do you agree with these proposals? The measure is the session's size, at 300,000 tokens or once compacted (D3). Only your own yes in the spec's session starts phase sessions (D4). A new session on an item that runs in phase sessions stops and asks (A7). A lost orchestrator is replaced only on your yes, once it is archived (A8). You can go back to one session once no phase session is running (A9). Yes: as written. No: the rule you name changes. **Answered: yes** (owner, 2026-12-31).
 
 ## Known issues
 
@@ -143,12 +143,12 @@ Risk: High. Lenses: ai-and-model, availability-and-cost, agent-actions, test-int
 |---|---|---|---|---|---|
 | D1 | Phase sessions stop being the default. | Keeping them: E11 measured 2.1 times the cost. | Owner, 2026-12-30 (#206) | #63 D11's revert condition is met | #63 D5, D11 |
 | D2 | Claude suggests them at the end of the spec, for large or complex work. | Only when the owner asks, with no suggestion. Suggesting at triage, where size is a guess. | Owner, 2026-12-30 | none | — |
-| D3 | The measure is the size the session has already reached. | Acceptance criteria: the E11 item had at least 27 (its rerun's plan review cites AC27) and cost $9.81 in one session, #185 had 24 and cost $60 (A1). Risk class: context grows with work, not risk. Task count: it needs a plan, and E11's runs planned the same feature as 2 and 5 tasks. | proposed, Q2; raised by the owner, 2026-12-30 | A1's threshold: at 300,000 tokens or after a compaction, Claude suggests; below it, nothing is said | — |
-| D4 | Only the owner's own yes in that session starts phase sessions. | Creating them unasked, as #63 D2 did for the first session. | proposed, Q2 | none | #63 D2, for the first session only |
+| D3 | The measure is the size the session has already reached. | Acceptance criteria: the E11 item had at least 27 (its rerun's plan review cites AC27) and cost $9.81 in one session, #185 had 24 and cost $60 (A1). Risk class: context grows with work, not risk. Task count: it needs a plan, and E11's runs planned the same feature as 2 and 5 tasks. | Owner, 2026-12-31 (Q2); raised by the owner, 2026-12-30 | A1's threshold: at 300,000 tokens or after a compaction, Claude suggests; below it, nothing is said | — |
+| D4 | Only the owner's own yes in that session starts phase sessions. | Creating them unasked, as #63 D2 did for the first session. | Owner, 2026-12-31 (Q2) | none | #63 D2, for the first session only |
 | D5 | On a yes, the session that wrote the spec creates a new orchestrator session, which creates the later phases. | Orchestrating from the spec's session: it is large by definition, and each report from a phase would re-cache all of it. | Owner, 2026-12-30 | none | #63 D1 and D8, in part: the owner's first session no longer orchestrates, and it creates the orchestrator |
 | D6 | A Medium item waits for the answer to the suggestion. | Going on without it: a late yes would be useless. | default, Medium, A3 | Medium's no-wait rule: planning waits for this one question | — |
 | D7 | One yes covers the item's sessions, and the orchestrator stops after its item. | Asking before each session. Going on to the feature's next item, as today: that item needs its own yes. | default, Medium, A5 | the limit in rule 8: beyond it, the owner decides | #63 D2, in part |
 | D8 | The owner can ask at any size before planning starts. | Only above the threshold: no smaller item could be measured. | default, Medium, A4 | bypasses A1's threshold | — |
-| D9 | A new session on an item with a recorded yes stops and asks. | Going on: two sessions could push to one branch. | proposed, Q2, A7 | none | — |
-| D10 | An archived orchestrator can be replaced on the owner's yes. | No replacement: the item is stuck. | proposed, Q2, A8 | one session beyond rule 8's limit, on the owner's yes | #63 D8, in part |
-| D11 | The owner can withdraw a yes once no phase session is running. | No way back. Withdrawing while one runs: two writers. | proposed, Q2, A9 | none | — |
+| D9 | A new session on an item with a recorded yes stops and asks. | Going on: two sessions could push to one branch. | Owner, 2026-12-31 (Q2, A7) | none | — |
+| D10 | An archived orchestrator can be replaced on the owner's yes. | No replacement: the item is stuck. | Owner, 2026-12-31 (Q2, A8) | one session beyond rule 8's limit, on the owner's yes | #63 D8, in part |
+| D11 | The owner can withdraw a yes once no phase session is running. | No way back. Withdrawing while one runs: two writers. | Owner, 2026-12-31 (Q2, A9) | none | — |
