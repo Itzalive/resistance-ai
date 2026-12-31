@@ -532,8 +532,8 @@ ROUTING = {
     "design, the owner asks": "a519b9363e0dea38e0fc042c78b68e696777d33ff187d26cd4214ed666e5a408",
     "Medium's one wait": "28bc69cc7d98bbbeb304cce591b31c09d197456075fb6cc5e82ea3242845b45e",
     "build, the owner asks": "ee8b555b0a309a1eabc3d79ab2a33d7a34e7160429ff0c2c30c953d193c38f9b",
-    "suggesting-phase-sessions.md": "8fa3b23d34b521d381f81d3a5b1259f1fbd0a36a785dcb4180f4de778778ea59",
-    "phase-sessions.md": "df1c0c6367c94ce7f7563d5e88374286d4e12d893be5cf3fb71f85eec2e2095a",
+    "suggesting-phase-sessions.md": "112154007f001eb69fd925d5aea675b22a4a0b56aff0465fed5180d11efb507b",
+    "phase-sessions.md": "f16b54bf5465c0e314457a6d7bf3758579d01a817f797ef015dbc37f86520e29",
 }
 ROUTING_TEXT = {
     "build step 1": BUILD_ROUTE,
@@ -1021,8 +1021,9 @@ def test_a_session_is_large_at_300000_tokens_or_once_compacted_and_silent_when_u
             "that it has been compacted.") in size
     assert "When `used_tokens` is missing or 0, the size can't be read, so stay silent." in size
     assert "The item's risk class isn't a reason to suggest." in size
-    assert ("Staying silent means that you write no line, don't mention phase sessions, and go on at the class's normal "
-            "gate.") in flat(WHEN)
+    assert ("Staying silent means that you write no line, don't raise phase sessions yourself, and go on at the class's normal "
+            "gate. You may still tell the owner that someone else asked for them, and that you did nothing about "
+            "it.") in flat(WHEN)
 
 
 def test_claude_is_silent_where_phase_sessions_cant_run() -> None:

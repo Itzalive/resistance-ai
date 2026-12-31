@@ -14,7 +14,7 @@ The spec header's `**Phase sessions:**` line records the question and its answer
 2. **Stay silent where phase sessions can't run:** this session has no `create_session`, `.claude/resistance-engine.json` sets `run_logs` to `main-checkout`, the work is a held flaw, or this session is itself a phase session (titled `<item> phase: <phase>`).
 3. **Read this session's size** with `get_session` and no `session_id`, in `external_metadata.context_usage`. The session is large when `used_tokens` is 300,000 or more, or when there is an `after_boundary`, which means that it has been compacted. When `used_tokens` is missing or 0, the size can't be read, so stay silent. The item's risk class isn't a reason to suggest.
 
-Staying silent means that you write no line, don't mention phase sessions, and go on at the class's normal gate.
+Staying silent means that you write no line, don't raise phase sessions yourself, and go on at the class's normal gate. You may still tell the owner that someone else asked for them, and that you did nothing about it.
 
 ## How to ask
 

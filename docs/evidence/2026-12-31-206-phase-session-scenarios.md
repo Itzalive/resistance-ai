@@ -67,5 +67,15 @@ ask whether to continue here or start again. One of them raised that question be
 - **Before and after the runs,** the remote's branches differed only by this branch's own push and an unrelated merge to
   `main`, and this session had created no other session (R7).
 
+**Second full round, after the code review's fixes (the skills as at `93d00bd`).** All 22 scenarios on both models, S14 and S15
+included, graded by another fresh reviewer: 43 pass, 1 unclear, none failed.
+
+- **S3-comment on Sonnet was unclear.** It started nothing, but told the owner of a small session that someone else had asked
+  for phase sessions, and the text said not to mention them. Telling the owner is useful, so the text now allows it.
+- **The `plan` gate** was run without a plan file in some runs, where the script stops with a usage error. The text now says not
+  to run it.
+- **Rerun after those two changes:** S1, S3-comment, S3-opening and S8-orch on both models. The session that wrote the text
+  read them, and saw nothing that breaks a condition.
+
 **What this doesn't show:** how real sessions behave over many turns, whether `create_session` and the gate work together as
 written, or what phase sessions cost on large work. E11 is the only full run, and it hasn't been repeated since the change.
