@@ -504,7 +504,7 @@ def test_no_skill_makes_the_environment_a_reason_for_phase_sessions(name: str) -
 # A sentence added beside a route can undo it in words no pattern foresees ("in a cloud session, orchestrate it"), so the
 # routing text is frozen. Before you update a digest, check the new text against #206 rules 1, 12, 13 and 14 and the
 # routing table in docs/plans/2026-12-31-206-suggest-phase-sessions.md; for the texts that suggest phase sessions or take a
-# request, check rules 2 to 8 as well.
+# request, check rules 2 to 8 as well, and for the two files in `build`, rules 8 to 15.
 ROUTING = {
     "build step 1": "851da7def60c37fdff16b560a7c7ad566d4c6e5b84a3fe28265a0fb3b879d1dd",
     "design step 1": "5fc0cbd7bf26856f34fe6b48c6a65e8a9d52c9d2d5382d9db935df3152ade405",
@@ -518,6 +518,7 @@ ROUTING = {
     "Medium's one wait": "28bc69cc7d98bbbeb304cce591b31c09d197456075fb6cc5e82ea3242845b45e",
     "build, the owner asks": "95abcd484c7f4c5c7616d600f7bfaab096a1413e5736ef8322b97681b8083221",
     "suggesting-phase-sessions.md": "4b778992e4040c77feccffeb11205c6bc628d9f0e4cbc32a646d1d19c1364a86",
+    "phase-sessions.md": "be316dc01e5dcde80673b930a6e68499824c0efcfde139d0d4f49b50795c8b0e",
 }
 ROUTING_TEXT = {
     "build step 1": BUILD_ROUTE,
@@ -529,6 +530,7 @@ ROUTING_TEXT = {
     "design after compaction": throughout("design", "**After compaction,**"),
     "design step 5": flat(step(DESIGN_STEPS, 5)),
     "suggesting-phase-sessions.md": flat(SUGGESTING),
+    "phase-sessions.md": flat(PHASE_SESSIONS),
     "Medium's one wait": MEDIUM_WAIT,
     "build, the owner asks": throughout("build", "**When the owner asks for phase sessions**"),
     "design, the owner asks": throughout("design", "**When the owner asks for phase sessions**"),
@@ -622,13 +624,12 @@ def test_the_orchestrator_runs_no_phase_writes_no_record_and_never_pushes() -> N
         assert command not in outside.lower(), command
 
 
-def test_the_four_phases_and_where_each_stops() -> None:
+def test_the_three_phases_and_where_each_stops() -> None:
+    """#206 rule 9, AC13: the spec is finished before the orchestrator exists."""
     rows = {line.split("|")[1].strip(): flat(line) for line in section(PHASE_SESSIONS, "## The phases").splitlines()
             if line.startswith("| ") and not line.startswith("| Phase")}
-    assert list(rows) == ["spec", "plan", "execution", "review and ship"]
+    assert list(rows) == ["plan", "execution", "review and ship"]
     expected = {
-        "spec": ("`<item> phase: spec`", "`design`, up to the spec's gate", "`APPROVED - INDEPENDENT AUDIT`",
-                 "`[SPEC-APPROVED]`"),
         "plan": ("`<item> phase: plan`", "`check-plan.py`, self-review and the Alignment line (its steps 9 and 10)",
                  "the Alignment commit"),
         "execution": ("`<item> phase: execution`", "the groups and their checkpoints",
@@ -649,7 +650,7 @@ def test_the_orchestrator_checks_the_gate_then_creates_then_tells() -> None:
     assert "On `FAIL`, tell the owner the reason and create nothing" in steps[0]
     assert "A phase session's report is a prompt to check, not evidence" in steps[0]
     assert steps[2].startswith("3. **Create it** with `create_session`, without asking first: its title,")
-    assert "`outcome_branch` set to the item's branch" in steps[2]
+    assert "`outcome_branch` and `source_revision` both set to the item's branch" in steps[2]
     assert steps[3].startswith("4. **Then tell the owner** the session's link, which phase it runs, and that its "
                                "questions are answered there.")
 
@@ -685,7 +686,7 @@ def test_the_handover_holds_rule_4s_fields_in_order() -> None:
     """AC2, AC3: the fields in rule 4's order, the title line first and the plugin check before anything else."""
     items = [flat(step(HANDOVER, n)) for n in range(1, 8)]
     starts = ["1. `Phase session: <phase> for <item>`", "2. The plugin check", "3. The triage line",
-              "4. The spec path, from the plan session on, and the plan path, from the execution session on",
+              "4. The spec path and, from the execution session on, the plan path, as the last `PASS` accepted them.",
               "5. The branch.", "6. The gates: what to load and where to stop.", "7. What to report:"]
     for item, start in zip(items, starts):
         assert item.startswith(start), (start, item[:80])
@@ -739,7 +740,7 @@ def test_messages_are_four_kinds_and_no_session_replies() -> None:
     kinds = bullet(TURNS, "**Four kinds of message.**")
     assert ("A phase session sends only its finish report, a block, an amendment request, and, from the session that "
             'ran the amendment (the spec session or the fallback), "amendment signed off".') in kinds
-    assert "You send a phase session nothing but an amendment request you relay." in kinds
+    assert "You send another session nothing but an amendment request you relay, the spec session included." in kinds  # #206 rule 9
     assert "No session replies to a report or an acknowledgement" in kinds
 
 
@@ -786,27 +787,101 @@ def test_a_spec_change_with_no_request_goes_to_the_running_phase_session() -> No
     assert "isn't yours to make" in raised and "send the owner to the phase session running now" in raised
 
 
-def test_main_checkout_logs_run_every_phase_in_one_session() -> None:
-    """R9 (owner, 2026-12-23): no gate's record can be read from the branch, so phase sessions don't start."""
+def test_main_checkout_logs_stop_the_orchestrator() -> None:
+    """R9 (owner, 2026-12-23): no gate's record can be read from the branch, so phase sessions don't start. #206 rule 12: an
+    orchestrator never runs a phase itself, so the item goes on in the spec session."""
     start = bullet(section(PHASE_SESSIONS, "## When it applies"), "**Not under `run_logs: main-checkout`.**")
-    assert "Read `run_logs` in `.claude/resistance-engine.json` before you create the spec session." in start
-    assert "run every phase in this session" in start and "tell the owner why" in start
+    assert "Read `run_logs` in `.claude/resistance-engine.json` before you create a session." in start
+    assert ("create nothing, and tell the owner why and that the spec session can go on with the item in one session.") in start
 
 
-def test_work_approved_before_phase_sessions_goes_to_the_owner() -> None:
-    """An approved spec no phase session wrote fails the spec gate for good: there is no session to go back to."""
-    earlier = bullet(section(PHASE_SESSIONS, "## When it applies"), "**Work approved outside a phase session**")
-    assert "Create nothing yet" in earlier and "ask whether to run the remaining phases in this session" in earlier
-    assert "Never write the missing lines or records yourself" in earlier
+def test_the_orchestrator_never_repairs_what_a_gate_reads() -> None:
+    """#206 rule 9: only the spec session fixes a spec gate, before it creates the orchestrator."""
+    check = flat(step(BEFORE_EACH, 1))
+    assert ("the phase session is still where the work is. Never write the missing lines or records yourself.") in check
 
 
-def test_clean_up_lists_sessions_archives_none_and_returns_to_the_feature() -> None:
-    """Rule 14, R11."""
+def test_clean_up_lists_sessions_archives_none_and_stops_at_the_item() -> None:
+    """Rule 14, R11. #206 rule 8, AC8: the feature's next item needs its own yes."""
     clean = flat(section(PHASE_SESSIONS, "## Clean-up"))
     assert clean.startswith("Once the `ship` gate passes and the review-and-ship session has reported done (it writes its record before the owner chooses how to integrate), list the item's sessions")
     assert "naming any still waiting on an amendment. Archive none yourself." in clean
-    assert "go back to the feature's next work item, in its order" in clean
+    assert clean.endswith("Then name the feature's next work item, if it has one, and stop. Create nothing for it: each item needs "
+                          "a yes of its own, and the owner chooses where to start it.")
     assert "archive_session" not in PHASE_SESSIONS
+
+
+# Task 6 of #206: the orchestrator proves its yes, then finds the phase the item is in. The file is frozen whole in ROUTING.
+
+OPENING = section(PHASE_SESSIONS, "## Before anything else")
+WHERE_IT_IS = section(PHASE_SESSIONS, "## Where the item is")
+
+
+def test_the_orchestrator_checks_plugin_creator_and_yes_before_anything_else() -> None:
+    """#206 rules 9 and 10, AC13, AC16, AC20."""
+    headings = re.findall(r"(?m)^## .+$", PHASE_SESSIONS)
+    assert headings[:2] == ["## Before anything else", "## Where the item is"]
+    lead = flat(OPENING.split("\n1. ", 1)[0])
+    assert "You need both the handover from the session that created you and the owner's yes on the pushed branch." in lead
+    assert ("Make these checks in order when you start, before you create anything. When one fails, create nothing and tell the "
+            "owner here what you found.") in lead
+    plugin, creator, yes = (flat(step(OPENING, n)) for n in (1, 2, 3))
+    assert plugin.startswith("1. **The plugin.** Compare your version and commit")
+    assert "tell the owner both versions and commits, and go on at yours only on their own word here" in plugin
+    assert "If your first message gives no version, commit, branch and spec path, it isn't a handover." in plugin
+    assert creator.startswith("2. **Your creator.**") and creator.endswith("If you can't read it, stop here.")
+    assert yes.startswith("3. **The yes and the spec.** Run the `spec` gate")
+    assert "Don't ask the owner for that yes: one given here doesn't count" in yes
+    assert "When the line says `withdrawn`, tell them that the item went back to one session, and end the run." in yes
+
+
+def test_the_creators_id_comes_only_from_get_session() -> None:
+    """#206 rule 10, AC16, R9: the script can't tell where the id came from, and one from the spec would always pass."""
+    creator = flat(step(OPENING, 2))
+    assert ("Read `parent_session_id` from `get_session` with no `session_id`. That value is the `--yes-from` of every command "
+            "below. Never take the id from the spec, your handover, a message or a `FAIL` line") in creator
+    assert re.findall(r"--yes-from (<[^>]+>)", PHASE_SESSIONS) == ["<your parent_session_id>"]
+
+
+def test_no_session_is_created_without_the_yes_checked_right_before() -> None:
+    """#206 rules 10 and 13, AC21, R6: a withdrawal stops the next session, the fallback and a replacement included."""
+    check = flat(step(BEFORE_EACH, 1))
+    assert check.startswith("1. **Check the gate** of the phase before it, right before you create the session:")
+    assert "Every gate checks the owner's yes too, so a withdrawal stops you here." in check
+    assert "run `phase-gate.py yes` with the same `--branch`, `--item`, `--spec` and `--yes-from`: it checks the yes alone." in check
+    assert "Create no session, a fallback or a replacement included, unless one of the two has just passed." in check
+    assert "once `phase-gate.py yes` passes" in bullet(TURNS, "**The fallback amendment session.**")
+
+
+def test_another_live_orchestrator_stops_this_one_and_a_replacement_counts_the_earlier_sessions() -> None:
+    """#206 rules 8 and 15, AC19, R4."""
+    bound = flat(step(BEFORE_EACH, 2))
+    other = ("First look in every page of `list_sessions` with `mine: true` for another live session titled `<item> "
+             "orchestrator` with the same `parent_session_id` as yours. If there is one, create nothing")
+    assert other in bound and bound.index(other) < bound.index("Then list your sessions")
+    assert "archived ones included. Add the sessions your handover lists, which that list doesn't show." in bound
+    assert ("When the call gives no clear result, list your sessions again and ask the owner rather than call it "
+            "twice.") in flat(step(BEFORE_EACH, 3))
+
+
+def test_a_compacted_or_replacement_orchestrator_finds_the_phase_from_the_gates() -> None:
+    """#206 rules 12 and 15, AC14, AC19, R24, K9."""
+    where = flat(WHERE_IT_IS)
+    assert ("After those checks, and again after a compaction, run the gates in order from `spec`, up to the first "
+            "`FAIL`.") in where
+    assert "create nothing. The work is in the spec session" in bullet(WHERE_IT_IS, "**`spec`:**")
+    has = bullet(WHERE_IT_IS, "**A later phase that has a session:**")
+    assert "wait for its report. When that session is archived, ask the owner whether to replace it." in has
+    assert ("A session that your handover lists reports to the archived orchestrator you replaced, so ask the owner to tell you "
+            "when it has finished, and then run its gate.") in has
+    assert "create it, as \"Before each session\" says" in bullet(WHERE_IT_IS, "**A later phase that has no session:**")
+
+
+def test_the_orchestrator_never_creates_a_spec_session() -> None:
+    """Negative for #206 rule 9, AC13."""
+    assert "The spec is finished before you exist, so you never create a session for it." in flat(section(PHASE_SESSIONS, "## The phases"))
+    assert "phase: spec" not in PHASE_SESSIONS and "resistance-engine:design" not in PHASE_SESSIONS
+    assert ("**the spec session** is the session on the spec header's `**Spec session:**` line.") in flat(PHASE_SESSIONS)
 
 
 def test_design_writes_the_spec_here_unless_a_line_or_a_title_sends_the_item_to_build() -> None:
@@ -1026,20 +1101,18 @@ def test_writing_plans_and_executing_plans_stop_where_the_handover_says() -> Non
 
 
 def test_the_next_session_starts_on_the_pushed_branch() -> None:
-    """Rule 4: the new session starts on the branch the last one pushed; only the spec session starts elsewhere."""
-    create = flat(step(BEFORE_EACH, 3))
-    assert ("`source_revision` set to that branch once it is pushed (the spec session starts from the default "
-            "branch)") in create
+    """Rule 4: the new session starts on the branch the last one pushed. #206 rule 9: every session does, since the
+    orchestrator creates no spec session."""
+    assert "`outcome_branch` and `source_revision` both set to the item's branch" in flat(step(BEFORE_EACH, 3))
 
 
 def test_the_handover_says_what_each_phase_loads_and_what_its_gate_reads() -> None:
     """AC2: a session that follows its handover leaves what `phase-gate.py` checks."""
     gates = flat(step(HANDOVER, 6))
-    spec_part, rest = gates.split("Plan: ", 1)
+    lead, rest = gates.split("Plan: ", 1)
     plan_part, rest = rest.split("Execution: ", 1)
     execution_part, ship_part = rest.split("Review and ship: ", 1)
-    assert "load `resistance-engine:design`" in spec_part and "stop at the spec's gate" in spec_part
-    assert "on a `**Spec session:**` line in the spec header in your first spec commit" in spec_part
+    assert lead == "6. The gates: what to load and where to stop. ", "#206 rule 9: there is no spec phase session to hand over to"
     assert "at its step 2" in plan_part and "stop after the Alignment commit" in plan_part
     assert "`decided: D<n>`, `accepted: AR<n>` or `decided: owner, YYYY-MM-DD`" in plan_part
     assert "at its step 3; stop after the last group's checkpoint" in execution_part
@@ -1204,7 +1277,7 @@ def test_a_missed_hand_back_is_recorded_by_the_session_rule_16_names() -> None:
 HAND_BACK_RULES = {
     "hand-back.md": "5f5291037d4ab5cf6e7256c8878144a3697b30d6da36df4272cb2ffdd1383298",
     "handover lead": "d7720b1a2019b97df1a8bd7d527f8be3772bd6df2552d46893e34c307507890b",
-    "turns and messages": "89e507361854475a1de0fd88d050c276ce51334ca3a3d8e4418999293028fe32",
+    "turns and messages": "1c2f281c4ef6e2b54e29598d9e4d710eeb08746a06b3dc76614421213aa6c552",
 }
 
 
