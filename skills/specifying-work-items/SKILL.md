@@ -59,7 +59,7 @@ strictly when present; if they contradict this file, the overlay wins.
 10. Write the spec using `## Writing the intent` and [`references/spec-template.md`](references/spec-template.md), its sections and their contents. Before the body, load [`references/grounding.md`](references/grounding.md): when the work changes existing code, dispatch its Explore subagent once the decisions are known and write the body from its report; for greenfield work, run the checks that apply in context.
 11. After a written spec exists, run `python3 "${CLAUDE_SKILL_DIR}/scripts/check-spec.py" <spec>`, with `--require "<heading>"` for each section the overlay adds, and fix every error it reports before the fork (its advice is optional). For High, dispatch the `resistance-engine:risk-assessor` agent (`model`: `opus`, or `reviewer_models` in `.claude/resistance-engine.json`; [`references/spec-risk.md`](references/spec-risk.md)). Then read [`references/self-review.md`](references/self-review.md) and follow it: one self-review pass in a fork and its log entry. Then read [`references/audit.md`](references/audit.md): one round of the
      `auditor` at the class's model, with the trial's second auditor (`references/audit.md`), its log entry with `--risk-class`. The audit doesn't replace the self-review, and an
-     unlogged round didn't happen. Don't invoke `writing-plans` until the class's gate in rule 6 has passed.
+     unlogged round didn't happen. Once the audit passes, go back to `resistance-engine:design` step 5 before you send the message that asks for `[SPEC-APPROVED]` or lists the Medium defaults: a large session adds a question to it. Don't invoke `writing-plans` until the class's gate in rule 6 has passed.
      If a self-review or audit finding, or your own check, raises the class to High, follow `audit.md`'s "When the class rises to High" at once, even mid self-review.
 
 ## Core Premise
@@ -81,11 +81,11 @@ Every request is guilty until proven innocent: repository evidence must prove it
 6. Planning gate, by the risk class recorded at triage (`resistance-engine:triaging-work`). A High spec proceeds to
    `writing-plans` only with `APPROVED - INDEPENDENT AUDIT` and `[SPEC-APPROVED]`. A Medium spec proceeds once its
    self-review and its audit (on the model `resistance-engine:triaging-work`'s "Reviewer models" names) pass and its
-   *applied unless you object* list is in front of the owner; it doesn't wait for an answer. With no triage record,
-   classify the work item first.
+   *applied unless you object* list is in front of the owner; it waits for no answer, except to a question about
+   phase sessions that came with the list (`resistance-engine:design` step 5).
 
-**No implementation before the gate.** Don't invoke any implementation skill, write any code, scaffold any project, or take any implementation action until you have presented a design and its risk class's gate has passed. This applies to every project, however simple it looks: simple-looking requests are where hidden auth, privacy and dependency assumptions get through.
-In this skill, that design is the reviewed intent. For High, `writing-plans` requires `APPROVED - INDEPENDENT AUDIT` and the user's `[SPEC-APPROVED]`. For Medium, it requires a passed self-review, `APPROVED - INDEPENDENT AUDIT` and the presented *applied unless you object* list.
+**No implementation before the gate.** Don't invoke any implementation skill, write any code, scaffold any project, or take any implementation action until you have presented a design and its risk class's gate has passed. This applies to every project, however simple it looks (`## Core Premise`).
+In this skill, that design is the reviewed intent, and `writing-plans` requires all that rule 6 lists for the class, the answer to a phase-session question included.
 The one exception is a test-only preparatory change the owner accepts (`resistance-engine:assessing-risk`, closed risks).
 
 ## Writing the intent
@@ -115,8 +115,6 @@ Every spec workflow must establish the following before planning:
 3. **Source-of-truth sync** — the work item is updated with the append-only procedure below before planning begins.
 4. **Decision log** — every owner decision, and every default that changes a gate or threshold, is a row in the
    spec's `## Decision log`, in the template's format, so designs, issues and logs cite its id instead of restating it.
-5. **Review and audit gate completion** — the self-review, the audit round, the class's approval (rule 6), and their
-   log entries complete before handoff to planning.
 
 ## Fail-closed ambiguity
 
