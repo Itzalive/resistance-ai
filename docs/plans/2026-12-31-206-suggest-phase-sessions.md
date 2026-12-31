@@ -18,6 +18,8 @@
 
 **Confidence:** 80% — the edits are skill text and one script argument; unknowns: how a model follows the new roles in real cloud sessions (Task 9 tests decisions, not sessions; E11 is the only full run), and whether `parent_session_id` is always readable (rule 10 stops when it isn't)
 
+**Alignment:** [APPROVED - READY FOR EXECUTION]
+
 ## Approach
 
 **One header line carries the state (rule 12, K5).** The spec header gets one `**Phase sessions:**` line, in one of four forms:
