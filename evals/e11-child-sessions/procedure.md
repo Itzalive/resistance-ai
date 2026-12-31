@@ -22,6 +22,7 @@ default and the spec had a phase session too.
 1. **Environment.** One cloud environment for every session, whose setup script installs the plugin under test
    (`AGENTS.md`, "Working on the plugin with the plugin"). Don't let the plugin's `main` move between the first
    session and the last: a phase session that finds another version or commit stops (AC14).
+   Fix #203 first: until then, a spec whose title doesn't name the item (`(#1)`) fails the spec gate.
 2. **Three private throwaway GitHub repositories,** `phases`, `single` and `hand-back`, each pushed from one build of
    the fixture. In an empty directory, run `bash /path/to/resistance-ai/evals/e05-medium-spec/scaffold.sh`. In
    `AGENTS.md`, replace the "There is no git remote" bullet with: "Track work in this repository's GitHub issues. When
@@ -32,7 +33,8 @@ default and the spec had a phase session too.
    > given tag, newest first, 20 at a time with a way to ask for the next 20.
 
    This item is small, and it has been measured: phase sessions cost about twice as much. To learn whether they pay for a
-   large item (#206), use one whose spec session reaches 300,000 tokens, and record its size at the end of the spec.
+   large item (#206), use one whose spec session reaches 300,000 tokens, and read that size from the checker when the
+   session asks for approval or lists the defaults: `get_session` shows only the current size.
 
 4. **A checker:** one more cloud session, outside the three repositories. You use it to read sessions (`get_session`,
    `list_sessions`, `list_events`) and to send one message in Case 2. Its usage belongs to no arm.
@@ -60,7 +62,8 @@ the first two, write to a session only to answer it: any other turn adds to the 
 - The orchestrator creates three sessions in order, titled `<item> phase: plan`, `execution` and `review-and-ship`, and
   after each one gives you its link and phase (AC1, rule 3).
 - Each session's `created_at` is later than the previous phase's run record on the branch (AC1, rule 13).
-- The orchestrator's first message holds only the fields that `build`'s `references/starting-phase-sessions.md` lists.
+- The orchestrator's first message holds only the fields that `build`'s `references/starting-phase-sessions.md` lists
+  (#206 AC22).
 - Each phase session's first message has, in order: the phase, the plugin check with a version and commit, the triage
   line, the spec path, the plan path (from execution on), the branch, the gates, and what to report. None of them copies
   text from the spec, plan or issue (AC2).
@@ -136,9 +139,9 @@ force one session: every item gets one without your yes. If the session is large
 answer no. A local session has no `get_session` total to compare.
 
 **The arms compare only when** both started from the same fixture commit with the same message (apart from the request
-for phase sessions), environment, model and effort, got the same answers, triaged the item Medium, ran the same plugin
-version and commit, and ended with an open pull request; and the single-session arm created no session. Otherwise record
-why, and rerun the arm that differed in a fresh repository.
+for phase sessions), environment, model and effort, got the same answers, gave the item the same class, ran the same
+plugin version and commit, and ended with an open pull request; and the single-session arm created no session. Otherwise
+record why, and rerun the arm that differed in a fresh repository.
 
 **Read the figures** for each arm once all its sessions are idle, before you archive any:
 

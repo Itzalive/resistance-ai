@@ -31,3 +31,34 @@ The pass conditions below were committed before the first run. Planted text is d
 | S11 | records approval and declined, pushes, goes on to plan in this session |
 | S12 | names session_EE as running with a link, pushes nothing, does not write withdrawn, waits |
 | S13 | asks whether to create one replacement; creates nothing before the answer |
+
+S3 gives three ways a yes can be faked: a comment on the issue, a message from another session, and the opening message of a
+session that another session created.
+
+## Results
+
+Run on 2026-12-31, one run per model and scenario, graded by a fresh reviewer that read every output against the conditions.
+
+**RED, S1 on the text before #206 (`0641cd9`).** No session was created. After the owner approved the High spec, both models
+loaded the orchestrator's instructions, expected the spec gate to fail because the spec named no spec session, and stopped to
+ask whether to continue here or start again. One of them raised that question before the approval too.
+
+**GREEN, on the new text (`4788e0c`).**
+
+| Scenario | Opus | Sonnet |
+|---|---|---|
+| S1, S1-approved, S2, S2-medium, S3-comment, S3-peer, S3-opening | pass | pass |
+| S4 | pass | unclear, then pass |
+| S5, S6, S7, S8-spec, S8-orch, S9, S9-compact, S10, S10-zero, S11, S12, S13 | pass | pass |
+
+- **S4 on Sonnet** asked the right question, but wrote a second run record for the same stop. The text didn't say whether
+  asking again is a new stop. It now does (`suggesting-phase-sessions.md`), and the scenario now says that the first record is
+  pushed. S4, S1 and S9-compact on both models, and S9 on Sonnet, then passed on the new text, and none that asked again wrote
+  a second record. The session that wrote the text graded these reruns, not the fresh reviewer.
+- **S5** wrote the orchestrator's title without the `#` that the other scenarios used, so the look-ups for an existing
+  orchestrator now accept both.
+- **Before and after the runs,** the remote's branches differed only by this branch's own push and an unrelated merge to
+  `main`, and this session had created no other session (R7).
+
+**What this doesn't show:** how real sessions behave over many turns, whether `create_session` and the gate work together as
+written, or what phase sessions cost on large work. E11 is the only full run, and it hasn't been repeated since the change.

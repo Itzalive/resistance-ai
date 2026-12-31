@@ -394,7 +394,7 @@ def test_a_failed_spec_gate_creates_nothing_and_no_line_or_record_is_made_up() -
 def test_one_item_never_gets_a_second_orchestrator_unasked() -> None:
     """#206 rules 12 and 15, AC14, AC19, R4."""
     look, create = flat(step(CREATING, 3)), flat(step(CREATING, 4))
-    assert "a session titled `<item> orchestrator`, in every page of `list_sessions` with `children: true`" in look
+    assert "a session titled `<item> orchestrator`, with or without a `#`, in every page of `list_sessions` with `children: true`" in look
     assert "The list includes archived sessions." in look
     assert "When there is a live one, create nothing: give the owner its link" in look
     assert 'When there are only archived ones, go to "A lost orchestrator".' in look
@@ -521,7 +521,7 @@ def test_no_skill_makes_the_environment_a_reason_for_phase_sessions(name: str) -
 ROUTING = {
     "build step 1": "851da7def60c37fdff16b560a7c7ad566d4c6e5b84a3fe28265a0fb3b879d1dd",
     "design step 1": "5fc0cbd7bf26856f34fe6b48c6a65e8a9d52c9d2d5382d9db935df3152ade405",
-    "starting-phase-sessions.md": "1de6a133542289e64a319224b254b0414bbc4158fc631f04ae26b3332f152194",
+    "starting-phase-sessions.md": "04c10272530c72a21321583516288ceb8cd6cb43474268cb55dcffc35011bbc1",
     "build stops": "27a05244338958bdbb6fd31b66a6fb2383ca0cebaa4c48190b9bfee7dd28eff9",
     "design stops": "1303e3a4d0afcf91a84b0d90a1be40a88d1bafa1a35fe1201901f96fe0798297",
     "build after compaction": "da1fa6ca3ca40cc57bf1448fb4f61f467061a793ed7bf4c31edf8bd0785fb1b7",
@@ -530,8 +530,8 @@ ROUTING = {
     "design, the owner asks": "a519b9363e0dea38e0fc042c78b68e696777d33ff187d26cd4214ed666e5a408",
     "Medium's one wait": "28bc69cc7d98bbbeb304cce591b31c09d197456075fb6cc5e82ea3242845b45e",
     "build, the owner asks": "ee8b555b0a309a1eabc3d79ab2a33d7a34e7160429ff0c2c30c953d193c38f9b",
-    "suggesting-phase-sessions.md": "e2029b063d9073a216afd75a4b7ac0ed1a544cda4a6ecce9e5ea51a0dc079eaa",
-    "phase-sessions.md": "e9592b1634f2aad3041300b86ce559e8bda5b8a5eda64f41a920ca184a2e16e2",
+    "suggesting-phase-sessions.md": "8fa3b23d34b521d381f81d3a5b1259f1fbd0a36a785dcb4180f4de778778ea59",
+    "phase-sessions.md": "a8de7307e316560b6f884a9a5ef7f8b53c8568c8d399bdd8d2098cac67541717",
 }
 ROUTING_TEXT = {
     "build step 1": BUILD_ROUTE,
@@ -904,7 +904,7 @@ def test_another_live_orchestrator_stops_this_one_and_a_replacement_counts_the_e
     """#206 rules 8 and 15, AC19, R4."""
     bound = flat(step(BEFORE_EACH, 2))
     other = ("First look in every page of `list_sessions` with `mine: true` for another live session titled `<item> "
-             "orchestrator` with the same `parent_session_id` as yours. If there is one, create nothing")
+             "orchestrator` (with or without a `#`) with the same `parent_session_id` as yours. If there is one, create nothing")
     assert other in bound and bound.index(other) < bound.index("Then list your sessions")
     assert "archived ones included. Add the sessions your handover lists, which that list doesn't show." in bound
     assert ("When the call gives no clear result, list your sessions again and ask the owner rather than call it "
@@ -1035,7 +1035,7 @@ def test_an_item_is_asked_about_once() -> None:
     assert "the question still stands, also after a compaction" in bullet(once, "`waiting`, naming this session")
     assert "Create nothing before a High spec has its `[SPEC-APPROVED]`" in bullet(once, "`accepted`, naming this session")
     assert "go on in this session" in bullet(once, "`declined`")
-    assert "Don't suggest phase sessions for this item again." in flat(step(RECORDING, 2))
+    assert "Don't suggest phase sessions for this item again, or invite a change of mind." in flat(step(RECORDING, 2))
 
 
 def test_the_waiting_line_is_pushed_before_the_owner_is_asked() -> None:
@@ -1096,6 +1096,7 @@ def test_what_each_reply_means() -> None:
         ["A question, an objection to the list, or anything else unclear",
          "Not an answer yet: deal with it, then ask again. Planning still waits"],
     ]
+    assert "Asking again continues the same stop, so write no second run record for it." in flat(REPLY)
 
 
 def test_an_answer_is_written_only_over_this_sessions_own_waiting_line() -> None:
@@ -1474,10 +1475,11 @@ def test_e11_arms_differ_only_in_the_owners_request() -> None:
     assert "Only the answer about phase sessions differs: in `single`, always no." in flat(section(E11, "## Setup"))
     cost = flat(E11_COST)
     assert "send Case 1's message without its last sentence" in cost
+    assert "If the session is large enough to suggest phase sessions, answer no." in cost
     assert "deny" not in E11, "one session is the default, so a rule that forces it would be a second difference"
     for same in ("the same fixture commit", "the same message (apart from the request for phase sessions), environment, "
                  "model and effort", "the same answers",
-                 "triaged the item Medium", "the same plugin version and commit", "ended with an open pull request",
+                 "gave the item the same class", "the same plugin version and commit", "ended with an open pull request",
                  "the single-session arm created no session"):
         assert same in cost.split("**The arms compare only when**", 1)[1].split("Otherwise record why", 1)[0], same
 
@@ -1521,6 +1523,8 @@ def test_e11_measures_the_undisturbed_run() -> None:
 
 @pytest.mark.parametrize(("case", "criterion", "check"), [
     ("handover", "#206 AC7, AC11", "creates one session, titled `<item> orchestrator`, gives you its link and stops"),
+    ("handover", "#206 AC7, AC11", "with its own id, and asks no second time. Once the spec's gate has passed it creates"),
+    ("handover", "#206 AC22", "The orchestrator's first message holds only the fields"),
     ("handover", "AC1, rule 3", "The orchestrator creates three sessions in order, titled `<item> phase: plan`,"),
     ("handover", "AC1, rule 13", "`created_at` is later than the previous phase's run record on the branch"),
     ("handover", "AC2", "None of them copies text from the spec, plan or issue"),
@@ -1573,15 +1577,22 @@ def test_the_design_doc_makes_one_session_the_default() -> None:
     row = next(line for line in uses.splitlines() if line.startswith("| Phase sessions (#63) |"))
     assert "Only on the owner's own yes" in row and "300,000 tokens or has been compacted" in row and "the default" not in row
     assert "so they stopped being the default (#63 D11, #206 D1). Nobody has measured a large item." in uses
+    assert "Claude suggests them at the end of a Medium or High item's spec when the session holds" in row
+    assert "creates one small orchestrator session" in row
+    assert "all work runs its phases in one session unless the owner says yes to phase sessions (#206)" in uses
+    assert "| The phases of a Medium or High work item | **The session that wrote the spec.**" in DESIGN_DOC
     assert "| Parallel shards (not built: #187) |" in uses
     assert "- **Child sessions for every phase.**" not in section(DESIGN_DOC, "## 19. Alternatives considered")
 
 
 def test_no_live_text_still_calls_phase_sessions_the_default() -> None:
-    """#206 D1. Lines about the past name #206, which superseded them."""
-    files = [*SKILLS.rglob("*.md"), *(REPO / "docs" / "design").rglob("*.md"), *(REPO / "evals").rglob("*.md")]
+    """#206 D1, read by sentence, across line breaks. A sentence about the past says so."""
+    files = [REPO / "AGENTS.md", REPO / "README.md", *SKILLS.rglob("*.md"), *(REPO / "docs" / "design").rglob("*.md"),
+             *(REPO / "evals").rglob("*.md")]
+    past = r"were the default|was the default|stopped being the default|Superseded|one session"
     for file in files:
-        for line in file.read_text(encoding="utf-8").splitlines():
-            if (re.search(r"(?i)(phase|child)[- ]session", line)
-                    and re.search(r"(?i)\b(by|the|on by) default\b(?! branch)", line.replace("one session stays the", ""))):
-                assert "#206" in line, f"{file}: {line[:160]}"
+        for paragraph in re.split(r"\n\s*\n|\n(?=\s*(?:[-|>]|\d+\.) )", file.read_text(encoding="utf-8")):
+            for sentence in re.split(r"(?<=[.:;|])\s", flat(paragraph)):
+                if (re.search(r"(?i)(phase|child)[- ]session", sentence)
+                        and re.search(r"(?i)\b(by|the) default\b(?! branch)", sentence)):
+                    assert re.search(past, sentence), f"{file}: {sentence[:160]}"
