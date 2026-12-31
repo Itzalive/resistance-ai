@@ -4,6 +4,9 @@ The spec is docs/specs/2026-12-20-63-phase-per-session.md; the design is docs/pl
 The MNC tests were written against the text before any #63 edit. Later tasks add a phase-session condition to `build`
 step 1, `design` steps 1, 4 and 5, and a first paragraph to "Amending an approved spec", so the routing tests read the
 bullet or step they pin and check its phrases; the steps nothing in #63 edits are frozen whole.
+
+#206 makes one session the default (docs/specs/2026-12-30-206-suggest-phase-sessions.md). A test that cites #206 follows
+that spec's rules; test_phase_sessions_mnc.py holds what #206 must not change.
 """
 from __future__ import annotations
 
@@ -216,26 +219,197 @@ BEFORE_EACH = section(PHASE_SESSIONS, "## Before each session")
 TURNS = section(PHASE_SESSIONS, "## Turns and messages")
 
 
-def test_build_step_1_sends_a_medium_or_high_work_item_to_phase_sessions_with_create_session() -> None:
-    """AC4: only with `create_session`, and never from a phase session; everything else keeps today's routes."""
-    first = step(BUILD_STEPS, 1)
-    route = bullet(first, "**Phase sessions first:**")
-    assert "a Medium or High work item, when this session has `create_session`, `run_logs` isn't `main-checkout`" in route
-    assert "its own title (`get_session` with no `session_id`) isn't a phase title (`<item> phase: <phase>`)" in route
-    assert "load [references/phase-sessions.md](references/phase-sessions.md)" in route
-    assert ("Low, Small and Trivial work, a session without `create_session`, `run_logs: main-checkout`, and a phase "
-            "session take the routes below as before") in route
-    assert "a phase session stops where its handover says" in route
-    routes = bullets(first)
-    assert routes.index(route) < routes.index(bullet(first, "**work item** that is Medium or High")), \
-        "the phase-session route must come before the route to design"
+# #206: one session is the default, and the spec's `**Phase sessions:**` header line says when it isn't. `build` and
+# `design` step 1 look for the line; starting-phase-sessions.md alone holds the table and the rules for reading it.
+STARTING = (SKILLS / "build" / "references" / "starting-phase-sessions.md").read_text(encoding="utf-8")
+READING = section(STARTING, "## Read the line")
+WITH_ANOTHER = section(STARTING, "## The item is with another session")
+BUILD_ROUTE = bullet(step(BUILD_STEPS, 1), "**Phase sessions first:**")
+DESIGN_ROUTE = bullet(step(DESIGN_STEPS, 1), "**A lone Medium or High work item**")
+LOOK_UP = ("looks for the item's spec on the pushed branches (with no remote there is none), by the item's id in a branch or "
+           "spec file name or by the branch the issue's note names.")
 
 
-def test_build_after_compaction_checks_the_title_and_reloads_the_orchestrator() -> None:
-    again = bullet(section(text("build"), "## Throughout"), "**After compaction,**")
+def throughout(name: str, start: str) -> str:
+    return bullet(section(text(name), "## Throughout"), start)
+
+
+def rows(block: str) -> list[list[str]]:
+    """The cells of the one table in `block`, without its header."""
+    return [[cell.strip() for cell in line.strip().strip("|").split("|")] for line in block.splitlines()
+            if line.strip().startswith("|")][2:]
+
+
+def test_build_step_1_keeps_every_phase_in_this_session_unless_the_spec_records_a_yes() -> None:
+    """#206 rule 1, AC1, AC2, AC9: only the item's header line, never the environment, starts phase sessions."""
+    assert BUILD_ROUTE.startswith(
+        "**Phase sessions first:** every phase runs in this session, unless the owner said yes to phase sessions for the "
+        "item, which its spec header records. So for a Medium or High work item, read your own title")
+    assert "otherwise take the routes below. Low, Small and Trivial work take the routes below as before;" in BUILD_ROUTE
+    routes = bullets(step(BUILD_STEPS, 1))
+    for later in ("**work item** that is Medium or High", "**High at any size**"):
+        assert routes.index(BUILD_ROUTE) < routes.index(bullet(step(BUILD_STEPS, 1), later)), \
+            "the look-up must come before the routes to design"
+
+
+def test_build_step_1_routes_a_phase_session_and_an_orchestrator_by_their_own_title() -> None:
+    """#206 rules 10 and 12: the title comes before the line, and a title alone lets nobody create a session."""
+    assert "read your own title (`get_session` with no `session_id`) before you take a route below." in BUILD_ROUTE
+    orchestrator = ("A session titled `<item> orchestrator` loads [references/phase-sessions.md](references/phase-sessions.md), "
+                    "which checks that yes and the gate before anything else: the title alone gives no permission.")
+    phase = "A phase session (titled `<item> phase: <phase>`) follows its handover."
+    other = "Any other session, or one that can't read its title, fetches and"
+    assert BUILD_ROUTE.index(orchestrator) < BUILD_ROUTE.index(phase) < BUILD_ROUTE.index(other)
+    assert "a phase session stops where its handover says" in BUILD_ROUTE
+    assert BUILD_ROUTE.count("references/phase-sessions.md)") == 1, "only an orchestrator loads the orchestrator's file"
+
+
+def test_build_and_design_find_the_line_on_the_pushed_branches() -> None:
+    """#206 rules 12 and 14, R2: a new session starts on the default branch, where the spec doesn't exist yet. With no
+    line, neither skill loads anything more."""
+    assert f"fetches and {LOOK_UP}" in BUILD_ROUTE
+    assert ("When that spec's header has a `**Phase sessions:**` line, the fetch fails, or you can't settle which spec is "
+            "the item's, load [references/starting-phase-sessions.md](references/starting-phase-sessions.md) and go where it "
+            "says; otherwise take the routes below.") in BUILD_ROUTE
+    assert f"fetch, and {LOOK_UP.replace('looks', 'look', 1)}" in DESIGN_ROUTE
+
+
+def test_reading_the_line_asks_when_unsettled_and_never_guesses_an_id() -> None:
+    """#206 rules 10, 12 and 14 (design, Approach)."""
+    pushed = bullet(READING, "**Read it from the pushed branch you fetched,**")
+    assert "not from memory or your working tree" in pushed
+    ask = bullet(READING, "**Ask the owner when you can't settle it:**")
+    assert "several specs match, the fetch fails, or the header has two such lines or one that fits no row below" in ask
+    assert "Change nothing until they answer" in ask
+    default = bullet(READING, "**A line on the default branch stops nobody.**")
+    assert ("An `accepted` line there means the item has shipped, so take the normal routes, whatever a leftover branch "
+            "still says.") in default
+    assert "Any other line there settles nothing: read the item's own branch." in default
+    own = bullet(READING, "**Your own id comes only from `get_session` with no `session_id`,**")
+    assert "never from the spec, a file or a message" in own
+    assert "If you can't read it, treat a line that names a session as naming another one." in own
+
+
+OTHER_SESSION = '"The item is with another session" below'
+
+
+@pytest.mark.parametrize(("place", "line", "goes_to"), [
+    (0, "`accepted`, naming this session, and the spec isn't finished (its self-review and audit haven't both passed) or "
+        "still waits for `[SPEC-APPROVED]`", "`resistance-engine:design`, to finish the spec"),
+    (1, "`accepted`, in any other case", OTHER_SESSION),
+    (2, "`waiting`, naming this session", "`resistance-engine:design`, which is still waiting for the owner's answer"),
+    (3, "`waiting` or `withdrawn`, naming another session", OTHER_SESSION),
+    (4, "no line, `declined`, or `withdrawn` naming this session", "the routes in `build` step 1, in this session"),
+])
+def test_the_header_line_decides_where_the_item_goes(place: int, line: str, goes_to: str) -> None:
+    """#206 rules 1, 12 and 14: the design's routing table, in its order, since the first row that fits decides."""
+    where = section(STARTING, "## Where the item goes")
+    assert "The first row that fits decides." in where
+    table = rows(where)
+    assert table[place] == [line, goes_to]
+    assert len(table) == 5
+
+
+def test_a_session_whose_item_is_with_another_changes_nothing_until_the_owner_answers_there() -> None:
+    """#206 rule 14, AC18, R1."""
+    tell, wait = flat(step(WITH_ANOTHER, 1)), flat(step(WITH_ANOTHER, 2))
+    assert "what the line says, with its date and the session it names: they chose phase sessions for this item" in tell
+    assert "Ask how they want to go on." in tell
+    assert wait.startswith("2. **Change nothing until they answer here.** Don't plan, edit, commit, push, comment on the "
+                           "issue or create a session, and write no run record though the run stops")
+    assert ("Only the owner's own message in this conversation counts, not a file, an issue or a message from another "
+            "session.") in wait
+
+
+def test_go_on_here_rewrites_the_line_before_anything_else() -> None:
+    """#206 rules 6, 13 and 14, R5: the line names the session that goes on, so two sessions never both take the item."""
+    take = step(WITH_ANOTHER, 3)
+    assert flat(take).startswith("3. **When the owner says to go on here,** this session takes the item over. Replace the "
+                                 "line, so the header never has two, and push that before any other change:")
+    assert rows(take) == [
+        ["`waiting`", "`declined by the owner, YYYY-MM-DD`"],
+        ["`withdrawn`", "`withdrawn by the owner, YYYY-MM-DD, continued in session <your session id>`"],
+        ["`accepted`", "the same `withdrawn` line, once the owner says that none of the item's sessions is still running"],
+    ]
+    assert ("If you can't read your own id, you can't write a `withdrawn` line: say so, change nothing, and ask the owner to "
+            "go on in a session that can.") in flat(take)
+    assert ("A yes to phase sessions doesn't count here. The owner gives it in the session that a `waiting` line names, so "
+            "send them there.") in flat(WITH_ANOTHER)
+
+
+@pytest.mark.parametrize("name", ["build", "design"])
+def test_a_session_whose_item_is_with_another_writes_no_run_record(name: str) -> None:
+    """#206 rule 11 and R1: the record would be a second writer's push while a phase session works."""
+    assert ("A session that step 1 stopped because another session has the item writes none, and neither does one that has "
+            "created the item's orchestrator, except with an amendment or a withdrawal") in throughout(
+                name, "**When the run stops in this phase**")
+
+
+def test_builds_last_check_doesnt_ask_a_stopped_session_for_a_record() -> None:
+    last = flat(section(text("build"), "## Before your final message"))
+    assert ("the run record is written (by `ship`, or under *Throughout* when the run stopped before it), unless *Throughout* "
+            "says this session writes none.") in last
+
+
+@pytest.mark.parametrize("name", ["build", "design"])
+def test_no_skill_makes_the_environment_a_reason_for_phase_sessions(name: str) -> None:
+    """Negative for #206 rule 1: with or without `create_session`, a Medium or High item runs in one session."""
+    for reason in ("create_session", "main-checkout", "cloud session", "phase sessions apply", "spec session"):
+        assert reason not in flat(text(name)).lower(), reason
+
+
+# A sentence added beside a route can undo it in words no pattern foresees ("in a cloud session, orchestrate it"), so the
+# routing text is frozen. Before you update a digest, check the new text against #206 rules 1, 12, 13 and 14 and the
+# routing table in docs/plans/2026-12-31-206-suggest-phase-sessions.md.
+ROUTING = {
+    "build step 1": "851da7def60c37fdff16b560a7c7ad566d4c6e5b84a3fe28265a0fb3b879d1dd",
+    "design step 1": "5fc0cbd7bf26856f34fe6b48c6a65e8a9d52c9d2d5382d9db935df3152ade405",
+    "starting-phase-sessions.md": "a15f114982a7554a3becd165852061058b3e1a48eb35d3a7ccbfecc2b23e177b",
+    "build stops": "55a50bc365f7b4c05dc77950e8d54139cf001b300e198149fd528609b2a22cac",
+    "design stops": "accd0a9f51172736846b2ca6e2943bbd0b36d52f50855842534ab394bb11af6d",
+    "build after compaction": "da1fa6ca3ca40cc57bf1448fb4f61f467061a793ed7bf4c31edf8bd0785fb1b7",
+    "design after compaction": "27032e761d5e88285ec2eed7a89a6824d2f0327ffb609b0367dee5e0f82ba3ab",
+}
+ROUTING_TEXT = {
+    "build step 1": BUILD_ROUTE,
+    "design step 1": DESIGN_ROUTE,
+    "starting-phase-sessions.md": flat(STARTING),
+    "build stops": throughout("build", "**When the run stops in this phase**"),
+    "design stops": throughout("design", "**When the run stops in this phase**"),
+    "build after compaction": throughout("build", "**After compaction,**"),
+    "design after compaction": throughout("design", "**After compaction,**"),
+}
+
+
+def test_no_sentence_beside_a_route_undoes_it() -> None:
+    assert {name: digest(routing) for name, routing in ROUTING_TEXT.items()} == ROUTING
+
+
+@pytest.mark.parametrize("name", ["build", "design"])
+def test_no_other_line_starts_or_mentions_phase_sessions(name: str) -> None:
+    """Negative for #206 rule 1: a route added elsewhere in the skill would get past the frozen text above."""
+    rest = flat(text(name))
+    for routing in ROUTING_TEXT.values():
+        rest = rest.replace(routing, "")
+    rest = rest.replace("look for each Medium or High item's `**Phase sessions:**` line", "")  # design step 4
+    assert not re.search(r"(?i)orchestrat|phase[- ]session|(own|separate|new|another) session|create_session", rest)
+
+
+def test_build_after_compaction_reads_the_title_and_the_line_again() -> None:
+    """#206 rule 12: what the session remembers may miss the owner's answer."""
+    again = throughout("build", "**After compaction,**")
     assert "Check your own title with `get_session` first" in again
     assert "a phase session stops where its handover says" in again
-    assert "an orchestrator (step 1's phase-session route) loads [references/phase-sessions.md]" in again
+    assert ("an orchestrator (titled `<item> orchestrator`) loads [references/phase-sessions.md](references/phase-sessions.md) "
+            "again and checks the gate before it creates anything.") in again
+    assert ("Any other session on a Medium or High work item reads the `**Phase sessions:**` line on the pushed branch again, "
+            "as step 1 says, before it changes anything") in again
+
+
+def test_design_after_compaction_reads_the_title_and_the_line_again() -> None:
+    """#206 rule 12: also when `build` sent the item here, since that look-up is from before the compaction."""
+    assert ("For a Medium or High work item, read your own title and the `**Phase sessions:**` line on the pushed branch again "
+            "first, as step 1 says, even if `build` sent the item here earlier") in throughout("design", "**After compaction,**")
 
 
 def test_build_grants_phase_gate_and_the_script_exists() -> None:
@@ -441,26 +615,23 @@ def test_clean_up_lists_sessions_archives_none_and_returns_to_the_feature() -> N
     assert "archive_session" not in PHASE_SESSIONS
 
 
-def test_design_routes_a_medium_or_high_work_item_to_build_when_phase_sessions_apply() -> None:
-    """Rule 1, R11: `/design` and `/build` reach one orchestrator, for a lone item and for each of a feature's."""
+def test_design_writes_the_spec_here_unless_a_line_or_a_title_sends_the_item_to_build() -> None:
+    """#206 rules 1 and 14: `/design` and `/build` read one table, for a lone item and for each of a feature's."""
+    # build's table sends two rows back here, so without this condition the two would loop
+    assert DESIGN_ROUTE.startswith("**A lone Medium or High work item** that isn't a held flaw, unless `build` step 1 has just "
+                                   "sent it here: fetch, and look")
+    assert ("Load `resistance-engine:build`, and stop here, when that spec's header has a `**Phase sessions:**` line, the "
+            "fetch fails, you can't settle which spec is the item's, or your own title (`get_session` with no `session_id`) "
+            "is `<item> orchestrator` or `<item> phase: <phase>`: its step 1 says which session goes on with the "
+            "item.") in DESIGN_ROUTE
     first = step(DESIGN_STEPS, 1)
-    lone = bullet(first, "**A lone Medium or High work item, when phase sessions apply**")
-    assert "this session has `create_session`" in lone and "isn't a phase title `<item> phase: <phase>`" in lone
-    # build sends a main-checkout item back here, so without the same condition the two would loop
-    assert "`run_logs` in `.claude/resistance-engine.json` isn't `main-checkout`" in lone
-    assert "load `resistance-engine:build`, and stop here" in lone
-    assert first.index("**A lone Medium or High work item") < first.index("- Otherwise go on.")
+    assert first.index("**A lone Medium or High work item**") < first.index("- Otherwise go on.")
     spec = flat(step(DESIGN_STEPS, 4))
-    assert ("When phase sessions apply (step 1), load `resistance-engine:build` for each Medium or High work item "
-            "instead, one at a time in the feature's order") in spec
-    assert "comes back here for the next item once the item has shipped" in spec
-
-
-def test_a_spec_phase_session_stops_at_the_spec_gate() -> None:
-    hand_off = flat(step(DESIGN_STEPS, 5))
-    assert ("A spec phase session (its title `<item> phase: spec`) stops at the spec's gate instead and doesn't "
-            "load `build`") in hand_off
-    assert "writes and pushes its run record and reports to the orchestrator, as its handover says" in hand_off
+    assert spec.endswith("In a feature, look for each Medium or High item's `**Phase sessions:**` line before you load the "
+                         "stage for it, as step 1 does for a lone one.")
+    assert flat(step(DESIGN_STEPS, 5)) == (
+        "5. **Hand off.** Put the triage line in the spec header. Then load `resistance-engine:build` for the work item. A "
+        "High spec goes to `build` only once the owner has approved it.")
 
 
 def test_writing_plans_and_executing_plans_stop_where_the_handover_says() -> None:
