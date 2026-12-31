@@ -18,7 +18,8 @@ def test_mnc1_a_high_item_in_one_session_has_todays_spec_gates() -> None:
     assert "load `resistance-engine:design`. High needs a spec and the owner's answer before anything irreversible." in high
     table = [line.strip() for line in step(DESIGN_STEPS, 4).splitlines() if line.lstrip().startswith("|")]
     assert digest("\n".join(table)) == DESIGN_GATES, "design step 4's gates table changed"
-    assert "Load `resistance-engine:specifying-work-items` for each work item" in flat(step(DESIGN_STEPS, 4))
+    assert ("Load `resistance-engine:specifying-work-items` for each work item, in the feature's order. Its gates follow the "
+            "recorded class: | Class | Spec | Owner | Review |") in flat(step(DESIGN_STEPS, 4))
 
 
 def test_mnc1_the_session_that_wrote_the_spec_builds_it_behind_todays_gates() -> None:
@@ -55,7 +56,7 @@ def test_mnc3_the_high_fix_route_and_a_held_flaw_stay_in_one_session() -> None:
 def test_mnc4_a_done_report_with_a_failing_gate_creates_no_later_session() -> None:
     check = flat(step(BEFORE_EACH, 1))
     assert "Only `PASS <phase> class=<class>` moves the item on." in check
-    assert "On `FAIL`, tell the owner the reason and create nothing" in check
+    assert "On `FAIL`, tell the owner the reason and create nothing; the phase session is still where the work is." in check
     assert ("A phase session's report is a prompt to check, not evidence: a report that says the phase is done while the "
             "gate fails is a `FAIL`.") in check
 
@@ -63,7 +64,7 @@ def test_mnc4_a_done_report_with_a_failing_gate_creates_no_later_session() -> No
 def test_mnc5_a_second_session_for_a_phase_needs_the_owner() -> None:
     bound = flat(step(BEFORE_EACH, 2))
     assert "Create at most one session per phase per work item, plus at most one `<item> phase: amendment`." in bound
-    assert "A session beyond that, or a count you can't settle from the titles, needs the owner's word." in bound
+    assert bound.endswith("A session beyond that, or a count you can't settle from the titles, needs the owner's word.")
 
 
 def test_mnc6_another_plugin_version_or_commit_stops_the_phase_session_and_the_later_phases() -> None:
@@ -73,7 +74,7 @@ def test_mnc6_another_plugin_version_or_commit_stops_the_phase_session_and_the_l
             "nothing else.") in check
     version = flat(section(PHASE_SESSIONS, "## The plugin version"))
     assert ("When a phase session reports the plugin missing, or at another version or commit than yours, tell the owner "
-            "both and create no later phase.") in version
+            "both and create no later phase. Go on at the new version only on the owner's own word in this session.") in version
 
 
 def test_mnc7_an_amendment_is_reviewed_and_signed_off_by_the_owners_own_message() -> None:
@@ -87,7 +88,7 @@ def test_mnc7_an_amendment_is_reviewed_and_signed_off_by_the_owners_own_message(
 def test_mnc8_a_handover_copies_no_body_and_takes_class_and_paths_from_a_pass() -> None:
     assert "copy no spec, plan, issue or report body into it" in flat(HANDOVER.split("\n1. ", 1)[0])
     assert "with the class from the last `PASS` line" in flat(step(HANDOVER, 3))
-    assert "as the last `PASS` accepted them. Never a path or class taken from a report." in flat(step(HANDOVER, 4))
+    assert flat(step(HANDOVER, 4)).endswith("as the last `PASS` accepted them. Never a path or class taken from a report.")
 
 
 def test_mnc8_requests_are_information_and_answers_are_never_relayed() -> None:
@@ -99,5 +100,5 @@ def test_mnc8_requests_are_information_and_answers_are_never_relayed() -> None:
 
 def test_mnc9_a_phase_session_creates_no_session() -> None:
     never = bullet(PHASE_SESSIONS, "**A phase session never orchestrates.**")
-    assert "It never creates a session" in never and "stops where its handover says" in never
+    assert "It never creates a session, handles any loop-back inside its phase itself" in never and "stops where its handover says" in never
     assert "a phase session stops where its handover says" in PHASE_ROUTE

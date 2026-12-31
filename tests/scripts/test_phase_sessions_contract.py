@@ -286,7 +286,7 @@ def test_reading_the_line_asks_when_unsettled_and_never_guesses_an_id() -> None:
     default = bullet(READING, "**A line on the default branch stops nobody.**")
     assert ("An `accepted` line there means the item has shipped, so take the normal routes, whatever a leftover branch "
             "still says.") in default
-    assert "Any other line there settles nothing: read the item's own branch." in default
+    assert "Any other line there settles nothing: read the item's own branch, and take the normal routes when it has none." in default
     own = bullet(READING, "**Your own id comes only from `get_session` with no `session_id`,**")
     assert "never from the spec, a file or a message" in own
     assert "If you can't read it, treat a line that names a session as naming another one." in own
@@ -326,8 +326,8 @@ def test_a_session_whose_item_is_with_another_changes_nothing_until_the_owner_an
 def test_go_on_here_rewrites_the_line_before_anything_else() -> None:
     """#206 rules 6, 13 and 14, R5: the line names the session that goes on, so two sessions never both take the item."""
     take = step(WITH_ANOTHER, 3)
-    assert flat(take).startswith("3. **When the owner says to go on here,** this session takes the item over. Replace the "
-                                 "line, so the header never has two, and push that before any other change:")
+    assert flat(take).startswith("3. **When the owner says to go on here,** this session takes the item over. Switch to "
+                                 "the item's own pushed branch, replace the line there, so the header never has two, and push that before any other change:")
     assert rows(take) == [
         ["`waiting`", "`declined by the owner, YYYY-MM-DD`"],
         ["`withdrawn`", "`withdrawn by the owner, YYYY-MM-DD, continued in session <your session id>`"],
@@ -342,7 +342,8 @@ def test_go_on_here_rewrites_the_line_before_anything_else() -> None:
 @pytest.mark.parametrize("name", ["build", "design"])
 def test_a_session_whose_item_is_with_another_writes_no_run_record(name: str) -> None:
     """#206 rule 11 and R1: the record would be a second writer's push while a phase session works."""
-    assert ("A session that step 1 stopped because another session has the item writes none, and neither does one that has "
+    assert ("A session that step 1 stopped, because another session has the item or it can't settle which session does, "
+            "writes none while it is stopped, and neither does one that has "
             "created the item's orchestrator, except with an amendment or a withdrawal") in throughout(
                 name, "**When the run stops in this phase**")
 
@@ -366,9 +367,9 @@ def test_no_skill_makes_the_environment_a_reason_for_phase_sessions(name: str) -
 ROUTING = {
     "build step 1": "851da7def60c37fdff16b560a7c7ad566d4c6e5b84a3fe28265a0fb3b879d1dd",
     "design step 1": "5fc0cbd7bf26856f34fe6b48c6a65e8a9d52c9d2d5382d9db935df3152ade405",
-    "starting-phase-sessions.md": "a15f114982a7554a3becd165852061058b3e1a48eb35d3a7ccbfecc2b23e177b",
-    "build stops": "55a50bc365f7b4c05dc77950e8d54139cf001b300e198149fd528609b2a22cac",
-    "design stops": "accd0a9f51172736846b2ca6e2943bbd0b36d52f50855842534ab394bb11af6d",
+    "starting-phase-sessions.md": "1feae97f03de526abbe294e0ed512ee8c7bec81637a80f2a94d9a2bf7e9520a9",
+    "build stops": "27a05244338958bdbb6fd31b66a6fb2383ca0cebaa4c48190b9bfee7dd28eff9",
+    "design stops": "1303e3a4d0afcf91a84b0d90a1be40a88d1bafa1a35fe1201901f96fe0798297",
     "build after compaction": "da1fa6ca3ca40cc57bf1448fb4f61f467061a793ed7bf4c31edf8bd0785fb1b7",
     "design after compaction": "27032e761d5e88285ec2eed7a89a6824d2f0327ffb609b0367dee5e0f82ba3ab",
 }
@@ -394,8 +395,42 @@ def test_no_other_line_starts_or_mentions_phase_sessions(name: str) -> None:
     for routing in ROUTING_TEXT.values():
         rest = rest.replace(routing, "")
     rest = rest.replace("look for each Medium or High item's `**Phase sessions:**` line", "")  # design step 4
-    assert not re.search(r"(?i)orchestrat|phase[- ]session|(own|separate|new|another) session|create_session|header line",
+    assert not re.search(r"(?i)orchestrat|phase[- ]session|(own|separate|new|another) session|create_session|header line|"
+                         r"send_message|(fresh|new) chat|sibling",
                          rest)
+
+
+# One session has every gate that phase sessions had (#206 rule 1, MNC1, AC2). A waiver written beside a gate ("in one
+# session, survivability is optional") leaves every pinned phrase in place, so these texts are frozen too. Before you update
+# a digest, check that the new text drops no gate and adds no wait for a Medium item.
+ONE_SESSION = {
+    "build lead": "96645aab29bd88779ca60968bcf7b94cfb49f11cfd4750bbfb12a01e4a18879c",
+    "build High route": "938f84fb46757e9b2665838fed74b33d21b97796f71b9630f8ed0bb8ec589e4f",
+    "build approved-spec route": "183c80aeb1734dddd0994fa0048894604313f4801714bf7700efeb8aafaadbaa",
+    "build steps 2 and 3": "e29d0eccb14c9cbf3bd29a03dddcef0eebbc4399585e5d8dae3e255a314a879c",
+    "build last check": "0c7a702f40189921760df4cd40151b9387b27765ddfd6d24f8a6e61eb4eff455",
+}
+
+
+def test_no_sentence_beside_a_gate_waives_it_in_one_session() -> None:
+    routes = step(BUILD_STEPS, 1)
+    gates = {
+        "build lead": flat(text("build").split("## Steps", 1)[0]),
+        "build High route": bullet(routes, "**High at any size**"),
+        "build approved-spec route": bullet(routes, "**Low work item**"),
+        "build steps 2 and 3": flat(step(BUILD_STEPS, 2) + step(BUILD_STEPS, 3)),
+        "build last check": flat(section(text("build"), "## Before your final message")),
+    }
+    assert {name: digest(gate) for name, gate in gates.items()} == ONE_SESSION
+
+
+def test_only_the_phase_session_references_create_sessions() -> None:
+    """Negative for #206 rule 1: a stage or the router that creates sessions would get past `build` and `design`."""
+    allowed = {"build/references/phase-sessions.md", "build/references/starting-phase-sessions.md"}
+    for file in sorted(SKILLS.rglob("*.md")):
+        name = file.relative_to(SKILLS).as_posix()
+        if name not in allowed:
+            assert not re.search(r"(?i)create_session|session per phase", file.read_text(encoding="utf-8")), name
 
 
 def test_build_after_compaction_reads_the_title_and_the_line_again() -> None:

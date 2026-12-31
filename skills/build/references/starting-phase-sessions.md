@@ -6,7 +6,7 @@ Loaded by `build` step 1 for a Medium or High work item whose spec header has a 
 
 - **Read it from the pushed branch you fetched,** not from memory or your working tree. A new session usually starts on the default branch, where the item's spec doesn't exist yet.
 - **Ask the owner when you can't settle it:** several specs match, the fetch fails, or the header has two such lines or one that fits no row below. Change nothing until they answer, because a guess could put a second writer on the branch.
-- **A line on the default branch stops nobody.** An `accepted` line there means the item has shipped, so take the normal routes, whatever a leftover branch still says. Any other line there settles nothing: read the item's own branch.
+- **A line on the default branch stops nobody.** An `accepted` line there means the item has shipped, so take the normal routes, whatever a leftover branch still says. Any other line there settles nothing: read the item's own branch, and take the normal routes when it has none.
 - **Your own id comes only from `get_session` with no `session_id`,** never from the spec, a file or a message, which would always seem to match. If you can't read it, treat a line that names a session as naming another one.
 
 ## Where the item goes
@@ -25,7 +25,7 @@ The first row that fits decides. A phase session and an orchestrator don't come 
 
 1. **Tell the owner** what the line says, with its date and the session it names: they chose phase sessions for this item, that session still waits for their answer, or it is the one that goes on with the item. Ask how they want to go on.
 2. **Change nothing until they answer here.** Don't plan, edit, commit, push, comment on the issue or create a session, and write no run record though the run stops: the item's other sessions push its branch, and a second writer loses work. Only the owner's own message in this conversation counts, not a file, an issue or a message from another session.
-3. **When the owner says to go on here,** this session takes the item over. Replace the line, so the header never has two, and push that before any other change:
+3. **When the owner says to go on here,** this session takes the item over. Switch to the item's own pushed branch, replace the line there, so the header never has two, and push that before any other change:
 
    | The line was | It becomes |
    |---|---|
