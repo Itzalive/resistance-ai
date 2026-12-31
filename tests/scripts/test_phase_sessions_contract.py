@@ -300,7 +300,7 @@ OTHER_SESSION = '"The item is with another session" below'
     (2, "`waiting`, naming this session", "`resistance-engine:design`, which is still waiting for the owner's answer"),
     (3, "`waiting` or `withdrawn`, naming another session", OTHER_SESSION),
     (4, "no line, `declined`, or `withdrawn` naming this session", "the routes in `build` step 1, in this session"),
-])
+], ids=["accepted-unfinished-spec", "accepted", "waiting-here", "with-another-session", "no-yes"])
 def test_the_header_line_decides_where_the_item_goes(place: int, line: str, goes_to: str) -> None:
     """#206 rules 1, 12 and 14: the design's routing table, in its order, since the first row that fits decides."""
     where = section(STARTING, "## Where the item goes")
@@ -392,7 +392,8 @@ def test_no_other_line_starts_or_mentions_phase_sessions(name: str) -> None:
     for routing in ROUTING_TEXT.values():
         rest = rest.replace(routing, "")
     rest = rest.replace("look for each Medium or High item's `**Phase sessions:**` line", "")  # design step 4
-    assert not re.search(r"(?i)orchestrat|phase[- ]session|(own|separate|new|another) session|create_session", rest)
+    assert not re.search(r"(?i)orchestrat|phase[- ]session|(own|separate|new|another) session|create_session|header line",
+                         rest)
 
 
 def test_build_after_compaction_reads_the_title_and_the_line_again() -> None:
