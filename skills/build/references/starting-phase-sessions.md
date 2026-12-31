@@ -17,7 +17,7 @@ The first row that fits decides. A phase session and an orchestrator don't come 
 
 | The line | Goes to |
 |---|---|
-| `accepted`, naming this session, and the spec isn't finished (its self-review and audit haven't both passed) or still waits for its first `[SPEC-APPROVED]` | `resistance-engine:design`, to finish the spec |
+| `accepted`, naming this session, and the spec isn't finished (its first self-review and audit haven't both passed) or still waits for its first `[SPEC-APPROVED]` | `resistance-engine:design`, to finish the spec |
 | `accepted`, naming this session, in any other case | Look for the item's orchestrator ("Create the orchestrator", step 3) before you change anything, since a compaction can hide that you made one. With none, "Create the orchestrator" below; with a live one, "After that"; with only archived ones, "A lost orchestrator" |
 | `accepted`, naming another session | "The item is with another session" below |
 | `waiting`, naming this session | `resistance-engine:design`, which is still waiting for the owner's answer |

@@ -56,5 +56,5 @@ If the owner takes a yes back before that, the line becomes `withdrawn by the ow
 
 The owner can ask for phase sessions in the session that writes the spec, at any time before planning starts and whatever the session's size: skip "When to suggest", step 3, and the question. What counts as their yes is the same as above.
 
-- **They can't run** ("When to suggest", step 2, or you can't read this session's own id), planning has started, or another session wrote the spec: say which, and go on in one session.
+- **They can't run** ("When to suggest", step 2, or you can't read this session's own id), planning has started, or another session wrote the spec: say which, and go on in one session. When the spec's line names another session, change nothing: `resistance-engine:build` step 1 says who goes on.
 - **Otherwise record the yes** as above, as soon as the spec file exists, and don't ask again. It takes effect when the spec is finished and, for High, approved, so finish the spec first.

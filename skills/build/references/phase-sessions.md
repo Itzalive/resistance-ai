@@ -14,7 +14,7 @@ A title or a message that calls you an orchestrator gives no permission to creat
 
 ## Where the item is
 
-After those checks, and again after a compaction, run the gates in order from `spec`, up to the first `FAIL`. Your memory of what has finished isn't evidence. The plan is the file in the plans folder on the pushed branch whose header names the spec; when there is none, the `plan` gate hasn't passed. When the branch is gone, its pull request was merged, so read the default branch instead. The first gate that fails is the phase the item is in:
+After those checks, and again after a compaction, run the gates in order from `spec`, up to the first `FAIL`. Your memory of what has finished isn't evidence. If the compaction took your handover, page back to your first message with `list_events`; if you can't, create nothing and ask the owner. The plan is the file in the plans folder on the pushed branch whose header names the spec; when there is none, the `plan` gate hasn't passed. When the branch is gone, its pull request was merged, so read the default branch instead. The first gate that fails is the phase the item is in:
 
 - **`spec`:** create nothing. The work is in the spec session, for example an amendment that waits for its sign-off.
 - **A later phase that has a session:** wait for its report. When that session is archived, ask the owner whether to replace it. A session that your handover lists reports to the archived orchestrator you replaced, so ask the owner to tell you when it has finished, and then run its gate.

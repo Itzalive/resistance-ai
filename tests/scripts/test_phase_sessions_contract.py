@@ -11,6 +11,7 @@ that spec's rules; test_phase_sessions_mnc.py holds what #206 must not change.
 from __future__ import annotations
 
 import hashlib
+import importlib.util
 import re
 from pathlib import Path
 
@@ -309,7 +310,7 @@ OTHER_SESSION = '"The item is with another session" below'
 
 
 @pytest.mark.parametrize(("place", "line", "goes_to"), [
-    (0, "`accepted`, naming this session, and the spec isn't finished (its self-review and audit haven't both passed) or "
+    (0, "`accepted`, naming this session, and the spec isn't finished (its first self-review and audit haven't both passed) or "
         "still waits for its first `[SPEC-APPROVED]`", "`resistance-engine:design`, to finish the spec"),
     (1, "`accepted`, naming this session, in any other case",
      'Look for the item\'s orchestrator ("Create the orchestrator", step 3) before you change anything, since a compaction can '
@@ -520,7 +521,7 @@ def test_no_skill_makes_the_environment_a_reason_for_phase_sessions(name: str) -
 ROUTING = {
     "build step 1": "851da7def60c37fdff16b560a7c7ad566d4c6e5b84a3fe28265a0fb3b879d1dd",
     "design step 1": "5fc0cbd7bf26856f34fe6b48c6a65e8a9d52c9d2d5382d9db935df3152ade405",
-    "starting-phase-sessions.md": "028ad6e98f92d0832203e1bdda266f5f8fa43819b8c01587722f94949bbb78e8",
+    "starting-phase-sessions.md": "1de6a133542289e64a319224b254b0414bbc4158fc631f04ae26b3332f152194",
     "build stops": "27a05244338958bdbb6fd31b66a6fb2383ca0cebaa4c48190b9bfee7dd28eff9",
     "design stops": "1303e3a4d0afcf91a84b0d90a1be40a88d1bafa1a35fe1201901f96fe0798297",
     "build after compaction": "da1fa6ca3ca40cc57bf1448fb4f61f467061a793ed7bf4c31edf8bd0785fb1b7",
@@ -528,9 +529,9 @@ ROUTING = {
     "design step 5": "56029910b8cd2010a35b4e0956738cc67cd860070f8c8eca47285d69bf6dcd64",
     "design, the owner asks": "a519b9363e0dea38e0fc042c78b68e696777d33ff187d26cd4214ed666e5a408",
     "Medium's one wait": "28bc69cc7d98bbbeb304cce591b31c09d197456075fb6cc5e82ea3242845b45e",
-    "build, the owner asks": "95abcd484c7f4c5c7616d600f7bfaab096a1413e5736ef8322b97681b8083221",
-    "suggesting-phase-sessions.md": "97aa5345d7441128021894f1d6244ca152bdae87a96c507b24a5b5356e003695",
-    "phase-sessions.md": "be316dc01e5dcde80673b930a6e68499824c0efcfde139d0d4f49b50795c8b0e",
+    "build, the owner asks": "ee8b555b0a309a1eabc3d79ab2a33d7a34e7160429ff0c2c30c953d193c38f9b",
+    "suggesting-phase-sessions.md": "e2029b063d9073a216afd75a4b7ac0ed1a544cda4a6ecce9e5ea51a0dc079eaa",
+    "phase-sessions.md": "e9592b1634f2aad3041300b86ce559e8bda5b8a5eda64f41a920ca184a2e16e2",
 }
 ROUTING_TEXT = {
     "build step 1": BUILD_ROUTE,
@@ -563,6 +564,40 @@ def test_no_other_line_starts_or_mentions_phase_sessions(name: str) -> None:
     assert not re.search(r"(?i)orchestrat|phase[- ]session|(own|separate|new|another) session|create_session|header line|"
                          r"send_message|(fresh|new) chat|sibling",
                          rest)
+
+
+# How often each other skill file names phase sessions. `build` and `design` are covered above, the stage and
+# `recording-runs` by test_the_stage_and_the_records_say_no_more_about_these_sessions.
+MENTIONS = {
+    "assessing-risk/held-flaws.md": 1, "executing-plans/SKILL.md": 3, "ship/SKILL.md": 1, "triaging-work/high-fix.md": 1,
+    "writing-plans/SKILL.md": 2, "specifying-work-items/references/hand-back.md": 4,
+    "specifying-work-items/references/spec-template.md": 1,
+}
+
+
+def test_no_other_skill_suggests_phase_sessions_or_waives_the_wait() -> None:
+    """Negative for #206 rules 1, 2 and 5, AC1, AC4: a stage that suggests them at triage or after planning started, or
+    lets a Medium plan start while the question is open, would get past `design` step 5."""
+    covered = ("build/", "design/", "specifying-work-items/SKILL.md", "recording-runs/SKILL.md")
+    found = {}
+    for file in sorted(SKILLS.rglob("*.md")):
+        name = file.relative_to(SKILLS).as_posix()
+        count = len(re.findall(r"(?i)phase[- ]session", file.read_text(encoding="utf-8")))
+        if count and not name.startswith(covered):
+            found[name] = count
+    assert found == MENTIONS
+
+
+def test_build_and_design_gain_no_other_standing_rule() -> None:
+    """#206 rules 1 and 5: "Medium work never stops for the owner", as a rule of its own, names no phase session."""
+    def names(skill: str) -> list[str]:
+        return [b.split("**")[1].rstrip(",") for b in bullets(section(text(skill), "## Throughout"))]
+
+    assert names("build") == ["When the run stops in this phase", "When the owner asks for phase sessions",
+                              "Before a command that writes outside the working tree",
+                              "Re-triage when a step finds the class is higher", "After compaction"]
+    assert names("design") == ["When the run stops in this phase", "When the owner asks for phase sessions",
+                               "Re-triage when a stage finds the class is higher", "After compaction"]
 
 
 # One session has every gate that phase sessions had (#206 rule 1, MNC1, AC2). A waiver written beside a gate ("in one
@@ -881,6 +916,8 @@ def test_a_compacted_or_replacement_orchestrator_finds_the_phase_from_the_gates(
     where = flat(WHERE_IT_IS)
     assert ("After those checks, and again after a compaction, run the gates in order from `spec`, up to the first "
             "`FAIL`.") in where
+    assert ("If the compaction took your handover, page back to your first message with `list_events`; if you can't, create "
+            "nothing and ask the owner.") in where  # it lists the sessions a replacement must count
     assert "create nothing. The work is in the spec session" in bullet(WHERE_IT_IS, "**`spec`:**")
     has = bullet(WHERE_IT_IS, "**A later phase that has a session:**")
     assert "wait for its report. When that session is archived, ask the owner whether to replace it." in has
@@ -1082,6 +1119,18 @@ def test_a_yes_writes_the_line_the_spec_owner_and_the_issue_note_and_creates_not
                            "orchestrator. Create no session from here.")
 
 
+def test_the_gate_accepts_the_line_that_the_text_writes() -> None:
+    """AC7, AC13: the script's own tests write the line themselves, so its form there and in the text could drift apart."""
+    form = re.search(r"the line becomes `(accepted [^`]+)`", flat(step(RECORDING, 3))).group(1)
+    spec_from = importlib.util.spec_from_file_location("phase_gate", SKILLS / "build" / "scripts" / "phase-gate.py")
+    gate = importlib.util.module_from_spec(spec_from)
+    spec_from.loader.exec_module(gate)
+    filled = form.replace("<item>", "#206").replace("YYYY-MM-DD", "2026-12-31").replace("<session id>", "session_01")
+    gate.owner_said_yes(f"# Tags (#206)\n\n**Phase sessions:** {filled}\n", "206", "session_01")
+    with pytest.raises(gate.GateFailed):
+        gate.owner_said_yes(f"# Tags (#206)\n\n**Phase sessions:** {filled}\n", "206", "session_02")
+
+
 def test_a_yes_taken_back_before_the_hand_off_names_this_session() -> None:
     """#206 rule 13."""
     assert ("the line becomes `withdrawn by the owner, YYYY-MM-DD, continued in session <session id>`, with this session's own "
@@ -1096,6 +1145,8 @@ def test_the_owner_can_ask_first_at_any_size_but_not_where_phase_sessions_cant_r
     cant = bullet(ASKED_FIRST, "**They can't run**")
     assert '("When to suggest", step 2, or you can\'t read this session\'s own id), planning has started, or another session wrote the spec' in cant
     assert "say which, and go on in one session" in cant
+    # rule 14: a session that `build` step 1 stopped would otherwise plan an item that another session has
+    assert cant.endswith("When the spec's line names another session, change nothing: `resistance-engine:build` step 1 says who goes on.")
     record = bullet(ASKED_FIRST, "**Otherwise record the yes**")
     assert "as soon as the spec file exists, and don't ask again" in record
     assert "It takes effect when the spec is finished and, for High, approved, so finish the spec first." in record
@@ -1112,7 +1163,7 @@ def test_build_and_design_each_say_what_a_request_does() -> None:
         "**When the owner asks for phase sessions** for a Medium or High work item, load `resistance-engine:design` if its "
         "planning hasn't started: that skill records the request. A bug fix on the High fix route has no spec to record it "
         "in, so say that it can't have them. Once planning has started, say that it is too late, because "
-        "this session already holds the plan's context, and go on here.")
+        "this session already holds the plan's context, and go on here unless another session has the item.")
 
 
 def test_writing_plans_and_executing_plans_stop_where_the_handover_says() -> None:
@@ -1189,7 +1240,9 @@ def test_the_hand_back_says_what_the_sessions_without_a_phase_do() -> None:
             "send the owner to the running phase session, or to the spec session when none is running.") in flat(HAND_BACK)
     assert ("Once the orchestrator exists, you push nothing but an amendment or a withdrawal of the "
             "yes.") in bullet(SPEC_OWNER, "**Once the owner starts it,**")
-    assert "An idle one counts as running. If none is running, go on." in bullet(SPEC_OWNER, "**With no request sent,**")
+    # as `starting-phase-sessions.md` counts it: a finished plan session, left idle, must not be sent a change
+    assert ("An idle one is running, unless its plan or execution gate passed. If none is running, "
+            "go on.") in bullet(SPEC_OWNER, "**With no request sent,**")
 
 
 def test_the_requester_pushes_the_evidence_last_and_freezes_the_branch() -> None:
@@ -1315,7 +1368,7 @@ def test_a_missed_hand_back_is_recorded_by_the_session_rule_16_names() -> None:
 # wait"), so the text that keeps a spec change with the owner is frozen. Before you update a digest, check the new text
 # against AC5, AC6, AC11, AC13 and R8 in the spec and design.
 HAND_BACK_RULES = {
-    "hand-back.md": "845e7b61bac41f954293f40bcdcd93ffb850b110f1b4b2eb85e2458eb1162e66",
+    "hand-back.md": "0249176534225f63fa6df46e62d195a2a815ae643a12d02136fada4d8920244d",
     "handover lead": "d7720b1a2019b97df1a8bd7d527f8be3772bd6df2552d46893e34c307507890b",
     "turns and messages": "1c2f281c4ef6e2b54e29598d9e4d710eeb08746a06b3dc76614421213aa6c552",
 }
