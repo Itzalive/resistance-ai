@@ -721,6 +721,12 @@ def test_the_yes_needs_a_real_date_and_the_ids_exact_case(repo: Repo, line: str)
     fails(repo.gate("yes", plan_path=None), "yes", "isn't the owner's yes")
 
 
+@pytest.mark.parametrize("other", ["163", "#163", "x63", "##63"])
+def test_a_yes_for_an_item_whose_id_ends_in_this_one_does_not_count(repo: Repo, other: str) -> None:
+    repo.build(spec_text=spec(yes=YES.replace("#63", other)))
+    fails(repo.gate("yes", plan_path=None), "yes", "isn't the owner's yes for item 63")
+
+
 def test_a_dot_in_the_item_id_is_literal(repo: Repo) -> None:
     repo.build(spec_text=spec(title="# Tags (#6.3)", yes=YES.replace("#63", "#6x3")))
     fails(repo.gate("yes", "--item", "6.3", plan_path=None), "yes", "isn't the owner's yes for item 6.3")
