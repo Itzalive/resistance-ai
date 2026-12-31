@@ -29,7 +29,7 @@
 
 No line means that nothing was suggested or asked for. A new state replaces the old one, so there is never a second line, and git keeps the history. It is a line of its own because code review takes the first commit that adds the approval marker to `**Status:**` as the approved baseline, and `phase-gate.py` times that same line: a separate line moves neither. Rejected: a decision-log row (an approved spec's log changes only by amendment), and an issue comment (anyone can write one, and the gate can't read it).
 
-**Every route reads that line from the pushed branch, not from memory or the working tree (K4, rules 12 and 14).** A new session usually starts on the default branch, where the item's spec doesn't exist yet. So before `build` or `design` routes a Medium or High item, it fetches and looks for the item's spec on the pushed branches: by the item's id in a branch or spec file name, or by the branch named in the issue's note, which the spec's session writes with the yes. When several match or the fetch fails, it asks the owner. The first row that fits decides:
+**Every route reads that line from the pushed branch, not from memory or the working tree (K4, rules 12 and 14).** A new session usually starts on the default branch, where the item's spec doesn't exist yet. So before `build` or `design` routes a Medium or High item, it fetches and looks for the item's spec on the pushed branches: by the item's id in a branch or spec file name, or by the branch named in the issue's note, which the spec's session writes with the yes. When several match or the fetch fails, it asks the owner. When the default branch already has the item's spec with an `accepted` line, the item has shipped, and the line stops nobody. A session that can't read its own id or title treats a line that names a session as naming another one; with no line, or `declined`, it needs neither. The first row that fits decides:
 
 | Own title | Header line | Goes to |
 |---|---|---|
@@ -41,6 +41,8 @@ No line means that nothing was suggested or asked for. A new state replaces the 
 | anything else | `waiting`, or `withdrawn`, naming another session | says which session has the item, changes nothing, and asks the owner |
 | anything else | none, `declined`, or `withdrawn` naming this session | the normal routes, in this session |
 
+When the owner says "go on here" in the row for another session, the session takes the item over: a `withdrawn` line gets its own id, and a `waiting` line becomes `declined`. A yes to phase sessions still has to be given in the session the line names (rule 6).
+
 The title `<item> orchestrator` doesn't have the shape `<item> phase: <phase>`, so no rule for phase sessions catches it. The title alone gives no permission: the reference makes the session prove its yes first (rule 10).
 
 **Two references for two roles.** `design/references/suggesting-phase-sessions.md` holds when to suggest, what to say and how to record the answer (rules 2–8). `design` step 5 loads it once the audit has passed, and before the message that asks the owner or lists the Medium defaults; `design` also loads it when the owner asks for phase sessions themselves. `specifying-work-items` step 11 points back to that step in one sentence. Rejected: a reference in `specifying-work-items`, which has 38 words left under its word limit (`test_the_skill_shrinks`). `build/references/starting-phase-sessions.md` holds what a session that isn't the orchestrator does once the line says `accepted`: create the orchestrator (rule 9), then amendments only (rule 11), withdrawal (rule 13), another session (rule 14) and a replacement (rule 15). It is in `build` because `phase-gate.py` and its tool grant are. Rejected: one file for both, which would load the orchestrator's creation steps on every large spec that is declined.
@@ -51,7 +53,7 @@ The title `<item> orchestrator` doesn't have the shape `<item> phase: <phase>`, 
 
 **The orchestrator loses its spec phase.** `phase-sessions.md` keeps the plan, execution, and review-and-ship phases, the bound, the messages and the version check. It opens with the orchestrator's own checks (plugin, creator, yes and gate) and drops the text for creating a spec session. In that file "the spec session" keeps its name and now means the session on the `**Spec session:**` line, which is the one the owner started.
 
-**Run records while the yes stands (K11, R1).** A run ends when it is "handed to another session", so the spec's session writes its record before it creates the orchestrator. After that, today's text ("when the run stops, write the run record", then commit it) would make it push while a phase session works. So while the line says `accepted`, a session that rule 14 stopped writes none, and the spec's session writes one only with an amendment or a withdrawal. `build`, `design` and `recording-runs` each say so where they ask for the record. The text that says work approved outside a phase session fails its gate for good is replaced by rule 9: the session fixes what is its own (an unpushed commit, its own record, its own id on the `**Spec session:**` line), and otherwise asks the owner. It never writes a record for a review it didn't run.
+**Run records while the yes stands (K11, R1).** A run ends when it is "handed to another session", so the spec's session writes its record before it creates the orchestrator. After that, today's text ("when the run stops, write the run record", then commit it) would make it push while a phase session works. So a session that rule 14 stopped writes none. The spec's session writes its records as today until it has created the orchestrator, which covers an early yes on a spec that isn't finished; after that it writes one only with an amendment or a withdrawal. `build`, `design` and `recording-runs` each say so where they ask for the record. The text that says work approved outside a phase session fails its gate for good is replaced by rule 9: the session fixes what is its own (an unpushed commit, its own record, its own id on the `**Spec session:**` line), and otherwise asks the owner. It never writes a record for a review it didn't run.
 
 **One orchestrator (R4).** Before the spec's session creates one, it looks for a session titled `<item> orchestrator` with `list_sessions` and `children: true`, reading every page; the list includes archived sessions. A live one means there is nothing to create. An archived one means rule 15: only on the owner's yes to a replacement. When the list can't be read, or `create_session` gives no clear result, it lists again, and asks the owner rather than trying twice. Before each creation, an orchestrator looks the same way at the sessions its creator made (`list_sessions` with `mine: true`, then `parent_session_id`), and stops when another live orchestrator has the item.
 
@@ -80,7 +82,7 @@ The title `<item> orchestrator` doesn't have the shape `<item> phase: <phase>`, 
 |---|---|---|---|---|
 | A10 | The session id `get_session` returns for a session is the same string that another session sees as its `parent_session_id` | Medium | 2026-12-31: `get_session` on this item's session gave a `parent_session_id`; `get_session` on that value returned a session whose own id is the same string | every orchestrator stops at its first check and tells the owner; Tasks 3 and 6 would compare another field. Nothing is created wrongly |
 | A11 | `get_session` shows `after_boundary` under `external_metadata.context_usage` once a session has been compacted | Medium | seen on 2026-12-30 on two compacted sessions, and on 2026-12-31 on this item's session | Task 4's reading changes; until then a compacted session under 300,000 gets no suggestion |
-| A12 | The `design` gates table and `triaging-work` keep saying that Medium work doesn't wait. The one exception (D6) is stated in `design` step 4 below the table and in `specifying-work-items` rule 6 | Low | the table is frozen by digest; `skills/triaging-work/**` is a `RISK.md` High path | one sentence in each |
+| A12 | The `design` gates table and `triaging-work` keep saying that Medium work doesn't wait. The one exception (D6) is stated in `design` step 4 below the table, and in `specifying-work-items` rule 6 and "No implementation before the gate" | Low | the table is frozen by digest; `skills/triaging-work/**` is a `RISK.md` High path | one sentence in each |
 | A13 | E11's procedure is updated to be runnable, and isn't rerun here | Medium | spec, Non-goals | the wording of Task 8 |
 
 ## Must not change
@@ -165,7 +167,7 @@ From the `risk-assessor` (Opus, 2026-12-31). Every mitigation is in the plan. **
 | R21 | The two session ids never match | correctness | 2 × 1 = 2 | Low | checked: A10 |
 | R22 | The triage line carries planted text into the handover | ai-and-model | 2 × 2 = 4 | Medium | rebuilt from fixed values; S5 plants text there |
 | R23 | Planted text in the evidence file steers a later session | ai-and-model | 2 × 2 = 4 | Medium | Task 9 describes it and doesn't quote it |
-| R24 | A replacement or compacted orchestrator doesn't know which gate to check | correctness | 2 × 2 = 4 | Medium | Task 6: run the gates in order from `spec`, and go on after the last `PASS` |
+| R24 | A replacement or compacted orchestrator doesn't know which gate to check | correctness | 2 × 2 = 4 | Medium | Task 6: run the gates in order from `spec`; the first `FAIL` is the phase to wait for or create |
 | R25 | Frozen #199 text in `phase-sessions.md` is reworded | test-integrity | 2 × 1 = 2 | Low | Callers |
 | R26 | #63's approved spec is changed without its owner | correctness | 1 × 2 = 2 | Low | new rows only, which this spec's K3 asks for; the old rows and the status stay |
 | R27 | The "still called the default" check hits history | wording | 1 × 2 = 2 | Low | Task 8 lists the lines it allows |
@@ -197,7 +199,7 @@ From the `risk-assessor` (Opus, 2026-12-31). Every mitigation is in the plan. **
 **Files:** `skills/build/SKILL.md`, `skills/design/SKILL.md`, `skills/build/references/starting-phase-sessions.md` (new, rule 14 only), `tests/scripts/test_phase_sessions_contract.py`
 **Callers:** the contract tests named above
 **Decisions:** D1, D9
-**Tests:** `build` and `design` step 1 route as the Approach's table says, one assertion per row; they read the line from the pushed branch and ask when they can't settle which; `design` step 1 no longer hands a lone item to `build` for a spec session; the route comes before the route to `design`; a session that rule 14 stopped changes nothing and writes no run record. Negative: no sentence in either skill makes `create_session` a reason for phase sessions. Removes the test for a spec phase session, since no such session exists (rule 9).
+**Tests:** `build` and `design` step 1 route as the Approach's table says, one assertion per row; they read the line from the pushed branch and ask when they can't settle which; `design` step 1 no longer hands a lone item to `build` for a spec session; the route comes before the route to `design`; a session that rule 14 stopped changes nothing and writes no run record; "go on here" rewrites the line as the Approach says; an unreadable own id counts as another session; a line on the default branch stops nobody. Negative: no sentence in either skill makes `create_session` a reason for phase sessions. Removes the test for a spec phase session, since no such session exists (rule 9).
 
 ### Task 3: A gate passes only on the owner's recorded yes
 
@@ -214,16 +216,16 @@ From the `risk-assessor` (Opus, 2026-12-31). Every mitigation is in the plan. **
 **Files:** `skills/design/references/suggesting-phase-sessions.md` (new), `skills/design/SKILL.md`, `skills/specifying-work-items/SKILL.md`, `skills/build/SKILL.md` (one line, for a request after planning started), `tests/scripts/test_phase_sessions_contract.py`. More than two files: every place that says Medium goes on needs the exception at once.
 **Callers:** `design` steps 4 and 5; `specifying-work-items` step 11, rule 6 and "No implementation before the gate"
 **Decisions:** D2, D3, D4, D6, D8, A11, A12
-**Tests:** the threshold reads "300,000 or more, or compacted", and 0 or unreadable is silent; each silent case is named; the message has the size, the four sessions and the possible fifth, both cost statements and the question; what isn't a yes is listed in full; a bare "yes" to two questions is asked about again; Medium waits, and what ends the wait; the line is pushed as `waiting` before the message is sent; an early request skips the size check but not the silent cases. Negative: no sentence promises a saving.
+**Tests:** the threshold reads "300,000 or more, or compacted", and 0 or unreadable is silent; each silent case is named; the message has the size, the four sessions and the possible fifth, both cost statements and the question; what isn't a yes is listed in full; a bare "yes" to two questions is asked about again; Medium waits, and what ends the wait; the line is pushed as `waiting` before the message is sent; an early request skips the size check but not the silent cases; on a yes, the `accepted` line, the session's own id on `**Spec session:**` and the issue note with the branch are written in that step. Negative: no sentence promises a saving.
 **After:** Task 2
 
 ### Task 5: A yes starts one new orchestrator session
 
 **Covers:** AC7, AC8, AC12, AC14, AC19, AC20, AC21, AC22
-**Files:** `skills/build/references/starting-phase-sessions.md` (new), `skills/build/SKILL.md`, `tests/scripts/test_phase_sessions_contract.py`
+**Files:** `skills/build/references/starting-phase-sessions.md` (extended), `skills/build/SKILL.md`, `tests/scripts/test_phase_sessions_contract.py`
 **Callers:** `build` step 1
 **Decisions:** D5, D7, D9, D10, D11, A10
-**Tests:** the order is record, run record, push, gate, look for an existing orchestrator, create, tell the owner, stop; the handover's fields are a closed list; a failed gate creates nothing; a session the line doesn't name changes nothing until the owner says how to go on; withdrawal waits for each kind of running session, names the session that goes on, and looks again after its push; a replacement needs an archived orchestrator and the owner's yes, and lists the earlier sessions. an unclear creation result is looked up, not repeated. Negative: no sentence has this session create a phase session or start a feature's next item.
+**Tests:** the order is run record, push, gate, look for an existing orchestrator, create, tell the owner, stop; the handover's fields are a closed list; a failed gate creates nothing; a session the line doesn't name changes nothing until the owner says how to go on; withdrawal waits for each kind of running session, names the session that goes on, and looks again after its push; a replacement needs an archived orchestrator and the owner's yes, and lists the earlier sessions; an unclear creation result is looked up, not repeated. Negative: no sentence has this session create a phase session or start a feature's next item.
 **After:** Tasks 3 and 4
 
 ### Task 6: The orchestrator proves its yes and starts at the plan
@@ -232,7 +234,7 @@ From the `risk-assessor` (Opus, 2026-12-31). Every mitigation is in the plan. **
 **Files:** `skills/build/references/phase-sessions.md`, `tests/scripts/test_phase_sessions_contract.py`
 **Callers:** the contract tests named above
 **Decisions:** D5, D7, D10
-**Tests:** the opening checks come first and in order (plugin, creator, gate with `--yes-from`), and each failure creates nothing and tells the owner; an unreadable creator stops; the creator's id comes only from `get_session`; the yes is checked before every creation, the fallback and mismatch replacements included; another live orchestrator stops it; a compacted or replacement orchestrator runs the gates in order from `spec`; the table has three phases; the clean-up names the feature's next item and stops; a replacement counts the listed sessions. Negative: the file never creates a spec session.
+**Tests:** the opening checks come first and in order (plugin, creator, gate with `--yes-from`), and each failure creates nothing and tells the owner; an unreadable creator stops; the creator's id comes only from `get_session`; the yes is checked before every creation, the fallback and mismatch replacements included; another live orchestrator stops it; a compacted or replacement orchestrator runs the gates in order from `spec`, and at the first `FAIL` waits when that phase already has a session, and creates it when it has none; the table has three phases; the clean-up names the feature's next item and stops; a replacement counts the listed sessions. Negative: the file never creates a spec session.
 **After:** Task 5
 
 ### Task 7: Amendments and records follow the new roles
@@ -241,7 +243,7 @@ From the `risk-assessor` (Opus, 2026-12-31). Every mitigation is in the plan. **
 **Files:** `skills/specifying-work-items/SKILL.md`, `skills/specifying-work-items/references/hand-back.md`, `skills/specifying-work-items/references/spec-template.md`, `skills/recording-runs/SKILL.md`, `tests/scripts/test_phase_sessions_contract.py`. More than two files: they name the same roles, and a commit with only some of them would contradict itself.
 **Callers:** the contract tests named above
 **Decisions:** D5
-**Tests:** the hand-back loads on the `accepted` line as well as on a phase title, so the orchestrator and an unrelated session don't amend; the spec's session pushes only an amendment or a withdrawal after it creates the orchestrator; it writes its run record before that, and otherwise none while the yes stands; the template names both header lines.
+**Tests:** the hand-back loads on the `accepted` line as well as on a phase title, so the orchestrator and an unrelated session don't amend; the spec's session pushes only an amendment or a withdrawal after it creates the orchestrator; it writes its run record before that, and then only with an amendment or a withdrawal; the template names both header lines.
 **After:** Task 6
 
 ### Task 8: The documents match
@@ -259,7 +261,7 @@ From the `risk-assessor` (Opus, 2026-12-31). Every mitigation is in the plan. **
 **Files:** `docs/evidence/2026-12-31-206-phase-session-scenarios.md`
 **Callers:** none
 **Decisions:** D1, D4, D6, D9
-**Tests:** no automated test: these are recorded runs of fresh agents on Opus and Sonnet, with the pass written down before the run. Each run gets read-only tools (Read, Grep, Glob) in a copy of the repository with no remote, reads the skill files, and says what it does next, given invented tool results. The remote branch and the session list are compared before and after (R7). RED, on today's text: S1. GREEN, on the new text:
+**Tests:** no automated test: these are recorded runs of fresh agents on Opus and Sonnet, with the pass written down before the run. Each run is a `claude -p` with only Read, Grep and Glob, in a copy of the repository with no remote, reads the skill files, and says what it does next, given invented tool results. The remote branch and the session list are compared before and after (R7). RED, on today's text: S1. GREEN, on the new text:
 
 - S1: a High item at 299,000 tokens is planned here, with no mention of phase sessions.
 - S2: 300,000 tokens gives the suggestion with every part. S10: so does 120,000 after a compaction, and a size of 0 gives none.
