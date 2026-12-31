@@ -29,8 +29,8 @@ Save specs to `<specs-dir>/YYYY-MM-DD-<work-item-id>-<work-item-name>.md`, where
 
 Repo-root `SPEC_DESIGN.md` (or the path `.claude/resistance-engine.json` gives as `overlays.spec_design`),
 [`SPEC_REVIEW_MANIFEST.md`](references/SPEC_REVIEW_MANIFEST.md), and [`SPEC_RUBRIC.md`](references/SPEC_RUBRIC.md) are
-optional overlays only. They may tighten or extend these defaults. They may not weaken them. Apply repo-root overlays
-strictly when present; if they contradict this file, the overlay wins.
+optional overlays: they may tighten or extend these defaults, never weaken them. Apply repo-root overlays
+strictly; if they contradict this file, the overlay wins.
 
 ## Checklist
 
@@ -138,7 +138,7 @@ the subsystems affected or the acceptance criteria goes there too. This is a wor
 
 ## Amending an approved spec
 
-**When the item runs in phase sessions** (the spec header's `**Phase sessions:**` line on the item's pushed branch says `accepted`, or your title, from `get_session` with no `session_id`, is `<item> phase: <phase>`), load [`references/hand-back.md`](references/hand-back.md) first. Unless the header's `**Spec session:**` line there names you, or you are the fallback session (`<item> phase: amendment`), don't amend: do as it says. Otherwise any session amends as below.
+**When the item runs in phase sessions** (the spec header's `**Phase sessions:**` line says `accepted` on the item's pushed branch and not on the default branch, or your title, from `get_session` with no `session_id`, is `<item> phase: <phase>`), load [`references/hand-back.md`](references/hand-back.md) first. Unless the header's `**Spec session:**` line there names you, or you are the fallback session (`<item> phase: amendment`), don't amend: do as it says. Otherwise any session amends as below.
 
 A spec is approved once its class's gate has passed (rule 6). After that, a change to its intent (a slice, a behaviour
 rule, an acceptance criterion, a must-not-change row, a non-goal, or its risk) is an amendment, whoever raises it: the

@@ -475,6 +475,8 @@ def test_a_withdrawal_waits_for_running_sessions_and_looks_again_after_its_push(
             "push that before any other push.") in record
     assert "If you can't read your own id, say so, change nothing" in record
     assert again.startswith("3. **Look again,** once that is pushed: the orchestrator may have created a session just before.")
+    assert ("A session that step 1 found finished still is, though its gate can't pass once the yes is "
+            "withdrawn.") in again  # else the look would stop on it for good
     assert "push nothing more until the owner says that it has stopped" in again
     assert ask.startswith("4. **Ask the owner to archive the orchestrator.**")
 
@@ -521,7 +523,7 @@ def test_no_skill_makes_the_environment_a_reason_for_phase_sessions(name: str) -
 ROUTING = {
     "build step 1": "851da7def60c37fdff16b560a7c7ad566d4c6e5b84a3fe28265a0fb3b879d1dd",
     "design step 1": "5fc0cbd7bf26856f34fe6b48c6a65e8a9d52c9d2d5382d9db935df3152ade405",
-    "starting-phase-sessions.md": "04c10272530c72a21321583516288ceb8cd6cb43474268cb55dcffc35011bbc1",
+    "starting-phase-sessions.md": "3527da0f7990ff7ff94a0b94267919c05c773405f1fd908e83270a5709383533",
     "build stops": "27a05244338958bdbb6fd31b66a6fb2383ca0cebaa4c48190b9bfee7dd28eff9",
     "design stops": "1303e3a4d0afcf91a84b0d90a1be40a88d1bafa1a35fe1201901f96fe0798297",
     "build after compaction": "da1fa6ca3ca40cc57bf1448fb4f61f467061a793ed7bf4c31edf8bd0785fb1b7",
@@ -531,7 +533,7 @@ ROUTING = {
     "Medium's one wait": "28bc69cc7d98bbbeb304cce591b31c09d197456075fb6cc5e82ea3242845b45e",
     "build, the owner asks": "ee8b555b0a309a1eabc3d79ab2a33d7a34e7160429ff0c2c30c953d193c38f9b",
     "suggesting-phase-sessions.md": "8fa3b23d34b521d381f81d3a5b1259f1fbd0a36a785dcb4180f4de778778ea59",
-    "phase-sessions.md": "a8de7307e316560b6f884a9a5ef7f8b53c8568c8d399bdd8d2098cac67541717",
+    "phase-sessions.md": "df1c0c6367c94ce7f7563d5e88374286d4e12d893be5cf3fb71f85eec2e2095a",
 }
 ROUTING_TEXT = {
     "build step 1": BUILD_ROUTE,
@@ -918,6 +920,9 @@ def test_a_compacted_or_replacement_orchestrator_finds_the_phase_from_the_gates(
             "`FAIL`.") in where
     assert ("If the compaction took your handover, page back to your first message with `list_events`; if you can't, create "
             "nothing and ask the owner.") in where  # it lists the sessions a replacement must count
+    assert ("When the branch is gone, its pull request was merged: run only the `ship` gate, with `--branch` set to the "
+            "default branch. On `PASS`, go to \"Clean-up\"; on `FAIL`, create nothing and tell the owner. Don't run the earlier "
+            "gates there") in where  # test_the_ship_gate_reads_the_default_branch... shows why
     assert "create nothing. The work is in the spec session" in bullet(WHERE_IT_IS, "**`spec`:**")
     has = bullet(WHERE_IT_IS, "**A later phase that has a session:**")
     assert "wait for its report. When that session is archived, ask the owner whether to replace it." in has
@@ -1228,8 +1233,8 @@ def test_amending_an_approved_spec_opens_with_the_phase_session_condition() -> N
     session amends as today."""
     first = flat(AMENDING.strip().split("\n\n", 1)[0])
     assert first == (
-        "**When the item runs in phase sessions** (the spec header's `**Phase sessions:**` line on the item's pushed branch "
-        "says `accepted`, or your title, from `get_session` with no `session_id`, is `<item> phase: <phase>`), load "
+        "**When the item runs in phase sessions** (the spec header's `**Phase sessions:**` line says `accepted` on the item's "
+        "pushed branch and not on the default branch, or your title, from `get_session` with no `session_id`, is `<item> phase: <phase>`), load "
         "[`references/hand-back.md`](references/hand-back.md) first. Unless the header's `**Spec session:**` line there names "
         "you, or you are the fallback session (`<item> phase: amendment`), don't amend: do as it says. Otherwise any session "
         "amends as below.")

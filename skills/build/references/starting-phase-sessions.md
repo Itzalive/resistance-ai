@@ -94,7 +94,7 @@ The owner can take the yes back in the session that the `accepted` line names, o
 
 1. **See which sessions are running.** If one is, name it, with its link, and change nothing until the owner says that it has stopped.
 2. **Record the withdrawal.** Switch to the item's own pushed branch and pull it. Replace the line there with `withdrawn by the owner, YYYY-MM-DD, continued in session <your session id>`, so the header never has two, and push that before any other push. The orchestrator reads the line before it creates a session, so this stops it. If you can't read your own id, say so, change nothing, and ask the owner to go on in a session that can.
-3. **Look again,** once that is pushed: the orchestrator may have created a session just before. If a session is running now, name it, and push nothing more until the owner says that it has stopped.
+3. **Look again,** once that is pushed: the orchestrator may have created a session just before. A session that step 1 found finished still is, though its gate can't pass once the yes is withdrawn. If a session is running now, name it, and push nothing more until the owner says that it has stopped.
 4. **Ask the owner to archive the orchestrator.** You can't be sure that it has stopped for good while it is live.
 5. **Go on here** with the routes in `build` step 1, from where the branch is: an approved spec, a plan, or tasks already committed. From now on you write run records as usual.
 

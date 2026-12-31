@@ -585,6 +585,8 @@ def test_the_ship_gate_reads_the_default_branch_once_the_branch_is_merged_and_go
     git(repo.work, "push", "-q", "origin", f":refs/heads/{BRANCH}")
     fails(repo.gate("ship"), "ship", f"git fetch origin {BRANCH} failed")
     passes(repo.gate("ship", "--branch", "main"), "ship")
+    # The squash commit adds `[SPEC-APPROVED]` later than every record, so an orchestrator runs only `ship` there.
+    fails(repo.gate("spec", "--branch", "main"), "spec", "older than the commit that added")
 
 
 def test_a_log_line_with_no_time_zone_is_skipped(repo: Repo) -> None:
