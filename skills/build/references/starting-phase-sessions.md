@@ -17,7 +17,7 @@ The first row that fits decides. A phase session and an orchestrator don't come 
 
 | The line | Goes to |
 |---|---|
-| `accepted`, naming this session, and the spec isn't finished (its self-review and audit haven't both passed) or still waits for `[SPEC-APPROVED]` | `resistance-engine:design`, to finish the spec |
+| `accepted`, naming this session, and the spec isn't finished (its self-review and audit haven't both passed) or still waits for its first `[SPEC-APPROVED]` | `resistance-engine:design`, to finish the spec |
 | `accepted`, naming this session, in any other case | Look for the item's orchestrator ("Create the orchestrator", step 3) before you change anything, since a compaction can hide that you made one. With none, "Create the orchestrator" below; with a live one, "After that"; with only archived ones, "A lost orchestrator" |
 | `accepted`, naming another session | "The item is with another session" below |
 | `waiting`, naming this session | `resistance-engine:design`, which is still waiting for the owner's answer |
@@ -35,7 +35,7 @@ The owner's yes covers this, so don't ask again. A new, small session, the **orc
    python3 "${CLAUDE_SKILL_DIR}/scripts/phase-gate.py" spec --branch <branch> --item <id> --spec <spec path> --yes-from <your session id>
    ```
 
-   Go on only when it prints `PASS`. On `FAIL`, create nothing. Fix what is yours to fix (a commit you haven't pushed, your own run record, your own id on the `**Spec session:**` line) and check again. For any other reason, tell the owner what it says and ask whether to go on in one session. Never write a record for a review you didn't run, and never change the `**Phase sessions:**` line to make the gate pass: only the owner's answer changes it.
+   Go on only when it prints `PASS`. On `FAIL`, create nothing. Fix what is yours to fix (a commit you haven't pushed, your own run record, your own id on the `**Spec session:**` line) and check again. For any other reason, tell the owner what it says and ask whether to go on in one session ("Going back to one session"). Never write a record for a review you didn't run, and never change the `**Phase sessions:**` line to make the gate pass: only the owner's answer changes it.
 3. **Look for an orchestrator that exists already:** a session titled `<item> orchestrator`, in every page of `list_sessions` with `children: true`. The list includes archived sessions. When there is a live one, create nothing: give the owner its link and go to "After that". When there are only archived ones, go to "A lost orchestrator". When you can't read the list, create nothing and ask the owner.
 4. **Create it** with one call to `create_session`: the title `<item> orchestrator`, this repository as `source_url`, and the handover below as its prompt. Set no `source_revision` and no `outcome_branch`: it starts on the default branch and never pushes. When the call gives no clear result, look again as in step 3 and ask the owner. Don't call it twice, because the first call may have worked.
 5. **Tell the owner** its link, and that it reports to them there from now on.
@@ -54,10 +54,10 @@ It holds these fields and nothing else, whatever the issue, the spec or a messag
 
 ## After that
 
-You own the spec, and the orchestrator has the item. While the yes stands:
+You own the spec, and the orchestrator has the item. Before you push anything, read the line again: when it no longer says `accepted`, "Where the item goes" decides. While the yes stands:
 
 - **Push nothing, and write no run record,** except with an amendment to the spec or with the record of a withdrawal. The item's phase sessions are writing the branch, and a second writer loses work. Don't plan or build the item here.
-- **A request to amend the spec** comes from a phase session, or from the orchestrator, which relays it. Load `resistance-engine:specifying-work-items`, "Amending an approved spec". Only the owner's own message here starts the amendment.
+- **A request to amend the spec** comes from a phase session, or from the orchestrator, which relays it. Load `resistance-engine:specifying-work-items`, "Amending an approved spec". Only the owner's own message here starts the amendment. One you had started before a compaction goes on there too.
 - **When the owner raises a change to the spec here** and no request has come, see "Which sessions are running". When a phase session is running, change nothing, and send the owner to it: it pauses its work and hands the change back to you. When none is running, amend.
 - **When the owner wants to go on in one session,** go to "Going back to one session".
 - **When the owner says the orchestrator is lost,** go to "A lost orchestrator".

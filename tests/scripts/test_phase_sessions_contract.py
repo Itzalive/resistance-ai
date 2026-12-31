@@ -309,7 +309,7 @@ OTHER_SESSION = '"The item is with another session" below'
 
 @pytest.mark.parametrize(("place", "line", "goes_to"), [
     (0, "`accepted`, naming this session, and the spec isn't finished (its self-review and audit haven't both passed) or "
-        "still waits for `[SPEC-APPROVED]`", "`resistance-engine:design`, to finish the spec"),
+        "still waits for its first `[SPEC-APPROVED]`", "`resistance-engine:design`, to finish the spec"),
     (1, "`accepted`, naming this session, in any other case",
      'Look for the item\'s orchestrator ("Create the orchestrator", step 3) before you change anything, since a compaction can '
      'hide that you made one. With none, "Create the orchestrator" below; with a live one, "After that"; with only archived '
@@ -384,7 +384,7 @@ def test_a_failed_spec_gate_creates_nothing_and_no_line_or_record_is_made_up() -
     assert "Go on only when it prints `PASS`. On `FAIL`, create nothing." in gate
     assert ("Fix what is yours to fix (a commit you haven't pushed, your own run record, your own id on the `**Spec "
             "session:**` line) and check again. For any other reason, tell the owner what it says and ask whether to go on in "
-            "one session.") in gate
+            "one session (\"Going back to one session\").") in gate
     assert ("Never write a record for a review you didn't run, and never change the `**Phase sessions:**` line to make the "
             "gate pass") in gate
 
@@ -439,6 +439,8 @@ def test_the_orchestrators_handover_is_a_closed_list_of_fields() -> None:
 
 def test_after_the_orchestrator_exists_the_spec_session_only_amends_or_withdraws() -> None:
     """#206 rules 11 and 13, AC12, R1."""
+    assert ("Before you push anything, read the line again: when it no longer says `accepted`, \"Where the item goes\" "
+            "decides.") in flat(AFTER_THAT)  # another session may have withdrawn the yes
     quiet = bullet(AFTER_THAT, "**Push nothing, and write no run record,**")
     assert "except with an amendment to the spec or with the record of a withdrawal." in quiet
     assert "Don't plan or build the item here." in quiet
@@ -517,7 +519,7 @@ def test_no_skill_makes_the_environment_a_reason_for_phase_sessions(name: str) -
 ROUTING = {
     "build step 1": "851da7def60c37fdff16b560a7c7ad566d4c6e5b84a3fe28265a0fb3b879d1dd",
     "design step 1": "5fc0cbd7bf26856f34fe6b48c6a65e8a9d52c9d2d5382d9db935df3152ade405",
-    "starting-phase-sessions.md": "bd3f6532520abee87c43139ad86efd6fd9c9dc1694dd82ddc4c78bbdfdcf298c",
+    "starting-phase-sessions.md": "028ad6e98f92d0832203e1bdda266f5f8fa43819b8c01587722f94949bbb78e8",
     "build stops": "27a05244338958bdbb6fd31b66a6fb2383ca0cebaa4c48190b9bfee7dd28eff9",
     "design stops": "1303e3a4d0afcf91a84b0d90a1be40a88d1bafa1a35fe1201901f96fe0798297",
     "build after compaction": "da1fa6ca3ca40cc57bf1448fb4f61f467061a793ed7bf4c31edf8bd0785fb1b7",
@@ -526,7 +528,7 @@ ROUTING = {
     "design, the owner asks": "a519b9363e0dea38e0fc042c78b68e696777d33ff187d26cd4214ed666e5a408",
     "Medium's one wait": "28bc69cc7d98bbbeb304cce591b31c09d197456075fb6cc5e82ea3242845b45e",
     "build, the owner asks": "95abcd484c7f4c5c7616d600f7bfaab096a1413e5736ef8322b97681b8083221",
-    "suggesting-phase-sessions.md": "4b778992e4040c77feccffeb11205c6bc628d9f0e4cbc32a646d1d19c1364a86",
+    "suggesting-phase-sessions.md": "97aa5345d7441128021894f1d6244ca152bdae87a96c507b24a5b5356e003695",
     "phase-sessions.md": "be316dc01e5dcde80673b930a6e68499824c0efcfde139d0d4f49b50795c8b0e",
 }
 ROUTING_TEXT = {
@@ -1048,8 +1050,10 @@ def test_what_each_reply_means() -> None:
 def test_an_answer_is_written_only_over_this_sessions_own_waiting_line() -> None:
     """#206 rules 12 and 14, R5, R17: another session may have taken the item over while this one waited."""
     again = flat(step(RECORDING, 1))
-    assert again.startswith("1. **Fetch, and read the pushed line again before you write it.** If it no longer says `waiting` "
-                            "and names this session, another session has taken the item over: change nothing")
+    assert again.startswith(
+        "1. **Fetch, and read the pushed line again before you write it.** If you asked, it must still say `waiting` and name "
+        "this session. If the owner asked first, it must not name another session. Otherwise another session has taken the item "
+        "over: change nothing")  # an early request has no `waiting` line to find
     assert "`declined by the owner, YYYY-MM-DD`" in flat(step(RECORDING, 2))
 
 

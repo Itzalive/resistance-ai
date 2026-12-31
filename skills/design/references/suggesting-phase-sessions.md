@@ -45,7 +45,7 @@ Only the owner's own message in this conversation, saying yes to phase sessions 
 
 ## Record the answer
 
-1. **Fetch, and read the pushed line again before you write it.** If it no longer says `waiting` and names this session, another session has taken the item over: change nothing, tell the owner which state you found, and ask which session goes on.
+1. **Fetch, and read the pushed line again before you write it.** If you asked, it must still say `waiting` and name this session. If the owner asked first, it must not name another session. Otherwise another session has taken the item over: change nothing, tell the owner which state you found, and ask which session goes on.
 2. **On a no,** the line becomes `declined by the owner, YYYY-MM-DD`. Commit and push it, and go on in this session. Don't suggest phase sessions for this item again.
 3. **On a yes,** the line becomes `accepted for <item> by the owner, YYYY-MM-DD, in session <session id>`, with this session's own id. Put that id on a `**Spec session:**` line in the header too, because later sessions hand spec gaps back to the session it names. Commit and push both. Then add a note to the item's issue that names the branch, so that a new session finds the spec before it is merged.
 4. **Go on with `design` step 5.** For a yes, `build` step 1 reads the line and creates the orchestrator. Create no session from here.
