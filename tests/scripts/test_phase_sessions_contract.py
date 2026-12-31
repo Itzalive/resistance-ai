@@ -259,6 +259,8 @@ def test_build_step_1_routes_a_phase_session_and_an_orchestrator_by_their_own_ti
                     "which checks that yes and the gate before anything else: the title alone gives no permission.")
     phase = "A phase session (titled `<item> phase: <phase>`) follows its handover."
     other = "Any other session, or one that can't read its title, fetches and"
+    for rule in (orchestrator, phase, other):
+        assert rule in BUILD_ROUTE
     assert BUILD_ROUTE.index(orchestrator) < BUILD_ROUTE.index(phase) < BUILD_ROUTE.index(other)
     assert "a phase session stops where its handover says" in BUILD_ROUTE
     assert BUILD_ROUTE.count("references/phase-sessions.md)") == 1, "only an orchestrator loads the orchestrator's file"

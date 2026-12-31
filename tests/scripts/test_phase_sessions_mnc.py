@@ -37,7 +37,7 @@ def test_mnc1_the_session_that_wrote_the_spec_builds_it_behind_todays_gates() ->
 
 def test_mnc2_low_small_and_trivial_work_stays_in_this_session() -> None:
     assert "a Medium or High work item" in PHASE_ROUTE
-    others = PHASE_ROUTE[PHASE_ROUTE.index("Low, Small and Trivial work"):]
+    others = PHASE_ROUTE.partition("Low, Small and Trivial work")[2]  # empty without the phrase
     assert "take the routes below as before" in others.split(";", 1)[0]
     assert "go to step 2" in bullet(ROUTES, "**Small**, a **Low work item**")
     assert "**Trivial** and not High: go to step 4." in bullet(ROUTES, "**Trivial**")
