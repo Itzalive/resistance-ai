@@ -677,6 +677,53 @@ def test_a_yes_given_in_another_session_starts_nothing(repo: Repo) -> None:
     fails(repo.gate("yes", plan_path=None, creator="session_9999"), "yes", "in session session_9999")
 
 
+@pytest.mark.parametrize("phase", ["spec", "plan", "execution", "ship"])
+def test_every_gate_fails_for_another_creator(repo: Repo, phase: str) -> None:
+    """AC16: the orchestrator's first check is a gate, not `yes`."""
+    repo.build()
+    fails(repo.gate(phase, creator="session_9999"), phase, "in session session_9999")
+
+
+def test_a_failure_never_shows_the_id_that_would_pass(repo: Repo) -> None:
+    """R9: a caller that read it here could retry with it."""
+    repo.build()
+    result = repo.gate("yes", plan_path=None, creator="session_9999")
+    fails(result, "yes", "(it says accepted)")
+    assert CREATOR not in result.stdout + result.stderr
+
+
+@pytest.mark.parametrize("line", [YES + "  ", "  " + YES, YES + "\r"])
+def test_white_space_around_the_yes_does_not_matter(repo: Repo, line: str) -> None:
+    repo.build(spec_text=spec(yes=line))
+    assert repo.gate("yes", plan_path=None).stdout == "PASS yes\n"
+
+
+@pytest.mark.parametrize("second", [YES, "  **Phase sessions:** withdrawn by the owner, 2026-12-02"])
+@pytest.mark.parametrize("phase", ["plan", "yes"])
+def test_a_second_line_fails_when_indented_or_the_same(repo: Repo, phase: str, second: str) -> None:
+    repo.build(spec_text=spec(yes=YES + "\n" + second))
+    fails(repo.gate(phase), phase, "has 2 **Phase sessions:** lines")
+
+
+@pytest.mark.parametrize("second", ["- **Phase sessions:** withdrawn", "**Phase sessions**: withdrawn",
+                                    "> **Phase sessions:** withdrawn", "**Phase Sessions:** withdrawn"])
+def test_a_second_line_in_another_markdown_form_still_counts(repo: Repo, second: str) -> None:
+    """Rule 13: a withdrawal added beside the yes, instead of replacing it, still stops it."""
+    repo.build(spec_text=spec(yes=YES + "\n" + second + " by the owner, 2026-12-02"))
+    fails(repo.gate("yes", plan_path=None), "yes", "has 2 **Phase sessions:** lines")
+
+
+@pytest.mark.parametrize("line", [YES.replace("2026-12-01", "date unknown"), YES.replace("session_0123", "SESSION_0123")])
+def test_the_yes_needs_a_real_date_and_the_ids_exact_case(repo: Repo, line: str) -> None:
+    repo.build(spec_text=spec(yes=line))
+    fails(repo.gate("yes", plan_path=None), "yes", "isn't the owner's yes")
+
+
+def test_a_dot_in_the_item_id_is_literal(repo: Repo) -> None:
+    repo.build(spec_text=spec(title="# Tags (#6.3)", yes=YES.replace("#63", "#6x3")))
+    fails(repo.gate("yes", "--item", "6.3", plan_path=None), "yes", "isn't the owner's yes for item 6.3")
+
+
 def test_a_yes_below_the_header_does_not_count(repo: Repo) -> None:
     repo.build(spec_text=spec(yes="") + "\n" + YES + "\n")
     fails(repo.gate("yes", plan_path=None), "yes", "has no **Phase sessions:** line")

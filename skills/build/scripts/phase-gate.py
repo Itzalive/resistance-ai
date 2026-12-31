@@ -54,6 +54,7 @@ from pathlib import Path
 PHASES = ("spec", "plan", "execution", "ship")
 YES = "yes"
 YES_LINE = "**Phase sessions:**"
+ANY_YES_LINE = re.compile(r"\W*phase sessions\W*:", re.I)
 REVIEW_OF = {"spec": "INDEPENDENT_AUDIT", "plan": "PLAN_SELF_REVIEW", "execution": "CHECKPOINT_REVIEW",
              "ship": "CODE_REVIEW"}
 CONFIG = Path(".claude") / "resistance-engine.json"
@@ -412,15 +413,19 @@ def undecided_high_rows(plan: str, spec: str) -> list[str]:
 
 
 def owner_said_yes(spec: str, item: str, session: str) -> None:
-    """Fail unless the header's one `**Phase sessions:**` line is the owner's yes for item, given in session."""
-    found = [line.strip() for line in header(spec) if line.lstrip().startswith(YES_LINE)]
+    """Fail unless the header's one `**Phase sessions:**` line is the owner's yes for item, given in session.
+
+    A second line in any markdown form counts as one, so a withdrawal added beside the yes stops it too. The failure
+    names the state only: printing the line would show a caller the session id that passes."""
+    found = [line.strip() for line in header(spec) if ANY_YES_LINE.match(line)]
     if len(found) != 1:
         raise GateFailed(f"the spec header has {len(found) or 'no'} {YES_LINE} line{'s' if len(found) > 1 else ''}; "
                          "phase sessions need exactly one, with the owner's yes")
     if not re.fullmatch(rf"{re.escape(YES_LINE)} accepted for #?{re.escape(item)} by the owner, \d{{4}}-\d{{2}}-\d{{2}}, "
                         rf"in session {re.escape(session)}", found[0]):
-        raise GateFailed(f"the spec's {YES_LINE} line isn't the owner's yes for item {item} in session {session}: "
-                         f"{found[0][len(YES_LINE):].strip()!r}")
+        state = re.search(r"\b(?:accepted|waiting|declined|withdrawn)\b", found[0])
+        raise GateFailed(f"the spec's {YES_LINE} line isn't the owner's yes for item {item} in session {session} "
+                         f"(it says {state.group() if state else 'none of the four states'})")
 
 
 # The gates
