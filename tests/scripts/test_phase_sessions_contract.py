@@ -177,10 +177,11 @@ def test_the_orchestrator_writes_no_record() -> None:
 def test_the_session_that_got_the_yes_records_before_it_hands_over() -> None:
     """#206 rules 9 and 11, AC7, K11, R1: the spec gate reads the record, and a later push would be a second writer's."""
     first = bullet(RUN_RECORD, "**The session that got the owner's yes to phase sessions records before it hands over.**")
-    assert ("Its run ends when it creates the orchestrator, so it writes its record, commits it and pushes it before that, and "
-            "the spec gate reads it.") in first
-    assert "After that it writes one only with an amendment or a withdrawal of the yes" in first
-    assert "A session stopped because another one has the item writes none while it is stopped." in first
+    assert first.split("over.** ", 1)[1] == (  # whole, so that no exception can stand beside the rule
+        "Its run ends when it creates the orchestrator, so it writes its record, commits it and pushes it before that, and the "
+        "spec gate reads it. After that it writes one only with an amendment or a withdrawal of the yes: the item's phase "
+        "sessions are writing the branch, and a second writer loses work. A session stopped because another one has the item "
+        "writes none while it is stopped.")
 
 
 def test_k2_a_phase_session_counts_its_reviews_with_tally() -> None:
@@ -955,6 +956,19 @@ def test_every_text_that_lets_medium_go_on_names_its_one_wait() -> None:
             "included.") in stage
     assert ("Medium work waits here too, for this one question: a yes that comes once planning has started here is too late "
             "to be of use. The spec itself still needs no approval at Medium.") in flat(step(ASKING, 3))
+
+
+def test_the_stage_and_the_records_say_no_more_about_these_sessions() -> None:
+    """A waiver beside a rule ("a Medium spec may start planning while the question is open", "an orchestrator may amend a
+    small gap", "a spec session may record at each stop") leaves every pinned phrase in place, so count the mentions."""
+    stage = text("specifying-work-items")
+    outside = flat(stage.replace(AMENDING, ""))
+    assert re.findall(r"(?i)[\w']+ phase[- ]sessions? \w+", outside) == ["about phase sessions that", "a phase-session question"]
+    assert not re.search(r"(?i)orchestrat|another session|spec session", flat(AMENDING).replace("`**Spec session:**`", ""))
+    about = [b.split(".**", 1)[0] for b in bullets(RUN_RECORD) if re.search(r"(?i)phase session|spec session|orchestrator", b)]
+    assert about == ["**A phase session writes its own",
+                     "**The session that got the owner's yes to phase sessions records before it hands over",
+                     "**Only this run's reviews", "**Plan fields only when a plan ran"]
 
 
 def test_a_session_is_large_at_300000_tokens_or_once_compacted_and_silent_when_unreadable() -> None:
