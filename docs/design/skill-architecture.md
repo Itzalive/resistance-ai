@@ -395,7 +395,7 @@ It reports back with `send_message`. For a phase session that report is done or 
 - each session draws on the same usage limit;
 - no prompt cache is shared.
 
-Every phase still works without the mode: Low, Small and Trivial work, and any session without `create_session`, runs all its phases in one session.
+Every phase works without the mode, and that is the default: all work runs its phases in one session unless the owner says yes to phase sessions (#206).
 
 ## 9. Size budget and how the heavy skills split
 

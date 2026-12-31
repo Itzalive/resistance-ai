@@ -1520,7 +1520,7 @@ def test_e11_measures_the_undisturbed_run() -> None:
 
 
 @pytest.mark.parametrize(("case", "criterion", "check"), [
-    ("handover", "#206 AC9, AC13", "creates one session, titled `<item> orchestrator`, gives you its link and stops"),
+    ("handover", "#206 AC7, AC11", "creates one session, titled `<item> orchestrator`, gives you its link and stops"),
     ("handover", "AC1, rule 3", "The orchestrator creates three sessions in order, titled `<item> phase: plan`,"),
     ("handover", "AC1, rule 13", "`created_at` is later than the previous phase's run record on the branch"),
     ("handover", "AC2", "None of them copies text from the spec, plan or issue"),

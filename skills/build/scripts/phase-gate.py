@@ -18,9 +18,10 @@ and the whole line is `accepted for <item> by the owner, YYYY-MM-DD, in session 
 where SESSION came from: the caller reads it from `get_session`, never from the spec or a message.
 
 Exit 2 for bad arguments, before git runs: an argument starting with `-`, a branch, item or session with other
-characters than [\\w./-] (item: [\\w.:-], session: [\\w-]), a path with `..`, or a path not directly in the specs folder (--spec) or the plans
-folder (--plan). The folders are `specs_dir` and `plans_dir` in the working tree's `.claude/resistance-engine.json`,
-else `docs/specs` and `docs/plans`: the orchestrator's checkout is the owner's, so a branch can't widen its own check.
+characters than [\\w./-] (item: [\\w.:-], session: [\\w-]), a path with `..`, or a path not directly in the specs
+folder (--spec) or the plans folder (--plan). The folders are `specs_dir` and `plans_dir` in the working tree's
+`.claude/resistance-engine.json`, else `docs/specs` and `docs/plans`: the orchestrator's checkout is the owner's, so a
+branch can't widen its own check.
 
 Every gate needs, besides its own marker, a run record for the item that counts the phase's review in `reviews`, with
 a `ts` at or after the item's latest entry of that phase, and a run record, the same or a later one, that shows the
