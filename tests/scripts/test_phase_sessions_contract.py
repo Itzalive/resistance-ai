@@ -174,6 +174,15 @@ def test_the_orchestrator_writes_no_record() -> None:
     assert "orchestrator writes none: it never pushes" in own
 
 
+def test_the_session_that_got_the_yes_records_before_it_hands_over() -> None:
+    """#206 rules 9 and 11, AC7, K11, R1: the spec gate reads the record, and a later push would be a second writer's."""
+    first = bullet(RUN_RECORD, "**The session that got the owner's yes to phase sessions records before it hands over.**")
+    assert ("Its run ends when it creates the orchestrator, so it writes its record, commits it and pushes it before that, and "
+            "the spec gate reads it.") in first
+    assert "After that it writes one only with an amendment or a withdrawal of the yes" in first
+    assert "A session stopped because another one has the item writes none while it is stopped." in first
+
+
 def test_k2_a_phase_session_counts_its_reviews_with_tally() -> None:
     reviews = bullet(RUN_RECORD, "**Only this run's reviews.**")
     assert "`review-log.py tally --item <item_id>`" in reviews and "this session's entries after its own last record" in reviews
@@ -1144,13 +1153,25 @@ def forbids(sentence: str) -> bool:
 
 
 def test_amending_an_approved_spec_opens_with_the_phase_session_condition() -> None:
-    """AC5, MNC2: a phase session that isn't the recorded owner stops here; any other session amends as today."""
+    """AC5, MNC2: a phase session that isn't the recorded owner stops here. #206 rule 11, K4: the session that wrote the spec,
+    the orchestrator and an unrelated session have no phase title, so the `accepted` line stops them too. With neither, a
+    session amends as today."""
     first = flat(AMENDING.strip().split("\n\n", 1)[0])
     assert first == (
-        "**In a phase session** (its title, from `get_session` with no `session_id`, is `<item> phase: <phase>`), load "
-        "[`references/hand-back.md`](references/hand-back.md) first. Unless the spec header's `**Spec session:**` line "
-        "on the pushed branch names you, or you are the fallback session (`<item> phase: amendment`), don't amend: hand "
-        "the gap back as it says. Any other session amends as below.")
+        "**When the item runs in phase sessions** (the spec header's `**Phase sessions:**` line on the item's pushed branch "
+        "says `accepted`, or your title, from `get_session` with no `session_id`, is `<item> phase: <phase>`), load "
+        "[`references/hand-back.md`](references/hand-back.md) first. Unless the header's `**Spec session:**` line there names "
+        "you, or you are the fallback session (`<item> phase: amendment`), don't amend: do as it says. Otherwise any session "
+        "amends as below.")
+
+
+def test_the_hand_back_says_what_the_sessions_without_a_phase_do() -> None:
+    """#206 rule 11, AC12, K4: only a phase session hands a gap back, and only the spec session and the fallback amend."""
+    assert ("The orchestrator (`<item> orchestrator`) and a session with no part in the item's phase sessions change nothing: "
+            "send the owner to the running phase session, or to the spec session when none is running.") in flat(HAND_BACK)
+    assert ("Once the orchestrator exists, you push nothing but an amendment or a withdrawal of the "
+            "yes.") in bullet(SPEC_OWNER, "**Once the owner starts it,**")
+    assert "An idle one counts as running. If none is running, go on." in bullet(SPEC_OWNER, "**With no request sent,**")
 
 
 def test_the_requester_pushes_the_evidence_last_and_freezes_the_branch() -> None:
@@ -1232,6 +1253,7 @@ def test_the_amendment_section_and_its_pointers_name_a_phase_session_once() -> N
     high = bullet(section(text("writing-plans"), "## Open decisions and assumptions"), "**High:** a decision")
     hole = next(flat(p) for p in text("executing-plans").split("\n\n") if p.startswith("**PLAN_HOLE:**"))
     for name, place in (("amending", flat(AMENDING)), ("writing-plans", high), ("executing-plans", hole)):
+        place = place.replace("`**Phase sessions:**`", "")  # the header line's name (#206), not a rule about a session
         assert len(re.findall(r"(?i)\bphase session", place)) == 1, name
 
 
@@ -1275,7 +1297,7 @@ def test_a_missed_hand_back_is_recorded_by_the_session_rule_16_names() -> None:
 # wait"), so the text that keeps a spec change with the owner is frozen. Before you update a digest, check the new text
 # against AC5, AC6, AC11, AC13 and R8 in the spec and design.
 HAND_BACK_RULES = {
-    "hand-back.md": "5f5291037d4ab5cf6e7256c8878144a3697b30d6da36df4272cb2ffdd1383298",
+    "hand-back.md": "845e7b61bac41f954293f40bcdcd93ffb850b110f1b4b2eb85e2458eb1162e66",
     "handover lead": "d7720b1a2019b97df1a8bd7d527f8be3772bd6df2552d46893e34c307507890b",
     "turns and messages": "1c2f281c4ef6e2b54e29598d9e4d710eeb08746a06b3dc76614421213aa6c552",
 }
@@ -1322,10 +1344,12 @@ def test_plan_and_execution_point_a_phase_session_to_the_hand_back() -> None:
         assert place.index(pointer) < place.index(clause)
 
 
-def test_the_spec_template_names_the_spec_session_line() -> None:
-    """Rule 5: `phase-gate.py` and the hand-back read this line."""
+def test_the_spec_template_names_both_phase_session_lines_and_when_each_is_written() -> None:
+    """Rule 5: `phase-gate.py` and the hand-back read these lines. #206 rules 9 and 12: only `design` step 5 writes them, and
+    a spec written in one session has neither."""
     header = flat(section((SPEC_REFS / "spec-template.md").read_text(encoding="utf-8"), "## Header"))
-    assert "`**Shards:**` (SKILL.md step 8) and, in a phase session, `**Spec session:**` (your id)." in header
+    assert ("`**Shards:**` (SKILL.md step 8) and, from `resistance-engine:design` step 5, `**Phase sessions:**` (once suggested "
+            "or requested) and `**Spec session:**` (your id, on a yes).") in header
 
 
 # E11 is the only measurement of phase sessions (#69 runs it), so these pin what its verdicts rest on, not its prose.

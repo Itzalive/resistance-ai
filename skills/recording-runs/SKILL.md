@@ -186,6 +186,12 @@ across them.
   branch before the message that hands over or reports. The spec session writes another
   after each amendment it runs, pushed before it messages the requester; a session waiting
   for an amendment writes none while it waits. The orchestrator writes none: it never pushes.
+- **The session that got the owner's yes to phase sessions records before it hands over.**
+  Its run ends when it creates the orchestrator, so it writes its record, commits it and
+  pushes it before that, and the spec gate reads it. After that it writes one only with an
+  amendment or a withdrawal of the yes: the item's phase sessions are writing the branch, and
+  a second writer loses work. A session stopped because another one has the item writes none
+  while it is stopped.
 - **One line when nothing went wrong.** `friction` is `[]`. Add a friction note only for
   something that happened in this run (kinds below), in a sentence of prose: what
   happened and what it cost.

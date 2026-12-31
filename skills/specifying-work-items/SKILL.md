@@ -138,7 +138,7 @@ the subsystems affected or the acceptance criteria goes there too. This is a wor
 
 ## Amending an approved spec
 
-**In a phase session** (its title, from `get_session` with no `session_id`, is `<item> phase: <phase>`), load [`references/hand-back.md`](references/hand-back.md) first. Unless the spec header's `**Spec session:**` line on the pushed branch names you, or you are the fallback session (`<item> phase: amendment`), don't amend: hand the gap back as it says. Any other session amends as below.
+**When the item runs in phase sessions** (the spec header's `**Phase sessions:**` line on the item's pushed branch says `accepted`, or your title, from `get_session` with no `session_id`, is `<item> phase: <phase>`), load [`references/hand-back.md`](references/hand-back.md) first. Unless the header's `**Spec session:**` line there names you, or you are the fallback session (`<item> phase: amendment`), don't amend: do as it says. Otherwise any session amends as below.
 
 A spec is approved once its class's gate has passed (rule 6). After that, a change to its intent (a slice, a behaviour
 rule, an acceptance criterion, a must-not-change row, a non-goal, or its risk) is an amendment, whoever raises it: the

@@ -1,7 +1,6 @@
 # Shards
 
-Loaded at step 3 for every work item, and applied at step 8. The shard step always runs: its result goes in the
-spec header's `**Shards:**` line, and `check-spec.py` fails a spec without it.
+Loaded at step 3 for every work item, and applied at step 8. The shard step always runs.
 
 ## Shard of a feature
 
