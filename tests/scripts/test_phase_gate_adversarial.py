@@ -6,7 +6,7 @@ import runpy
 from pathlib import Path
 
 import pytest
-from test_phase_gate import (BRANCH, HIGH_ROWS, PLAN, SPEC, Repo, at, base_records, base_reviews, entry, fails, git,
+from test_phase_gate import (BRANCH, CREATOR, HIGH_ROWS, PLAN, SPEC, Repo, at, base_records, base_reviews, entry, fails, git,
                              jsonl, passes, plan, record, repo, spec)  # noqa: F401
 
 REPO = Path(__file__).resolve().parents[2]
@@ -142,5 +142,6 @@ def test_a_slow_read_fails_the_gate_with_a_reason(repo: Repo, monkeypatch: pytes
     gate = runpy.run_path(str(REPO / "skills" / "build" / "scripts" / "phase-gate.py"))
     monkeypatch.setitem(gate["main"].__globals__, "GIT_TIMEOUT", 0.0)
     monkeypatch.chdir(repo.orchestrator)
-    assert gate["main"](["plan", "--branch", BRANCH, "--item", "63", "--spec", SPEC, "--plan", PLAN]) == 1
+    assert gate["main"](["plan", "--branch", BRANCH, "--item", "63", "--spec", SPEC, "--plan", PLAN,
+                         "--yes-from", CREATOR]) == 1
     assert capsys.readouterr().out.startswith("FAIL plan: git took longer than")

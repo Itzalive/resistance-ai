@@ -24,7 +24,7 @@ Loaded by `build` step 1 for a Medium or High work item when this session has `c
 1. **Check the gate** of the phase before it (the spec session has none):
 
    ```bash
-   python3 "${CLAUDE_SKILL_DIR}/scripts/phase-gate.py" <spec|plan|execution|ship> --branch <branch> --item <id> --spec <spec path> [--plan <plan path>]
+   python3 "${CLAUDE_SKILL_DIR}/scripts/phase-gate.py" <spec|plan|execution|ship> --branch <branch> --item <id> --spec <spec path> --yes-from <session id> [--plan <plan path>]
    ```
 
    It fetches the branch and reads the files and both logs as pushed, never your working tree, and prints one line. Only `PASS <phase> class=<class>` moves the item on. On `FAIL`, tell the owner the reason and create nothing; the phase session is still where the work is. When the class is lower than the one you last handed over, create nothing until the owner accepts it here: a lower class means weaker gates. When the `ship` gate fails because the branch is gone, its pull request was merged: check it with `--branch` set to the default branch. A phase session's report is a prompt to check, not evidence: a report that says the phase is done while the gate fails is a `FAIL`.

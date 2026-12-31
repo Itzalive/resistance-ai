@@ -26,11 +26,17 @@ def at(hour: str) -> str:
     return f"{DAY}{hour}Z"
 
 
+CREATOR = "session_0123"
+YES = f"**Phase sessions:** accepted for #63 by the owner, 2026-12-01, in session {CREATOR}"
+
+
 def spec(*, risk: str = "High", status: str = "`[SPEC-APPROVED]` by the owner, 2026-12-01.",
-         title: str = "# Tags (#63)", session: bool = True) -> str:
+         title: str = "# Tags (#63)", session: bool = True, yes: str = YES) -> str:
     lines = [title, "", f"Triage: Work item. Risk: {risk}. Lenses: correctness.", f"**Status:** {status}"]
     if session:
-        lines.append("**Spec session:** session_0123")
+        lines.append(f"**Spec session:** {CREATOR}")
+    if yes:
+        lines.append(yes)
     return "\n".join(lines) + """
 
 ## Rules
@@ -152,9 +158,10 @@ class Repo:
                     ".run_records.jsonl": jsonl(base_records() if records is None else records)})
         self.commit("chore(log): run logs", at("18:00:00"), push=BRANCH if push_logs else None)
 
-    def gate(self, phase: str, *extra: str, plan_path: str | None = PLAN, spec_path: str = SPEC,
+    def gate(self, phase: str, *extra: str, plan_path: str | None = PLAN, spec_path: str = SPEC, creator: str = CREATOR,
              env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
-        args = [sys.executable, str(SCRIPT), phase, "--branch", BRANCH, "--item", "63", "--spec", spec_path]
+        args = [sys.executable, str(SCRIPT), phase, "--branch", BRANCH, "--item", "63", "--spec", spec_path,
+                "--yes-from", creator]
         if plan_path is not None:
             args += ["--plan", plan_path]
         return subprocess.run([*args, *extra], capture_output=True, text=True, cwd=self.orchestrator,
@@ -617,8 +624,96 @@ def test_a_fetch_that_times_out_fails_the_gate(repo: Repo, tmp_path: Path) -> No
 def test_a_branch_the_remote_lacks_fails_the_gate(repo: Repo) -> None:
     repo.build()
     result = subprocess.run([sys.executable, str(SCRIPT), "spec", "--branch", "claude/none", "--item", "63",
-                             "--spec", SPEC], capture_output=True, text=True, cwd=repo.orchestrator)
+                             "--spec", SPEC, "--yes-from", CREATOR], capture_output=True, text=True,
+                            cwd=repo.orchestrator)
     fails(result, "spec", "git fetch origin claude/none failed")
+
+
+# The owner's recorded yes (#206 rules 6, 10 and 13)
+
+CHECKS = ("spec", "plan", "execution", "ship", "yes")
+
+
+@pytest.mark.parametrize("line", [YES, YES.replace("#63", "63")])
+def test_yes_passes_on_the_owners_yes_with_or_without_a_hash(repo: Repo, line: str) -> None:
+    repo.build(spec_text=spec(yes=line))
+    result = repo.gate("yes", plan_path=None)
+    assert (result.returncode, result.stdout) == (0, "PASS yes\n"), result.stdout + result.stderr
+    passes(repo.gate("spec", plan_path=None), "spec")
+
+
+@pytest.mark.parametrize("phase", CHECKS)
+def test_every_check_fails_once_the_yes_is_withdrawn(repo: Repo, phase: str) -> None:
+    """AC21, rule 13: the orchestrator runs one of these before it creates anything."""
+    repo.build(spec_text=spec(yes=f"**Phase sessions:** withdrawn by the owner, 2026-12-02, continued in session {CREATOR}"))
+    fails(repo.gate(phase), phase, "isn't the owner's yes for item 63", "withdrawn")
+
+
+@pytest.mark.parametrize(("line", "reason"), [
+    ("", "has no **Phase sessions:** line"),
+    (f"**Phase sessions:** waiting for the owner, 2026-12-01, in session {CREATOR}", "isn't the owner's yes"),
+    ("**Phase sessions:** declined by the owner, 2026-12-01", "isn't the owner's yes"),
+    (YES.replace("accepted", "Not accepted"), "isn't the owner's yes"),
+    (YES.replace("by the owner", "by a reviewer"), "isn't the owner's yes"),
+    (YES.replace(", 2026-12-01", ""), "isn't the owner's yes"),
+    (YES.replace("#63", "#630"), "isn't the owner's yes"),
+    (YES.replace("#63", "#6"), "isn't the owner's yes"),
+    (YES.replace("#63", "#64"), "isn't the owner's yes"),
+    (YES + "4", "isn't the owner's yes"),
+    (YES[:-1], "isn't the owner's yes"),
+    (YES + ", withdrawn 2026-12-02", "isn't the owner's yes"),
+    (YES + "\n**Phase sessions:** declined by the owner, 2026-12-02", "has 2 **Phase sessions:** lines"),
+    ("**Phase sessions:** declined by the owner, 2026-12-02\n" + YES, "has 2 **Phase sessions:** lines"),
+])
+def test_only_the_owners_yes_for_this_item_and_session_counts(repo: Repo, line: str, reason: str) -> None:
+    """AC16."""
+    repo.build(spec_text=spec(yes=line))
+    fails(repo.gate("yes", plan_path=None), "yes", reason)
+
+
+def test_a_yes_given_in_another_session_starts_nothing(repo: Repo) -> None:
+    """AC16: the orchestrator's creator isn't the session the owner answered in."""
+    repo.build()
+    fails(repo.gate("yes", plan_path=None, creator="session_9999"), "yes", "in session session_9999")
+
+
+def test_a_yes_below_the_header_does_not_count(repo: Repo) -> None:
+    repo.build(spec_text=spec(yes="") + "\n" + YES + "\n")
+    fails(repo.gate("yes", plan_path=None), "yes", "has no **Phase sessions:** line")
+
+
+def test_a_yes_that_is_not_pushed_does_not_count(repo: Repo) -> None:
+    repo.build(spec_text=spec(yes=""))
+    repo.write({SPEC: spec()})
+    repo.commit("yes", at("19:00:00"), push=None)
+    (repo.orchestrator / SPEC).parent.mkdir(parents=True)
+    (repo.orchestrator / SPEC).write_text(spec(), encoding="utf-8")
+    fails(repo.gate("yes", plan_path=None), "yes", "has no **Phase sessions:** line")
+
+
+def test_yes_needs_no_record_and_passes_while_an_amendment_waits(repo: Repo) -> None:
+    """R6: the fallback session is created while no gate can pass."""
+    status = "`[SPEC-APPROVED]` by the owner, 2026-12-01. Amended: D4, waits for the owner's sign-off."
+    repo.build(spec_text=spec(status=status), records=[])
+    fails(repo.gate("plan"), "plan", "an amendment waits for its sign-off")
+    assert repo.gate("yes", plan_path=None).returncode == 0
+
+
+def test_yes_checks_that_the_spec_is_the_items(repo: Repo) -> None:
+    repo.build(spec_text=spec(title="# Tags (#64)"))
+    fails(repo.gate("yes", plan_path=None), "yes", "doesn't name item 63")
+
+
+@pytest.mark.parametrize("creator", ["", "-session", "session_0123 ", "session.*", "session/0123"])
+def test_a_malformed_creator_is_a_bad_argument(repo: Repo, creator: str) -> None:
+    result = repo.gate("yes", plan_path=None, creator=creator)
+    assert result.returncode == 2 and result.stdout == "", result.stdout
+
+
+def test_the_creator_is_required(repo: Repo) -> None:
+    result = subprocess.run([sys.executable, str(SCRIPT), "yes", "--branch", BRANCH, "--item", "63", "--spec", SPEC],
+                            capture_output=True, text=True, cwd=repo.orchestrator)
+    assert result.returncode == 2 and "--yes-from" in result.stderr
 
 
 # Input

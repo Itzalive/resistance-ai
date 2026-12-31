@@ -1,16 +1,24 @@
 #!/usr/bin/env python3
-"""Check from the pushed branch whether a phase session's gate has passed (#63 rule 7, K5, R1, R3-R6, R12, R14).
+"""Check from the pushed branch whether a phase session's gate has passed (#63 rule 7, K5, R1, R3-R6, R12, R14) and
+whether the owner's yes to phase sessions stands (#206 rules 6, 10 and 13).
 
-  phase-gate.py <spec|plan|execution|ship> --branch BRANCH --item ID --spec PATH [--plan PATH]
+  phase-gate.py <spec|plan|execution|ship> --branch BRANCH --item ID --spec PATH --yes-from SESSION [--plan PATH]
+  phase-gate.py yes --branch BRANCH --item ID --spec PATH --yes-from SESSION
 
 Fetches origin/BRANCH (with a timeout) and reads the spec, the plan and both run logs at that ref with `git show`,
 never the working tree, so a phase session's unpushed work doesn't count. Prints one line:
 
   PASS <phase> class=<class>     exit 0; the class is the higher of the plan's **Risk** line and the spec header's `Risk:`
+  PASS yes                       exit 0
   FAIL <phase>: <reason>         exit 1
 
-Exit 2 for bad arguments, before git runs: an argument starting with `-`, a branch or item with other characters
-than [\\w./-] (item: [\\w.:-]), a path with `..`, or a path not directly in the specs folder (--spec) or the plans
+Every gate, and `yes` alone, needs the owner's recorded yes: the spec header has exactly one `**Phase sessions:**` line,
+and the whole line is `accepted for <item> by the owner, YYYY-MM-DD, in session <SESSION>` (the item with or without
+`#`). `yes` checks nothing else, so it also passes while an amendment waits for its sign-off. The script can't tell
+where SESSION came from: the caller reads it from `get_session`, never from the spec or a message.
+
+Exit 2 for bad arguments, before git runs: an argument starting with `-`, a branch, item or session with other
+characters than [\\w./-] (item: [\\w.:-], session: [\\w-]), a path with `..`, or a path not directly in the specs folder (--spec) or the plans
 folder (--plan). The folders are `specs_dir` and `plans_dir` in the working tree's `.claude/resistance-engine.json`,
 else `docs/specs` and `docs/plans`: the orchestrator's checkout is the owner's, so a branch can't widen its own check.
 
@@ -44,6 +52,8 @@ from datetime import datetime
 from pathlib import Path
 
 PHASES = ("spec", "plan", "execution", "ship")
+YES = "yes"
+YES_LINE = "**Phase sessions:**"
 REVIEW_OF = {"spec": "INDEPENDENT_AUDIT", "plan": "PLAN_SELF_REVIEW", "execution": "CHECKPOINT_REVIEW",
              "ship": "CODE_REVIEW"}
 CONFIG = Path(".claude") / "resistance-engine.json"
@@ -58,6 +68,7 @@ GIT_TIMEOUT = 30.0
 
 BRANCH = re.compile(r"[\w./-]+")
 ITEM = re.compile(r"[\w.:-]+")
+SESSION = re.compile(r"[\w-]+")
 FOLDER = re.compile(r"[\w.-]+(?:/[\w.-]+)*")
 FILE_NAME = re.compile(r"[\w.-]+\.md")
 TASK = re.compile(r"^### Task (\d+)\b", re.M)
@@ -400,13 +411,31 @@ def undecided_high_rows(plan: str, spec: str) -> list[str]:
     return problems
 
 
+def owner_said_yes(spec: str, item: str, session: str) -> None:
+    """Fail unless the header's one `**Phase sessions:**` line is the owner's yes for item, given in session."""
+    found = [line.strip() for line in header(spec) if line.lstrip().startswith(YES_LINE)]
+    if len(found) != 1:
+        raise GateFailed(f"the spec header has {len(found) or 'no'} {YES_LINE} line{'s' if len(found) > 1 else ''}; "
+                         "phase sessions need exactly one, with the owner's yes")
+    if not re.fullmatch(rf"{re.escape(YES_LINE)} accepted for #?{re.escape(item)} by the owner, \d{{4}}-\d{{2}}-\d{{2}}, "
+                        rf"in session {re.escape(session)}", found[0]):
+        raise GateFailed(f"the spec's {YES_LINE} line isn't the owner's yes for item {item} in session {session}: "
+                         f"{found[0][len(YES_LINE):].strip()!r}")
+
+
 # The gates
 
 
-def gate(phase: str, ref: Ref, item: str, spec_path: str, plan_path: str | None) -> str:
+def spec_with_yes(ref: Ref, item: str, spec_path: str, session: str) -> str:
+    """The pushed spec, once it names the item and holds the owner's yes to phase sessions."""
     spec = ref.read(spec_path)
     if not names_item(spec, item):
         raise GateFailed(f"the header of {spec_path} doesn't name item {item}")
+    owner_said_yes(spec, item, session)
+    return spec
+
+
+def gate(phase: str, ref: Ref, item: str, spec: str, spec_path: str, plan_path: str | None) -> str:
     plan = ref.read(plan_path) if plan_path else None
     if plan is not None:
         spec_line = [line for line in header(plan) if line.startswith("**Spec:**")]
@@ -469,20 +498,22 @@ def gate(phase: str, ref: Ref, item: str, spec_path: str, plan_path: str | None)
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("phase", choices=PHASES)
+    parser.add_argument("phase", choices=(*PHASES, YES))
     parser.add_argument("--branch", required=True)
     parser.add_argument("--item", required=True)
     parser.add_argument("--spec", required=True)
     parser.add_argument("--plan")
+    parser.add_argument("--yes-from", required=True, metavar="SESSION")
     args = parser.parse_args(argv)
     try:
         branch = plain("branch", args.branch, BRANCH)
         item = plain("item", args.item, ITEM)
+        session = plain("yes-from", args.yes_from, SESSION)
         root = checkout_root(Path.cwd())
         where = folders(root)
         spec_path = checked_path("spec", args.spec, where["spec"])
         plan_path = checked_path("plan", args.plan, where["plan"]) if args.plan is not None else None
-        if args.phase != "spec" and plan_path is None:
+        if args.phase not in ("spec", YES) and plan_path is None:
             raise BadArgument(f"the {args.phase} gate needs --plan")
         if root is None:
             raise BadArgument("run from inside the orchestrator's checkout")
@@ -492,14 +523,15 @@ def main(argv: list[str] | None = None) -> int:
     try:
         ref = Ref(root, branch)
         ref.fetch()
-        klass = gate(args.phase, ref, item, spec_path, plan_path)
+        spec = spec_with_yes(ref, item, spec_path, session)
+        klass = None if args.phase == YES else gate(args.phase, ref, item, spec, spec_path, plan_path)
     except GateFailed as error:
         print(f"FAIL {args.phase}: {error}")
         return 1
     except subprocess.TimeoutExpired:
         print(f"FAIL {args.phase}: git took longer than {GIT_TIMEOUT:g}s to read origin/{branch}")
         return 1
-    print(f"PASS {args.phase} class={klass}")
+    print(f"PASS {args.phase}" + (f" class={klass}" if klass else ""))
     return 0
 
 
