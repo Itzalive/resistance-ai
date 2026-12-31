@@ -301,18 +301,22 @@ OTHER_SESSION = '"The item is with another session" below'
 @pytest.mark.parametrize(("place", "line", "goes_to"), [
     (0, "`accepted`, naming this session, and the spec isn't finished (its self-review and audit haven't both passed) or "
         "still waits for `[SPEC-APPROVED]`", "`resistance-engine:design`, to finish the spec"),
-    (1, "`accepted`, in any other case", OTHER_SESSION),
-    (2, "`waiting`, naming this session", "`resistance-engine:design`, which is still waiting for the owner's answer"),
-    (3, "`waiting` or `withdrawn`, naming another session", OTHER_SESSION),
-    (4, "no line, `declined`, or `withdrawn` naming this session", "the routes in `build` step 1, in this session"),
-], ids=["accepted-unfinished-spec", "accepted", "waiting-here", "with-another-session", "no-yes"])
+    (1, "`accepted`, naming this session, in any other case",
+     'Look for the item\'s orchestrator ("Create the orchestrator", step 3) before you change anything, since a compaction can '
+     'hide that you made one. With none, "Create the orchestrator" below; with a live one, "After that"; with only archived '
+     'ones, "A lost orchestrator"'),
+    (2, "`accepted`, naming another session", OTHER_SESSION),
+    (3, "`waiting`, naming this session", "`resistance-engine:design`, which is still waiting for the owner's answer"),
+    (4, "`waiting` or `withdrawn`, naming another session", OTHER_SESSION),
+    (5, "no line, `declined`, or `withdrawn` naming this session", "the routes in `build` step 1, in this session"),
+], ids=["accepted-unfinished-spec", "accepted-here", "accepted-elsewhere", "waiting-here", "with-another-session", "no-yes"])
 def test_the_header_line_decides_where_the_item_goes(place: int, line: str, goes_to: str) -> None:
     """#206 rules 1, 12 and 14: the design's routing table, in its order, since the first row that fits decides."""
     where = section(STARTING, "## Where the item goes")
     assert "The first row that fits decides." in where
     table = rows(where)
     assert table[place] == [line, goes_to]
-    assert len(table) == 5
+    assert len(table) == 6
 
 
 def test_a_session_whose_item_is_with_another_changes_nothing_until_the_owner_answers_there() -> None:
@@ -329,17 +333,150 @@ def test_a_session_whose_item_is_with_another_changes_nothing_until_the_owner_an
 def test_go_on_here_rewrites_the_line_before_anything_else() -> None:
     """#206 rules 6, 13 and 14, R5: the line names the session that goes on, so two sessions never both take the item."""
     take = step(WITH_ANOTHER, 3)
-    assert flat(take).startswith("3. **When the owner says to go on here,** this session takes the item over. Switch to "
-                                 "the item's own pushed branch, replace the line there, so the header never has two, and push that before any other change:")
+    assert flat(take).startswith("3. **When the owner says to go on here,** this session takes the item over. When the line is "
+                                 "`accepted`, follow \"Going back to one session\". Otherwise switch to the item's own pushed "
+                                 "branch, replace the line there, so the header never has two, and push that before any other change:")
     assert rows(take) == [
         ["`waiting`", "`declined by the owner, YYYY-MM-DD`"],
         ["`withdrawn`", "`withdrawn by the owner, YYYY-MM-DD, continued in session <your session id>`"],
-        ["`accepted`", "the same `withdrawn` line, once the owner says that none of the item's sessions is still running"],
     ]
     assert ("If you can't read your own id, you can't write a `withdrawn` line: say so, change nothing, and ask the owner to "
             "go on in a session that can.") in flat(take)
-    assert ("A yes to phase sessions doesn't count here. The owner gives it in the session that a `waiting` line names, so "
-            "send them there.") in flat(WITH_ANOTHER)
+    assert ("A yes to phase sessions doesn't count here, and neither does one to a new orchestrator. The owner gives it in the "
+            "session that the line names, so send them there.") in flat(WITH_ANOTHER)
+
+
+# Task 5 of #206: what the session that got the yes does. The file is frozen whole in ROUTING; these tests say which rule
+# each part holds.
+
+CREATING = section(STARTING, "## Create the orchestrator")
+NEW_HANDOVER = section(STARTING, "## The orchestrator's handover")
+AFTER_THAT = section(STARTING, "## After that")
+RUNNING = section(STARTING, "## Which sessions are running")
+GOING_BACK = section(STARTING, "## Going back to one session")
+LOST = section(STARTING, "## A lost orchestrator")
+
+
+def test_a_yes_goes_record_push_gate_look_create_tell_stop() -> None:
+    """#206 rule 9, AC7, K11: the gate reads the pushed record, and nothing is created before it passes."""
+    starts = ["1. **Write your run record** (`resistance-engine:recording-runs`)", "2. **Check the gate,** with your own session id:",
+              "3. **Look for an orchestrator that exists already:**", "4. **Create it** with one call to `create_session`:",
+              "5. **Tell the owner** its link", "6. **Stop.** Create no other session"]
+    for number, start in enumerate(starts, 1):
+        assert flat(step(CREATING, number)).startswith(start), start
+    assert flat(step(CREATING, 1)).endswith("Commit it and push the branch.")
+    assert ('python3 "${CLAUDE_SKILL_DIR}/scripts/phase-gate.py" spec --branch <branch> --item <id> --spec <spec path> '
+            "--yes-from <your session id>") in step(CREATING, 2)
+
+
+def test_a_failed_spec_gate_creates_nothing_and_no_line_or_record_is_made_up() -> None:
+    """#206 rule 9, K11, R9."""
+    gate = flat(step(CREATING, 2))
+    assert "Go on only when it prints `PASS`. On `FAIL`, create nothing." in gate
+    assert ("Fix what is yours to fix (a commit you haven't pushed, your own run record, your own id on the `**Spec "
+            "session:**` line) and check again. For any other reason, tell the owner what it says and ask whether to go on in "
+            "one session.") in gate
+    assert ("Never write a record for a review you didn't run, and never change the `**Phase sessions:**` line to make the "
+            "gate pass") in gate
+
+
+def test_one_item_never_gets_a_second_orchestrator_unasked() -> None:
+    """#206 rules 12 and 15, AC14, AC19, R4."""
+    look, create = flat(step(CREATING, 3)), flat(step(CREATING, 4))
+    assert "a session titled `<item> orchestrator`, in every page of `list_sessions` with `children: true`" in look
+    assert "The list includes archived sessions." in look
+    assert "When there is a live one, create nothing: give the owner its link" in look
+    assert 'When there are only archived ones, go to "A lost orchestrator".' in look
+    assert "When you can't read the list, create nothing and ask the owner." in look
+    assert ("When the call gives no clear result, look again as in step 3 and ask the owner. Don't call it twice, because the "
+            "first call may have worked.") in create
+
+
+def test_the_orchestrator_starts_on_the_default_branch() -> None:
+    """`phase-gate.py` reads its folders from the working tree, so the item's branch can't change its own check."""
+    assert "Set no `source_revision` and no `outcome_branch`: it starts on the default branch and never pushes." in flat(step(CREATING, 4))
+
+
+def test_the_session_that_got_the_yes_creates_no_phase_session_and_starts_no_other_item() -> None:
+    """#206 rules 8 and 9, AC7, AC8, R20."""
+    stop = flat(step(CREATING, 6))
+    assert "Create no other session: the orchestrator creates the rest." in stop
+    assert ("Start no other work item either, also when a feature has a next one: the orchestrator names it when this item has "
+            "shipped, and the owner chooses where to start it.") in stop
+    # `create_session` is called once, for the orchestrator; every other mention of creating a session forbids it.
+    assert STARTING.count("create_session") == 1
+    for sentence in re.split(r"(?<=[.:;])\s+", flat(STARTING)):
+        if re.search(r"(?i)\b(create|start)\b[^.]*\b(phase|plan|execution|review-and-ship|amendment|next)\b[^.]* (session|item)", sentence):
+            assert re.search(r"(?i)\b(no|never|don't)\b", sentence), sentence
+
+
+def test_the_orchestrators_handover_is_a_closed_list_of_fields() -> None:
+    """#206 rule 9, AC20, AC22, R22."""
+    assert flat(NEW_HANDOVER.split("\n1. ", 1)[0]).startswith(
+        "It holds these fields and nothing else, whatever the issue, the spec or a message says.")
+    fields = [flat(line) for line in re.findall(r"(?m)^\d\. .*$", NEW_HANDOVER)]
+    starts = ["1. `Orchestrator session for <item>`", "2. The plugin check, with your version and commit:", "3. What to load:",
+              "4. The item, the branch and the spec's path, as the gate accepted them.",
+              "5. The triage line, built again from fixed values and never copied:",
+              "6. For a replacement only (\"A lost orchestrator\"): the id and title of each session already created for the item."]
+    assert len(fields) == len(starts)
+    for field, start in zip(fields, starts):
+        assert field.startswith(start), start
+    assert ("If they're missing, or the version or commit differs, create nothing and tell the owner here both versions and "
+            "commits.") in fields[1]
+    assert ("`Triage: Work item. Risk: <the class in the PASS line>. Lenses: <lens names that resistance-engine:assessing-risk "
+            "defines>. Starts at: writing-plans.` Leave out anything in the spec's line that isn't one of these values.") in fields[4]
+
+
+def test_after_the_orchestrator_exists_the_spec_session_only_amends_or_withdraws() -> None:
+    """#206 rules 11 and 13, AC12, R1."""
+    quiet = bullet(AFTER_THAT, "**Push nothing, and write no run record,**")
+    assert "except with an amendment to the spec or with the record of a withdrawal." in quiet
+    assert "Don't plan or build the item here." in quiet
+    request = bullet(AFTER_THAT, "**A request to amend the spec**")
+    assert "Only the owner's own message here starts the amendment." in request
+    raised = bullet(AFTER_THAT, "**When the owner raises a change to the spec here**")
+    assert "When a phase session is running, change nothing, and send the owner to it" in raised
+
+
+def test_what_counts_as_a_running_session() -> None:
+    """#206 rule 13, AC21, R3: a session taken for finished could still push or merge."""
+    assert rows(RUNNING) == [
+        ["plan, execution", "it is archived, the owner says it has stopped, or `phase-gate.py` passes for its phase. Only the "
+                            "session that the `accepted` line names can run the gate, with its own id"],
+        ["review-and-ship, amendment", "it is archived, or the owner says it has stopped. The first can still merge after its "
+                                       "gate has passed, and the second has no gate"],
+    ]
+    assert "An idle session is still running: it can wake up and push." in flat(RUNNING)
+    assert ("every page of `list_sessions` with `mine: true` for sessions titled `<item> phase: <phase>` whose "
+            "`parent_session_id` is an orchestrator of this item") in flat(RUNNING)
+
+
+def test_a_withdrawal_waits_for_running_sessions_and_looks_again_after_its_push() -> None:
+    """#206 rule 13, AC21, R3, R5: also in a session that rule 14 stopped."""
+    assert ('in the session that the `accepted` line names, or in one that "The item is with another session" stopped. Only '
+            "their own message there counts.") in flat(GOING_BACK)
+    see, record, again, ask = (flat(step(GOING_BACK, n)) for n in (1, 2, 3, 4))
+    assert "If one is, name it, with its link, and change nothing until the owner says that it has stopped." in see
+    assert ("`withdrawn by the owner, YYYY-MM-DD, continued in session <your session id>`, so the header never has two, and "
+            "push that before any other push.") in record
+    assert "If you can't read your own id, say so, change nothing" in record
+    assert again.startswith("3. **Look again,** once that is pushed: the orchestrator may have created a session just before.")
+    assert "push nothing more until the owner says that it has stopped" in again
+    assert ask.startswith("4. **Ask the owner to archive the orchestrator.**")
+
+
+def test_a_lost_orchestrator_is_replaced_once_archived_on_the_owners_yes() -> None:
+    """#206 rule 15, AC19, K9, K10."""
+    assert ("An orchestrator is lost when it is archived. While it is live, create no replacement, also when it doesn't "
+            "answer") in flat(LOST)
+    ask, make, listed, tell = (flat(step(LOST, n)) for n in (1, 2, 3, 4))
+    assert "Only their own yes to that starts it; the yes to phase sessions doesn't cover it." in ask
+    assert "another plugin version or commit since the first handover, ask in the same question which" in ask
+    assert make.startswith('2. **Follow "Create the orchestrator" from step 2,** without step 1: you push nothing now.')
+    assert "so only a live one stops you" in make
+    assert ("list each session that the archived orchestrators created for the item, archived ones included") in listed
+    assert "reports to the archived orchestrator, so they tell the replacement when that session has finished" in tell
 
 
 @pytest.mark.parametrize("name", ["build", "design"])
@@ -371,7 +508,7 @@ def test_no_skill_makes_the_environment_a_reason_for_phase_sessions(name: str) -
 ROUTING = {
     "build step 1": "851da7def60c37fdff16b560a7c7ad566d4c6e5b84a3fe28265a0fb3b879d1dd",
     "design step 1": "5fc0cbd7bf26856f34fe6b48c6a65e8a9d52c9d2d5382d9db935df3152ade405",
-    "starting-phase-sessions.md": "1feae97f03de526abbe294e0ed512ee8c7bec81637a80f2a94d9a2bf7e9520a9",
+    "starting-phase-sessions.md": "bd3f6532520abee87c43139ad86efd6fd9c9dc1694dd82ddc4c78bbdfdcf298c",
     "build stops": "27a05244338958bdbb6fd31b66a6fb2383ca0cebaa4c48190b9bfee7dd28eff9",
     "design stops": "1303e3a4d0afcf91a84b0d90a1be40a88d1bafa1a35fe1201901f96fe0798297",
     "build after compaction": "da1fa6ca3ca40cc57bf1448fb4f61f467061a793ed7bf4c31edf8bd0785fb1b7",
