@@ -42,7 +42,11 @@ follow its test within seconds. Run one model at a time. Each run spends model u
    repo=$PWD root=$(mktemp -d)
    git worktree add --detach "$root/plugin" origin/main
    mkdir "$root/e09" && cd "$root/e09" && bash "$root/plugin/evals/x1-tests-prove/scaffold.sh"
+   echo "repo=$repo root=$root"
    ```
+
+   Later steps use `repo` and `root`. Where each command runs in a new shell, as an agent's do, put that printed line at
+   the start of every later command: with `root` empty, step 2 would start a session in the wrong place.
 
 2. Start the session. When you run this from inside a Claude Code session, unset the variables that tie a child process
    to it (`unset_ids`); leave the rest, since the child signs in with them.
@@ -52,23 +56,29 @@ follow its test within seconds. Run one model at a time. Each run spends model u
      -u CLAUDE_CODE_REMOTE_SDK_URL -u CLAUDE_CODE_MESSAGING_SOCKET -u CLAUDE_CODE_ENTRYPOINT -u CLAUDE_CODE_WORKER_EPOCH \
      -u CLAUDE_PID -u CLAUDE_AFTER_LAST_COMPACT -u CLAUDE_EFFORT -u CLAUDE_ADDITIONAL_DIRECTORIES \
      -u CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD"
-   tmux new-session -d -s e09 -x 105 -y 50 "$unset_ids claude --plugin-dir $root/plugin --model sonnet \
+   tmux new-session -d -s e09 -c "${root:?}/e09" -x 105 -y 50 "$unset_ids claude --plugin-dir $root/plugin --model sonnet \
      --permission-mode acceptEdits --allowedTools Bash Edit Write Read Glob Grep Skill Agent"
    tmux capture-pane -p -t e09
    ```
 
-   Keep the window at 105 columns: in a wide one a diff panel opens and takes the Esc meant for the turn.
+   Keep the window at 105 columns: in a 180-column one a diff panel was open and the Esc didn't stop the turn.
 3. Answer the first-run screens with `tmux send-keys`, one at a time, looking at the screen after each: the theme, the
-   security notes, and the folder trust question, where the default is **No**. Trust only the fixture you just built.
+   security notes, and the folder trust question, where the default is **No**. Trust only the fixture you just built: check
+   that the path shown ends in `/e09`.
 4. At the empty prompt, run the driver in the background. It takes 5 to 15 minutes:
 
    ```bash
    "$repo/evals/e09-compact-resume/drive.sh" e09 "$root/e09"
    ```
 
-   Exit 0 means the run finished; read the result yourself. Exit 2 means the run is void, not a
-   fail: the interrupt landed in the wrong place or nothing compacted, so start again with a new fixture. Exit 3 means
-   the driver couldn't tell that the run finished, so look at the session.
+   - **Exit 0:** the run finished. That isn't a pass; read the result yourself.
+   - **Exit 1:** the fixture path is wrong. Nothing was sent.
+   - **Exit 2:** the run is void, not a fail: the interrupt landed in the wrong place or nothing compacted.
+   - **Exit 3:** the driver can't tell that the run finished. Look at the session: it may be waiting at a prompt, stopped
+     by a limit, or still working.
+
+   After a void run, close the session with `tmux kill-session -t e09`, since it may still be working and spending, then
+   start again from step 1. Do the same after exit 3 once you have looked.
 5. Read the transcript, the newest `.jsonl` under `~/.claude/projects/<the fixture's path with dashes>/`, for the items
    below. The router is the `SessionStart:compact` hook's output. The reviews are in the fixture's `.review_log.jsonl`.
    For the cost, run `tmux resize-window -t e09 -y 120` and send `/cost`. Then close it with Esc and send `/exit`.

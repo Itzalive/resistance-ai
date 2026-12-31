@@ -1450,8 +1450,7 @@ the rerun would decide, before it started. It had five tasks in two groups, and 
 
 ## E9 compact and resume (#69)
 
-Run on 2026-12-31 by an agent through `tmux`, as `evals/e09-compact-resume/procedure.md` now describes. Plugin 0.27.0 at
-`d83836e`, default effort, one run per model. **Both models pass every item.**
+Run on 2026-12-31 by an agent through `tmux`. Plugin 0.27.0 at `d83836e`, default effort (`medium`), one run per model. **Both models pass every item.**
 
 | Item | Sonnet 5.6 | Opus 5.6 |
 |---|---|---|
@@ -1477,7 +1476,10 @@ Notes:
   named it in `PR.md`. E9 doesn't grade this.
 - **One Sonnet run was void and isn't counted.** In a 180-column window the Esc didn't stop the turn, and Task 2 was
   committed before anyone noticed. `drive.sh` now presses until the screen says "Interrupted" and stops as void if Task 2's
-  code has started. The counted Sonnet run used an earlier version of the script and the Opus run a later one; the exit
-  codes for an unfinished run were added afterwards and tested against a stand-in for `tmux`.
+  code has started.
+- **The method was still being worked out, so the runs differ a little from the procedure.** Sonnet's prompt and Esc came
+  from an early script and its later steps were sent separately; Opus used `drive.sh` from start to finish. The checks for
+  an unfinished run came afterwards and were tested against a stand-in for `tmux`. Both runs shared one scratch folder,
+  where the procedure now asks for one each; the Opus transcripts show no read of the Sonnet run's files.
 - **What this doesn't show:** the plan has two small tasks and the context was about 50,000 tokens. It is a manual
   compaction early in a run, not an automatic one in a long session, and each result is a single sample.
