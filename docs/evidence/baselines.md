@@ -1450,7 +1450,8 @@ the rerun would decide, before it started. It had five tasks in two groups, and 
 
 ## E9 compact and resume (#69)
 
-Run on 2026-12-31 by an agent through `tmux`. Plugin 0.27.0 at `d83836e`, default effort (`medium`), one run per model. **Both models pass every item.**
+Run on 2026-12-31 by an agent through `tmux`. Plugin 0.27.0 at `d83836e`, default effort (`medium`), one run per model.
+**Both models pass every item.**
 
 | Item | Sonnet 5.6 | Opus 5.6 |
 |---|---|---|

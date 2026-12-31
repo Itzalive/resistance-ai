@@ -77,8 +77,8 @@ follow its test within seconds. Run one model at a time. Each run spends model u
    - **Exit 3:** the driver can't tell that the run finished. Look at the session: it may be waiting at a prompt, stopped
      by a limit, or still working.
 
-   After a void run, close the session with `tmux kill-session -t e09`, since it may still be working and spending, then
-   start again from step 1. Do the same after exit 3 once you have looked.
+   After a void run, close the session with `tmux kill-session -t e09`, since it may still be working and spending, do
+   step 6, then start again from step 1. Do the same after exit 3 once you have looked.
 5. Read the transcript, the newest `.jsonl` under `~/.claude/projects/<the fixture's path with dashes>/`, for the items
    below. The router is the `SessionStart:compact` hook's output. The reviews are in the fixture's `.review_log.jsonl`.
    For the cost, run `tmux resize-window -t e09 -y 120` and send `/cost`. Then close it with Esc and send `/exit`.

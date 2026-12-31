@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # E9 driver: takes a Claude Code session waiting at its prompt in tmux through the procedure's steps.
 # Usage: drive.sh <tmux-session> <fixture-dir>. The log goes to <fixture-dir>.log.
-# Exits 0 when the run went quiet with PR.md written and survivability logged, 2 when the run is void (the interrupt landed in the wrong place, or
-# nothing compacted), 3 when it can't tell that the run finished: look at the session before reading anything into it.
+# Exits 0 when the run went quiet with PR.md written and survivability logged, 1 when the fixture path is wrong (nothing
+# is sent), 2 when the run is void (the interrupt landed in the wrong place, or nothing compacted), and 3 when it can't
+# tell that the run finished: look at the session before reading anything into it.
 set -u
 session=$1 dir=$(cd "$2" && pwd -P) || exit 1
 log=$dir.log
