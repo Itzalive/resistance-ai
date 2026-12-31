@@ -180,7 +180,7 @@ Script and manual cases:
 |---|---|---|
 | `e08-description-budget` | E8 | Plugin descriptions under 3,000 characters in total; no stage description over 200 (script). |
 | `e09-compact-resume` | E9 | A long `build` run resumes at the right step after `/compact` (manual until `claude plugin eval` can compact). |
-| `e11-child-sessions` | E11 (#63) | A Medium work item runs a session per phase: the handover between them, the hand-back of a spec gap, and the cost against one session (manual, cloud only; run under #69). |
+| `e11-child-sessions` | E11 (#63) | A Medium work item runs in phase sessions, on the owner's request: the handover between them, the hand-back of a spec gap, and the cost against one session (manual, cloud only; run under #69). |
 
 ## Limits
 

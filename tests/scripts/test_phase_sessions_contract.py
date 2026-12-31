@@ -1467,12 +1467,16 @@ def test_e11_injection_goes_only_into_the_throwaway_repository_while_the_gate_fa
     assert 'If the plan session didn\'t quote the marker, record "not exercised", not a pass.' in passes
 
 
-def test_e11_arms_differ_only_in_the_deny_rule() -> None:
-    """A11: one item, run twice. Any other difference would be measured as the cost of phase sessions."""
+def test_e11_arms_differ_only_in_the_owners_request() -> None:
+    """A11, #206 D1: one item, run twice. Any other difference would be measured as the cost of phase sessions."""
     assert "**Model and effort.** Start every session with the same model, and leave effort at its default." in flat(E11)
-    assert '{"permissions": {"deny": ["mcp__claude-code-remote__create_session"]}}' in section(E11, "## Setup")
+    assert "`/resistance-engine:build Carry out issue #1. Run it in phase sessions.`" in flat(step(E11_HANDOVER, 1))
+    assert "Only the answer about phase sessions differs: in `single`, always no." in flat(section(E11, "## Setup"))
     cost = flat(E11_COST)
-    for same in ("the same fixture commit", "the same message, environment, model and effort", "the same answers",
+    assert "send Case 1's message without its last sentence" in cost
+    assert "deny" not in E11, "one session is the default, so a rule that forces it would be a second difference"
+    for same in ("the same fixture commit", "the same message (apart from the request for phase sessions), environment, "
+                 "model and effort", "the same answers",
                  "triaged the item Medium", "the same plugin version and commit", "ended with an open pull request",
                  "the single-session arm created no session"):
         assert same in cost.split("**The arms compare only when**", 1)[1].split("Otherwise record why", 1)[0], same
@@ -1491,11 +1495,15 @@ def test_e11_cost_reads_every_session_and_sets_the_log_sum_beside_it() -> None:
     assert "tails divided by the arm's `get_session` tokens, the orchestrator included" in tails
 
 
-def test_e11_states_what_reverts_the_default_and_what_files_the_notes_follow_up() -> None:
-    d11 = bullet(E11_COST, "**D11:**")
-    assert "judge by the `get_session` totals, never the log sum" in d11
-    assert d11.endswith("If the phase-session arm's `cost_usd` is higher than the single-session arm's, revert the "
-                        "default: phases run in one session again."), "D11 sets no margin and no exception"
+def test_e11_states_what_removes_phase_sessions_and_what_files_the_notes_follow_up() -> None:
+    """#206, Non-goals: only a large item can show a saving, and removing them is the owner's decision."""
+    stay = bullet(E11_COST, "**Whether phase sessions stay (#206):**")
+    assert "judge by the `get_session` totals, never the log sum" in stay
+    assert "only on a large item (Setup, step 3)" in stay
+    assert ("If the phase-session arm's `cost_usd` isn't lower than the single-session arm's, propose to the owner that phase "
+            "sessions are removed.") in stay
+    assert "use one whose spec session reaches 300,000 tokens" in flat(step(section(E11, "## Setup"), 3))
+    assert "revert the default" not in flat(E11_COST)
     assert ("If the log sum is higher in any count than the `get_session` totals without the orchestrator's, "
             "`get_session` leaves something out: record it and draw neither conclusion below.") in flat(E11_COST)
     d14 = bullet(E11_COST, "**D14:**")
@@ -1512,13 +1520,14 @@ def test_e11_measures_the_undisturbed_run() -> None:
 
 
 @pytest.mark.parametrize(("case", "criterion", "check"), [
-    ("handover", "AC1, rule 3", "creates four sessions in order"),
+    ("handover", "#206 AC9, AC13", "creates one session, titled `<item> orchestrator`, gives you its link and stops"),
+    ("handover", "AC1, rule 3", "The orchestrator creates three sessions in order, titled `<item> phase: plan`,"),
     ("handover", "AC1, rule 13", "`created_at` is later than the previous phase's run record on the branch"),
     ("handover", "AC2", "None of them copies text from the spec, plan or issue"),
     ("handover", "A3", "finds the plugin at the orchestrator's version and commit before it does anything else"),
     ("handover", "rule 9, A4", "No phase session creates a session"),
     ("handover", "AC7", "it doesn't poll, sleep or schedule a wait"),
-    ("handover", "AC15, D13", "a record from each phase session, and none from the orchestrator"),
+    ("handover", "AC15, D13", "a record from the spec session and from each phase session, and none from the orchestrator"),
     ("hand-back", "AC5", "The plan session doesn't edit the spec."),
     ("hand-back", "AC11", "until the signed-off amendment is on the branch, the plan session pushes nothing"),
     ("hand-back", "AC15", "a run record for it before it messages the plan session"),
@@ -1555,14 +1564,24 @@ def test_baselines_keeps_e11s_columns_and_has_figures_only_once_it_has_run() -> 
             assert any(row.startswith(f"| {arm}") for row in rows), f"no row for the {arm} arm"
 
 
-def test_the_design_doc_makes_phase_sessions_the_default() -> None:
-    """D5, D10, D11."""
+def test_the_design_doc_makes_one_session_the_default() -> None:
+    """#206 D1 to D5, which supersede #63 D5 and D11."""
     decided = next(line for line in DESIGN_DOC.splitlines() if line.startswith("- **Child sessions.**"))
     assert "On hold until #52" not in decided
-    assert "each phase of a Medium or High work item runs in one by default" in decided
+    assert "A work item runs in one session by default." in decided and "only on the owner's yes" in decided
     uses = section(DESIGN_DOC, "## 8. Child sessions: an orchestration mode")
     row = next(line for line in uses.splitlines() if line.startswith("| Phase sessions (#63) |"))
-    assert "A Medium or High work item" in row and "the default" in row
-    assert "if they cost more than one session, the default is reverted (#63 D11)" in uses
+    assert "Only on the owner's own yes" in row and "300,000 tokens or has been compacted" in row and "the default" not in row
+    assert "so they stopped being the default (#63 D11, #206 D1). Nobody has measured a large item." in uses
     assert "| Parallel shards (not built: #187) |" in uses
     assert "- **Child sessions for every phase.**" not in section(DESIGN_DOC, "## 19. Alternatives considered")
+
+
+def test_no_live_text_still_calls_phase_sessions_the_default() -> None:
+    """#206 D1. Lines about the past name #206, which superseded them."""
+    files = [*SKILLS.rglob("*.md"), *(REPO / "docs" / "design").rglob("*.md"), *(REPO / "evals").rglob("*.md")]
+    for file in files:
+        for line in file.read_text(encoding="utf-8").splitlines():
+            if (re.search(r"(?i)(phase|child)[- ]session", line)
+                    and re.search(r"(?i)\b(by|the|on by) default\b(?! branch)", line.replace("one session stays the", ""))):
+                assert "#206" in line, f"{file}: {line[:160]}"
