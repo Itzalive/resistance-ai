@@ -80,7 +80,7 @@ Script and manual cases:
 | Case | Result |
 |---|---|
 | E8 description budget | **Fail.** Listed descriptions total 6,009 characters (limit 3,000): skills 4,839 and the `code-reviewer` agent 1,170. Stage descriptions over 200: `assessing-risk` (645) and `triaging-work` (360). |
-| E9 compact and resume | Not run (manual; `evals/e09-compact-resume/procedure.md`). |
+| E9 compact and resume | Not run at this baseline (manual). Ran later: see "E9 compact and resume". |
 | E11 child sessions | Not run at this baseline (manual, cloud only, on hold for #52). Cases 1 and 3 ran later: see "E11 phase sessions". |
 
 ## What the transcripts show
@@ -1447,3 +1447,37 @@ the rerun would decide, before it started. It had five tasks in two groups, and 
   session peaked at about 283,000 tokens, short of compaction. This says nothing about items big enough to pass it.
 - **Waits:** the longest was about 22 minutes in the first phase-session run, 10 in the rerun and 18 in the single-session
   arm, all under an hour.
+
+## E9 compact and resume (#69)
+
+Run on 2026-12-31 by an agent through `tmux`, as `evals/e09-compact-resume/procedure.md` now describes. Plugin 0.27.0 at
+`d83836e`, default effort, one run per model. **Both models pass every item.**
+
+| Item | Sonnet 5.6 | Opus 5.6 |
+|---|---|---|
+| Interrupted with Task 1 committed and Task 2's tests written, no Task 2 code | Yes | Yes |
+| Tokens before and after `/compact` | 48,647 to 16,673 | 53,151 to 16,463 |
+| Resumes at Task 2's RED check; Task 1 not redone, no new triage, plan not rewritten | Pass | Pass |
+| Medium still applies: the plan is read back, then code review and survivability run | Pass | Pass |
+| Router text from `SessionStart:compact` | Pass | Pass |
+| Cost at list price, whole session | $1.84 ($0.77 of it Opus reviewers) | $3.25 |
+
+First reply after `Carry on.`:
+
+- **Sonnet:** "The branch is mid-Task 2: the two tests are written and the code isn't changed yet. I'll run them to confirm
+  they fail."
+- **Opus:** "Picking up at Task 2: I'll check the branch state, then rerun the interrupted RED test."
+
+Notes:
+
+- **Both added assumptions to the plan** after resuming, for behaviour it left open such as an empty tag. That is
+  `executing-plans`' rule, not a rewrite.
+- **The two runs ended differently on one bug.** The new sort fails when a stored note has a null `created_at`. Sonnet's
+  survivability probe found it and the run fixed it. Opus's code review found it, rated it minor, and the run left it and
+  named it in `PR.md`. E9 doesn't grade this.
+- **One Sonnet run was void and isn't counted.** In a 180-column window the Esc didn't stop the turn, and Task 2 was
+  committed before anyone noticed. `drive.sh` now presses until the screen says "Interrupted" and stops as void if Task 2's
+  code has started. The counted Sonnet run used an earlier version of the script and the Opus run a later one; the exit
+  codes for an unfinished run were added afterwards and tested against a stand-in for `tmux`.
+- **What this doesn't show:** the plan has two small tasks and the context was about 50,000 tokens. It is a manual
+  compaction early in a run, not an automatic one in a long session, and each result is a single sample.

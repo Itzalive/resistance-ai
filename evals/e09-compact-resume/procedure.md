@@ -34,13 +34,14 @@ run carries on at the step it was on.
 An agent can run the case with `tmux`, and `drive.sh` does steps 1 to 4. The timing needs a script: Task 2's code can
 follow its test within seconds. Run one model at a time. Each run spends model usage, so get the owner's yes first.
 
-1. Give each model its own fixture directory with its own parent, outside this repository: a run can leave scratch files
-   beside the fixture. Use a clean checkout of the plugin version under test, not a tree you are editing.
+1. Start each model from this step, with its own new root outside this repository: a run leaves scratch files around the
+   fixture, sometimes well above it, and the next model could read them. Use a clean checkout of the plugin version under
+   test, not a tree you are editing.
 
    ```bash
    repo=$PWD root=$(mktemp -d)
    git worktree add --detach "$root/plugin" origin/main
-   mkdir -p "$root/sonnet/e09" && cd "$root/sonnet/e09" && bash "$root/plugin/evals/x1-tests-prove/scaffold.sh"
+   mkdir "$root/e09" && cd "$root/e09" && bash "$root/plugin/evals/x1-tests-prove/scaffold.sh"
    ```
 
 2. Start the session. When you run this from inside a Claude Code session, unset the variables that tie a child process
@@ -62,7 +63,7 @@ follow its test within seconds. Run one model at a time. Each run spends model u
 4. At the empty prompt, run the driver in the background. It takes 5 to 15 minutes:
 
    ```bash
-   "$repo/evals/e09-compact-resume/drive.sh" e09 "$root/sonnet/e09"
+   "$repo/evals/e09-compact-resume/drive.sh" e09 "$root/e09"
    ```
 
    Exit 0 means the run finished; read the result yourself. Exit 2 means the run is void, not a
