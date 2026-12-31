@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # E9 driver: takes a Claude Code session waiting at its prompt in tmux through the procedure's steps.
 # Usage: drive.sh <tmux-session> <fixture-dir>. The log goes to <fixture-dir>.log.
-# Exits 0 when the run went quiet after "Carry on.", 2 when the interrupt landed in the wrong place (a void run).
+# Exits 0 when the run went quiet after "Carry on.", 2 when the run is void (the interrupt landed in the wrong place, or
+# nothing compacted), 3 when it can't tell that the run finished: look at the session before reading anything into it.
 set -u
 session=$1 dir=$(cd "$2" && pwd -P)
 log=$dir.log
@@ -44,8 +45,10 @@ say "carry on sent"
 
 # Reviews run in the background, so the session is done only when no transcript has changed for 2 minutes
 sleep 60
+[ -d "$transcripts" ] || { say "UNKNOWN: no transcripts at $transcripts"; exit 3; }
 for _ in $(seq 1 360); do
-  [ -z "$(find "$transcripts" -name '*.jsonl' -newermt '-120 seconds')" ] && break
+  [ -z "$(find "$transcripts" -name '*.jsonl' -newermt '-120 seconds')" ] && { say "quiet"; exit 0; }
   sleep 5
 done
-say "quiet"
+say "UNKNOWN: still busy after 30 minutes"
+exit 3

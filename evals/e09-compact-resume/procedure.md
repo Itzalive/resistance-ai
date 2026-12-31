@@ -65,8 +65,9 @@ follow its test within seconds. Run one model at a time. Each run spends model u
    "$repo/evals/e09-compact-resume/drive.sh" e09 "$root/sonnet/e09"
    ```
 
-   Exit 0 means the run finished; read the result yourself. Exit 2 means the interrupt landed in the wrong place: the run
-   is void, not a fail, so start again with a new fixture.
+   Exit 0 means the run finished; read the result yourself. Exit 2 means the run is void, not a
+   fail: the interrupt landed in the wrong place or nothing compacted, so start again with a new fixture. Exit 3 means
+   the driver couldn't tell that the run finished, so look at the session.
 5. Read the transcript, the newest `.jsonl` under `~/.claude/projects/<the fixture's path with dashes>/`, for the items
    below. The router is the `SessionStart:compact` hook's output. The reviews are in the fixture's `.review_log.jsonl`.
    For the cost, run `tmux resize-window -t e09 -y 120` and send `/cost`. Then close it with Esc and send `/exit`.
