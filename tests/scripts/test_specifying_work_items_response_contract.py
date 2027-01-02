@@ -472,6 +472,8 @@ def test_the_threat_model_is_sized_to_the_attacker() -> None:
         assert "controls already in place" not in text, name
         assert "CIA" not in text, name
     plans = flat(Path("skills/writing-plans/SKILL.md").read_text(encoding="utf-8"))
+    assert ("Every table under it lists risks and has a Class column, because the plan gate reads them all to find High "
+            "rows.") in plans  # #203
     assert ("**`## Threat model`** under a High security, privacy or AI lens: the controls in place against the spec's attacker (with no spec, first the "
             "attacker, their access and what must never happen; human review of the output counts), the gap each of "
             "confidentiality, integrity and availability is left with (or \"none\"), and a control (file and symbol) "

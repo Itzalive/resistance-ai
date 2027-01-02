@@ -85,15 +85,19 @@ REGISTER = ("## Risk register\n\n| id | Risk | Class | Mitigation |\n|---|---|--
 THREATS = "| Property | Control in place | Gap |\n|---|---|---|\n| Integrity | the owner check | none |\n\n"
 
 
+@pytest.mark.parametrize("risk", ["Low", "High"])
 @pytest.mark.parametrize("body, fails", [
     (REGISTER, False),
     ("## Threat model\n\n" + THREATS + REGISTER, False),
     (REGISTER + THREATS, True),
     ("## Risk register\n\n" + THREATS, True),
+    (REGISTER + "## Risk register (part 2)\n\n" + THREATS, True),
+    (REGISTER + THREATS.replace("Gap", "Classification"), True),
+    (REGISTER + THREATS.replace("Gap", "Gap \\| Class"), True),
 ])
-def test_every_table_under_the_register_has_a_class_column(tmp_path: Path, body: str, fails: bool) -> None:
+def test_every_table_under_the_register_has_a_class_column(tmp_path: Path, body: str, fails: bool, risk: str) -> None:
     # #203: phase-gate.py can't read one without it, and this runs while the plan is still being written.
-    result = run(tmp_path, GOOD.replace("**Risk:** Low", "**Risk:** High").replace("## Checkpoints", body + "## Checkpoints"))
+    result = run(tmp_path, GOOD.replace("**Risk:** Low", f"**Risk:** {risk}").replace("## Checkpoints", body + "## Checkpoints"))
     assert result.returncode == int(fails), result.stdout
     assert ("the table under `## Risk register` that starts 'Property' has no Class column" in result.stdout) is fails
 

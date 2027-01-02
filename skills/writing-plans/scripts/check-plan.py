@@ -90,7 +90,7 @@ def unclassed_tables(body: str) -> list[str]:
     for line in body.splitlines():
         line = line.strip()
         if line.startswith("|") and not before.startswith("|"):
-            cells = [cell.strip() for cell in line.strip("|").split("|")]
+            cells = [cell.strip() for cell in re.split(r"(?<!\\)\|", re.sub(r"(?<!\\)\|$", "", line[1:]))]
             if "class" not in [cell.lower() for cell in cells]:
                 found.append(cells[0])
         before = line
@@ -160,7 +160,8 @@ def check(plan: str, spec: str | None) -> list[str]:
     risk = re.search(r"^\*\*Risk:\*\*\s*(\w+)", plan, re.M)
     if risk and risk.group(1).lower() in ("medium", "high") and section(plan, "Risk register") is None:
         errors.append("risk: a Medium or High plan needs a `## Risk register`")
-    for first in unclassed_tables(section(plan, "Risk register") or ""):
+    registers = re.findall(r"^## Risk register\b.*?$(.*?)(?=^## |\Z)", plan, re.M | re.S)  # every part, as the gate does
+    for first in unclassed_tables("\n".join(registers)):
         errors.append(f"risk: the table under `## Risk register` that starts {first!r} has no Class column; only risks go "
                       "there, and a threat model goes under `## Threat model`")
     boundary = re.search(r"^\*\*Trust boundary:\*\*\s*(\w+)", plan, re.M)
