@@ -15,7 +15,8 @@ Errors (exit 1):
     back to the shard step (#162 point 3);
   - with --spec: a known issue (`K<n>` in the spec's `## Known issues`) the design never names (#162 Audit rule 2);
   - `**Spec:** none` with no `## Assumptions` table;
-  - a Medium or High plan with no `## Risk register`, or a changed trust boundary with no `## Trust-boundary table`.
+  - a Medium or High plan with no `## Risk register`, or a changed trust boundary with no `## Trust-boundary table`;
+  - a table under `## Risk register` with no Class column, which `phase-gate.py` can't read (#203).
 Exit 2 when a file can't be read. Standard library only.
 """
 
@@ -82,6 +83,20 @@ def checkpoint_groups(text: str) -> dict[str, list[int]] | None:
     return groups
 
 
+def unclassed_tables(body: str) -> list[str]:
+    """The first header cell of each table in body that has no Class column."""
+    found = []
+    before = ""
+    for line in body.splitlines():
+        line = line.strip()
+        if line.startswith("|") and not before.startswith("|"):
+            cells = [cell.strip() for cell in line.strip("|").split("|")]
+            if "class" not in [cell.lower() for cell in cells]:
+                found.append(cells[0])
+        before = line
+    return found
+
+
 def check(plan: str, spec: str | None) -> list[str]:
     errors = []
     lines = plan.splitlines()
@@ -145,6 +160,9 @@ def check(plan: str, spec: str | None) -> list[str]:
     risk = re.search(r"^\*\*Risk:\*\*\s*(\w+)", plan, re.M)
     if risk and risk.group(1).lower() in ("medium", "high") and section(plan, "Risk register") is None:
         errors.append("risk: a Medium or High plan needs a `## Risk register`")
+    for first in unclassed_tables(section(plan, "Risk register") or ""):
+        errors.append(f"risk: the table under `## Risk register` that starts {first!r} has no Class column; only risks go "
+                      "there, and a threat model goes under `## Threat model`")
     boundary = re.search(r"^\*\*Trust boundary:\*\*\s*(\w+)", plan, re.M)
     if boundary and boundary.group(1).lower() == "changed" and section(plan, "Trust-boundary table") is None:
         errors.append("trust boundary: changed, but there is no `## Trust-boundary table`")

@@ -1484,3 +1484,23 @@ Notes:
   where the procedure now asks for one each; the Opus transcripts show no read of the Sonnet run's files.
 - **What this doesn't show:** the plan has two small tasks and the context was about 50,000 tokens. It is a manual
   compaction early in a run, not an automatic one in a long session, and each result is a single sample.
+
+## Gates that match the skills' layouts (#203)
+
+Run on 2027-01-02, two runs per model and text, on a High item with a security lens (plan) and a Medium item (spec). Each
+run read only the skill text and wrote the header or the sections in question; the real `phase-gate.py` checks then read
+the result.
+
+| Scenario | Model | Before | After |
+|---|---|---|---|
+| Plan: every table under `## Risk register` has a Class column | Sonnet 5.6 | 0 of 2 | 2 of 2 |
+| | Opus 5.6 | 0 of 2 | 2 of 2 |
+| Spec: the title or triage line names the item | Sonnet 5.6 | 2 of 2 | 2 of 2 |
+| | Opus 5.6 | 2 of 2 | 2 of 2 |
+
+- **The plan change is shown.** Before, every run nested the threat model under the register. After, each gave it its own
+  section.
+- **The spec change isn't.** Every run put the number in the title without being told, so this scenario didn't reproduce
+  the E11 rerun's failure. The change rests on that one run and on a test that puts the template's example through the gate.
+- **One Sonnet plan, before and after, wrote "Decided by D3"** where the gate reads `decided: D3`. In phase sessions the
+  orchestrator's handover gives the exact form, and the scenario left that out.

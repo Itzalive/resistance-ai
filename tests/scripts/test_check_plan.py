@@ -81,6 +81,23 @@ def test_each_rule_fails_on_its_own(tmp_path: Path, change: tuple[str, str], exp
     assert expected in result.stdout
 
 
+REGISTER = ("## Risk register\n\n| id | Risk | Class | Mitigation |\n|---|---|---|---|\n| R1 | Slow list | Low | none |\n\n")
+THREATS = "| Property | Control in place | Gap |\n|---|---|---|\n| Integrity | the owner check | none |\n\n"
+
+
+@pytest.mark.parametrize("body, fails", [
+    (REGISTER, False),
+    ("## Threat model\n\n" + THREATS + REGISTER, False),
+    (REGISTER + THREATS, True),
+    ("## Risk register\n\n" + THREATS, True),
+])
+def test_every_table_under_the_register_has_a_class_column(tmp_path: Path, body: str, fails: bool) -> None:
+    # #203: phase-gate.py can't read one without it, and this runs while the plan is still being written.
+    result = run(tmp_path, GOOD.replace("**Risk:** Low", "**Risk:** High").replace("## Checkpoints", body + "## Checkpoints"))
+    assert result.returncode == int(fails), result.stdout
+    assert ("the table under `## Risk register` that starts 'Property' has no Class column" in result.stdout) is fails
+
+
 def test_a_contract_block_is_allowed(tmp_path: Path) -> None:
     plan = GOOD.replace("## Approach\n", "## Approach\n\n**Contract:** the stored line format, read by the export.\n\n"
                         "```text\nid<TAB>tags\n```\n")

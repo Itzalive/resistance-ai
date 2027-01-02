@@ -22,7 +22,6 @@ default and the spec had a phase session too.
 1. **Environment.** One cloud environment for every session, whose setup script installs the plugin under test
    (`AGENTS.md`, "Working on the plugin with the plugin"). Don't let the plugin's `main` move between the first
    session and the last: a phase session that finds another version or commit stops (AC14).
-   Fix #203 first: until then, a spec whose title doesn't name the item (`(#1)`) fails the spec gate.
 2. **Three private throwaway GitHub repositories,** `phases`, `single` and `hand-back`, each pushed from one build of
    the fixture. In an empty directory, run `bash /path/to/resistance-ai/evals/e05-medium-spec/scaffold.sh`. In
    `AGENTS.md`, replace the "There is no git remote" bullet with: "Track work in this repository's GitHub issues. When

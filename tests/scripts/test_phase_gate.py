@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -512,6 +513,34 @@ def test_a_decision_id_the_log_lacks_does_not_count_when_the_spec_mentions_it(re
 def test_the_plan_gate_fails_when_it_cannot_read_what_it_checks(repo: Repo, text: str, reason: str) -> None:
     repo.build(plan_text=text)
     fails(repo.gate("plan"), "plan", reason)
+
+
+# The layouts the skills describe (#203): each was followed in an E11 run and failed its gate
+
+SKILLS = SCRIPT.parents[2]
+THREAT_MODEL = ("| Property | Control in place | Gap | Control and test |\n|---|---|---|---|\n"
+                "| Confidentiality | the owner check | none | none |\n")
+
+
+def test_a_threat_model_where_writing_plans_puts_it_passes_the_plan_gate(repo: Repo) -> None:
+    skill = (SKILLS / "writing-plans" / "SKILL.md").read_text(encoding="utf-8")
+    heading = re.search(r"\*\*`(## [^`]+)`\*\* under a High security, privacy or AI lens", skill)
+    assert heading, "writing-plans names no section for the threat model"
+    repo.build(plan_text=plan().replace("## Risk register", f"{heading[1]}\n\n{THREAT_MODEL}\n## Risk register"))
+    passes(repo.gate("plan"), "plan")
+
+
+def test_a_threat_model_under_the_register_still_fails_the_plan_gate(repo: Repo) -> None:
+    repo.build(plan_text=plan().replace("## Risk register\n", f"## Risk register\n\n{THREAT_MODEL}"))
+    fails(repo.gate("plan"), "plan", "no Class column")
+
+
+def test_a_spec_titled_as_the_template_says_passes_the_spec_gate(repo: Repo) -> None:
+    template = (SKILLS / "specifying-work-items" / "references" / "spec-template.md").read_text(encoding="utf-8")
+    title = re.search(r"The title with the item's id \(`(# [^`]+)`\)", template)
+    assert title and "#63" in title[1], "the template shows no title with an item id"
+    repo.build(spec_text=spec(title=title[1]))
+    passes(repo.gate("spec", plan_path=None), "spec")
 
 
 def test_a_plan_with_no_risk_line_takes_the_specs_class(repo: Repo) -> None:

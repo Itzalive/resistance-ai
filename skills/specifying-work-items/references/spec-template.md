@@ -1,11 +1,11 @@
 # Spec template
 
-Load this file at step 10 to write the spec body (High: step 9, after the assumptions surface is approved). How the change is built belongs in the design document
+Load at step 10 (High: step 9, after the assumptions surface is approved). How the change is built belongs in the design document
 (`writing-plans`).
 
 ## Header
 
-The title, the triage line (`resistance-engine:triaging-work`: class and lenses), `**Status:**`, `**Shards:**`
+The title with the item's id (`# Tag filter (#63)`), the triage line (`resistance-engine:triaging-work`: class and lenses), `**Status:**`, `**Shards:**`
 (SKILL.md step 8) and, from `resistance-engine:design` step 5, `**Phase sessions:**` (once suggested or requested) and `**Spec session:**` (your id, on a yes). After an amendment, the status names it and its sign-off.
 A Medium spec's status line starts `**Status:** `APPROVED - INDEPENDENT AUDIT`` once its gate passes, and a High spec's starts `**Status:** `[SPEC-APPROVED]``. Code review takes the first commit that adds that line as the spec's baseline for Closed risks; a spec that was ever High uses the `[SPEC-APPROVED]` line.
 A spec that was ever High and is moved to Medium still ends with the owner's `[SPEC-APPROVED]` after its audit, and its status line starts `**Status:** `[SPEC-APPROVED]``, not the Medium marker.
@@ -41,7 +41,7 @@ A spec that was ever High and is moved to Medium still ends with the owner's `[S
 
 Only when they have content:
 
-- **`## Open questions`** — `Q1`…, each with what changes at each answer; an answered one says `Answered:` with its
+- **`## Open questions`** — `Q1`…, each with what each answer changes; an answered one says `Answered:` with its
   decision id.
 - **`## Known issues`** — audit and `risk-assessor` findings that don't touch intent, as `K1`…, handed to the design.
 - **`## Closed risks`** — only for a risk closed by a control already in the code, which sets the class before any
