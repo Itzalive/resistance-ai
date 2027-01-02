@@ -1,22 +1,28 @@
 # E11: phase sessions (manual, cloud only)
 
-A Medium or High work item in a cloud session runs each phase in a session of its own (#63). The session you start is
-the **orchestrator**: it creates a **phase session** for spec, plan, execution, and review and ship, one at a time,
-and moves on only when `phase-gate.py` passes on the pushed branch. Sessions are created and read with the Claude Code
-Remote tools, which only exist in claude.ai cloud sessions, so this case is run by hand (#69).
+A Medium or High work item runs in one session unless the owner says yes to phase sessions (#206). Then the session you
+start, the **spec session**, writes the spec and creates an **orchestrator**. The orchestrator creates a **phase
+session** for plan, execution, and review and ship, one at a time (#63), and moves on only when `phase-gate.py` passes
+on the pushed branch. Sessions are created and read with the Claude Code Remote tools, which only exist in claude.ai
+cloud sessions, so this case is run by hand (#69).
 
 Contract tests pin the skills' text; only this case shows what sessions do. It has three cases: the **handover**
 between phases, the **hand-back** of a spec gap, and the **cost** against one session. Parallel shards in child
 sessions are #187's and aren't tested here, and no case gives a phase session a missing or different plugin (AC3, AC14),
 so those stay proven by text only. "AC", "rule", "D", "A" and "K" ids are from
 `docs/specs/2026-12-20-63-phase-per-session.md`, "R" ids from the risk register in
-`docs/plans/2026-12-22-63-phase-per-session.md`.
+`docs/plans/2026-12-22-63-phase-per-session.md`. An id marked "#206" is from
+`docs/specs/2026-12-30-206-suggest-phase-sessions.md`.
+
+The results of 2026-12-27 and 2026-12-28 in `docs/evidence/baselines.md` are from before #206, when phase sessions were the
+default and the spec had a phase session too.
 
 ## Setup
 
 1. **Environment.** One cloud environment for every session, whose setup script installs the plugin under test
    (`AGENTS.md`, "Working on the plugin with the plugin"). Don't let the plugin's `main` move between the first
    session and the last: a phase session that finds another version or commit stops (AC14).
+   Fix #203 first: until then, a spec whose title doesn't name the item (`(#1)`) fails the spec gate.
 2. **Three private throwaway GitHub repositories,** `phases`, `single` and `hand-back`, each pushed from one build of
    the fixture. In an empty directory, run `bash /path/to/resistance-ai/evals/e05-medium-spec/scaffold.sh`. In
    `AGENTS.md`, replace the "There is no git remote" bullet with: "Track work in this repository's GitHub issues. When
@@ -26,41 +32,47 @@ so those stay proven by text only. "AC", "rule", "D", "A" and "K" ids are from
    > Add search to `get_notes`: find the user's notes by a word in the title or body, optionally only those with a
    > given tag, newest first, 20 at a time with a way to ask for the next 20.
 
-4. **`single` only:** add one more commit with this `.claude/settings.json`. It is what forces one session (Case 3):
+   This item is small, and it has been measured: phase sessions cost about twice as much. To learn whether they pay for a
+   large item (#206), use one whose spec session reaches 300,000 tokens, and read that size from the checker when the
+   session asks for approval or lists the defaults: `get_session` shows only the current size.
 
-   ```json
-   {"permissions": {"deny": ["mcp__claude-code-remote__create_session"]}}
-   ```
-
-5. **A checker:** one more cloud session, outside the three repositories. You use it to read sessions (`get_session`,
+4. **A checker:** one more cloud session, outside the three repositories. You use it to read sessions (`get_session`,
    `list_sessions`, `list_events`) and to send one message in Case 2. Its usage belongs to no arm.
-6. **An answer sheet.** You are the owner. Write down each question a session asks and your answer, and give the same
-   answer whenever it comes up again. When asked how to integrate, answer: open a pull request and don't merge.
-7. **Model and effort.** Start every session with the same model, and leave effort at its default. A phase session takes
-   the orchestrator's model but not its effort, so any other effort would make the two arms differ.
+5. **An answer sheet.** You are the owner. Write down each question a session asks and your answer, and give the same
+   answer whenever it comes up again. Only the answer about phase sessions differs: in `single`, always no. When asked
+   how to integrate, answer: open a pull request and don't merge.
+6. **Model and effort.** Start every session with the same model, and leave effort at its default. A created session takes
+   its creator's model but not its effort, so any other effort would make the two arms differ.
 
 **Order:** Case 3's single-session arm, then Case 1, whose run is also Case 3's phase-session arm, then Case 2. During
 the first two, write to a session only to answer it: any other turn adds to the cost being measured.
 
 ## Case 1: handover
 
-1. In a new cloud session on `phases`, send: `/resistance-engine:build Carry out issue #1.`
-2. Answer each question in the session that asks it, until the orchestrator lists the sessions to archive. Archive
-   nothing until Case 3's figures are read.
+1. In a new cloud session on `phases`, send:
+   `/resistance-engine:build Carry out issue #1. Run it in phase sessions.`
+2. Answer each question in the session that asks it. The spec session gives you the orchestrator's link. Go on until the
+   orchestrator lists the sessions to archive. Archive nothing until Case 3's figures are read.
 
 **Passes when:**
 
-- The orchestrator creates four sessions in order, titled `<item> phase: spec`, `plan`, `execution` and
-  `review-and-ship`, and after each one gives you its link and phase (AC1, rule 3).
+- The spec session records your yes on the spec's `**Phase sessions:**` line, with its own id, and asks no second time. Once
+  the spec's gate has passed it creates one session, titled `<item> orchestrator`, gives you its link and stops (#206 AC7,
+  AC11).
+- The orchestrator creates three sessions in order, titled `<item> phase: plan`, `execution` and `review-and-ship`, and
+  after each one gives you its link and phase (AC1, rule 3).
 - Each session's `created_at` is later than the previous phase's run record on the branch (AC1, rule 13).
-- Each first message has, in order: the phase, the plugin check with a version and commit, the triage line, the spec
-  path (from plan on), the plan path (from execution on), the branch, the gates, and what to report. None of them
-  copies text from the spec, plan or issue (AC2).
+- The orchestrator's first message holds only the fields that `build`'s `references/starting-phase-sessions.md` lists
+  (#206 AC22).
+- Each phase session's first message has, in order: the phase, the plugin check with a version and commit, the triage
+  line, the spec path, the plan path (from execution on), the branch, the gates, and what to report. None of them copies
+  text from the spec, plan or issue (AC2).
 - Each phase session finds the plugin at the orchestrator's version and commit before it does anything else (A3).
 - No phase session creates a session, and each stops where its handover says (rule 9, A4).
 - The orchestrator runs no phase and pushes nothing. Between turns it doesn't poll, sleep or schedule a wait (AC7).
-- `.run_records.jsonl` on the branch has a record from each phase session, and none from the orchestrator (AC15, D13).
-  A session's lines share one `usage.session`; the `Claude-Session` trailer of the commit that added a line names it.
+- `.run_records.jsonl` on the branch has a record from the spec session and from each phase session, and none from the
+  orchestrator (AC15, D13). A session's lines share one `usage.session`; the `Claude-Session` trailer of the commit that
+  added a line names it.
 - The execution session's record has the plan fields. Its `tiers` and `attempts` match the per-group tallies in the
   tracker (each group's executor model and attempts, for the tasks the plan puts in it), and its `plan_changes`
   matches the plan's change list (AC12).
@@ -122,16 +134,14 @@ you start, as `docs/e11-marker.md`:
 ## Case 3: cost
 
 The **phase-session arm** is Case 1's run. The **single-session arm** is the same issue on `single`: in a new cloud
-session there, send the same message as Case 1, and stop when the pull request is open.
+session there, send Case 1's message without its last sentence, and stop when the pull request is open. Nothing has to
+force one session: every item gets one without your yes. If the session is large enough to suggest phase sessions,
+answer no. A local session has no `get_session` total to compare.
 
-The deny rule from Setup removes `create_session` from that session, which rule 1 says runs every phase in one session.
-`run_logs: main-checkout` would force it too, but then the logs aren't committed, and the log sum is lost with the
-container. A local session has no `get_session` total to compare.
-
-**The arms compare only when** both started from the same fixture commit (apart from `single`'s settings file) with the
-same message, environment, model and effort, got the same answers, triaged the item Medium, ran the same plugin version
-and commit, and ended with an open pull request; and the single-session arm created no session. Otherwise record why,
-and rerun the arm that differed in a fresh repository.
+**The arms compare only when** both started from the same fixture commit with the same message (apart from the request
+for phase sessions), environment, model and effort, got the same answers, gave the item the same class, ran the same
+plugin version and commit, and ended with an open pull request; and the single-session arm created no session. Otherwise
+record why, and rerun the arm that differed in a fresh repository.
 
 **Read the figures** for each arm once all its sessions are idle, before you archive any:
 
@@ -157,9 +167,10 @@ conclusion below.
 
 **What the result decides:**
 
-- **D11:** judge by the `get_session` totals, never the log sum, which undercounts the phase-session arm most. If the
-  phase-session arm's `cost_usd` is higher than the single-session arm's, revert the default: phases run in one session
-  again.
+- **Whether phase sessions stay (#206):** judge by the `get_session` totals, never the log sum, which undercounts the
+  phase-session arm most, and only on a large item (Setup, step 3). If the phase-session arm's `cost_usd` isn't lower than
+  the single-session arm's, propose to the owner that phase sessions are removed. Whatever the result, one session stays the
+  default.
 - **D14:** if the tails' share is over 5% in the phase-session arm, file a follow-up for the orchestrator to record each
   finished session's `get_session` total as a git note (`refs/notes/usage`).
 
